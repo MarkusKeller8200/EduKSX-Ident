@@ -12,12 +12,13 @@
     "license": "AGPL-3.0-or-later",
     "require": {
         "php": "^8.5",
-        "eduksx/core": "^0.1",
+        "eduksx/core": "^0.6",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "larastan/larastan": "^3.16",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
@@ -79,7 +80,9 @@
             "python3 .github/blueprint/release.py check",
             "@lint",
             "@test"
-        ]
+        ],
+        "analyse": "@php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
+        "test:coverage": "@php vendor/bin/eduksx-coverage --run --min=80 --path=app/Services --path=app/Policies"
     },
     "extra": {
         "laravel": {

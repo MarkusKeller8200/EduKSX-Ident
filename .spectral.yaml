@@ -1,0 +1,3 @@
+# Regelsatz eduksx aus eduksx/core (API-Standard D3); eigene Regeln des Moduls darunter.
+extends:
+  - ./vendor/eduksx/core/resources/spectral/eduksx.yaml
