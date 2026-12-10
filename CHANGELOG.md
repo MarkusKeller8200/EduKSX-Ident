@@ -12,6 +12,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Core-Updates per Renovate (#32):** `.github/renovate.json` lässt Renovate wöchentlich nach einer neuen Version von
+  `eduksx/core` fragen und schlägt sie als Pull Request vor (Versionsangabe und composer.lock angepasst); übernommen
+  wird erst mit dem Merge. Andere Pakete bleiben bei Dependabot. Der CI-Job `core-version` warnt, solange eine
+  neuere Core-Version vorliegt (kein Abbruch). Im Composer-Eintrag für Core steht dafür `"name": "eduksx/core"`.
+  Einrichten: Renovate-App (github.com/apps/renovate) nur für dieses Repository installieren.
 - **Grundgerüst (#2):** Laravel 13 mit `eduksx/core` (Modulschlüssel `ident`, Fehler als problem+json, Konformitätstest).
 - **Datenmodell (#3):** Organisationen mit Kürzeln, Konten (`issuer` + `subject`, Edulog-Kennung), Zugehörigkeiten mit Vorschlag und Bestätigung, Modulrollen; Befehle `ident:organization` und `ident:confirm`.
 - **Claims für Zitadel (#4):** `eduksx_orgs` und `eduksx_roles` nur aus bestätigten Zugehörigkeiten; ohne Bestätigung leer.
