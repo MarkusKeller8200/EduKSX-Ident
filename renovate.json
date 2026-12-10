@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate nur für eduksx/core (#32): neue Core-Versionen als Pull Request, übernommen wird erst mit dem Merge. Alle anderen Pakete betreut Dependabot.",
+  "enabledManagers": [
+    "composer"
+  ],
+  "dependencyDashboard": false,
+  "timezone": "Europe/Zurich",
+  "schedule": [
+    "before 7am on monday"
+  ],
+  "labels": [
+    "abhaengigkeiten"
+  ],
+  "packageRules": [
+    {
+      "description": "Alles ausser Core bleibt bei Dependabot",
+      "matchPackageNames": [
+        "*"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "eduksx/core: Versionsangabe anheben (z. B. ^0.4 → ^0.7), nie automatisch mergen",
+      "matchPackageNames": [
+        "eduksx/core"
+      ],
+      "enabled": true,
+      "rangeStrategy": "bump",
+      "automerge": false,
+      "prBodyNotes": [
+        "**Vor dem Merge:** Brüche in den [Versionshinweisen von Core](https://markuskeller8200.github.io/EduKSX-Core/versionen.html) prüfen und das Modul anpassen."
+      ]
+    }
+  ]
+}

@@ -63,3 +63,25 @@ jobs:
           DB_USERNAME: core
           DB_PASSWORD: core
         run: composer test
+
+  core-version:
+    # Hinweis, keine Sperre (#32): gesperrte Version von eduksx/core mit dem neuesten Core-Tag vergleichen. Das Update
+    # kommt als Renovate-Pull-Request (renovate.json) und wird mit dessen Merge übernommen.
+    name: core-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Core-Version vergleichen
+        run: |
+          gesperrt=$(php -r '$l = json_decode(file_get_contents("composer.lock"), true); foreach ($l["packages"] ?? [] as $p) { if ($p["name"] === "eduksx/core") { echo ltrim($p["version"], "v"); } }')
+          neueste=$(git ls-remote --tags --refs https://github.com/MarkusKeller8200/EduKSX-Core 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          echo "eduksx/core gesperrt: ${gesperrt:-unbekannt}, neueste: ${neueste:-unbekannt}"
+          if [ -n "$gesperrt" ] && [ -n "$neueste" ] && [ "$gesperrt" != "$neueste" ] && [ "$(printf '%s\n%s\n' "$gesperrt" "$neueste" | sort -V | tail -1)" = "$neueste" ]; then
+            echo "::warning title=Core veraltet::eduksx/core $gesperrt ist gesperrt, neueste Version ist $neueste. Das Update kommt als Renovate-Pull-Request."
+          fi
