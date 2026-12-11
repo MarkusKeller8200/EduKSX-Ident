@@ -45,4 +45,4 @@ Ablauf in [docs/GITHUB-ABLAUF.md](docs/GITHUB-ABLAUF.md).
 
 ## Entwicklungsumgebung
 
-Voraussetzungen: PHP 8.4, Composer. Einrichten: `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate`. Prüfen wie in der CI: `composer ci:check`; mit PostgreSQL: `DB_CONNECTION=pgsql composer test`.
+Voraussetzungen: PHP 8.5, Composer. Einrichten: `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate`. Prüfen wie in der CI: `composer ci:check`; mit PostgreSQL: `DB_CONNECTION=pgsql composer test`.

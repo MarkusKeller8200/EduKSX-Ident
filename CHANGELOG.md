@@ -9,6 +9,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Geändert
 
 - **Stack (#17):** PHP 8.5, CI mit PostgreSQL 18 (EduKSX-Architektur KONZEPT-STACK ST2).
+- Doku: README, CONTRIBUTING und PROJEKTSTAND nennen PHP 8.5 (#34).
 
 ### Neu
 

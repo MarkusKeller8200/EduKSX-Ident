@@ -22,7 +22,7 @@ Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produkt
 
 ## Entwicklung
 
-PHP 8.4, Composer. `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
+PHP 8.5, Composer. `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
 Prüfen: `composer ci:check`; PostgreSQL: `DB_CONNECTION=pgsql DB_DATABASE=… composer test`.
 
 ## Mitmachen

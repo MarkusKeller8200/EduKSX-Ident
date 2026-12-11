@@ -19,5 +19,5 @@
 
 ## Technik
 
-- Laravel 13, PHP 8.4, `eduksx/core`; Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
+- Laravel 13, PHP 8.5, `eduksx/core`; Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
 - Prüfen: `composer ci:check`; PostgreSQL wie im README.
