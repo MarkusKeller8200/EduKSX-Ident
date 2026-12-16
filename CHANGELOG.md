@@ -17,6 +17,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Stack (#17):** PHP 8.5, CI mit PostgreSQL 18 (EduKSX-Architektur KONZEPT-STACK ST2).
 - Doku: README, CONTRIBUTING und PROJEKTSTAND nennen PHP 8.5 (#34).
 
+### Behoben
+
+- **Renovate schlägt Core-Updates vor (#39):** `renovate.json` erkennt `eduksx/core` jetzt über `matchDepNames`. Bei
+  einer vcs-Quelle ist der Paketname die Git-Adresse, darum blieb Core bisher wie alle anderen Pakete ausgeschaltet.
+  Zusätzlich war Renovate im Mend-Portal auf «Silent» gestellt (keine PRs); das ist ausgeschaltet.
+
 ### Neu
 
 - **Projekt-Icon (#39):** Person auf der Brücke zwischen Anmeldung und Modulen, Farben der Marke EduKSX
