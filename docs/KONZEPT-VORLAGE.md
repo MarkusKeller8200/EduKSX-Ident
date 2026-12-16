@@ -7,12 +7,12 @@ Entscheidungsgrundlage, keine Freigabe: umgesetzt wird erst, was als Issue mit `
 
 **Verbindlichkeit** – jede Aussage trägt eine Stufe, damit Vorschläge nicht als Beschluss gelesen werden:
 
-| Stufe | Bedeutung |
-|---|---|
-| **BESCHLOSSEN** | Vorgabe von Projektverantwortliche:r (mit Datum) |
-| **EMPFOHLEN** | Vorschlag, noch nicht bestätigt |
-| **OFFEN** | muss vor der Umsetzung entschieden werden |
-| **ZU PRÜFEN** | technische Machbarkeit, Lizenz oder Kosten klären |
+| Stufe           | Bedeutung                                         |
+| --------------- | ------------------------------------------------- |
+| **BESCHLOSSEN** | Vorgabe von Projektverantwortliche:r (mit Datum)  |
+| **EMPFOHLEN**   | Vorschlag, noch nicht bestätigt                   |
+| **OFFEN**       | muss vor der Umsetzung entschieden werden         |
+| **ZU PRÜFEN**   | technische Machbarkeit, Lizenz oder Kosten klären |
 
 ## 1. Ziel
 
@@ -27,8 +27,8 @@ Wie es aus Sicht der Nutzer:innen funktioniert (Skizze, Schritte, Bildschirme).
 ## 3. Entscheide
 
 | Nr. | Frage | Optionen | Entscheid | Status |
-|---|---|---|---|---|
-| E1 | … | A / B | – | OFFEN |
+| --- | ----- | -------- | --------- | ------ |
+| E1  | …     | A / B    | –         | OFFEN  |
 
 ## 4. Umsetzung
 
@@ -37,9 +37,9 @@ Datenschutz, Tests.
 
 ## 5. Issues
 
-| Issue | Inhalt | Status |
-|---|---|---|
-| #… | … | `triage` |
+| Issue | Inhalt | Status   |
+| ----- | ------ | -------- |
+| #…    | …      | `triage` |
 
 ## 6. Verlauf
 

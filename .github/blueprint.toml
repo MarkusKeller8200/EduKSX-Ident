@@ -28,7 +28,7 @@ pruefbefehl = "composer ci:check"
 # Zusätzliche Punkte für die Checkliste der PR-Vorlage, z. B. ["Nur erfundene Testdaten"]
 pr_checkliste = []
 # Abschnitt «Entwicklungsumgebung» in CONTRIBUTING.md (Markdown), leer = kein Abschnitt
-entwicklung = "Voraussetzungen: PHP 8.4, Composer. Einrichten: `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate`. Prüfen wie in der CI: `composer ci:check`; mit PostgreSQL: `DB_CONNECTION=pgsql composer test`."
+entwicklung = "Voraussetzungen: PHP 8.5, Composer. Einrichten: `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate`. Prüfen wie in der CI: `composer ci:check`; mit PostgreSQL: `DB_CONNECTION=pgsql composer test`."
 # Abschnitt «Grundsätze» in SECURITY.md, z. B. ["Zugangsdaten nur verschlüsselt speichern"]
 sicherheit_grundsaetze = ["Personendaten nur so weit wie nötig bearbeiten (Datensparsamkeit); Testdaten immer erfunden", "Personendaten nach IDG (Kanton Zürich) bearbeiten (Zweckbindung, Verhältnismässigkeit, Informationssicherheit)", "Schutzbedarf «vertraulich»: Daten verschlüsselt speichern und übertragen, Zugriffe protokollieren", "Keine echten Daten in Tests, Issues, Protokollen und Bildschirmfotos", "Zugangsdaten, Tokens und Schlüssel nie im Repository; nur verschlüsselt bzw. im Schlüsselbund speichern"]
 # Zusätzlicher Link bei «Neues Issue» (z. B. Doku-Ordner), leer = keiner
@@ -53,6 +53,7 @@ sicherheit_versionstabelle = "auto"
 # Abschnitt «Geltungsbereich» in SECURITY.md: was nicht dazugehört, z. B. ["Plugins von Dritten",
 # "Warnungen von SmartScreen/Gatekeeper wegen fehlender Signatur"]; leer = kein Abschnitt
 sicherheit_nicht_im_bereich = []
+nur_doku = false                  # reines Dokumentations-Repository: tests/test_dokumente.py (Links, Geheimnisse), nur Linux
 
 [repository]
 # «oeffentlich» oder «privat». Geändert wird die Sichtbarkeit NUR mit «apply.py --sichtbarkeit» (Schutz vor
@@ -60,8 +61,8 @@ sicherheit_nicht_im_bereich = []
 sichtbarkeit = "oeffentlich"
 standard_branch = "main"          # Workflows des Blueprints erwarten «main»
 beschreibung = "Ident-Brücke der EduKSX-Plattform (Modul ident): verbindet Zitadel mit den Modulen – Plattform-Claims eduksx_orgs/eduksx_roles, Edulog-Abbildung, Schulzugehörigkeit mit Bestätigung, Ereignisse an die Module – für Schulen, Schulgemeinden und Gemeinden." # Text bei «About»
-webseite = ""
-themen = []                       # Topics, z. B. ["schule", "laravel"]
+webseite = "auto"
+themen = ["eduksx", "zitadel", "laravel", "schule", "identity"] # Topics (Pflicht, mindestens 3)
 vorlage = false                   # als Template-Repository markieren
 issues = true
 projekte = true
@@ -75,6 +76,7 @@ secret_scanning = "auto"          # Secret Scanning + Push-Schutz; auto: öffent
 branch_schutz = true              # Rulesets: Standard-Branch nicht löschen/force-pushen, Versions-Tags v* unveränderlich
 pflicht_pruefungen = ["tests"] # Status-Checks vor dem Merge (Job-Namen, z. B. ["pruefungen"]); start.py: team/öffentlich → ["pruefungen"]
 lineare_historie = "auto"         # keine Merge-Commits auf dem Standard-Branch; auto: öffentlich an
+branch_schutz_ohne = ""            # Pflicht-Begründung, wenn branch_schutz = false (sonst Konformität «nicht bestanden»)
 
 [sponsoring]
 # Nur bei öffentlichen Repositorys: erzeugt .github/FUNDING.yml und docs/UNTERSTUETZEN.md. Leer = nicht anzeigen.
@@ -90,6 +92,9 @@ titel = ""                        # leer = projekt.name
 untertitel = ""                   # leer = repository.beschreibung
 farbe = "#0b3d63"                 # Hintergrund
 akzent = "#f2b705"
+# Farben: «marke» setzt eine Voreinstellung, z. B. "eduksx" (CI MarKusSXCH: Fläche #151b24, Akzent Orange #ff8a00);
+# leer = neutral (Navy/Gelb). farbe/akzent überschreiben die Voreinstellung, ausser sie stehen auf der neutralen Vorgabe.
+marke = "eduksx"
 
 [issues]
 # Auswahl «Bereich» in den Vorlagen
@@ -141,6 +146,20 @@ nachtragen_datei = ""
 # Nach einer finalen Version die Release-Einträge ihrer Vorabversionen (X.Y.Z-beta.N) samt Dateien entfernen;
 # Tags bleiben. Empfohlen für Desktop-Anwendungen mit Beta-Installern (wie TagStudio).
 vorabversionen_aufraeumen = false
+# Workflows (Name oder Datei), die nach einem neuen Release starten sollen, z. B. ["paket"] für ein npm-Paket am
+# Release. Sie brauchen «workflow_dispatch» mit der Eingabe «tag» (z. B. v0.2.0). Nötig, weil ein Release, das
+# «release» mit dem GITHUB_TOKEN anlegt, «on: release: published» nicht auslöst (#46).
+nach_release = []
+# Release-Regel (#120): eine finale Version erst, wenn ihr Release-Meilenstein «X.Y.Z – …» existiert, keine offenen
+# Issues mehr hat und keines auf «_3 Beta-Test» steht; danach schliesst release.yml den Meilenstein und legt den
+# nächsten an. Vorabversionen brauchen nur den Meilenstein, DEV-Versionen (X.Y.Z-dev.N) bekommen nie ein Release.
+meilenstein_pflicht = true
+# Workflow, der Tag und Release anlegt (#124): "release.yml" = Workflow des Blueprints. Legt das Projekt Releases mit
+# einem eigenen Workflow an (z. B. "installer.yml", der Installer baut und das Release selbst erstellt), hier dessen
+# Datei nennen: release.yml kommt dann nicht ins Projekt (vorhanden = Ballast), und der eigene Workflow ruft für die
+# Release-Regel «release.py regel-pruefen X.Y.Z» vor und «release.py meilenstein-abschliessen X.Y.Z» nach dem Release
+# auf (siehe docs/GITHUB-ABLAUF.md). release_befehl oben auf den eigenen Befehl setzen.
+release_workflow = "release.yml"
 
 [release_dateien]
 # Dateien am Release, vor allem Installer von Desktop-Anwendungen. Ein Workflow aus versionierung.release_nach lädt
@@ -149,6 +168,8 @@ vorabversionen_aufraeumen = false
 artefakte = []                    # Namensmuster der Artefakte, z. B. ["installer-*", "app-*.zip"]
 pruefsummen = true                # SHA256SUMS.txt beilegen
 virustotal = false                # Dateien bei VirusTotal prüfen (Secret VIRUSTOTAL_API_KEY); Funde halten das Release an
+sbom = true                       # SBOM (SPDX) aus dem Abhängigkeitsgraphen als sbom.spdx.json; fehlt sie, kein Release (#143)
+herkunftsnachweis = "auto"        # Herkunftsnachweis der Installer (gh attestation verify); auto = öffentlich (privat: Enterprise)
 
 [installer]
 # Workflow «installer» (Desktop): baut die Installer, lädt sie als Artefakte «installer-<System>» hoch; release.yml hängt
@@ -179,6 +200,7 @@ testausgabe = ""                  # JUnit-XML für die Anmerkungen, z. B. "junit
 timeout_minuten = 30
 nur_doku_ueberspringen = true     # reine Doku-Änderungen ohne Tests (Job «pruefungen» bleibt grün)
 doku_muster = []                  # leer = *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**
+umgebung = {}                     # Umgebungsvariablen für Vorbereiten und Prüfen, z. B. { TAGSTUDIO_SECRETS = "file" } (#92)
 
 [codeql]
 # Workflow «CodeQL erweitert»: Funde zusätzlich als Issues. auto: an, wenn Code Scanning verfügbar ist
@@ -190,6 +212,8 @@ sprachen = "auto"                 # auto: aus den Dateien erkannt; sonst z. B. [
 build_modus = {}                  # z. B. { "java-kotlin" = "autobuild", "c-cpp" = "manual" }
 bau_befehl = ""                   # nur für build_modus «manual»
 runner = {}                       # z. B. { "csharp" = "windows-latest" } (Swift läuft immer auf macOS)
+nur_doku_ueberspringen = true     # PRs/Pushes nur mit Doku: keine Analyse (Job «plan» bleibt grün); Zeitplan prüft weiter alles
+doku_muster = []                  # leer = ci.doku_muster bzw. *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**, Pages-Ordner
 
 [fremdkomponenten]
 # Monatliche Prüfung der verwendeten Bibliotheken, Werkzeuge und Dienste (neue Version, Lizenzwechsel, archiviert).
@@ -198,6 +222,7 @@ runner = {}                       # z. B. { "csharp" = "windows-latest" } (Swift
 aktiv = true
 datei = "docs/third-party.json"
 label = "abhaengigkeiten"
+lizenzuebersicht = "docs/LIZENZEN.md"   # aus der Liste erzeugt (third_party.py --lizenzen); Feld «vermarkten»: ja/nein/prüfen
 
 [aufraeumen]
 # Workflow «Aufräumen»: abgeschlossene Workflow-Durchläufe löschen, die älter sind als … Tage (neuester je Workflow
@@ -210,6 +235,17 @@ uebergabe = true
 projekt_kopie = false             # Kopien als claude/uebergabe.md und claude/projektstand.md im Claude-Projekt führen
 konzepte = true                   # docs/KONZEPT-VORLAGE.md (Verbindlichkeitsstufen BESCHLOSSEN/EMPFOHLEN/OFFEN/ZU PRÜFEN)
 regeln = ["Schutzbedarf «vertraulich»: nur erfundene Testdaten; keine echten Daten in Issues, Commits oder Bildschirmfotos", "Barrierefreiheit: Oberfläche nach WCAG 2.1 AA (eCH-0059) gestalten und prüfen", "Nichtziel: keine eigene Anmeldung und keine Passwörter (macht Zitadel)", "Nichtziel: keine Inhalte der Module", "Nichtziel: kein Identitätsanbieter gegenüber Edulog (I12)"] # eigene Leitplanken für AGENTS.md, z. B. ["Keine neue Pflicht-Abhängigkeit im Kern"]
+# Entwicklungsteam für Claude Code: Subagents in .claude/agents/ (architect, database-designer, tester, reviewer,
+# privacy-reviewer) und Skills in .claude/skills/ (user-story, idg-zh-datenschutz für Datenschutz nach IDG Kanton
+# Zürich, db-standards, ui-richtlinien, doku-nachfuehren). Den Code schreibt der Hauptchat. Aus den Projektwerten
+# erzeugt; bestehende Dateien bleiben unverändert. Alte Rollen (developer, product-owner, doc-writer, ui-designer)
+# meldet «apply.py --aufraeumen» zum Entfernen.
+team = false
+ohne_rollen = []                  # Subagents bzw. Skills weglassen, z. B. ["ui-richtlinien"] für reine API-Repositorys; nur_doku: ohne Datenbank/Oberfläche
+# Agent Team (experimentell, nur mit team = true): .claude/settings.json schaltet CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
+# ein; die Subagents oben arbeiten dann als Teammates parallel und schreiben sich gegenseitig. Kostet deutlich mehr
+# Tokens. CLAUDE.md erhält den Abschnitt «Entwicklungsteam» mit den Regeln.
+agent_team = false
 
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
@@ -344,3 +380,85 @@ oeffentlicher_schluessel = ""     # z. B. "~/.ssh/projekt-server.pub"
 # url = "https://example.org/github-hook"
 # ereignisse = ["issues", "pull_request", "release"]
 # secret_env = "WEBHOOK_SECRET"
+
+[datenschutz]
+# Aus der Start-Checkliste (Fragen «Daten», «Schutzbedarf», «Nutzer»/«Organ»). Ab «Personendaten» entsteht
+# docs/DATENSCHUTZ.md mit offenen Punkten (Datenfluss, Aufbewahrung, Zugriffe, Drittanbieter/KI, Backups); bei
+# «besonders schützenswert» oder öffentlichen Organen zusätzlich ein Issue «DSFA bzw. Vorabkontrolle klären».
+# Der Blueprint sagt nichts über Datenschutzkonformität aus – das ist Aufgabe des Projekts.
+daten = "Personendaten"                        # "keine Personendaten", "Personendaten" oder "besonders schützenswert"; leer = nicht erhoben
+schutzbedarf = "vertraulich"                 # "öffentlich", "intern", "vertraulich", "geheim"
+recht = ["IDG (Kanton Zürich)"]                        # anwendbares Recht, z. B. ["IDG (Kanton Zürich)"] oder ["DSG"]
+oeffentliches_organ = true        # Anwendung für ein öffentliches Organ (Schule, Gemeinde, Kanton, Bund)
+
+[betrieb]
+# Web: GitHub-Umgebungen – «test» (nur main), «produktion» (Freigabe, main und Tags v*); Details in [[umgebungen]].
+umgebungen = ["test", "produktion"]
+# Desktop: Kanäle statt Umgebungen – «entwicklung» (Developer Release: Artefakte aus main), «beta» (Vorabversion
+# X.Y.Z-beta.N, Pre-Release) und «stabil» (finale Version X.Y.Z)
+kanaele = ["entwicklung", "beta", "stabil"]
+
+[test_ausrollen]
+# Optional (#155): Test-Stacks auf einem eigenen Server mit Komodo nach dem Push eines Test-Images sofort ausrollen.
+# Erzeugt den wiederverwendbaren Workflow test-ausrollen.yml; eigene Workflows rufen ihn nach dem Push auf
+# (uses: ./.github/workflows/test-ausrollen.yml). apply.py legt die Umgebung «test» (nur main) mit den Variablen
+# KOMODO_URL und KOMODO_TEST_STACKS an. Das Secret KOMODO_WEBHOOK_SECRET (Umgebung «test») setzt nur die
+# Eigentümerin bzw. der Eigentümer; fehlt es, endet der Job grün mit Hinweis. Nur Stacks mit «-test» im Namen.
+aktiv = false
+url = ""                          # Adresse von Komodo, z. B. "https://komodo.example.ch" (nur https)
+stacks = []                       # Namen bzw. IDs der Test-Stacks, z. B. ["projekt-test-app"]
+branch = "main"                   # Branch, den die Stacks in Komodo erwarten (Feld «ref» der Webhook-Nachricht)
+
+[konformitaet]
+# Workflow «Konformität prüfen»: monatlich die Pflichtregeln prüfen (About, Dokumente, Issues/Meilensteine,
+# Versionierung, Umgebungen, KI-Übergabe) und Abweichungen in einem Issue sammeln. Vom Blueprint aus:
+# «apply.py --ziel ../projekt --pruefen» bzw. «konformitaet.py --alle OWNER» für alle Repositorys.
+workflow = true
+label = "blueprint"
+# Nach jeder Prüfung (auch nach dem Merge eines Update-PRs) das Ergebnis an den Blueprint melden, der seine Seite
+# «Projekte» nachführt. Secret BLUEPRINT_MELDE_TOKEN (nur my-github-blueprint, «Contents: Read and write») oder
+# BLUEPRINT_ADMIN_TOKEN mit Zugriff auf den Blueprint; private Repositorys melden ohne Namen.
+melden = true
+# «Include in the home page» (Releases, Packages, Deployments) hat keine API: von Hand prüfen, dann true setzen
+startseite_geprueft = false
+# Erledigte Einstellungen «von Hand» (Kennungen aus .github/blueprint/von_hand.py, z. B. ["release_immutability",
+# "push_limit"]). Auch durch einen KI-Agenten im eingebauten Browser – nur mit Zustimmung der verantwortlichen Person.
+von_hand_erledigt = []
+
+[einstellungen]
+# Workflow «Einstellungen anwenden»: setzt die Repository-Einstellungen dieser Datei auf GitHub, sobald sie auf main
+# geändert wird (oder von Hand). Keine Durchsetzung nach Zeitplan. Braucht das Secret BLUEPRINT_ADMIN_TOKEN
+# (Fine-grained PAT nur für dieses Repository: «Administration» und «Issues» je Read and write) – ohne Secret nur ein
+# Hinweis. Lokal geht weiterhin «apply.py --ziel ../projekt».
+workflow = true
+blueprint = ""                    # Quelle des Blueprints (owner/name), leer = MarkusKeller8200/my-github-blueprint
+
+[aktualisieren]
+# Workflow «Blueprint aktualisieren»: montags prüfen, ob es einen neueren Blueprint-Stand gibt, und ihn als Pull Request
+# vorschlagen (Release-Notes, Konflikte bei im Projekt angepassten Dateien). Token: BLUEPRINT_ADMIN_TOKEN zusätzlich mit
+# «Contents», «Pull requests» und «Workflows» (Read and write), sonst ohne Workflow-Dateien.
+workflow = true
+# Kanal (#120): «stabil» = nur finale Blueprint-Versionen; «beta» = auch Vorabversionen X.Y.Z-beta.N (nur für ein
+# Testprojekt, Beta gehört auf TEST, nie in alle Projekte).
+kanal = "stabil"
+# Eigene Dateien (#139): Blueprint-Dateien, die das Projekt bewusst selbst pflegt (z. B. nach einem Konflikt von Hand
+# zusammengeführt). Updates ersetzen sie nicht und melden sie nicht als offen, nur als Hinweis im Update-PR.
+eigene_dateien = []               # z. B. [".github/workflows/pruefungen.yml"]
+
+[paket_releases]
+# Pakete, die das Projekt als Datei aus einem GitHub-Release bezieht (Adresse …/releases/download/vX.Y.Z/…tgz in
+# package.json). Dependabot erkennt sie nicht; der Workflow «Pakete aus Releases» prüft täglich das neueste Release und
+# schlägt eine neuere Version als PR vor (CHANGELOG-Einträge, «**Übernahme nötig**» oben). Leer = Workflow nicht
+# einrichten. «kennung»: Präfix der Baustein-Kennungen im CHANGELOG des Pakets (z. B. "EDX-UI"); Einträge, deren
+# Kennung im eigenen Code vorkommt, werden im PR hervorgehoben.
+# Beispiel: pakete = [{ name = "@eduksx/ui", repo = "MarkusKeller8200/EduKSX-UI", kennung = "EDX-UI" }]
+pakete = []
+
+[renovate]
+# Renovate für interne Pakete aus eigenen Repositorys (#129), z. B. eduksx/core als vcs-Eintrag in composer.json, für
+# die Dependabot keine Update-PRs anlegt. Leer = nichts. Mit Einträgen entsteht renovate.json (nur diese Pakete,
+# Label «abhaengigkeiten», kein Automerge), und dependabot.yml nimmt sie per «ignore» aus (keine doppelten PRs).
+# Voraussetzung: Renovate-GitHub-App für das Repository installieren (von Hand, Kennung renovate_app). Bei Composer
+# braucht der vcs-Eintrag in composer.json den Paketnamen («"name": "eduksx/core"»).
+pakete = ["eduksx/core"]          # z. B. ["eduksx/core"] oder ["@eduksx/ui"]
+intervall = "weekly"              # "daily", "weekly" oder "monthly"

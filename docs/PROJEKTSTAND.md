@@ -3,6 +3,8 @@
 > Stand 13.11.2026 (23:30): Brücke 0.1 im Pull Request (#2–#6); gegen das PoC-Zitadel (v4.20.3, Login V2, Edulog-Ersatz)
 > von Anfang bis Ende geprüft. Als Nächstes: S4-Ereignisse an die Module, Portal für Organisations-Admins.
 
+> Nachtrag 16.12.2026: GitHub-Blueprint 0.12.0 übernommen und Projekt-Icon ergänzt (#39, im PR).
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |

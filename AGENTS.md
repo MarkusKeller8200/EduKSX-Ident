@@ -22,8 +22,16 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
 - **Release-Freigabe:** `VERSION`, Tags und Releases nur nach ausdrücklicher Rückfrage und Bestätigung
   durch Projektverantwortliche:r ändern (`python3 .github/blueprint/release.py set X.Y.Z --commit`). Eine Issue-Freigabe
   ist keine Release-Freigabe. Tag und GitHub-Release legt der Workflow `release.yml` an.
-- **Release abschliessen:** Hat der Release-Meilenstein keine offenen Punkte mehr, im Chat ankündigen, was
-  hineinkommt, und nach Bestätigung das Release erstellen; danach Meilenstein schliessen. Vor dem Release muss die CI
+- **Release abschliessen:** Eine finale Version erst, wenn alle Issues im Release-Meilenstein geschlossen sind und
+  keines mehr auf `_3 Beta-Test` steht (sonst legt `release.yml` kein Release an; ein eigener
+  Release-Workflow muss dafür `release.py regel-pruefen` und `meilenstein-abschliessen` aufrufen); zum Testen vorher eine Vorabversion
+  `X.Y.Z-beta.N` (nur TEST). Im Chat ankündigen, was hineinkommt, und nach Bestätigung das Release erstellen; den
+  Meilenstein schliesst danach `release.yml` und legt den nächsten an. DEV-Versionen (`release.py dev-version`) nur
+  auf DEV, nie in `VERSION`. Die Anwendung zeigt die Stufe als Stempel hinter der Version
+  (`release.py build-info --stufe …`, siehe docs/GITHUB-ABLAUF.md); nur «stabil» ohne Stempel.
+  «Release erstellen» heisst: `python3 .github/blueprint/release.py set X.Y.Z --commit` auf einem Branch, PR «Version X.Y.Z», nach dem Merge legt
+  `release.yml` Tag und Release an – auch beim ersten Release mit der Startversion. Agenten legen Tags und Releases
+  **nie selbst** an (kein `gh release`, kein API-Aufruf; in Cloud-Sitzungen ohnehin gesperrt). Vor dem Release muss die CI
   auf `main` grün sein; nach einzelnen Pushes muss nicht auf die CI gewartet werden – den letzten Lauf zu Beginn der
   nächsten Arbeit prüfen.
 - Meilensteine per REST-API oder Kommentar `/milestone …` auf dem Admin-Issue (`.github/blueprint/MILESTONE-ADMIN.md`);
@@ -39,6 +47,13 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
   `python3 ../my-github-blueprint/.github/blueprint/apply.py --ziel . --probelauf`). Neue Workflows, Skripte oder
   Vorlagen des Blueprints nicht von Hand hierher kopieren; `apply.py --ziel . --aktualisieren` übernimmt nur, was
   das Projekt braucht.
+- **Repository-Einstellungen** (Merge-Optionen, Topics, Rulesets, Actions, Dependabot …) nur über
+  `.github/blueprint.toml` ändern, per PR; nach dem Merge setzt sie der Workflow «Einstellungen anwenden»
+  (Secret `BLUEPRINT_ADMIN_TOKEN` trägt Projektverantwortliche:r ein). Nicht direkt über die API ändern.
+- **Einstellungen von Hand** (ohne API): `python3 .github/blueprint/von_hand.py` listet sie mit Seite, Schalter und
+  Sollwert. Ein Agent darf sie im eingebauten Browser setzen – **nur nach ausdrücklicher Zustimmung** von
+  Projektverantwortliche:r im Chat; Bestätigungen (Passkey, Passwort) macht Projektverantwortliche:r selbst. Danach die Kennung in
+  `[konformitaet] von_hand_erledigt` eintragen (per PR).
 - **Projektstart:** Vor dem Grundgerüst gilt der Steckbrief `docs/PROJEKTSTART.md` (aus der Start-Checkliste des
   Blueprints, `start.py --ziel .`). Das Grundgerüst entsteht erst, wenn Projektverantwortliche:r ihn bestätigt hat; offene
   Punkte dort (OFFEN, ZU PRÜFEN) vorher klären.
@@ -48,10 +63,15 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
   Kompatibilität, Lizenz und Pflege; neue Komponenten in `docs/third-party.json` eintragen.
 - Widersprüche zwischen Dokumenten explizit entscheiden und festhalten, statt stillschweigend zu überschreiben.
 - Bei jeder Änderung Tests und die betroffenen Dokumente (README, Doku, CHANGELOG «Unveröffentlicht») nachführen.
+- Branches werden nach dem Merge in main automatisch gelöscht (Einstellung «Automatically delete head branches»
+  und Workflow `branch-aufraeumen.yml`); für einen Folge-PR einen neuen Branch anlegen.
 - Löschen (Dateien, Branches, Issues, Releases) nur nach Rückfrage. Keine Zugangsdaten anfassen; Schlüssel und
   Secrets trägt Projektverantwortliche:r selbst ein.
 - **Übergabe:** `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` am Ende jeder Sitzung bzw. vor einem Chatwechsel nachführen (neueste Einträge oben, Älteres nach `docs/PROJEKTSTAND-ARCHIV.md`).
-- **Web:** Ausrollen auf «produktion» nur über die Umgebung mit Freigabe; keine echten Personendaten in Tests, Protokollen oder Bildschirmfotos.
+- **Web:** Umgebungen «test», «produktion» getrennt halten (eigene Daten, Zugänge und Konfiguration je Umgebung); Ausrollen auf «produktion» nur über die Umgebung mit Freigabe; keine echten Personendaten in Tests, Protokollen oder Bildschirmfotos.
+- **Fremde Vorlagen (docx, pdf …):** nie unter `public/` bzw. im ausgelieferten Web-Ordner ablegen; vor dem Einchecken Metadaten bereinigen (`python3 .github/blueprint/vorlagen_bereinigen.py datei.docx`) und nur über eine Allowlist hinter der Anmeldung ausliefern (#65).
+- **Testdaten:** nur erfundene Daten; E-Mails nur an `.example`-Adressen (z. B. `name@schule.example`). In Feldern, die Tests auf Personendaten prüfen (z. B. Schulhaus- oder Ortsname neben Kindernamen), keine zufälligen Personennamen aus Faker o. Ä. – sonst schlagen Tests zufällig fehl; feste, erfundene Werte verwenden (#64).
+- **Prüfungen nie mit `paths-ignore`:** Workflows mit Pflichtprüfungen laufen bei jedem Pull Request; reine Doku-Änderungen überspringt der Job selbst (bleibt grün), sonst blockiert die fehlende Prüfung den Merge (#63, `docs/GITHUB-ABLAUF.md` §6).
 - Schutzbedarf «vertraulich»: nur erfundene Testdaten; keine echten Daten in Issues, Commits oder Bildschirmfotos
 - Barrierefreiheit: Oberfläche nach WCAG 2.1 AA (eCH-0059) gestalten und prüfen
 - Nichtziel: keine eigene Anmeldung und keine Passwörter (macht Zitadel)

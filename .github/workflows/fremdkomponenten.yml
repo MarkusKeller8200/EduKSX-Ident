@@ -7,11 +7,14 @@ name: Fremdkomponenten prüfen
 # Ohne [fremdkomponenten] aktiv = true passiert nichts.
 on:
   schedule:
-    - cron: "23 5 1 * *"   # am 1. jedes Monats
+    - cron: "23 5 1 * *" # am 1. jedes Monats
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["docs/third-party.json", ".github/blueprint/third_party.py", ".github/workflows/fremdkomponenten.yml"]
+    paths:
+      - "docs/third-party.json"
+      - ".github/blueprint/third_party.py"
+      - ".github/workflows/fremdkomponenten.yml"
 
 permissions:
   contents: read

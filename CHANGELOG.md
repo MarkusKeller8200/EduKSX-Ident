@@ -8,12 +8,20 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Geändert
 
+- **GitHub-Blueprint 0.12.0 (#39):** Workflows und Skripte nachgeführt (u. a. Konformität, Einstellungen anwenden,
+  Blueprint aktualisieren, Status beim Schliessen, gemergte Branches aufräumen); neue Werte in `.github/blueprint.toml`
+  (Topics, Datenschutz, Umgebungen, Renovate, Marke `eduksx`); `docs/DATENSCHUTZ.md`, `docs/LIZENZEN.md` und
+  `docs/UNTERSTUETZEN.md` neu. Die Renovate-Konfiguration liegt jetzt als `renovate.json` im Wurzelordner (Inhalt
+  unverändert), `dependabot.yml` nimmt `eduksx/core` aus. Links auf `EduKSX-Ident` korrigiert, `setup-php` in `tests.yml` auf
+  einen Commit-SHA gepinnt.
 - **Stack (#17):** PHP 8.5, CI mit PostgreSQL 18 (EduKSX-Architektur KONZEPT-STACK ST2).
 - Doku: README, CONTRIBUTING und PROJEKTSTAND nennen PHP 8.5 (#34).
 
 ### Neu
 
-- **Core-Updates per Renovate (#32):** `.github/renovate.json` lässt Renovate wöchentlich nach einer neuen Version von
+- **Projekt-Icon (#39):** Person auf der Brücke zwischen Anmeldung und Modulen, Farben der Marke EduKSX
+  (`docs/icon/eduksx-ident.svg`); Favicons (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`) in `public/`.
+- **Core-Updates per Renovate (#32):** `renovate.json` lässt Renovate wöchentlich nach einer neuen Version von
   `eduksx/core` fragen und schlägt sie als Pull Request vor (Versionsangabe und composer.lock angepasst); übernommen
   wird erst mit dem Merge. Andere Pakete bleiben bei Dependabot. Der CI-Job `core-version` warnt, solange eine
   neuere Core-Version vorliegt (kein Abbruch). Im Composer-Eintrag für Core steht dafür `"name": "eduksx/core"`.

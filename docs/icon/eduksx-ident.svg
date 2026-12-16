@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
+  <title id="t">EduKSX-Ident</title>
+  <!-- EduKSX-Ident: Person auf der Brücke zwischen Anmeldung (Kreis) und Modulen (Quadrat).
+       Farben nach CI EduKSX: Fläche #151b24, Akzent #ff8a00 -->
+  <rect width="64" height="64" rx="14" fill="#151b24"/>
+  <circle cx="32" cy="16.5" r="7" fill="#ff8a00"/>
+  <path d="M18.5 37a13.5 12 0 0 1 27 0z" fill="#ff8a00"/>
+  <rect x="7" y="40" width="50" height="4.5" rx="2.25" fill="#f4f6f8"/>
+  <path d="M13 56Q32 31 51 56" fill="none" stroke="#f4f6f8" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="10" cy="42.25" r="5" fill="#f4f6f8"/>
+  <rect x="49" y="37.25" width="10" height="10" rx="2.5" fill="#f4f6f8"/>
+</svg>
