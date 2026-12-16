@@ -6,6 +6,23 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **OpenAPI-Vertrag (#27):** `openapi/ident-v1.json` beschreibt die drei Zitadel-Routen (`claims`, `edulog-intent`,
+  `events`) mit Signatur, Fehlerantworten (`application/problem+json`) und Beispielen; Spectral mit dem Regelsatz
+  `eduksx` aus eduksx/core ohne Warnungen.
+
+### Behoben
+
+- **Leerer oder ungültiger Body beim Edulog-Intent (#25):** antwortet mit 400 `invalid_body` statt mit einem
+  Serverfehler.
+- **Claims ohne Organisation (#25):** Zugehörigkeiten ohne vorhandene Organisation erscheinen nicht mehr im Token.
+
+### Geändert
+
+- **Laravel mindestens 13.46 (#31):** `laravel/framework` auf `^13.46` angehoben. Die fehlerhaften Packagist-Warnungen
+  aus Core #138 sperren `composer update` nicht mehr; Ausnahmen in `composer.json` sind darum nicht nötig.
+
 ## [0.1.0] – 2026-12-16
 
 ### Geändert

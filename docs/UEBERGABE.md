@@ -33,6 +33,16 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 17.12.2026 (00:15–) – Issues bewerten, Meilensteine, Release 0.1.0
+
+- Alle offenen Issues bewertet; neue Meilensteine 0.2.0 Core-Umstieg, 0.3.0 Ereignisse, 0.4.0 Funktionsrollen,
+  0.5.0 Externe/Übertritt, 0.6.0 Rollenverwaltung. Release 0.1.0 gemergt (#52).
+- Entscheide Markus 17.12.2026: erst Core nachziehen, dann weiter; Rollenkonzept kommt aus Core (#29 → 0.4.0);
+  #22 auf den Ident-Teil beschränkt (Baustein in Core #149); alle 0.2.0-Issues freigegeben. Reihenfolge im Core:
+  EduKSX-Core #159.
+- Ohne Core-Abhängigkeit umgesetzt: #31, #25 (Code-Teil; PHPStan selbst kommt mit #24), #27.
+- Lokal nur PHP 8.3: Tests laufen nur in der CI (PHP 8.5).
+
 ### Sitzung 16.12.2026 (23:30–) – Blueprint 0.12.0 und Icon
 
 - Blueprint von 0.1.0 auf 0.12.0 aktualisiert (`apply.py --aktualisieren --nur-dateien`), Issue #39, PR auf

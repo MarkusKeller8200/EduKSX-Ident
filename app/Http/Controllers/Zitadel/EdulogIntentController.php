@@ -11,17 +11,24 @@ use Illuminate\Http\Request;
 
 /**
  * Actions v2 Response auf `RetrieveIdentityProviderIntent` (#5, Login V2): Edulog-Attribute abbilden, Lernende und
- * unbekannte Rolle abweisen, Konto und Vorschläge für Zugehörigkeiten anlegen. Die Antwort wird als Objekt
+ * unbekannte Rolle abweisen, leeren oder ungültigen Body mit 400 beantworten, Konto und Vorschläge für Zugehörigkeiten anlegen. Die Antwort wird als Objekt
  * weitergereicht (leere Objekte bleiben `{}` – sonst lehnt Zitadel das Protobuf-JSON ab).
  */
 final class EdulogIntentController
 {
     public function __invoke(Request $request, Memberships $memberships): JsonResponse
     {
-        $payload = json_decode($request->getContent(), false, 512, JSON_THROW_ON_ERROR);
+        try {
+            $payload = json_decode($request->getContent(), false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new ProblemException(400, 'invalid_body', 'Die Anfrage enthält kein gültiges JSON.');
+        }
+        if (! $payload instanceof \stdClass) {
+            throw new ProblemException(400, 'invalid_body', 'Die Anfrage muss ein JSON-Objekt sein.');
+        }
         $response = $payload->response ?? new \stdClass;
-        $raw = json_decode(json_encode($response->idpInformation->rawInformation ?? new \stdClass), true);
-        $raw = $raw['attributes'] ?? $raw;
+        $raw = json_decode(json_encode($response->idpInformation->rawInformation ?? new \stdClass, JSON_THROW_ON_ERROR), true);
+        $raw = is_array($raw) ? ($raw['attributes'] ?? $raw) : [];
 
         if (! array_key_exists('EdulogPersonTechID', (array) $raw)) {
             return response()->json($response);   // kein Edulog: unverändert durchreichen
