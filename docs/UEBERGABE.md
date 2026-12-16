@@ -33,6 +33,19 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 16.12.2026 (23:30–) – Blueprint 0.12.0 und Icon
+
+- Blueprint von 0.1.0 auf 0.12.0 aktualisiert (`apply.py --aktualisieren --nur-dateien`), Issue #39, PR auf
+  `claude/project-thread-wx90bh`. Konflikt `codeql-erweitert.yml` (nur Dependabot-SHA) aufgelöst: Blueprint-Stand mit
+  codeql-action v4.39.5.
+- Neue Werte in `blueprint.toml` gesetzt (aus AGENTS.md und README abgeleitet, **zu bestätigen**): Topics
+  eduksx/zitadel/laravel/schule/identity, Webseite `auto`, Datenschutz Personendaten/vertraulich/IDG ZH/öffentliches
+  Organ, Umgebungen test/produktion, Renovate `eduksx/core`, Marke `eduksx`.
+- Offen: GitHub-Einstellungen (Labels, Rulesets, About, Umgebungen) noch nicht angewendet – nach dem Merge Workflow
+  «Einstellungen anwenden» (Secret `BLUEPRINT_ADMIN_TOKEN`) oder lokal `apply.py --ziel . --nur-github`; Liste «Von
+  Hand» in ANLEITUNG-EINSTELLUNGEN.md. PR #14 (Repo-Name in Links) ist durch #39 abgedeckt.
+- Optional: Schritt `ci_plan.py nur-doku` in `tests.yml` (Blueprint #157), damit reine Doku-PRs die Tests überspringen.
+
 ### Sitzung 13.11.2026 (23:10–23:30) – Start
 
 - Blueprint angewendet (AGPL-3.0, öffentlich, Workflow `tests`), Issues #2–#6 im Meilenstein «0.1.0 – Brücke».

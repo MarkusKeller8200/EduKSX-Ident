@@ -6,6 +6,8 @@
 - Neuer Fund → Issue «CodeQL: <Regel> – <Datei>:<Zeile>» mit Labels fehler, sicherheit, codeql, triage und dem
   nächsten offenen Patch-Meilenstein (z. B. «0.3.1» bzw. «0.4.0 – Thema»), sonst der Sammlung «Fehler».
 - Fund nicht mehr vorhanden (nur bei Push auf main) → Issue wird mit Hinweis geschlossen.
+- Bewusst akzeptierter Fund: Issue als «Nicht geplant» (not planned) schliessen – dann legt das Skript ihn nicht
+  wieder an, solange er besteht (auch wenn er im Security-Tab verworfen ist; die SARIF-Datei kennt das nicht).
 - Wiedererkennung über einen unsichtbaren Marker im Issue-Text (Regel + Datei + Zeilen-Fingerabdruck), damit ein
   Fund auch bei verschobenen Zeilen nicht doppelt angelegt wird.
 Nur Standardbibliothek; nutzt die GitHub-REST-API mit GITHUB_TOKEN.
@@ -86,17 +88,26 @@ def patch_milestone():
     return next((m["number"] for m in ms if m.get("title") == "Fehler"), None)
 
 
-def open_issues():
-    found, page = {}, 1
+def known_issues():
+    """Offene CodeQL-Issues (fp → (Nummer, Sprache)) und Fingerabdrücke der als «Nicht geplant» geschlossenen."""
+    found, skip, page = {}, set(), 1
     while True:
-        batch = gh("GET", f"/repos/{REPO}/issues?state=open&labels=codeql&per_page=100&page={page}") or []
+        batch = gh("GET", f"/repos/{REPO}/issues?state=all&labels=codeql&per_page=100&page={page}") or []
         for it in batch:
             m = MARK.search(it.get("body") or "")
-            if m:
+            if not m or it.get("pull_request"):
+                continue
+            if it.get("state") == "open":
                 found[m.group(1)] = (it["number"], m.group(2))
+            elif it.get("state_reason") == "not_planned":
+                skip.add(m.group(1))
         if len(batch) < 100:
-            return found
+            return found, skip
         page += 1
+
+
+def open_issues():
+    return known_issues()[0]
 
 
 def main(sarif_dir, lang):
@@ -104,11 +115,11 @@ def main(sarif_dir, lang):
         print("::warning::GITHUB_REPOSITORY/GH_TOKEN fehlt – keine Issues")
         return 0
     res = results(sarif_dir)
-    have = open_issues()
+    have, skip = known_issues()
     ms = patch_milestone()
     made = 0
     for fp, r in res.items():
-        if fp in have:
+        if fp in have or fp in skip:                       # schon offen bzw. bewusst akzeptiert
             continue
         link = f"{SERVER}/{REPO}/blob/{SHA}/{r['file']}#L{r['line']}" if SHA else r["file"]
         body = (f"**CodeQL-Fund** ({lang}) – automatisch angelegt.\n\n"
@@ -118,7 +129,8 @@ def main(sarif_dir, lang):
                 + (f"- {', '.join(r['tags'])}\n" if r["tags"] else "")
                 + f"\n> {r['msg']}\n\n"
                 + (f"{r['help']}\n\n" if r["help"] else "")
-                + "Wird automatisch geschlossen, sobald der Fund nach einem Push auf `main` nicht mehr auftaucht.\n"
+                + "Wird automatisch geschlossen, sobald der Fund nach einem Push auf `main` nicht mehr auftaucht. "
+                + "Bewusst akzeptiert? Issue als «Nicht geplant» schliessen, dann wird er nicht neu angelegt.\n"
                 + f"Details: Security → Code scanning. Umsetzung wie jedes Issue erst nach Freigabe (`_1 bereit`).\n\n<!-- codeql:{fp} lang:{lang} -->")
         data = {"title": f"CodeQL: {r['name']} – {r['file']}:{r['line']}"[:240], "body": body,
                 "labels": ["fehler", "sicherheit", "codeql", "triage"]}
@@ -136,7 +148,8 @@ def main(sarif_dir, lang):
                    {"body": f"Der Fund taucht in der Analyse von {SHA[:7]} nicht mehr auf – erledigt."})
                 gh("PATCH", f"/repos/{REPO}/issues/{num}", {"state": "closed", "state_reason": "completed"})
                 closed += 1
-    print(f"{lang}: {len(res)} Fund(e), {made} neue(s) Issue(s), {closed} geschlossen")
+    akz = sum(1 for fp in res if fp in skip and fp not in have)
+    print(f"{lang}: {len(res)} Fund(e), {made} neue(s) Issue(s), {closed} geschlossen, {akz} bewusst akzeptiert")
     return 0
 
 

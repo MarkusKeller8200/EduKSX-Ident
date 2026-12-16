@@ -3,6 +3,7 @@
 <!-- Kurz beschreiben, was der Pull Request tut und warum. -->
 
 Refs #
+
 <!-- bzw. Fixes # – verknüpftes Issue. Umgesetzt wird nur, was mit `_1 bereit` freigegeben ist. -->
 
 ## Art der Änderung

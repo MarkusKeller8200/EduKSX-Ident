@@ -23,3 +23,5 @@ updates:
     groups:
       composer:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "eduksx/core"

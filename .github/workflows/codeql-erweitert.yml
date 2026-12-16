@@ -7,13 +7,16 @@ name: CodeQL erweitert
 # C#, C/C++, Go, Ruby, Rust, Swift, Workflows), kompilierte Sprachen mit passendem Build-Modus, Swift auf macOS.
 # Aktiv nur, wenn Code Scanning verfügbar ist (öffentlich bzw. privat mit Advanced Security) und kein anderer
 # CodeQL-Workflow im Repository liegt. apply.py schaltet dafür das Standard-Setup aus – beides zusammen geht nicht.
+# Reine Doku-Änderungen ([codeql] nur_doku_ueberspringen, doku_muster) überspringen die Analyse im Job «plan» – bewusst
+# ohne paths-ignore, damit der Workflow immer einen Status meldet (Pflichtprüfungen blockieren sonst den Merge).
+# Der wöchentliche Lauf und «Run workflow» analysieren immer alles.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   schedule:
-    - cron: "17 4 * * 1"   # montags: findet neu bekannte Muster auch ohne Änderung
+    - cron: "17 4 * * 1" # montags: findet neu bekannte Muster auch ohne Änderung
   workflow_dispatch:
 
 permissions:
@@ -25,7 +28,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      security-events: read      # ist das Standard-Setup eingeschaltet?
+      security-events: read # ist das Standard-Setup eingeschaltet? (letzte Analysen, #90)
     outputs:
       aktiv: ${{ steps.p.outputs.aktiv }}
       matrix: ${{ steps.p.outputs.matrix }}
@@ -39,6 +42,8 @@ jobs:
         name: Plan aus der Konfiguration
         env:
           GH_TOKEN: ${{ github.token }}
+          # liest die Einstellung «Standard-Setup» (braucht Administration: read, #90); fehlt es: letzte Analysen
+          BLUEPRINT_ADMIN_TOKEN: ${{ secrets.BLUEPRINT_ADMIN_TOKEN }}
         run: python3 .github/blueprint/ci_plan.py codeql
 
   analyze:

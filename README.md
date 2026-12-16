@@ -1,3 +1,5 @@
+<img src="docs/icon/eduksx-ident.svg" width="96" height="96" alt="">
+
 # EduKSX-Ident
 
 Ident-Brücke der EduKSX-Plattform (Modul ident): verbindet Zitadel mit den Modulen – Plattform-Claims eduksx_orgs/eduksx_roles, Edulog-Abbildung, Schulzugehörigkeit mit Bestätigung, Ereignisse an die Module – für Schulen, Schulgemeinden und Gemeinden.
