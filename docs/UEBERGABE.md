@@ -41,9 +41,12 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Neue Werte in `blueprint.toml` gesetzt (aus AGENTS.md und README abgeleitet, **zu bestätigen**): Topics
   eduksx/zitadel/laravel/schule/identity, Webseite `auto`, Datenschutz Personendaten/vertraulich/IDG ZH/öffentliches
   Organ, Umgebungen test/produktion, Renovate `eduksx/core`, Marke `eduksx`.
-- Offen: GitHub-Einstellungen (Labels, Rulesets, About, Umgebungen) noch nicht angewendet – nach dem Merge Workflow
-  «Einstellungen anwenden» (Secret `BLUEPRINT_ADMIN_TOKEN`) oder lokal `apply.py --ziel . --nur-github`; Liste «Von
-  Hand» in ANLEITUNG-EINSTELLUNGEN.md. PR #14 (Repo-Name in Links) ist durch #39 abgedeckt.
+- PR #40 gemergt. Secret `BLUEPRINT_ADMIN_TOKEN` eingetragen, Workflow «Einstellungen anwenden» gelaufen (13 erledigt,
+  0 Fehler: Rulesets, Topics, Actions-Richtlinie, Umgebungen test/produktion, Dependabot). Von Hand im Browser:
+  Release immutability, Push-Limit 5, Code review limits, Startseite (Releases, Deployments). Issue #42 (DSFA) angelegt.
+- **Achtung:** Token `BLUEPRINT_ADMIN_TOKEN` läuft am 23.12.2026 ab – erneuern und Secret in allen Projekten nachführen.
+- Offen: Renovate-App installieren (Kennung `renovate_app`), Variablen APP_URL/DEPLOY_* sobald Server bekannt.
+  PR #14 (Repo-Name in Links) ist durch #40 abgedeckt.
 - Optional: Schritt `ci_plan.py nur-doku` in `tests.yml` (Blueprint #157), damit reine Doku-PRs die Tests überspringen.
 
 ### Sitzung 13.11.2026 (23:10–23:30) – Start
