@@ -6,6 +6,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+## [0.1.0] – 2026-12-16
+
 ### Geändert
 
 - **GitHub-Blueprint 0.12.0 (#39):** Workflows und Skripte nachgeführt (u. a. Konformität, Einstellungen anwenden,
