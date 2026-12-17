@@ -6,6 +6,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Doku
+
+- `CLAUDE.md` mit Abschnitt «Arbeitsweise»: Grundsätze (Konzepte, Datenschutz, Bedienbarkeit, Geschwindigkeit,
+  Wartbarkeit), Tokenkosten, Fragen und Entscheide als Kachel mit Empfehlung und «Eigener Text»
+  (my-github-blueprint #176).
+
 ### Neu
 
 - **Modul-Grundgerüst aus eduksx/core 0.8 (#24):** `phpstan.neon` (Stufe 8, Larastan), `.spectral.yaml`, Vorlagen
