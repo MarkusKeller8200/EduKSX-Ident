@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Zitadel;
 use App\Edulog\Attributes;
 use App\Membership\Memberships;
 use App\Models\Account;
-use EduKSX\Core\Http\ProblemException;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

@@ -7,7 +7,7 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Zitadel\SignatureVerifier;
-use EduKSX\Core\Http\ProblemException;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;

@@ -1,6 +1,6 @@
 name: tests
 
-# Prüfungen von EduKSX-Ident: PHP 8.4 × SQLite und PostgreSQL.
+# Prüfungen von EduKSX-Ident: PHP 8.5 × SQLite und PostgreSQL.
 # Pflichtprüfung für Pull Requests (repository.pflicht_pruefungen) und Voraussetzung für Releases (release_nach).
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
           php-version: '8.5'
           extensions: pdo_sqlite, pdo_pgsql
           tools: composer:v2
-          coverage: none
+          coverage: pcov   # composer test:coverage (#24)
 
       - name: Abhängigkeiten
         if: ${{ hashFiles('composer.json') != '' }}

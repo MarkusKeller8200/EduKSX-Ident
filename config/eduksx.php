@@ -8,6 +8,25 @@ return [
     'module' => 'ident',
 
     /*
+    | Steckbrief GET /.well-known/eduksx-module.json (Plattform S5). Rollen und Rechte von Ident selbst folgen dem
+    | Rollenkonzept aus eduksx/core (KONZEPT-ROLLEN, ab Core 0.9; #29). Einstufung nach AGENTS.md: vertraulich (#26).
+    */
+    'manifest' => [
+        'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
+        'operation_mode' => 'central',
+        'api_versions' => ['v1'],
+        'scopes_offered' => [],
+        'scopes_required' => [],
+        'roles' => [],
+        'events_emitted' => [],
+        'events_consumed' => [],
+        'classification' => 'confidential',
+        'data_license' => null,
+        'urls' => [],
+        'ui' => null,
+    ],
+
+    /*
     | Basis der Fehlertypen (API-Standard A6). Gemeinsame Typen: {base}/{code}, modul-eigene: {base}/{module}/{code}.
     */
     'problem_base_url' => env('EDUKSX_PROBLEM_BASE_URL', 'https://docs.eduksx.ch/problems'),
