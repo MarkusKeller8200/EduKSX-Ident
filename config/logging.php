@@ -1,5 +1,6 @@
 <?php
 
+use EduKSX\Core\Logging\UseEduksxFormat;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -59,6 +60,7 @@ return [
         ],
 
         'single' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -66,6 +68,7 @@ return [
         ],
 
         'daily' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -74,6 +77,7 @@ return [
         ],
 
         'monthly' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -103,6 +107,7 @@ return [
         ],
 
         'stderr' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
@@ -114,6 +119,7 @@ return [
         ],
 
         'syslog' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),
             'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
@@ -121,6 +127,7 @@ return [
         ],
 
         'errorlog' => [
+            'tap' => [UseEduksxFormat::class],   // JSON und Maskierung von Personendaten (#28)
             'driver' => 'errorlog',
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,

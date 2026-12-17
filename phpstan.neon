@@ -1,0 +1,7 @@
+# Statische Analyse nach KONZEPT-QUALITAET QZ3: neue Module Stufe 8. Angelegt von eduksx:module-init.
+includes:
+  - vendor/larastan/larastan/extension.neon
+parameters:
+  level: 8
+  paths:
+    - app

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use EduKSX\Core\Data\DataClass;
+use EduKSX\Core\Data\DataClasses;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +21,29 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        self::defineDataClasses();
+    }
+
+    /**
+     * Datenklassen der Tabellen von Ident (DB-Standard B2, #26). Kennungen und Angaben zur Person sind
+     * personenbezogen; Organisationen, Kürzel, Zugehörigkeiten und Rollen intern bzw. öffentlich.
+     */
+    public static function defineDataClasses(): void
+    {
+        $i = DataClass::Internal;
+        $timestamps = ['created_at' => $i, 'updated_at' => $i];
+
+        DataClasses::define([
+            'organizations' => ['id' => $i, 'name' => DataClass::Public, 'canton' => DataClass::Public,
+                'lock_version' => $i] + $timestamps,
+            'organization_aliases' => ['id' => $i, 'organization_id' => $i, 'alias' => DataClass::Public,
+                'alias_normalized' => DataClass::Public] + $timestamps,
+            'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
+                'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
+                'email' => DataClass::Personal, 'lock_version' => $i] + $timestamps,
+            'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
+            'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
+        ]);
     }
 }
