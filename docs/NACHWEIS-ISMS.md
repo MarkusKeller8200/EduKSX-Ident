@@ -13,5 +13,5 @@ Stand: 2026-12-17 · Modulversion: 0.1.0 · Höchste Stufe Kanton ZH: vertraulic
 | Zugriffsschutz | Anmeldung und MFA über Zitadel; Aufrufe aus Zitadel signiert (ZITADEL-Signature, je Ziel eigener Schlüssel), jede Signatur gilt nur einmal (#54); Zugehörigkeit erst nach Bestätigung durch Organisations-Admin, keine Selbstbestätigung; Rollen und Rechte folgen mit dem Rollenkonzept aus eduksx/core (#29, #36) | Härtung, Zugriff nur über VPN | Rollen zuweisen, Austritte melden |
 | Protokollierung | JSON-Protokoll mit Maskierung von Personendaten (UseEduksxFormat, #28); Kennungen nur als Hash | Aufbewahrung, Auswertung | Kontrolle der Protokolle |
 | Datensicherung | Export, Löschregister | Sicherung, Restore-Test | – |
-| Löschung und Archiv | Fristen je Tabelle (DB B9), «anbieten, dann löschen» (DB B3) | Löschregister ausserhalb der Datenbank | Archivangebot übernehmen oder ablehnen |
+| Löschung und Archiv | Fristen je Tabelle (DB B9), «anbieten, dann löschen» (DB B3); `signed_callbacks`: rund 11 Minuten, automatisch, ohne Archivangebot | Löschregister ausserhalb der Datenbank | Archivangebot übernehmen oder ablehnen |
 | Löschung bei Kontolöschung | `user.removed` aus Zitadel löscht Konto, Zugehörigkeiten und Rollen sofort | – | – |

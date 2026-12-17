@@ -80,6 +80,13 @@ final class ZitadelBridgeTest extends TestCase
         $body = ['user' => ['id' => 'z-1']];
         $this->zitadel('claims', 'claims', $body, $time)->assertOk();
         $this->zitadel('claims', 'claims', $body, $time)->assertStatus(409)->assertJson(['code' => 'replayed_request']);
+        // andere Schreibweise derselben Signatur (Reihenfolge, Leerzeichen, Zusatzteil) bleibt eine Wiederholung
+        $json = (string) json_encode($body);
+        [$t, $v1] = explode(',', SignatureVerifier::sign($json, 'k-claims', $time));
+        foreach (["$v1,$t", "$t, $v1", "$t,$v1,x=1"] as $header) {
+            $this->call('POST', '/api/v1/zitadel/claims', [], [], [], ['CONTENT_TYPE' => 'application/json',
+                'HTTP_ZITADEL_SIGNATURE' => $header], $json)->assertStatus(409);
+        }
         // neuer Zeitstempel = neue Signatur: wird angenommen
         $this->zitadel('claims', 'claims', $body, $time - 1)->assertOk();
         // eine ungültige Signatur hinterlässt keinen Eintrag
