@@ -146,4 +146,28 @@ final class ZitadelBridgeTest extends TestCase
         $this->assertSame(0, Account::query()->count());
         $this->assertSame(0, Membership::query()->count());
     }
+
+    public function test_edulog_intent_rejects_empty_or_invalid_body(): void
+    {
+        foreach (['', 'kein json', '"text"'] as $body) {
+            $this->call('POST', '/api/v1/zitadel/edulog-intent', [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ZITADEL_SIGNATURE' => SignatureVerifier::sign($body, 'k-intent'),
+            ], $body)->assertStatus(400)->assertJson(['code' => 'invalid_body']);
+        }
+        $this->assertSame(0, Account::query()->count());
+    }
+
+    public function test_claims_without_organization_are_empty(): void
+    {
+        $org = Organization::query()->create(['name' => 'Schule A']);
+        $a = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-7']);
+        Membership::query()->create(['account_id' => $a->id, 'organization_id' => $org->id, 'status' => 'confirmed',
+            'org_role' => 'member', 'source' => 'manual']);
+        $org->delete();
+
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-7']])->assertOk()
+            ->assertJsonPath('append_claims.0.value', [])
+            ->assertJsonPath('append_claims.1.value', []);
+    }
 }

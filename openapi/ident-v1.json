@@ -1,0 +1,366 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ident-API",
+    "version": "1.0.0",
+    "description": "Schnittstelle von EduKSX-Ident (API-Standard D3, Vertrag zuerst). Heute nur die Aufrufe aus Zitadel (Actions v2). Die Körper folgen dem JSON von Zitadel (Protobuf, camelCase) und sind darum nur grob beschrieben; massgebend ist die Zitadel-Dokumentation zu Actions v2.",
+    "contact": {
+      "name": "EduKSX-Ident",
+      "url": "https://github.com/MarkusKeller8200/EduKSX-Ident/issues"
+    },
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "identifier": "AGPL-3.0-or-later"
+    },
+    "x-eduksx-module": "ident",
+    "x-eduksx-api-standard": "1.1"
+  },
+  "servers": [
+    {
+      "url": "https://ident.eduksx.ch"
+    }
+  ],
+  "externalDocs": {
+    "description": "Zitadel Actions v2",
+    "url": "https://zitadel.com/docs"
+  },
+  "tags": [
+    {
+      "name": "zitadel",
+      "description": "Aufrufe aus Zitadel (Actions v2), signiert mit ZITADEL-Signature, je Ziel eigener Schlüssel."
+    }
+  ],
+  "paths": {
+    "/api/v1/zitadel/claims": {
+      "post": {
+        "operationId": "appendClaims",
+        "tags": [
+          "zitadel"
+        ],
+        "summary": "Plattform-Claims ergänzen",
+        "description": "Function `preuserinfo` bzw. `preaccesstoken`: liefert `eduksx_orgs` und `eduksx_roles` für das Konto (nur bestätigte Zugehörigkeiten). Verknüpft ein Edulog-Konto über die Metadaten `edulog_techid` mit der Zitadel-Kennung. Unbekannte Konten werden angelegt, haben aber keine Claims.",
+        "security": [
+          {
+            "zitadelSignature": []
+          }
+        ],
+        "x-eduksx-ability": "zitadel.signature:claims",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZitadelFunctionRequest"
+              },
+              "example": {
+                "user": {
+                  "id": "312909075211944344"
+                },
+                "user_metadata": [
+                  {
+                    "key": "edulog_techid",
+                    "value": "IjVjYTI4YmVmLWU1OTktNDk3Zi05YWU4LTgzYWU0YWVmNzAwMSI="
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Zu ergänzende Claims.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppendClaims"
+                },
+                "example": {
+                  "append_claims": [
+                    {
+                      "key": "eduksx_orgs",
+                      "value": [
+                        {
+                          "id": "0193a1b2-7c4d-7e8f-9a0b-1c2d3e4f5a6b",
+                          "name": "Sekundarschule Musterhausen",
+                          "role": "member"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "eduksx_roles",
+                      "value": {
+                        "glossary": [
+                          "reader"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signatur fehlt, ist falsch oder älter als 5 Minuten (`invalid_signature`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Abruflimit überschritten.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zitadel/edulog-intent": {
+      "post": {
+        "operationId": "mapEdulogIntent",
+        "tags": [
+          "zitadel"
+        ],
+        "summary": "Edulog-Anmeldung abbilden",
+        "description": "Response-Action auf `RetrieveIdentityProviderIntent` (Login V2): bildet die Edulog-Attribute auf Profil, E-Mail und Metadaten ab, legt das Konto und Vorschläge für Zugehörigkeiten an und gibt die geänderte Antwort zurück. Ohne Edulog-Attribute wird die Antwort unverändert durchgereicht.",
+        "security": [
+          {
+            "zitadelSignature": []
+          }
+        ],
+        "x-eduksx-ability": "zitadel.signature:intent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZitadelFunctionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Antwort von Zitadel, mit Edulog-Daten ergänzt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Objekt `response` aus der Anfrage (Protobuf-JSON von Zitadel); leere Objekte bleiben `{}`.",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Leerer oder ungültiger Body bzw. kein JSON-Objekt (`invalid_body`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Edulog in dieser Umgebung nicht freigeschaltet (`edulog_disabled`) oder Rolle nicht freigegeben, z. B. Lernende (`edulog_role_not_allowed`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signatur fehlt, ist falsch oder älter als 5 Minuten (`invalid_signature`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Abruflimit überschritten.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zitadel/events": {
+      "post": {
+        "operationId": "receiveZitadelEvent",
+        "tags": [
+          "zitadel"
+        ],
+        "summary": "Ereignis aus Zitadel empfangen",
+        "description": "Ereignisse aus Zitadel (Actions v2, Ziel `event`). `user.removed` löscht Konto und Zugehörigkeiten (DB-Standard B3); andere Ereignisse werden ignoriert. Das Protokoll enthält nur einen Hash der Kennung.",
+        "security": [
+          {
+            "zitadelSignature": []
+          }
+        ],
+        "x-eduksx-ability": "zitadel.signature:events",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZitadelFunctionRequest"
+              },
+              "example": {
+                "event_type": "user.removed",
+                "aggregateID": "312909075211944344"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Ereignis verarbeitet bzw. ignoriert."
+          },
+          "401": {
+            "description": "Signatur fehlt, ist falsch oder älter als 5 Minuten (`invalid_signature`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Abruflimit überschritten.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "zitadelSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "ZITADEL-Signature",
+        "description": "`t=<Unixzeit>,v1=<HMAC-SHA256(Schlüssel, \"<t>.<Body>\")>`; Zeitstempel höchstens 5 Minuten alt (API-Standard B7). Je Ziel (claims, intent, events) ein eigener Schlüssel."
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "description": "Fehler nach RFC 9457 (API-Standard A6).",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "request_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://docs.eduksx.ch/problems/validation_failed"
+          },
+          "title": {
+            "type": "string",
+            "example": "Unprocessable Content"
+          },
+          "status": {
+            "type": "integer",
+            "example": 422
+          },
+          "detail": {
+            "type": "string",
+            "example": "Die Anfrage enthält ungültige Werte."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]+$",
+            "example": "validation_failed"
+          },
+          "instance": {
+            "type": "string",
+            "example": "/api/v1/terms"
+          },
+          "request_id": {
+            "type": "string",
+            "example": "01JCX7Q3M5V8YB2D4N6P9R1T3W"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": {
+              "name": [
+                "Das Feld ist erforderlich."
+              ]
+            }
+          }
+        }
+      },
+      "ZitadelFunctionRequest": {
+        "type": "object",
+        "description": "Anfrage von Zitadel (Actions v2) im JSON von Zitadel; Felder in camelCase nach Zitadel, darum hier nicht einzeln beschrieben.",
+        "additionalProperties": true
+      },
+      "AppendClaims": {
+        "type": "object",
+        "required": [
+          "append_claims"
+        ],
+        "properties": {
+          "append_claims": {
+            "type": "array",
+            "description": "Claims `eduksx_orgs` (Liste der bestätigten Organisationen) und `eduksx_roles` (Modulrollen je Modulschlüssel) nach spec/v1/oidc-claims.schema.json aus eduksx/core.",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "value"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "eduksx_orgs",
+                    "eduksx_roles"
+                  ]
+                },
+                "value": {
+                  "description": "Wert des Claims."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

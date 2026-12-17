@@ -7,6 +7,7 @@ use App\Models\Membership;
 
 /**
  * Plattform-Claims nach spec/v1/oidc-claims.schema.json: nur bestätigte Mitgliedschaften; Modulrollen je Modulschlüssel.
+ * Zugehörigkeiten ohne (noch vorhandene) Organisation fehlen im Token.
  * Ohne Bestätigung: `eduksx_orgs` leer, `eduksx_roles` leeres Objekt – das Modul zeigt «Zugang wartet auf Bestätigung».
  */
 final class ClaimsBuilder
@@ -15,11 +16,15 @@ final class ClaimsBuilder
     public function forAccount(Account $account): array
     {
         $memberships = $account->memberships()->where('status', Membership::CONFIRMED)
-            ->with(['organization', 'moduleRoles'])->get();
+            ->whereHas('organization')->with(['organization', 'moduleRoles'])->get();
         $orgs = [];
         $roles = [];
         foreach ($memberships as $m) {
-            $orgs[] = ['id' => $m->organization->id, 'name' => $m->organization->name, 'role' => $m->org_role];
+            $organization = $m->organization;
+            if ($organization === null) {
+                continue;   // ohne Organisation keine Zugehörigkeit und keine Rollen im Token (#25)
+            }
+            $orgs[] = ['id' => $organization->id, 'name' => $organization->name, 'role' => $m->org_role];
             foreach ($m->moduleRoles as $r) {
                 $roles[$r->module][] = $r->role;
             }
