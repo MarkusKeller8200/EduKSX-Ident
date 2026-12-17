@@ -66,6 +66,22 @@
       "use": "PHP 8.4 im Workflow tests",
       "license": "MIT",
       "url": "https://github.com/shivammathur/setup-php"
+    },
+    {
+      "id": "larastan/larastan",
+      "group": "entwicklung",
+      "name": "Larastan",
+      "use": "Statische Analyse (PHPStan für Laravel, Stufe 8)",
+      "license": "MIT",
+      "url": "https://github.com/larastan/larastan"
+    },
+    {
+      "id": "opis/json-schema",
+      "group": "laufzeit",
+      "name": "Opis JSON Schema",
+      "use": "Prüfung gegen die Schemas aus eduksx/core (über eduksx/core)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/opis/json-schema"
     }
   ]
 }
