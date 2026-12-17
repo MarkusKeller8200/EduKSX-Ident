@@ -43,6 +43,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Geändert
 
+- **`eduksx/core` kommt von Packagist (EduKSX-Core #166):** `composer.json` bezieht das Paket nicht mehr über eine Git-Quelle;
+  der Eintrag `repositories` entfällt, `composer.lock` ist nachgeführt. Version unverändert (0.8.0).
 - **eduksx/core 0.8 (#24, #30):** von 0.1.1 auf ^0.8; `ProblemException` kommt neu aus `EduKSX\Core\Problem`.
 - **Laravel mindestens 13.46 (#31):** `laravel/framework` auf `^13.46` angehoben. Die fehlerhaften Packagist-Warnungen
   aus Core #138 sperren `composer update` nicht mehr; Ausnahmen in `composer.json` sind darum nicht nötig.

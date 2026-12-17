@@ -21,7 +21,7 @@
       "enabled": false
     },
     {
-      "description": "eduksx/core (Paketname bei vcs-Quellen ist die Git-Adresse, darum matchDepNames): Versionsangabe anheben (z. B. ^0.4 → ^0.7), nie automatisch mergen",
+      "description": "eduksx/core (von Packagist, seit EduKSX-Core #166): Versionsangabe anheben (z. B. ^0.4 → ^0.7), nie automatisch mergen",
       "matchDepNames": [
         "eduksx/core"
       ],
