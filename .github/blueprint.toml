@@ -246,6 +246,15 @@ ohne_rollen = []                  # Subagents bzw. Skills weglassen, z. B. ["ui-
 # ein; die Subagents oben arbeiten dann als Teammates parallel und schreiben sich gegenseitig. Kostet deutlich mehr
 # Tokens. CLAUDE.md erhält den Abschnitt «Entwicklungsteam» mit den Regeln.
 agent_team = false
+# Architektur-Repository (owner/name, #167): Will das Projekt vom Konzept abweichen, läuft das immer über dieses
+# Repository (Issue bzw. Entscheid dort). Mit Eintrag: Regel in AGENTS.md und Punkt in der PR-Vorlage. Leer = keine.
+architektur_repo = "MarkusKeller8200/EduKSX-Architektur"
+# Gemeinsame Skills (#167) aus einem anderen Repository, z. B. einer Registry: «owner/name» bzw. «owner/name@ref»
+# (Skills dort in .claude/skills/<name>/). Auswahl in skills_gemeinsam, leer = alle. apply.py und der Update-PR holen
+# den aktuellen Stand nach .claude/skills/; geändert werden sie nur in der Quelle. Der Skill «github-ablauf» mit den
+# Abläufen aus AGENTS.md kommt immer.
+skills_quelle = "MarkusKeller8200/EduKSX-Registry"
+skills_gemeinsam = []
 
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
