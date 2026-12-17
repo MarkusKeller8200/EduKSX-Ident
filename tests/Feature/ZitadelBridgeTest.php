@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Zitadel\SignatureVerifier;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -27,10 +28,14 @@ final class ZitadelBridgeTest extends TestCase
         ]);
     }
 
+    /** Jeder Aufruf der Tests trägt einen eigenen Zeitstempel: Eine Signatur gilt nur einmal (#54). */
+    private int $sequence = 0;
+
     /** @param  array<string, mixed>  $body */
     private function zitadel(string $path, string $target, array|object $body, ?int $time = null): TestResponse
     {
         $json = (string) json_encode($body);
+        $time ??= time() - (++$this->sequence);
 
         return $this->call('POST', "/api/v1/zitadel/$path", [], [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -65,6 +70,27 @@ final class ZitadelBridgeTest extends TestCase
         $json = (string) json_encode(['user' => ['id' => '1']]);
         $this->call('POST', '/api/v1/zitadel/claims', [], [], [], ['CONTENT_TYPE' => 'application/json',
             'HTTP_ZITADEL_SIGNATURE' => SignatureVerifier::sign($json, 'falsch')], $json)->assertStatus(401);
+    }
+
+    /** #54: Derselbe signierte Aufruf wird beim zweiten Mal abgewiesen; abgelaufene Einträge verschwinden. */
+    public function test_signed_request_is_accepted_only_once(): void
+    {
+        Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-1']);
+        $time = time();
+        $body = ['user' => ['id' => 'z-1']];
+        $this->zitadel('claims', 'claims', $body, $time)->assertOk();
+        $this->zitadel('claims', 'claims', $body, $time)->assertStatus(409)->assertJson(['code' => 'replayed_request']);
+        // neuer Zeitstempel = neue Signatur: wird angenommen
+        $this->zitadel('claims', 'claims', $body, $time - 1)->assertOk();
+        // eine ungültige Signatur hinterlässt keinen Eintrag
+        $this->zitadel('claims', 'intent', $body, $time - 2)->assertStatus(401);
+        $this->assertSame(2, DB::table('signed_callbacks')->count());
+        $this->assertSame(64, strlen((string) DB::table('signed_callbacks')->value('fingerprint')));
+
+        // nach Ablauf räumt der nächste Aufruf auf
+        $this->travel(15)->minutes();
+        $this->zitadel('claims', 'claims', $body)->assertOk();
+        $this->assertSame(1, DB::table('signed_callbacks')->count());
     }
 
     public function test_edulog_teacher_gets_mapped_profile_and_proposal(): void
