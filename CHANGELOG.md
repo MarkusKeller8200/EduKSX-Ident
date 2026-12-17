@@ -6,6 +6,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Wiederholschutz für signierte Rückrufe (#54, API-Standard B7):** Eine gültige `ZITADEL-Signature` gilt genau
+  einmal. Die Wiederholung desselben Aufrufs wird mit 409 (`replayed_request`) abgewiesen. Gemerkt wird nur ein
+  Prüfwert in der neuen Tabelle `signed_callbacks`, bis die Signatur ohnehin zu alt ist; abgelaufene Einträge
+  räumt der nächste Aufruf weg. Keine Inhalte, keine Personendaten. Die Schreibweise der Kopfzeile ändert den Prüfwert
+  nicht. Endet die Verarbeitung mit einem Serverfehler, darf derselbe Aufruf neu zugestellt werden.
+
 ### Doku
 
 - `CLAUDE.md` mit Abschnitt «Arbeitsweise»: Grundsätze (Konzepte, Datenschutz, Bedienbarkeit, Geschwindigkeit,

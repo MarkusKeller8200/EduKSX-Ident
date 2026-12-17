@@ -109,6 +109,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dieser signierte Aufruf wurde bereits angenommen (`replayed_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Abruflimit überschritten.",
             "content": {
@@ -189,6 +199,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dieser signierte Aufruf wurde bereits angenommen (`replayed_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Abruflimit überschritten.",
             "content": {
@@ -236,6 +256,16 @@
           },
           "401": {
             "description": "Signatur fehlt, ist falsch oder älter als 5 Minuten (`invalid_signature`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dieser signierte Aufruf wurde bereits angenommen (`replayed_request`).",
             "content": {
               "application/problem+json": {
                 "schema": {
