@@ -6,11 +6,11 @@ Vorlage aus EduKSX-Architektur ([Modulvorlage](https://github.com/MarkusKeller82
 Zürich gilt **zusätzlich** die Vorlage des Kantons; bei besonderen Risiken legt der Kunde das Vorhaben der bzw. dem
 Datenschutzbeauftragten zur **Vorabkontrolle** vor. Arbeitshilfe, keine Rechtsberatung; nur erfundene Beispiele.
 
-Stand: JJJJ-MM-TT · Modulversion: X.Y.Z · Erstellt von: … · Geprüft durch Fachperson: … am …
+Stand: 2026-12-17 · Modulversion: 0.1.0 · Erstellt von: Claude (Entwurf) · Geprüft durch Fachperson: **OFFEN** · Ob die DSFA nötig ist, klärt #42.
 
 ## 1. Vorhaben
 
-- Was macht das Modul, für wen, warum? (zwei bis drei Sätze)
+- EduKSX-Ident ist die Brücke zwischen der Anmeldung (Zitadel, Edulog) und den Modulen der Plattform. Es führt Konten, Organisationen und bestätigte Zugehörigkeiten und liefert den Modulen Organisationen und Modulrollen im Token. Lernende werden heute abgewiesen; Ident macht keine eigene Anmeldung und speichert keine Passwörter.
 - Verweis auf das [Verzeichnis der Bearbeitungen](DATENSCHUTZ-VERZEICHNIS.md) (Zwecke, Daten, Empfänger)
 - Neu gegenüber der letzten Fassung: …
 

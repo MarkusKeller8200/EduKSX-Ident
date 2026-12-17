@@ -40,7 +40,10 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Entscheide Markus 17.12.2026: erst Core nachziehen, dann weiter; Rollenkonzept kommt aus Core (#29 → 0.4.0);
   #22 auf den Ident-Teil beschränkt (Baustein in Core #149); alle 0.2.0-Issues freigegeben. Reihenfolge im Core:
   EduKSX-Core #159.
-- Ohne Core-Abhängigkeit umgesetzt: #31, #25 (Code-Teil; PHPStan selbst kommt mit #24), #27.
+- Ohne Core-Abhängigkeit umgesetzt: #31, #25 (Code-Teil), #27 (PR #53, gemergt).
+- Core 0.8 übernommen (#24, #30, #28, #26, PHPStan aus #25): Markus 17.12.2026 «Core verwenden, Rollenkonzept kommt
+  erst in 0.9.0». Abdeckung 84 %, PHPStan Stufe 8 ohne Fehler. Neu #55: Warnung file_get_contents in «Tests mit
+  PostgreSQL» (schon vorher auf main).
 - Lokal nur PHP 8.3: Tests laufen nur in der CI (PHP 8.5).
 
 ### Sitzung 16.12.2026 (23:30–) – Blueprint 0.12.0 und Icon

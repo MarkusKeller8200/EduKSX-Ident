@@ -8,18 +8,28 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Modul-Grundgerüst aus eduksx/core 0.8 (#24):** `phpstan.neon` (Stufe 8, Larastan), `.spectral.yaml`, Vorlagen
+  `docs/DATENSCHUTZ-VERZEICHNIS.md`, `docs/DATENSCHUTZ-FOLGENABSCHAETZUNG.md` und `docs/NACHWEIS-ISMS.md` (für Ident
+  vorausgefüllt, Rechtliches **OFFEN**). `composer ci:check` ruft neu `analyse` und `test:coverage` (Abdeckung ≥ 80 %)
+  auf; die CI misst mit pcov. Konformitätstest nach der Modulvorlage; die Rollenprüfung folgt mit dem Rollenkonzept
+  aus Core 0.9 (#29).
+- **Datenklassen und Einstufung (#26):** Datenklassen aller Spalten von Ident (DB-Standard B2), Steckbrief mit
+  `classification` = `confidential`.
 - **OpenAPI-Vertrag (#27):** `openapi/ident-v1.json` beschreibt die drei Zitadel-Routen (`claims`, `edulog-intent`,
   `events`) mit Signatur, Fehlerantworten (`application/problem+json`) und Beispielen; Spectral mit dem Regelsatz
   `eduksx` aus eduksx/core ohne Warnungen.
 
 ### Behoben
 
+- **Personendaten im Protokoll (#28):** Alle Dateikanäle, `stderr`, `syslog` und `errorlog` schreiben über
+  `UseEduksxFormat` JSON und maskieren E-Mail, Telefonnummer und IBAN.
 - **Leerer oder ungültiger Body beim Edulog-Intent (#25):** antwortet mit 400 `invalid_body` statt mit einem
   Serverfehler.
 - **Claims ohne Organisation (#25):** Zugehörigkeiten ohne vorhandene Organisation erscheinen nicht mehr im Token.
 
 ### Geändert
 
+- **eduksx/core 0.8 (#24, #30):** von 0.1.1 auf ^0.8; `ProblemException` kommt neu aus `EduKSX\Core\Problem`.
 - **Laravel mindestens 13.46 (#31):** `laravel/framework` auf `^13.46` angehoben. Die fehlerhaften Packagist-Warnungen
   aus Core #138 sperren `composer update` nicht mehr; Ausnahmen in `composer.json` sind darum nicht nötig.
 

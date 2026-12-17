@@ -4,20 +4,20 @@ Vorlage aus EduKSX-Architektur ([Modulvorlage](https://github.com/MarkusKeller82
 `docs/DATENSCHUTZ-VERZEICHNIS.md` im Modul. Grundlage: DB-Standard B7–B9, API-Standard C9. Arbeitshilfe, keine
 Rechtsberatung. Nur erfundene Beispiele, keine echten Personen- oder Organisationsnamen.
 
-Stand: JJJJ-MM-TT · Modulversion: X.Y.Z · Verantwortlich (Modul): … · Geprüft durch Fachperson: … am …
+Stand: 2026-12-17 · Modulversion: 0.1.0 · Verantwortlich (Modul): Projektverantwortliche:r EduKSX-Ident · Geprüft durch Fachperson: **OFFEN**
 
 ## 1. Angaben zum Modul
 
 | Feld | Inhalt |
 |---|---|
-| Modul (Schlüssel, Marketingname) | |
-| Betriebsart | zentral / isoliert |
+| Modul (Schlüssel, Marketingname) | `ident`, EduKSX-Ident |
+| Betriebsart | zentral (`operation_mode` = central) |
 | Verantwortliche (Datenherrschaft) | die Schule bzw. Gemeinde als öffentliches Organ; Plattform als Auftragsbearbeiterin |
-| Auftragsbearbeitungsvertrag | Verweis, Datum |
-| Anwendbares Recht | IDG ZH / DSG / DSGVO (strengstes gilt, DB B7) |
-| Höchste Datenklasse | öffentlich / intern / vertraulich / besonders schützenswert |
-| Folgenabschätzung nötig? | ja / nein – Begründung (DB B10) |
-| Datenort | Hosting, Sicherungen, Protokolle: Schweiz (Anbieter, Standort) |
+| Auftragsbearbeitungsvertrag | **OFFEN** |
+| Anwendbares Recht | IDG ZH (öffentliches Organ); strengstes gilt (DB B7) |
+| Höchste Datenklasse | personenbezogen (Felder); Einstufung Kanton ZH im Steckbrief: vertraulich (Schutzbedarf nach AGENTS.md) |
+| Folgenabschätzung nötig? | **OFFEN** – Klärung in #42 |
+| Datenort | **OFFEN** (Server noch nicht bestimmt); Vorgabe Schweiz |
 
 ## 2. Bearbeitungen
 
@@ -26,7 +26,9 @@ Hand gepflegt.
 
 | Zweck | Rechtsgrundlage / Auftrag | Betroffene | Datenkategorien (Klassen) | Tabellen | Operationen (`operationId`) | Empfänger (Scopes, Module, Dritte) | Löschfrist |
 |---|---|---|---|---|---|---|---|
-| | | Lehrpersonen / Schüler:innen / Eltern / Verwaltung | | | | | |
+| Anmeldung über Zitadel/Edulog: Konto anlegen, Zugehörigkeit vorschlagen | **OFFEN** | Lehrpersonen, Verwaltung (Lernende werden abgewiesen) | Kennung (`subject`, `edulog_tech_id`), Name, E-Mail (personenbezogen) | `accounts`, `memberships` | `mapEdulogIntent` | Zitadel (Profil, E-Mail, Metadaten) | **OFFEN** |
+| Plattform-Claims für die Module | **OFFEN** | Lehrpersonen, Verwaltung | Organisationen und Modulrollen (intern) | `memberships`, `module_roles`, `organizations` | `appendClaims` | Module über das Token (Claims `eduksx_orgs`, `eduksx_roles`) | – |
+| Löschung bei gelöschtem Konto in Zitadel | **OFFEN** | alle Konten | Kennung (nur als Hash im Protokoll) | `accounts`, `memberships`, `module_roles` | `receiveZitadelEvent` | – | sofort |
 
 ## 3. Bekanntgaben und Unterauftragnehmer
 
