@@ -100,13 +100,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "repositories": [
-        {
-            "name": "eduksx/core",
-            "type": "vcs",
-            "url": "https://github.com/MarkusKeller8200/EduKSX-Core",
-            "no-api": true
-        }
-    ]
+    "prefer-stable": true
 }
