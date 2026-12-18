@@ -487,17 +487,17 @@
             ],
             "type": "library",
             "extra": {
-                "laravel": {
-                    "providers": [
-                        "EduKSX\\Core\\CoreServiceProvider"
-                    ]
-                },
                 "eduksx": {
                     "module": "core",
                     "standards": {
                         "db": "1.5",
                         "api": "1.1.1"
                     }
+                },
+                "laravel": {
+                    "providers": [
+                        "EduKSX\\Core\\CoreServiceProvider"
+                    ]
                 }
             },
             "autoload": {
@@ -505,69 +505,7 @@
                     "EduKSX\\Core\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "EduKSX\\Core\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "@php vendor/bin/phpunit"
-                ],
-                "lint": [
-                    "@php vendor/bin/pint --test"
-                ],
-                "analyse": [
-                    "@php vendor/bin/phpstan analyse --no-progress --memory-limit=1G"
-                ],
-                "test:coverage": [
-                    "@php bin/eduksx-coverage --run --min=80 --path=src --bereiche=tests/bausteine.php --testsuite=unit,feature,vertrag,integration"
-                ],
-                "test:integration": [
-                    "@php vendor/bin/phpunit --testsuite integration"
-                ],
-                "test:extern": [
-                    "@php vendor/bin/phpunit --testsuite extern"
-                ],
-                "test:mutation": [
-                    "infection --threads=max --log-verbosity=all",
-                    "@php bin/eduksx-msi build/infection.json --bereiche=tests/bausteine.php"
-                ],
-                "test:alles": [
-                    "bash tests/dienste/testplattform.sh test"
-                ],
-                "dienste:start": [
-                    "bash tests/dienste/zertifikate.sh",
-                    "docker compose -f compose.test.yaml up -d --wait postgres mailpit mailpit-tls wiremock"
-                ],
-                "dienste:stopp": [
-                    "docker compose -f compose.test.yaml --profile php --profile ui down"
-                ],
-                "ci:check": [
-                    "python3 .github/blueprint/release.py check",
-                    "@spec:check",
-                    "@bereiche:check",
-                    "@schnittstelle:check",
-                    "@lint",
-                    "@analyse",
-                    "@test:coverage"
-                ],
-                "spec:check": [
-                    "@php bin/spec.php check"
-                ],
-                "bereiche": [
-                    "@php bin/bereiche.php update"
-                ],
-                "bereiche:check": [
-                    "@php bin/bereiche.php check"
-                ],
-                "schnittstelle:check": [
-                    "@php bin/schnittstelle.php check"
-                ],
-                "schnittstelle": [
-                    "@php bin/schnittstelle.php liste"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -577,6 +515,20 @@
                 }
             ],
             "description": "Gemeinsame Bausteine der EduKSX-Plattform für Laravel-Module (Fehler, Sicherheit, Datenbank, Listen, Prüfungen, Steckbrief, Ereignisse, Historie).",
+            "support": {
+                "issues": "https://github.com/MarkusKeller8200/EduKSX-Core/issues",
+                "source": "https://github.com/MarkusKeller8200/EduKSX-Core/tree/v0.9.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/MarkusKeller8200",
+                    "type": "github"
+                },
+                {
+                    "url": "https://ko-fi.com/markussxch",
+                    "type": "ko_fi"
+                }
+            ],
             "time": "2026-12-18T17:32:33+00:00"
         },
         {

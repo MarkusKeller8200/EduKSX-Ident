@@ -96,6 +96,38 @@ final class IdentEventsTest extends TestCase
         $this->assertSame([], $events[3]['event']->data->roles);
         $this->assertSame($m->account_id, $events[3]['event']->data->user_id);
         $this->assertObjectNotHasProperty('email', $events[0]['event']->data);
+        // #87: Module ordnen den Entzug über Aussteller und Subjekt ihrem Konto zu
+        $this->assertSame(['organization_id' => $m->organization_id, 'user_id' => $m->account_id, 'subject' => 'z-1',
+            'role' => 'member'], (array) $events[0]['event']->data);
+        $this->assertSame('z-1', $events[3]['event']->data->subject);
+    }
+
+    public function test_membership_and_role_events_carry_subject(): void
+    {
+        $m = $this->membership('z-87');
+        app(Memberships::class)->confirm($m, null, ['glossary' => ['reader']]);
+
+        $data = array_map(fn (array $s) => (array) $s['event']->data, $this->sent);
+        $this->assertCount(3, $data);   // added an beide Module, role.changed nur an Glossary
+        foreach ($data as $d) {
+            $this->assertSame('z-87', $d['subject']);
+            $this->assertSame($m->account_id, $d['user_id']);
+        }
+    }
+
+    public function test_membership_events_of_account_without_subject_omit_subject(): void
+    {
+        $org = Organization::query()->firstOrCreate(['name' => 'Schule Ereignis']);
+        $account = Account::query()->create(['issuer' => 'https://ident.example', 'edulog_tech_id' => 'tech-87']);
+        $m = Membership::query()->create(['account_id' => $account->id, 'organization_id' => $org->id,
+            'status' => 'proposed', 'org_role' => 'member', 'source' => 'manual']);
+        app(Memberships::class)->confirm($m, null, ['glossary' => ['reader']]);
+
+        $this->assertCount(3, $this->sent);
+        foreach ($this->sent as $s) {
+            $this->assertObjectNotHasProperty('subject', $s['event']->data);
+            $this->assertSame($account->id, $s['event']->data->user_id);
+        }
     }
 
     public function test_zitadel_user_events(): void
