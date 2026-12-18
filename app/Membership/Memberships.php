@@ -100,6 +100,44 @@ final class Memberships
     }
 
     /**
+     * Bestätigte Zugehörigkeit entziehen (#11): Status «abgelehnt», Modulrollen weg; wirkt beim nächsten Token.
+     * Ereignisse wie beim Ablehnen: `ident.membership.removed` und `ident.role.changed` mit leeren Rollen.
+     */
+    public function revoke(Membership $membership, ?Account $by): Membership
+    {
+        $this->assertConfirmed($membership, 'entzogen');
+
+        return $this->reject($membership, $by);
+    }
+
+    /**
+     * Modulrollen einer bestätigten Zugehörigkeit ersetzen (#11); wirkt beim nächsten Token, meldet
+     * `ident.role.changed` je Modul mit geänderten Rollen.
+     *
+     * @param  array<string, list<string>>  $moduleRoles
+     */
+    public function setRoles(Membership $membership, ?Account $by, array $moduleRoles): Membership
+    {
+        $this->assertMayDecide($membership, $by);
+        $this->assertConfirmed($membership, 'geändert');
+        $moduleRoles = $this->rules->validate($moduleRoles);
+
+        return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $moduleRoles) {
+            [$before, $after] = $this->replaceModuleRoles($membership, $moduleRoles);
+            $this->events->rolesChanged($membership, $before, $after);
+
+            return $membership->refresh();
+        }));
+    }
+
+    private function assertConfirmed(Membership $membership, string $what): void
+    {
+        if ($membership->status !== Membership::CONFIRMED) {
+            throw new ProblemException(409, 'membership_not_confirmed', "Nur bestätigte Zugehörigkeiten können {$what} werden.");
+        }
+    }
+
+    /**
      * Modulrollen ersetzen und die Änderung als ein Eintrag in der Historie festhalten (nur wenn sich etwas ändert).
      * Die Rollen sind schon geprüft (#12); nichts wird umgeschrieben.
      *

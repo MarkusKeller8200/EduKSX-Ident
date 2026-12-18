@@ -35,6 +35,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `ident.membership.removed` beim Ablehnen einer bestätigten Zugehörigkeit, `ident.role.changed` je Modul mit
   geänderten Rollen, nur an dieses Modul. `data` nur mit IDs und Rollen; Konten ohne Zitadel-Kennung erzeugen keine
   Personen-Ereignisse.
+- **Zugehörigkeit entziehen und Rollen ändern (#11):** `ident:revoke <id>` entzieht eine bestätigte Zugehörigkeit
+  (Status «abgelehnt», Rollen weg) und meldet `ident.membership.removed` sowie `ident.role.changed` mit leeren Rollen;
+  `ident:roles <id> --set=modul:rolle …` bzw. `--clear` ersetzt die Modulrollen und meldet `ident.role.changed`. Beides
+  wirkt beim nächsten Token und steht in der Historie.
+- **traceparent weitergeben (#51):** Ereignisse tragen den W3C-Kontext `traceparent` (CloudEvents-Erweiterung) der
+  auslösenden Anfrage bzw. des Befehls; Abruf des Steckbriefs und Zustellung senden `traceparent` und Request-ID mit.
+  Eingehende Anfragen von Zitadel übernehmen einen vorhandenen Kontext (eduksx/core), sonst beginnt ein neuer.
 - **Historie der Zugehörigkeiten (#13, DB-Standard A7, B2):** Vorschlag, Bestätigen, Ablehnen und jede Änderung der
   Modulrollen stehen in `data_changes` (Baustein aus eduksx/core) – wer (Organisations-Admin mit Konto-ID oder
   Plattform), wann, Werte vorher/nachher. Die Modulrollen erscheinen als ein Eintrag `module_roles` an der

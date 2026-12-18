@@ -19,7 +19,8 @@ welche Rollen sie in den Modulen hat:
 Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
 `php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
 geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
-`php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`.
+`php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`. Entziehen und Rollen ändern:
+`php artisan ident:revoke <id>`, `php artisan ident:roles <id> --set=glossary:editor` (wirkt beim nächsten Token).
 
 **Modulverzeichnis (#8):** Module, die Ereignisse erhalten, werden mit Schlüssel aus dem Modulregister und gültigem
 Steckbrief (`/.well-known/eduksx-module.json`) angeschlossen: `php artisan ident:module add glossary --url=https://…`.
