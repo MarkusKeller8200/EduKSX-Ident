@@ -59,6 +59,16 @@ final class RegisterGuard
         return (string) self::state()->state_id;
     }
 
+    /** Neue `state_id` (BA15) von Hand, ohne das Register anzuwenden. */
+    public static function renewStateId(): string
+    {
+        self::state();
+        $stateId = (string) Str::uuid();
+        DB::table(self::TABLE)->where('id', 1)->update(['state_id' => $stateId, 'updated_at' => Carbon::now()]);
+
+        return $stateId;
+    }
+
     /** Ident darf arbeiten (Zeitplan, Zustellung, API). */
     public function applied(): bool
     {

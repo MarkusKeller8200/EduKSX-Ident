@@ -6,6 +6,15 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem
+  Dienst-Token seiner Instanz (#91) nach dem Stand von höchstens 500 Paaren aus `subject` und Organisation. Antwort je
+  Paar `active`, `unassigned`, `removed` oder `unknown`, dazu `state_id`. Organisationen ausserhalb der Instanz sind
+  immer `removed`. Begrenzung je Instanz und Stunde, Warnung bei vielen `unknown`, Fehler ohne Werte aus der Anfrage,
+  Protokoll nur mit Anzahlen. Schalter `IDENT_ACCOUNTS_STATUS_ENABLED` (Vorgabe aus). Steckbrief: `scopes_offered`
+  `ident:accounts.status`. Neu `ident:deletion-register renew-state`. Betrieb: `docs/BETRIEB.md` §11.
+
 ### Sicherheit
 
 - **Löschregister verschlüsselt und nach dem Zurückspielen angewendet (#84, DB-Standard B3 Nr. 2–4):** Jede Zeile des
