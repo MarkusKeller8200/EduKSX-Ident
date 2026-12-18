@@ -118,3 +118,33 @@ Den Baustein im Modul liefert eduksx/core (Folge-Issue). Status: Offen.
   bleibt. Status: Offen.
 - #82: Anmeldung ausserhalb von Edulog bzw. mit nicht aufgenommener Schule legt kein Konto an; Lehrpersonen einer
   aufgenommenen Schule melden sich weiterhin an. Status: Offen.
+- #88: Ein endgültig gescheitertes `ident.user.deleted` (z. B. Webhook des Moduls auf 500) erscheint am nächsten Morgen
+  als `ident.events.undelivered` im Morgenbericht, ohne Kennung, Konto- oder Ereignis-ID. Status: Offen.
+
+## 8. Nicht zugestellte Lösch- und Entzugsereignisse (#88, Plan S3 K7)
+
+Ein Ereignis gilt nach allen Wiederholungen (rund 46 Stunden, `ident.events.retry_delays`) als «fehlgeschlagen». Bei
+`ident.user.deleted`, `ident.organization.deleted`, `ident.membership.removed` und `ident.role.changed` heisst das: Das
+Modul löscht bzw. entzieht nie, die Daten bleiben dort liegen. Den Bestandsabgleich dafür gibt es noch nicht
+(EduKSX-Architektur #245).
+
+| Was | Wann | Meldung | Status |
+| --- | --- | --- | --- |
+| Zustellung endgültig gescheitert | sofort | `ident.events.failed` (Stufe error) mit pseudonymer Ereignis-ID für die Fehlersuche, Art, Modul, Fehlercode | Im Test |
+| Bestand der gescheiterten je Art und Modul | täglich 06:30 Zürich, `ident:events report` | `ident.events.undelivered` (Stufe error) mit Art, Modul, Anzahl, Zeitpunkt; erscheint im Morgenbericht | Im Test |
+| Gescheitertes Ereignis wird nach 30 Tagen gelöscht | täglich 03:30 UTC, `ident:events prune` | `ident.events.dropped` (Stufe critical): ab jetzt hilft nur noch der Bestandsabgleich bzw. Löschen im Modul von Hand | Im Test |
+
+`ident.events.undelivered` und `ident.events.dropped` tragen kein `subject`, keine Konto-, Organisations- oder
+Ereignis-ID; `ident.events.failed` trägt die pseudonyme Ereignis-ID. Wer welches Ereignis betrifft, sieht nur die
+Betreiberperson auf dem Server (`ident:events list --failed`). Die Protokolle landen in VictoriaLogs und im
+Morgenbericht des Betriebs (MarKusSX-Operation), Aufbewahrung dort 14 Tage (Folgenabschätzung).
+
+**Erneut zustellen:**
+
+1. `php artisan ident:events list --failed` – welche Zustellung, welches Modul, welcher Fehler (`http_500`,
+   `connection_failed`, `address_rejected`, `module_inactive`).
+2. Ursache beim Modul beheben (Webhook erreichbar, Schlüssel gleich, Modul aktiv: `php artisan ident:module show <modul>`).
+3. `php artisan ident:events retry <zustellung>` bzw. `retry --failed` (Kürzel der Betreiberperson nötig, steht im
+   Sicherheitsprotokoll). Der Versuch beginnt von vorn, die Signatur trägt die aktuelle Zeit; das Modul verarbeitet
+   das Ereignis über die Ereignis-ID nur einmal.
+4. Am nächsten Morgen prüfen, dass `ident:events report` nichts mehr meldet. Status: Offen.

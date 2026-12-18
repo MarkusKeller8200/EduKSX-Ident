@@ -7,6 +7,8 @@ use App\Models\OutboxEvent;
 use App\Outbox\DeliverEvent;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Ausgangswarteschlange bedienen (#9):
@@ -15,16 +17,20 @@ use Illuminate\Support\Carbon;
  *     php artisan ident:events retry <zustellung> | retry --failed
  *     php artisan ident:events deliver-due      (jede Minute geplant: fällige Wiederholungen)
  *     php artisan ident:events prune            (täglich: zugestellte nach 7, übrige nach höchstens 30 Tagen löschen)
+ *     php artisan ident:events report           (täglich: endgültig gescheiterte Lösch- und Entzugsereignisse melden)
+ *
+ * Meldungen an den Betrieb (#88) tragen nur Art, Modulschlüssel, Anzahl und Zeitpunkt: kein `subject`, keine Konto-
+ * oder Ereignis-ID.
  */
 final class ManageEvents extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:events {action : list, retry, deliver-due, prune} {delivery? : ID der Zustellung (retry)}
+    protected $signature = 'ident:events {action : list, retry, deliver-due, prune, report} {delivery? : ID der Zustellung (retry)}
         {--failed : nur fehlgeschlagene (list, retry)}
         {--operator= : Kürzel der Betreiberperson (retry; sonst IDENT_OPERATOR)}';
 
-    protected $description = 'Ausgehende Ereignisse an Module anzeigen, erneut zustellen, fällige zustellen, alte löschen';
+    protected $description = 'Ausgehende Ereignisse an Module anzeigen, erneut zustellen, fällige zustellen, alte löschen, gescheiterte melden';
 
     public function handle(): int
     {
@@ -33,6 +39,7 @@ final class ManageEvents extends Command
             'retry' => $this->retry(),
             'deliver-due' => $this->deliverDue(),
             'prune' => $this->prune(),
+            'report' => $this->report(),
             default => $this->reject('Unbekannte Aktion «'.$this->argument('action').'».'),
         };
     }
@@ -94,11 +101,64 @@ final class ManageEvents extends Command
         $cutoff = Carbon::now()->subDays(min(30, max(1, (int) config('ident.events.retention_days', 30))));
         $deleted = OutboxEvent::query()->where('created_at', '<', $delivered)
             ->whereDoesntHave('deliveries', fn ($q) => $q->where('status', '!=', EventDelivery::DELIVERED))->delete();
+        // aufgegebene Lösch- und Entzugsereignisse verschwinden hier endgültig: dem Betrieb melden (#88)
+        foreach ($this->failedReportable($cutoff) as $row) {
+            Log::critical('ident.events.dropped', $row);
+        }
         $deleted += OutboxEvent::query()->where('created_at', '<', $cutoff)
             ->whereDoesntHave('deliveries', fn ($q) => $q->where('status', EventDelivery::PENDING))->delete();
         $this->line("{$deleted} Ereignis(se) gelöscht.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Endgültig gescheiterte Lösch- und Entzugsereignisse je Art und Modul dem Betrieb melden (#88, Plan S3 K7): eine
+     * Zeile im Protokoll (Stufe «error», erscheint im Morgenbericht) und eine Tabelle für die Betreiberperson.
+     */
+    private function report(): int
+    {
+        $rows = $this->failedReportable();
+        if ($rows->isEmpty()) {
+            $this->line('Keine endgültig gescheiterten Lösch- oder Entzugsereignisse.');
+
+            return self::SUCCESS;
+        }
+        foreach ($rows as $row) {
+            Log::error('ident.events.undelivered', $row);
+        }
+        $this->table(['Art', 'Modul', 'Anzahl', 'Gescheitert seit'], $rows->map(fn (array $r) => array_values($r))->all());
+        $this->warn('Ursache beheben, dann erneut zustellen: php artisan ident:events retry --failed (docs/BETRIEB.md §8).');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Gescheiterte Zustellungen der gemeldeten Arten (`ident.events.report_types`), gruppiert nach Art und Modul.
+     *
+     * @return Collection<int, array{type: string, module: string, count: int, since: string}>
+     */
+    private function failedReportable(?Carbon $createdBefore = null): Collection
+    {
+        /** @var list<string> $types */
+        $types = array_values(array_filter((array) config('ident.events.report_types', []), 'is_string'));
+
+        return EventDelivery::query()->toBase()
+            ->join('outbox_events', 'outbox_events.id', '=', 'event_deliveries.event_id')
+            ->join('modules', 'modules.id', '=', 'event_deliveries.module_id')
+            ->where('event_deliveries.status', EventDelivery::FAILED)
+            ->whereIn('outbox_events.type', $types)
+            // vor dem Löschen: nur Ereignisse, die «prune» jetzt löscht (alt genug, keine Zustellung mehr offen)
+            ->when($createdBefore, fn ($q) => $q->where('outbox_events.created_at', '<', $createdBefore)
+                ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('event_deliveries as open')
+                    ->whereColumn('open.event_id', 'outbox_events.id')->where('open.status', EventDelivery::PENDING)))
+            ->groupBy('outbox_events.type', 'modules.module_key')
+            ->orderBy('modules.module_key')->orderBy('outbox_events.type')
+            ->selectRaw('outbox_events.type as type, modules.module_key as module, count(*) as failed, min(event_deliveries.updated_at) as since')
+            ->get()
+            ->map(fn (object $r) => ['type' => (string) $r->type, 'module' => (string) $r->module, 'count' => (int) $r->failed,
+                'since' => Carbon::parse((string) $r->since)->toIso8601String()])
+            ->values();
     }
 
     private function reject(string $message): int

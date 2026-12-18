@@ -8,6 +8,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Sicherheit
 
+- **Gescheiterte Lösch- und Entzugsereignisse an den Betrieb (#88, Plan S3 K7):** `php artisan ident:events report`
+  (täglich 06:30 Zürich) meldet endgültig nicht zugestellte `ident.user.deleted`, `ident.organization.deleted`,
+  `ident.membership.removed` und `ident.role.changed` je Art und Modul als `ident.events.undelivered` (Stufe error,
+  erscheint im Morgenbericht); `ident:events prune` meldet mit `ident.events.dropped` (Stufe critical), wenn ein
+  solches Ereignis nach 30 Tagen gelöscht wird. Nur Art, Modul, Anzahl und Zeitpunkt, keine Kennung und keine IDs.
+  Erneut zustellen: `docs/BETRIEB.md` §8. Arten in `ident.events.report_types`.
 - **Nie verknüpfte Konten werden gelöscht (#81, Risiko I13):** Ein Konto, dessen Anmeldung nach dem Vorschlag über
   Edulog nie abgeschlossen wurde (kein `subject`), wird nach `IDENT_UNLINKED_ACCOUNT_DAYS` Tagen (Vorgabe 30) samt
   Zugehörigkeiten gelöscht, auch schon bestätigten: Befehl `ident:accounts prune-unlinked`, täglich 03:45. Neu:
