@@ -8,6 +8,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Halt auf dem Sicherheitsprotokoll von Ident (#96, KONZEPT-ROLLEN §8a HI11):** `php artisan ident:hold` zum
+  Beantragen, Bestätigen, Ablehnen, Verschieben und Aufheben eines Halts. Bestätigt wird durch eine zweite
+  Betreiberperson, und wer von der Auswahl erfasst ist, ist ausgeschlossen. Grundlage ist `Security\SecurityHolds` aus
+  eduksx/core. Neue Migrationen aus eduksx/core: `security_holds`, `security_hold_entries`, `security_target_ends`,
+  `security_hold_requests` und neue Spalten in `security_events`. Betrieb: `docs/BETRIEB.md` §12. Vorläufig
+  `eduksx/core: dev-main as 0.9.0`; vor dem Merge auf `^0.9`.
+
 - **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem
   Dienst-Token seiner Instanz (#91) nach dem Stand von höchstens 500 Paaren aus `subject` und Organisation. Antwort je
   Paar `active`, `unassigned`, `removed` oder `unknown`, dazu `state_id`. Organisationen ausserhalb der Instanz sind

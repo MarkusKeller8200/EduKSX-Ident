@@ -228,3 +228,27 @@ verweigern, und Ereignisse an die Module warten.
 | Protokoll | `ident.accounts_status` (Instanz, Anzahl Paare, Anzahl je Status), `ident.accounts_status.rejected` (Instanz, HTTP-Status), Warnungen `ident.accounts_status.unknown_high` und `…unknown_high_24h`; keine Kennungen. Aufbewahrung 14 Tage wie das Anwendungsprotokoll (VictoriaLogs) | Im Test |
 | Neue `state_id` von Hand | `php artisan ident:deletion-register renew-state --operator=<Kürzel>`, wenn Daten von Ident zurückgespielt wurden, die nicht über §10 erkannt werden; nach dem Anwenden des Löschregisters geschieht es selbst | Im Test |
 
+## 12. Halt auf dem Sicherheitsprotokoll von Ident (#96, KONZEPT-ROLLEN §8a HI11)
+
+Ein Halt schützt eine benannte Auswahl von Einträgen des Sicherheitsprotokolls von Ident vor dem Ablauf, solange ein
+Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetriebs: Eine Betreiberperson beantragt, eine
+**andere** bestätigt. Wer von der Auswahl erfasst ist (eigene Betreibereinträge), beantragt und bestätigt nicht.
+
+| Schritt | Befehl | Status |
+| --- | --- | --- |
+| Einträge finden | `ident:hold entries --organization="<Schule>" [--from=… --to=…]` (event_id, Zeitpunkt, Aktion, Kürzel, Ziel; höchstens 200; die Einsicht steht im Protokoll) | Im Test |
+| Halt beantragen | `ident:hold place --organization="<Schule>" --case=<Geschäftsnummer> --kind=incident\|request\|proceeding --review-on=JJJJ-MM-TT --event=<event_id> …` (oder `--target=<art>:<id>`, wahlweise `--from`/`--to`) | Im Test |
+| Bestätigen bzw. ablehnen | `ident:hold confirm <antrag>` (zweite Betreiberperson), `ident:hold reject <antrag>` (ablehnen oder eigenen Antrag zurückziehen) | Im Test |
+| Verschieben, aufheben | `ident:hold extend <halt> --review-on=…`, `ident:hold release <halt>`, jeweils mit `--organization` und Bestätigung durch eine zweite Person | Im Test |
+| Übersicht | `ident:hold list --organization="<Schule>"` | Im Test |
+
+- Geschäftsnummer ohne Namen. Das Sicherheitsprotokoll nennt Schritt und Kürzel, nie Geschäftsnummer oder Auswahl.
+  Angaben eines Antrags stehen nur, solange er offen ist (offen höchstens 30 Tage). Status: Im Test.
+- Überprüfung höchstens ein Jahr voraus, Halt höchstens 5 Jahre; die Einträge bleiben bis zum Ende des Halts und
+  danach 12 Monate (DB-Standard A7a Regel 8, DB-E25). Status: Im Test.
+- Eine Schule verlangt einen Halt über den Betrieb (Bearbeiten im Auftrag). Setzt der Betrieb ihn aus eigenem Anlass
+  (`--own-initiative`), benachrichtigt er die betroffene Schule (Schulleitung bzw. Datenschutz) schriftlich, ohne
+  Einträge zu nennen. Status: Offen (organisatorisch).
+- Die zweite Person ist eine organisatorische Massnahme: Das Kürzel ist nicht an eine angemeldete Person mit zweitem
+  Faktor gebunden (#36, DSFA I8). Zwei Personen dürfen nicht dasselbe Kürzel verwenden. Status: Offen.
+
