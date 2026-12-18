@@ -9,6 +9,9 @@
 > Datenklassen, OpenAPI-Vertrag, Protokoll-Maskierung, Wiederholschutz (#54), DSFA-Einschätzung (#42). Offen danach:
 > DSFA ausfüllen und Vorabkontrolle (#68), Beobachtung Zitadel auf test (#66, 0.3.0).
 
+> Nachtrag 18.12.2026 (10:00): Folgenabschätzung als Entwurf ausgefüllt (#68, Risiken I1 bis I14); Unterlagen für die
+> Vorabkontrolle liegen gemeinsam mit dem Rollenmodell in EduKSX-Core (`docs/vorabkontrolle/`, Core #244).
+
 > Nachtrag 18.12.2026 (02:10): 0.3.0 «Ereignisse an die Module» im PR 73: Modulverzeichnis (#8), Rollen streng (#12),
 > Ausgangswarteschlange (#9), Ereignisse (#10), Entziehen und Rollen ändern (#11), traceparent (#51), Modulliste S7
 > (#64). Offen in 0.3.0: Beobachtung Zitadel auf test (#66), Anmeldung bei Ausfall der Brücke (#62, eigener Thread).

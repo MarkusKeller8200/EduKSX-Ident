@@ -22,6 +22,7 @@ Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender
 | #13, #64, #70 | 0.3.0 | eigener Thread | #13 gemergt, #64 in PR 73 enthalten |
 | #62 | 0.3.0 | eigener Thread | Anmeldung bei Ausfall der Brücke (Konzept zuerst) |
 | #66 | 0.3.0 | `triage` | Beobachtung Zitadel auf test, macht Projektverantwortliche:r |
+| #68 | – | `_2 in Arbeit` | Folgenabschätzung als Entwurf ausgefüllt; Prüfung durch Fachperson und Einreichen durch das öffentliche Organ offen. Paket für die Vorabkontrolle in EduKSX-Core (`docs/vorabkontrolle/`) |
 | #76, #77, #78 | Verbesserungen | `triage` | Folgen der Datenschutzprüfung von PR 73 |
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
