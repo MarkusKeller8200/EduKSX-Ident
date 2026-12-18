@@ -85,10 +85,11 @@ final class ManageModule extends Command
 
     private function refresh(ModuleDirectory $directory): int
     {
-        $modules = $this->argument('module') !== null ? [$this->module()] : ConnectedModule::query()->active()->orderBy('module_key')->get()->all();
+        // Zuerst abgelaufene Wechsel abschliessen, dann laden: sonst wären die Module veraltet (lock_version).
         foreach ($directory->expireRotations() as $key) {
             $this->line("{$key}: Schlüsselwechsel nach Ablauf der Frist abgeschlossen.");
         }
+        $modules = $this->argument('module') !== null ? [$this->module()] : ConnectedModule::query()->active()->orderBy('module_key')->get()->all();
         $failed = 0;
         foreach ($modules as $module) {
             try {
