@@ -80,6 +80,28 @@ final class AccessNotices
         return $query->get()->all();
     }
 
+    /**
+     * Abgelaufene Zuweisungen mit Halt- oder Einschränkungsrecht oder Schulpräsidium (Ende `valid_until` in den letzten
+     * 30 Tagen) ergeben einmal einen Auftrag `withdrawn` (#95, HI12). Gibt die Anzahl neuer Aufträge zurück.
+     */
+    public function checkExpired(RoleAssignments $assignments): int
+    {
+        $now = Carbon::now();
+        $expired = RoleAssignment::query()->where('state', RoleAssignment::ACTIVE)->whereNotNull('valid_until')
+            ->where('valid_until', '<=', $now)->where('valid_until', '>=', $now->copy()->subDays(self::REPEAT_DAYS))
+            ->whereNotIn('id', DB::table('access_notices')->where('kind', 'withdrawn')->whereNotNull('assignment_id')->select('assignment_id'))
+            ->get();
+        $created = 0;
+        foreach ($expired as $assignment) {
+            if ($assignments->notifiable($assignment->function_role)) {
+                $this->forAssignment($assignment, 'withdrawn');
+                $created++;
+            }
+        }
+
+        return $created;
+    }
+
     /** Auftrag erledigt: nur mit Versandreferenz und Kürzel, Eintrag im Sicherheitsprotokoll (C8). */
     public function done(string $id, string $dispatchReference, string $operator): bool
     {

@@ -8,6 +8,7 @@ use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Register der Rechte (E24, #36; Architektur KONZEPT-IDENT IA7): Ident liest das Berechtigungsmanifest (Schema 2) aus
@@ -61,11 +62,15 @@ final class AccessRegister
                     "Diese Fassung gibt «{$role}» das Recht für den Halt bzw. die eingeschränkte Bearbeitung; das ist nie zulässig (A7, EA1).");
             }
         }
-        $before = $this->current($module)?->access;
-        // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt)
-        $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
-        // wegfallende Rechte der eingeschränkten Bearbeitung gelten als Entzug (#102, EA7, Auflage C3)
-        app(Staffing::class)->recordManifestChange($module->module_key, $before, $release->access);
+        // Freigabe und Verlust gemeinsam, Fassungen des Moduls gesperrt (zwei Instanzen; Auflage C2/C3)
+        DB::transaction(function () use ($module, $release, $operator) {
+            ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get();
+            $before = $this->current($module)?->access;
+            // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt)
+            $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
+            // wegfallende Rechte der eingeschränkten Bearbeitung gelten als Entzug (#102, EA7, Auflage C3)
+            app(Staffing::class)->recordManifestChange($module->module_key, $before, $release->access);
+        });
 
         return true;
     }

@@ -356,4 +356,57 @@ final class AccessStaffingTest extends TestCase
         $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
         $this->assertSame(2, DB::table('access_notices')->where('kind', 'min_staffing')->count(), 'zwei Berechtigte: kein Auftrag');
     }
+
+    public function test_lock_resume_and_expiry_of_a_special_role_create_notices(): void
+    {
+        $assignment = $this->holder('n-2');
+        DB::table('access_notices')->delete();
+        $account = Account::query()->findOrFail($assignment->account_id);
+        app(AccountAccess::class)->lock($account, 'locked');
+        app(AccountAccess::class)->unlock($account, 'locked');
+        app(RoleAssignments::class)->suspend($assignment, 'SCH-2026-N2', 'test-op');
+        app(RoleAssignments::class)->resume($assignment, 'SCH-2026-N2', 'test-op');
+        $this->assertSame(['withdrawn', 'granted', 'withdrawn', 'granted'], array_map(fn (object $n) => $n->kind, app(AccessNotices::class)->open()));
+
+        DB::table('access_notices')->delete();
+        $assignment->forceFill(['valid_until' => Carbon::now()->addMinute()])->save();
+        $this->travel(2)->minutes();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->assertSame(1, DB::table('access_notices')->where('kind', 'withdrawn')->where('assignment_id', strtolower((string) $assignment->id))->count(), 'Ablauf einmal');
+    }
+
+    public function test_notice_commands_need_an_operator_and_list_is_logged(): void
+    {
+        $notice = $this->holder('n-3');
+        $id = app(AccessNotices::class)->open()[0]->id;
+        config(['ident.operator' => null]);
+        $this->artisan('ident:notice', ['action' => 'list'])->assertFailed();
+        $this->artisan('ident:notice', ['action' => 'done', 'notice' => $id, '--dispatch' => 'BRIEF-2026-2'])->assertFailed();
+        $this->artisan('ident:notice', ['action' => 'list', '--operator' => 'test-op'])->expectsOutputToContain($id)->assertSuccessful();
+        $this->assertSame(1, DB::table(SecurityLog::table())->where('action', 'ident.access_notice.list')->count());
+        $this->assertNotNull($notice);
+    }
+
+    public function test_unknown_and_foreign_organizations_get_the_same_answer_and_the_instance_limit_applies(): void
+    {
+        $foreign = $this->ask(['organization_id' => (string) $this->schuleB->id, 'nonce' => self::NONCE, 'roles' => ['restrictor']]);
+        $unknown = $this->ask(['organization_id' => '0193a1b2-0000-7000-8000-00000000dead', 'nonce' => self::NONCE, 'roles' => ['restrictor']]);
+        $this->assertSame($foreign->json('type'), $unknown->json('type'));
+        $this->assertSame($foreign->json('detail'), $unknown->json('detail'));
+
+        config(['ident.access_staffing.per_minute' => 3]);
+        $this->roles()->assertOk();
+        $this->roles()->assertStatus(429);
+    }
+
+    public function test_a_manifest_that_keeps_the_right_records_no_loss(): void
+    {
+        $this->holder('s-10');
+        $access = self::access();
+        $access['abilities']['terms.read']['label'] = 'Begriffe ansehen';
+        $this->travel(1)->seconds();
+        $this->approveManifest($access);
+        $this->assertSame(0, DB::table('access_losses')->count());
+    }
 }

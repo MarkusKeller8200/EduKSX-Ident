@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * Meldeaufträge an die Schule (#95, Kachel K1 Variante V1; KONZEPT-ROLLEN HI5, HI12, EA1). Ident versendet nichts: Der
  * Betrieb meldet schriftlich an das Schulpräsidium und die übrigen Berechtigten (C7) und hält den Versand fest (C8).
  *
- *     php artisan ident:notice list [--org=<ID>]                       (offene Aufträge)
+ *     php artisan ident:notice list [--org=<ID>] --operator=<Kürzel>   (offene Aufträge, wird protokolliert)
  *     php artisan ident:notice done <Auftrag> --dispatch=BRIEF-2026-4 --operator=<Kürzel>
  *     php artisan ident:notice check     (täglich: Mindestbesetzung prüfen, erledigte nach 30 Tagen löschen)
  *     php artisan ident:notice report    (Morgenbericht: offene Aufträge und fehlende Mindestbesetzung)
@@ -46,6 +46,10 @@ final class ManageNotices extends Command
         if ($org !== null && ! Str::isUuid($org)) {
             return $this->reject('--org als UUID angeben.');
         }
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
+        $this->audit('access_notice.list', $org);   // zeigt Zuweisungs-IDs (wie ident:assign list)
         $this->table(['Auftrag', 'Organisation', 'Art', 'Zuweisung', 'Rolle', 'Berechtigte', 'Seit'], array_map(fn (object $n) => [
             $n->id, $n->organization_id, self::label($n->kind), $n->assignment_id ?? '–', $n->function_role ?? '–',
             $n->holders ?? '–', $n->created_at,
@@ -79,8 +83,9 @@ final class ManageNotices extends Command
     private function check(AccessNotices $notices): int
     {
         $created = $notices->checkMinimumStaffing(app(Staffing::class));
+        $expired = $notices->checkExpired(app(RoleAssignments::class));
         $pruned = $notices->prune();
-        $this->info("Mindestbesetzung: {$created} neue Aufträge; {$pruned} erledigte gelöscht.");
+        $this->info("Mindestbesetzung: {$created} neue Aufträge; abgelaufen: {$expired}; {$pruned} erledigte gelöscht.");
 
         return self::SUCCESS;
     }

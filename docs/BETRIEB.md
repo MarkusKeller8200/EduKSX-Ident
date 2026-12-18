@@ -286,7 +286,7 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 **Besetzung (#102, KONZEPT-IDENT IA8).** Module fragen über `POST /api/v1/access/staffing` (Scope
 `ident:access.staffing`, beim Eintragen der Instanz mitgeben), ob in einer Organisation Personen mit dem Recht der
 eingeschränkten Bearbeitung bzw. für den Halt da sind. Begrenzung: `IDENT_ACCESS_STAFFING_PER_MINUTE` (je Instanz,
-Vorgabe 30) und `IDENT_ACCESS_STAFFING_PER_ORG_HOUR` (je Organisation, Vorgabe 10). Viele abgewiesene Abfragen einer
+Vorgabe 30) und `IDENT_ACCESS_STAFFING_PER_ORG_HOUR` (je Instanz und Organisation, Vorgabe 10). Viele abgewiesene Abfragen einer
 Instanz (`ident.access_staffing` mit `denied` im Sicherheitsprotokoll) deuten auf Ausforschen: Instanz prüfen, Token
 bei Bedarf widerrufen (§9). Nach dem Einspielen und nach dem Zurückspielen einer Sicherung meldet Ident 30 Tage lang
 «Entzug in 30 Tagen»; das ist gewollt (Auflage C2).
@@ -296,10 +296,11 @@ bei Bedarf widerrufen (§9). Nach dem Einspielen und nach dem Zurückspielen ein
 begünstigte ist. Der Befehl zeigt die übrigen Berechtigten (Konto-IDs) nur im Terminal; nicht weitergeben.
 
 **Meldeaufträge.** Vergabe, Sperre und Entzug dieser Rollen sowie eine fehlende Mindestbesetzung (weniger als zwei
-Konten mit dem Recht für den Halt in einer Organisation mit Modulinstanz; alle 30 Tage, solange sie besteht) ergeben
+Konten mit dem Recht für den Halt in einer Organisation mit Modulinstanz; alle 30 Tage, solange sie besteht), eine
+Sperre oder Löschung des Kontos und der Ablauf einer solchen Zuweisung ergeben
 einen Auftrag. Ablauf:
 
-1. `php artisan ident:notice list` zeigt offene Aufträge (Organisation, Art, Zuweisung, Rolle bzw. Anzahl).
+1. `php artisan ident:notice list --operator=<Kürzel>` (protokolliert) zeigt offene Aufträge (Organisation, Art, Zuweisung, Rolle bzw. Anzahl).
 2. Schriftlich über den Kanal des Auftrags an **das Schulpräsidium** und die übrigen Berechtigten melden, nie nur an
    die auftraggebende Stelle (Auflage C7). Inhalt: Art, Rolle, Datum; keine Namen aus Ident.
 3. `php artisan ident:notice done <Auftrag> --dispatch=<Versandreferenz> --operator=<Kürzel>`.

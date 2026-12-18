@@ -47,7 +47,7 @@ final class AccessStaffingController
 
             throw ProblemException::common(404, 'not_found', 'Nicht gefunden.');
         }
-        $this->limit("ident-access-staffing-org:{$organizationId}", (int) config('ident.access_staffing.per_org_hour', 10), 3600, $instance, $organizationId);
+        $this->limit("ident-access-staffing-org:{$instance->id}:{$organizationId}", (int) config('ident.access_staffing.per_org_hour', 10), 3600, $instance, $organizationId);
 
         $module = $instance->module->module_key;
         if ($kind === 'roles') {
