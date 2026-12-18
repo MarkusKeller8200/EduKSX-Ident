@@ -27,6 +27,7 @@ final class AccountAccess
      */
     public function lock(Account $account, string $cause): void
     {
+        Account::query()->whereKey($account->id)->lockForUpdate()->first();   // Sperre und Freigabe nacheinander (zwei Instanzen)
         $wasLocked = DB::table('account_locks')->where('account_id', $account->id)->exists();
         DB::table('account_locks')->insertOrIgnore(['account_id' => $account->id, 'cause' => $cause, 'created_at' => now()]);
         if (! $wasLocked) {
@@ -37,6 +38,7 @@ final class AccountAccess
     /** @param  'deactivated'|'locked'  $cause */
     public function unlock(Account $account, string $cause): void
     {
+        Account::query()->whereKey($account->id)->lockForUpdate()->first();
         DB::table('account_locks')->where('account_id', $account->id)->where('cause', $cause)->delete();
         if (DB::table('account_locks')->where('account_id', $account->id)->doesntExist()) {
             $this->changed($account, 'unlocked');

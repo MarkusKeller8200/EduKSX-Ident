@@ -61,9 +61,8 @@ final class AccessRegister
                     "Diese Fassung gibt «{$role}» das Recht für den Halt bzw. die eingeschränkte Bearbeitung; das ist nie zulässig (A7, EA1).");
             }
         }
-        if ($release->approved_at === null) {
-            $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
-        }
+        // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt)
+        $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
 
         return true;
     }

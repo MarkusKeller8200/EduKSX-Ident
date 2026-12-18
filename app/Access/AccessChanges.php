@@ -100,7 +100,7 @@ final class AccessChanges
             if ($rows->count() > self::MAX_ENTRIES) {
                 // Teilstand: Version des letzten gelieferten Eintrags, damit der Core ab dort weiter abholt
                 $rows = $rows->take(self::MAX_ENTRIES);
-                $current = (int) $rows->last()->security_version;
+                $current = (int) $rows->max('security_version');
             }
         }
         $state = [

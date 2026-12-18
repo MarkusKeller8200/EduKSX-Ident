@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -102,24 +103,27 @@ final class RoleAssignments
     public function approve(RoleAssignment $assignment, Account $approver, string $order, string $operator): RoleAssignment
     {
         $this->assertState($assignment, [RoleAssignment::REQUESTED]);
-        $organization = $assignment->organization;
-        // seit dem Antrag kann das Konto die Organisation verlassen oder das Manifest sich geändert haben
-        $this->assertMember($organization, $assignment->account, 'Das Konto');
-        $this->assertMember($organization, $approver, 'Das genehmigende Konto');
-        if (in_array($assignment->function_role, self::NEVER_FOR_SPECIAL, true) && $this->special($assignment->function_role)) {
-            $this->refuse(self::NEVER_MESSAGE);
-        }
-        $core = $assignment->toCore();
-        $this->fail([
-            ...AssignmentRules::grantProblems($core, (string) $assignment->requested_by, (string) $approver->id, true),
-            ...($assignment->requested_by === null ? ['Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).'] : []),
-            ...AssignmentRules::problems($core),
-            ...AssignmentRules::combinationProblems($core, $this->heldRoles($assignment->account, $organization, $assignment->id)),
-        ]);
 
         return DB::transaction(function () use ($assignment, $approver, $order, $operator) {
+            // unter Sperre der Zugehörigkeiten prüfen: ein gleichzeitiger Entzug wartet bzw. wird gesehen
+            Membership::query()->where('organization_id', $assignment->organization_id)
+                ->whereIn('account_id', [$assignment->account_id, $approver->id])->orderBy('id')->lockForUpdate()->get();
+            $organization = $assignment->organization;
+            // seit dem Antrag kann das Konto die Organisation verlassen oder das Manifest sich geändert haben
+            $this->assertMember($organization, $assignment->account, 'Das Konto');
+            $this->assertMember($organization, $approver, 'Das genehmigende Konto');
+            if (in_array($assignment->function_role, self::NEVER_FOR_SPECIAL, true) && $this->special($assignment->function_role)) {
+                $this->refuse(self::NEVER_MESSAGE);
+            }
+            $core = $assignment->toCore();
+            $this->fail([
+                ...AssignmentRules::grantProblems($core, (string) $assignment->requested_by, (string) $approver->id, true),
+                ...($assignment->requested_by === null ? ['Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).'] : []),
+                ...AssignmentRules::problems($core),
+                ...AssignmentRules::combinationProblems($core, $this->heldRoles($assignment->account, $organization, $assignment->id)),
+            ]);
             $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
-                'order_reference' => $order, 'operator' => $operator])->save();
+                'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
 
             return $assignment;
         });
@@ -260,8 +264,16 @@ final class RoleAssignments
     public function purge(?Carbon $now = null): int
     {
         $at = ($now ?? Carbon::now())->copy();
-        RoleAssignment::query()->where('state', RoleAssignment::REQUESTED)->where('created_at', '<', $at->copy()->subDays(self::REQUEST_DAYS))
-            ->update(['state' => RoleAssignment::REJECTED, 'decided_at' => $at, 'ended_at' => $at, 'operator' => 'planer', 'updated_at' => $at]);
+        $expired = RoleAssignment::query()->where('state', RoleAssignment::REQUESTED)->where('created_at', '<', $at->copy()->subDays(self::REQUEST_DAYS));
+        foreach ($expired->clone()->select('organization_id')->distinct()->pluck('organization_id') as $organizationId) {
+            $ids = $expired->clone()->where('organization_id', $organizationId)->pluck('id')->all();
+            foreach (array_chunk($ids, 500) as $chunk) {
+                // lock_version erhöhen: eine gleichzeitige Genehmigung scheitert an der optimistischen Sperre
+                RoleAssignment::query()->whereKey($chunk)->where('state', RoleAssignment::REQUESTED)->incrementEach(['lock_version' => 1],
+                    ['state' => RoleAssignment::REJECTED, 'decided_at' => $at, 'ended_at' => $at, 'operator' => 'planer', 'updated_at' => $at]);
+                OperatorLog::record('planer', 'assignment.expired', (string) $organizationId, ['count' => count($chunk), 'assignment_ids' => $chunk]);
+            }
+        }
         $limit = $at->copy()->subYears(max(1, (int) config('ident.assignments.retention_years', 5)));
         $deleted = RoleAssignment::query()->whereNotNull('ended_at')->where('ended_at', '<', $limit)->delete();
         $deleted += RoleAssignment::query()->whereNull('ended_at')->whereNotNull('valid_until')->where('valid_until', '<', $limit)->delete();
