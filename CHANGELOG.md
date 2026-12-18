@@ -6,6 +6,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Laravel-Workflows entfernt (#70):** `issues.yml`, `pull-requests.yml`, `update-changelog.yml` und
+  `dependabot-auto-merge.yml` (riefen `laravel/.github` auf) sind nie gelaufen und brachen bei jedem Ereignis mit
+  `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
+
 ## [0.2.0] – 2026-12-18
 
 ### Sicherheit
