@@ -8,6 +8,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Sicherheit
 
+- **Dienst-Tokens je Instanz eines Moduls (#91, Bestandsabgleich BA5, BA9):** Instanzen mit eigenem Servicekonto aus
+  eduksx/core (Token `ident_sa_…`, nur Hash, Ablauf, Wechsel mit Überlappung, Sperre, Audit) und zugeordneten
+  Organisationen; Befehl `php artisan ident:instance`, Middleware `ident.instance` (Modul, Instanz und Organisationen
+  nur aus dem Token). Recht `ident.operate` nur für die Betreiberperson im Befehl. Audit nach 365 Tagen gelöscht.
+  Grundlage für `POST /api/v1/accounts/status` (#92). Neue Tabellen `module_instances`, `module_instance_organizations`
+  und die Servicekonten-Tabellen aus eduksx/core.
 - **Gescheiterte Lösch- und Entzugsereignisse an den Betrieb (#88, Plan S3 K7):** `php artisan ident:events report`
   (täglich 06:30 Zürich) meldet endgültig nicht zugestellte `ident.user.deleted`, `ident.organization.deleted`,
   `ident.membership.removed` und `ident.role.changed` je Art und Modul als `ident.events.undelivered` (Stufe error,
