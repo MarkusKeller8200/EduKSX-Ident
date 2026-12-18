@@ -1,5 +1,6 @@
 <?php
 
+use App\Accounts\RegisterGuard;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -8,14 +9,19 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Löschregister (#84): jede Minute anwenden, falls die Datenbank zurückgespielt wurde, sonst Wächterkennung wechseln.
+// Alle übrigen Aufgaben ruhen, solange das Register nicht angewendet ist (M1).
+Schedule::command('ident:deletion-register', ['tick'])->everyMinute()->name('ident-deletion-register-tick')->withoutOverlapping();
+$applied = fn (): bool => app(RegisterGuard::class)->applied();
+
 // Steckbriefe der angeschlossenen Module täglich auffrischen (#8, Plattform S5)
-Schedule::command('ident:module', ['refresh'])->dailyAt('03:15')->name('ident-modules-refresh')->withoutOverlapping();
+Schedule::command('ident:module', ['refresh'])->dailyAt('03:15')->when($applied)->name('ident-modules-refresh')->withoutOverlapping();
 
 // Ausgangswarteschlange (#9): fällige Wiederholungen jede Minute, alte Ereignisse täglich löschen
-Schedule::command('ident:events', ['deliver-due'])->everyMinute()->name('ident-events-deliver')->withoutOverlapping();
-Schedule::command('ident:events', ['prune'])->dailyAt('03:30')->name('ident-events-prune');
+Schedule::command('ident:events', ['deliver-due'])->everyMinute()->when($applied)->name('ident-events-deliver')->withoutOverlapping();
+Schedule::command('ident:events', ['prune'])->dailyAt('03:30')->when($applied)->name('ident-events-prune');
 // Endgültig gescheiterte Lösch- und Entzugsereignisse dem Betrieb melden (#88), vor dem Morgenbericht um 07:00
-Schedule::command('ident:events', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->name('ident-events-report');
+Schedule::command('ident:events', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-events-report');
 
 // Konten ohne abgeschlossene Anmeldung nach der Frist löschen (#81, I13)
-Schedule::command('ident:accounts', ['prune-unlinked'])->dailyAt('03:45')->name('ident-accounts-prune-unlinked')->withoutOverlapping();
+Schedule::command('ident:accounts', ['prune-unlinked'])->dailyAt('03:45')->when($applied)->name('ident-accounts-prune-unlinked')->withoutOverlapping();

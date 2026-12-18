@@ -37,6 +37,15 @@ return [
     'api_paths' => ['api/*'],
 
     /*
+    | Bereitschaft GET /health (S5, API D6). `deletion_register` (#84) ist kritisch: Solange das Löschregister nicht
+    | angewendet ist, meldet Ident 503 und der Proxy schickt keine Anfragen.
+    */
+    'health' => [
+        'checks' => ['database', 'migrations', 'queue', 'storage', 'deletion_register'],
+        'critical' => ['database', 'migrations', 'deletion_register'],
+    ],
+
+    /*
     | Abruflimit «api» je Minute (API-Standard C5): je Token, sonst je Adresse.
     */
     'rate_limit' => [

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireAppliedRegister;
 use App\Http\Middleware\VerifyZitadelSignature;
 use EduKSX\Core\Http\Problem;
 use Illuminate\Database\QueryException;
@@ -19,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Hinter Traefik: HTTPS und Client-IP aus den Proxy-Headern
         $middleware->trustProxies(at: '*');
         $middleware->alias(['zitadel.signature' => VerifyZitadelSignature::class]);
+        // Löschregister nicht angewendet (#84): keine Anfrage an die API, auch nicht aus Zitadel
+        $middleware->prependToGroup('api', RequireAppliedRegister::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Fehler der API als application/problem+json aus eduksx/core (API-Standard A6)

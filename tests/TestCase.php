@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Accounts\DeletionRegister;
 use App\Models\ConnectedModule;
 use App\Modules\UrlGuard;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -22,8 +23,10 @@ abstract class TestCase extends BaseTestCase
 
     protected function tearDown(): void
     {
-        if ($this->deletionRegister !== '' && is_file($this->deletionRegister)) {
-            unlink($this->deletionRegister);
+        foreach (['', '.state', '.state.tmp', '.tmp'] as $suffix) {
+            if ($this->deletionRegister !== '' && is_file($this->deletionRegister.$suffix)) {
+                unlink($this->deletionRegister.$suffix);
+            }
         }
         parent::tearDown();
     }
@@ -31,9 +34,7 @@ abstract class TestCase extends BaseTestCase
     /** @return list<array<string, string>> Einträge des Löschregisters */
     protected function registerEntries(): array
     {
-        $lines = array_filter(explode("\n", (string) file_get_contents($this->deletionRegister)));
-
-        return array_values(array_map(fn (string $l) => (array) json_decode($l, true), $lines));
+        return app(DeletionRegister::class)->entries();
     }
 
     /**
