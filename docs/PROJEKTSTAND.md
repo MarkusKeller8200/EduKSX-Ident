@@ -9,6 +9,10 @@
 > Datenklassen, OpenAPI-Vertrag, Protokoll-Maskierung, Wiederholschutz (#54), DSFA-Einschätzung (#42). Offen danach:
 > DSFA ausfüllen und Vorabkontrolle (#68), Beobachtung Zitadel auf test (#66, 0.3.0).
 
+> Nachtrag 18.12.2026 (02:10): 0.3.0 «Ereignisse an die Module» im PR 73: Modulverzeichnis (#8), Rollen streng (#12),
+> Ausgangswarteschlange (#9), Ereignisse (#10), Entziehen und Rollen ändern (#11), traceparent (#51), Modulliste S7
+> (#64). Offen in 0.3.0: Beobachtung Zitadel auf test (#66), Anmeldung bei Ausfall der Brücke (#62, eigener Thread).
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
@@ -18,10 +22,17 @@
 | Claims, Edulog-Abbildung, Ereignisse | im PR | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
 | Umstieg auf eduksx/core 0.8, Datenklassen, OpenAPI-Vertrag, Wiederholschutz | Erledigt | 0.2.0 | Modulvorlage, DB-Standard B2, API-Standard B7 |
 | Historie der Zugehörigkeiten (`data_changes`, `ident:history`, #13) | Im Test | 0.3.0 | DB-Standard A7, B2 |
+| Modulverzeichnis mit Steckbrief, SSRF-Schutz (`ident:module`, #8) | Im Test (PR 73) | 0.3.0 | Plattform S4/S5 |
+| Modulrollen streng nach Schema und Steckbrief (#12) | Im Test (PR 73) | 0.3.0 | oidc-claims.schema.json |
+| S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Im Test (PR 73) | 0.3.0 | Plattform S4, SP6 |
+| Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
 
 ## Offen bzw. geplant
 
-- S4: `ident.user.deleted` u. a. als CloudEvent an die Module (API-Standard B7)
+- Folge-Issues aus der Datenschutzprüfung von PR 73: #76 (Schlüsselwechsel mit Frist), #77 (Betreiberbefehle
+  nachvollziehbar), #78 (Bindung an die geprüfte Adresse hinter einem Proxy) – alle `triage`
+- Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
+  Ereignisse aus `ident.events.zitadel` abonnieren
 - Portal für Organisations-Admins (Bestätigen, Rollen, Einladungen); bis dahin `php artisan ident:confirm`
 
 ## Technik

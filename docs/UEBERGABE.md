@@ -4,26 +4,34 @@ Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe JJJJ-MM-TT, hh:mm)
+## Start nächster Chat (Übergabe 2026-12-18, 02:10)
 
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
 **Stand Code und CI**
-- `main` = `abc1234` (kurz, was der letzte Commit war). Arbeitsbaum sauber? CI auf `main` grün?
-- Letztes Release **v0.1.0** (Datum). Release in Arbeit? Nächstes nur auf ausdrückliche Freigabe.
-- Prüfen: `composer ci:check` (Anzahl Tests, Dauer); weitere Prüfungen mit Befehl.
+- PR 73 (Branch `claude/project-thread-0kozrt`, Entwurf) bringt 0.3.0 «Ereignisse an die Module»; CI mit SQLite und
+  PostgreSQL. Letztes Release **v0.2.0** (18.12.2026). Nächstes nur auf ausdrückliche Freigabe.
+- Prüfen: `composer ci:check`. In Cloud-Sitzungen lassen sich die Abhängigkeiten nicht laden (GitHub-Downloads
+  gesperrt, PHP 8.3 statt 8.5) → Tests, Pint und PHPStan nur in der CI; `php -l` geht mit Docker (`php:8.5-cli`).
 
 **Offene Issues und ihr Status**
 
 | Issue | Meilenstein | Status | Inhalt / Testliste |
 |---|---|---|---|
-| #1 | 0.2.0 – Thema | `_3 Beta-Test` | was zu testen ist |
-| #2 | Funktionen | `_1 bereit` | **nicht umgesetzt** – erst auf Wort von Projektverantwortliche:r |
+| #8, #9, #10, #11, #12, #51 | 0.3.0 | `_2 in Arbeit` (PR 73) | nach dem Merge `_3 Beta-Test`, Testlisten in den Issues |
+| #13, #64, #70 | 0.3.0 | eigener Thread | #13 gemergt, #64 in PR 73 enthalten |
+| #62 | 0.3.0 | eigener Thread | Anmeldung bei Ausfall der Brücke (Konzept zuerst) |
+| #66 | 0.3.0 | `triage` | Beobachtung Zitadel auf test, macht Projektverantwortliche:r |
+| #76, #77, #78 | Verbesserungen | `triage` | Folgen der Datenschutzprüfung von PR 73 |
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 **Hinweise für die Arbeit**
-- Werkzeuge, Testdaten, Stolpersteine (z. B. Cache, Zugänge, was nur von Hand geht).
+- Tests schliessen Module mit `connectModule()` (tests/TestCase.php) an; ohne angeschlossenes Modul weist die
+  Bestätigung Rollen ab (#12). TestCase ersetzt die Namensauflösung des SSRF-Schutzes.
+- Ereignisse nur über `App\Outbox\IdentEvents` innerhalb der Transaktion der Änderung auslösen.
+- Auf test nötig: `queue:work`, Planer (`schedule:work` oder Cron), `IDENT_EVENTS_SOURCE`, Module mit
+  `ident:module add` anschliessen und den ausgegebenen Schlüssel im Modul als `EDUKSX_EVENTS_KEYS` setzen.
 
 **Arbeitsregeln** (siehe AGENTS.md)
 - Jedes Thema aus dem Chat → Issue mit Testliste; Status `_1 bereit` → `_2 in Arbeit` → `_3 Beta-Test`.
