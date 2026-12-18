@@ -15,6 +15,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `roles` und `events_consumed` daraus übernommen und täglich aufgefrischt; bei einem Fehler bleibt der letzte gültige.
   SSRF-Schutz: nur HTTPS, keine Zugangsdaten in der Adresse, nur öffentliche Adressen, Abruf an die geprüfte Adresse
   gebunden, ohne Weiterleitungen, mit Zeit- und Grössenlimit.
+- **Modulliste der Person (#64, Plattform S7):** `GET /api/v1/me/modules?organization=<UUID>` liefert die aktiven
+  Module, in denen die angemeldete Person in dieser Organisation eine Rolle hat – nur Schlüssel, Name, Adresse und
+  Symbol (`icon` aus dem Steckbrief), keine Rollen, `Cache-Control: no-store` (Auflage D5). Anmeldung mit dem
+  Access-Token der Person aus Zitadel (Entscheid 18.12.2026): Prüfung von Signatur (JWKS), `iss`, `aud`, `exp` ohne
+  Zusatzpaket. Neu: `IDENT_API_AUDIENCE` (Projekt-ID in Zitadel), optional `IDENT_JWKS_URL`.
 - **Ausgangswarteschlange der S4-Ereignisse (#9):** Tabellen `outbox_events` und `event_deliveries`. Ereignisse als
   CloudEvents 1.0 (UUID v7, `source` = `IDENT_EVENTS_SOURCE`), vor dem Speichern gegen `event.schema.json` geprüft und
   in derselben Transaktion wie die Änderung geschrieben; zugestellt wird nach dem Commit über die Warteschlange, nur an

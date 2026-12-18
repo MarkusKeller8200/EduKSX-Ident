@@ -16,6 +16,17 @@ return [
     ],
 
     /*
+    | Access-Tokens der Personen aus Zitadel (S7, #64): erwartete Zielgruppe `aud` (Projekt-ID in Zitadel), Adresse der
+    | Schlüssel (Standard: <issuer>/oauth/v2/keys), Zwischenspeicher der Schlüssel in Sekunden, Toleranz der Uhren.
+    */
+    'api' => [
+        'audience' => env('IDENT_API_AUDIENCE'),
+        'jwks_url' => env('IDENT_JWKS_URL'),
+        'jwks_ttl' => 3600,
+        'leeway' => 30,
+    ],
+
+    /*
     | Höchstalter einer signierten Anfrage aus Zitadel in Sekunden (API-Standard B7: 5 Minuten).
     */
     'signature_max_age' => 300,
