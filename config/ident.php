@@ -56,7 +56,17 @@ return [
         'max_bytes' => 262144,
         // SSRF-Schutz: nur HTTPS an öffentliche Adressen. Nur in dev (lokale Module, http) einschalten.
         'allow_private' => (bool) env('IDENT_MODULES_ALLOW_PRIVATE', false),
+        // Schlüsselwechsel: nach so vielen Tagen gilt nur noch der neue Schlüssel (#76)
+        'rotation_days' => (int) env('IDENT_MODULES_ROTATION_DAYS', 7),
+        // Ausgehender Proxy für Abrufe bei Modulen (#78). Leer = direkt, an die geprüfte Adresse gebunden. Mit Proxy
+        // löst der Proxy den Namen auf: er muss dann selbst interne Ziele sperren.
+        'proxy' => env('IDENT_MODULES_PROXY') ?: null,
     ],
+
+    /*
+    | Kürzel der Betreiberperson für ändernde Befehle (#77), sonst je Aufruf `--operator=`. Steht im Sicherheitsprotokoll.
+    */
+    'operator' => env('IDENT_OPERATOR'),
 
     /*
     | Ereignisse an die Module (#9, Plattform S4): `source` der CloudEvents = Adresse von Ident. Zustellung mit wachsendem

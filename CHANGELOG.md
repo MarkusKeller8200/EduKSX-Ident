@@ -6,6 +6,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Betreiberbefehle nachvollziehbar (#77):** Ändernde Befehle (`ident:confirm`, `ident:revoke`, `ident:roles`,
+  `ident:organization`, `ident:module` ausser list/show/refresh, `ident:events retry`) verlangen das Kürzel der
+  Betreiberperson (`--operator=` oder `IDENT_OPERATOR`) und schreiben einen Eintrag ins Sicherheitsprotokoll von
+  eduksx/core (`security_events`, hash-verkettet, 1 Jahr) – nur IDs und Modulschlüssel, nie Signaturschlüssel.
+- **Schlüsselwechsel mit Frist (#76):** Der bisherige Signaturschlüssel eines Moduls gilt nach `rotate-key` höchstens
+  `IDENT_MODULES_ROTATION_DAYS` Tage (Vorgabe 7); das tägliche Auffrischen schliesst abgelaufene Wechsel ab,
+  `ident:module list` zeigt ihr Alter.
+- **Bindung an die geprüfte Adresse auch bei gesetztem Proxy (#78):** Abrufe bei Modulen gehen ohne
+  `IDENT_MODULES_PROXY` direkt an die geprüfte Adresse und ignorieren `HTTPS_PROXY`; mit Proxy muss dieser interne Ziele
+  selbst sperren. Der Betrieb (MarKusSX-Operation) sieht heute keinen ausgehenden Proxy vor.
+
 ### Neu
 
 - **Modulverzeichnis (#8, Plattform S4/S5):** Tabelle `modules` mit Modulschlüssel (nur aus dem Modulregister),

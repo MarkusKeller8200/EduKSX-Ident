@@ -60,6 +60,7 @@ final class ModuleDirectory
         $secret = self::newKey();
         $module->signing_key_previous = $module->signing_key;
         $module->signing_key = $secret;
+        $module->signing_key_rotated_at = Carbon::now();
         $module->save();
 
         return $secret;
@@ -71,6 +72,7 @@ final class ModuleDirectory
             throw new ModuleRejected("Bei «{$module->module_key}» läuft kein Schlüsselwechsel.");
         }
         $module->signing_key_previous = null;
+        $module->signing_key_rotated_at = null;
         $module->save();
 
         return $module;
@@ -82,6 +84,24 @@ final class ModuleDirectory
         $module->save();
 
         return $module;
+    }
+
+    /**
+     * Abgelaufene Schlüsselwechsel abschliessen (#76; täglich mit dem Auffrischen).
+     *
+     * @return list<string> Modulschlüssel
+     */
+    public function expireRotations(): array
+    {
+        $done = [];
+        foreach (ConnectedModule::query()->whereNotNull('signing_key_previous')->get() as $module) {
+            if ($module->rotationExpired()) {
+                $this->finishRotation($module);
+                $done[] = $module->module_key;
+            }
+        }
+
+        return $done;
     }
 
     /** @return list<string> */

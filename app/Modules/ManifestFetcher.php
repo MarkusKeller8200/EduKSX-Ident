@@ -27,7 +27,7 @@ final class ManifestFetcher
                 ->withoutRedirecting()
                 ->accept('application/json')
                 ->withHeaders(TraceContext::headers())
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => [self::pin($target)]]])
+                ->withOptions(UrlGuard::httpOptions($target))
                 ->get($target['url']);
         } catch (ConnectionException) {
             throw new ModuleRejected("Steckbrief von «{$target['host']}» nicht erreichbar.");
@@ -53,13 +53,5 @@ final class ManifestFetcher
 
         /** @var array<string, mixed> $manifest */
         return $manifest;
-    }
-
-    /** @param  array{host: string, port: int, ip: string}  $target */
-    private static function pin(array $target): string
-    {
-        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-
-        return "{$target['host']}:{$target['port']}:{$ip}";
     }
 }

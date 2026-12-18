@@ -59,6 +59,24 @@ final class UrlGuard
         return ['url' => $url, 'host' => $host, 'port' => $port, 'ip' => $ips[0]];
     }
 
+    /**
+     * Optionen für den HTTP-Aufruf an ein geprüftes Ziel (#78): ohne Proxy direkt an die geprüfte Adresse gebunden
+     * (auch wenn HTTPS_PROXY gesetzt ist); mit `ident.modules.proxy` über diesen Proxy.
+     *
+     * @param  array{host: string, port: int, ip: string}  $target
+     * @return array<string, mixed>
+     */
+    public static function httpOptions(array $target): array
+    {
+        $proxy = config('ident.modules.proxy');
+        if (is_string($proxy) && $proxy !== '') {
+            return ['proxy' => $proxy];
+        }
+        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
+
+        return ['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]];
+    }
+
     /** Nicht öffentliche Bereiche, die filter_var nicht sperrt (IPv4 und IPv6, CIDR). */
     private const BLOCKED = ['0.0.0.0/8', '100.64.0.0/10', '192.0.0.0/24', '198.18.0.0/15', '255.255.255.255/32',
         '64:ff9b::/96', '64:ff9b:1::/48', '2002::/16', '2001::/32', '100::/64', '::/96'];

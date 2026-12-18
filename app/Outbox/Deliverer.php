@@ -63,10 +63,9 @@ final class Deliverer
         }
         try {
             $target = $this->guard->check($module->webhook_url);
-            $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
             $response = Http::timeout((int) config('ident.events.timeout', 10))
                 ->withoutRedirecting()
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]])
+                ->withOptions(UrlGuard::httpOptions($target))
                 ->withHeaders([...TraceContext::headers(), Signer::HEADER => Signer::header($event->payload, $module->signingKeys())])
                 ->withBody($event->payload, 'application/cloudevents+json; charset=utf-8')
                 ->post($target['url']);
