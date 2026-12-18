@@ -20,10 +20,13 @@ final class AccountErasure
 {
     public function __construct(private readonly DeletionRegister $register) {}
 
-    public function erase(Account $account, string $reason): void
+    /** @param  bool  $register  false nur beim Anwenden des Registers (#84): Der Eintrag steht dann schon drin. */
+    public function erase(Account $account, string $reason, bool $register = true): void
     {
         $id = (string) $account->id;
-        $this->register->account($id, $reason);
+        if ($register) {
+            $this->register->account($id, $reason);
+        }
         DataChanges::forget($id);
         $memberships = Membership::query()->where('account_id', $id)->pluck('id')->all();
         foreach (array_chunk($memberships, 500) as $chunk) {

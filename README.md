@@ -33,10 +33,17 @@ zwei gültigen Schlüsseln), `deactivate`, `activate`. Abrufe nur über HTTPS an
 `spec/v1/me-modules.schema.json`). Dafür `IDENT_API_AUDIENCE` auf die Projekt-ID in Zitadel setzen; ohne sie antwortet
 der Endpunkt mit 503.
 
+**Bestandsabgleich (#92, KONZEPT-BESTANDSABGLEICH):** `POST /api/v1/accounts/status` mit dem Dienst-Token einer
+Instanz (#91, Scope `ident:accounts.status`). Die Anfrage enthält höchstens 500 Paare aus `subject` und `organization_id`;
+die Antwort liefert je Paar `active`, `unassigned`, `removed` oder `unknown` sowie die `state_id` (Schemas
+`spec/v2/account-status-request` und `account-status`). Eingeschaltet wird der Endpunkt mit
+`IDENT_ACCOUNTS_STATUS_ENABLED=true`, ohne diese Einstellung antwortet er mit 503.
+
 **Ereignisse an die Module (#9, #10):** Ident meldet Änderungen an Konten, Organisationen, Zugehörigkeiten und Rollen
 als signierte CloudEvents (Plattform S4) an die Module, die sie im Steckbrief abonniert haben. Zustellung über die
 Warteschlange (`php artisan queue:work`) mit Wiederholungen; `php artisan schedule:work` bzw. Cron für fällige
-Wiederholungen und Aufräumen; Übersicht und erneutes Zustellen mit `php artisan ident:events list|retry`.
+Wiederholungen und Aufräumen; Übersicht und erneutes Zustellen mit `php artisan ident:events list|retry`. Endgültig
+gescheiterte Lösch- und Entzugsereignisse meldet `ident:events report` täglich dem Betrieb (#88, [BETRIEB.md](docs/BETRIEB.md) §8).
 
 Ändernde Befehle verlangen das Kürzel der Betreiberperson (`--operator=mk` oder `IDENT_OPERATOR`) und stehen im
 Sicherheitsprotokoll (#77).

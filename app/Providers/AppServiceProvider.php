@@ -2,8 +2,14 @@
 
 namespace App\Providers;
 
+use App\Accounts\DeletionRegister;
+use App\Accounts\RegisterGuard;
+use App\Instances\OperatorActor;
 use EduKSX\Core\Data\DataClass;
 use EduKSX\Core\Data\DataClasses;
+use EduKSX\Core\Platform\Health;
+use EduKSX\Core\Platform\HealthResult;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +28,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         self::defineDataClasses();
+        // Löschregister angewendet und lesbar (#84, L5): sonst «fail» und 503 auf /health; Meldungen nur feste Texte
+        Health::register('deletion_register', fn () => match (app(RegisterGuard::class)->status()) {
+            RegisterGuard::OK => app()->isProduction() && app(DeletionRegister::class)->startsWithLegacy()
+                ? HealthResult::degraded('Klartextzeilen im Löschregister: encrypt-legacy ausführen.') : HealthResult::ok(),
+            RegisterGuard::PENDING => HealthResult::fail('Löschregister nicht angewendet.'),
+            default => HealthResult::fail('Löschregister fehlt, ist unlesbar oder der Schlüssel passt nicht.'),
+        });
+        // Servicekonten der Modulinstanzen (#91): nur die Betreiberperson im Befehl, nie ein Konto aus der Anmeldung
+        Gate::define('ident.operate', fn (?object $user = null): bool => $user instanceof OperatorActor);
     }
 
     /**
@@ -54,8 +69,14 @@ class AppServiceProvider extends ServiceProvider
                 'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'lock_version' => $i] + $timestamps,
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
+            // Zustand (#84): Zähler und Kennungen, keine Personendaten
+            'ident_state' => ['id' => $i, 'state_id' => $i, 'register_entries' => $i, 'register_bytes' => $i,
+                'guard_nonce' => $i, 'register_applied_at' => $i] + $timestamps,
             'event_deliveries' => ['id' => $i, 'event_id' => $i, 'module_id' => $i, 'status' => $i, 'attempts' => $i,
                 'next_attempt_at' => $i, 'last_status' => $i, 'last_error' => $i, 'delivered_at' => $i] + $timestamps,
+            // Instanzen der Module (#91): kein Personenbezug; Tokens nur als Hash in service_account_tokens (eduksx/core)
+            'module_instances' => ['id' => $i, 'module_id' => $i, 'service_account_id' => $i, 'name' => $i] + $timestamps,
+            'module_instance_organizations' => ['instance_id' => $i, 'organization_id' => $i, 'created_at' => $i],
         ]);
     }
 }

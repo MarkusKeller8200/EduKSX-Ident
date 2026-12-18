@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => [],
+        'scopes_offered' => ['ident:accounts.status'],   // Bestandsabgleich (#92)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -27,6 +27,26 @@ return [
     ],
 
     /*
+    | Dienst-Tokens der Modulinstanzen (#91, Plattform S2, Bestandsabgleich BA5): Baustein Servicekonten aus eduksx/core.
+    | Verwalten und Scopes vergeben darf nur die Betreiberperson im Befehl `ident:instance` (Recht `ident.operate`).
+    */
+    'service_accounts' => [
+        'scopes' => [
+            'ident:accounts.status' => 'Bestandsabgleich der Konten (POST /api/v1/accounts/status, #92)',
+        ],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate']],
+        'ability' => 'ident.operate',
+        'manage_all_ability' => 'ident.operate',
+        'legacy_prefixes' => [],
+        'legacy_scopes' => [],
+        'tables' => [
+            'accounts' => 'service_accounts',
+            'tokens' => 'service_account_tokens',
+            'audit' => 'service_account_audit',
+        ],
+    ],
+
+    /*
     | Basis der Fehlertypen (API-Standard A6). Gemeinsame Typen: {base}/{code}, modul-eigene: {base}/{module}/{code}.
     */
     'problem_base_url' => env('EDUKSX_PROBLEM_BASE_URL', 'https://docs.eduksx.ch/problems'),
@@ -35,6 +55,15 @@ return [
     | Pfade, deren Fehler als application/problem+json kommen (Request::is-Muster).
     */
     'api_paths' => ['api/*'],
+
+    /*
+    | Bereitschaft GET /health (S5, API D6). `deletion_register` (#84) ist kritisch: Solange das Löschregister nicht
+    | angewendet ist, meldet Ident 503 und der Proxy schickt keine Anfragen.
+    */
+    'health' => [
+        'checks' => ['database', 'migrations', 'queue', 'storage', 'deletion_register'],
+        'critical' => ['database', 'migrations', 'deletion_register'],
+    ],
 
     /*
     | Abruflimit «api» je Minute (API-Standard C5): je Token, sonst je Adresse.

@@ -2,6 +2,7 @@
 
 namespace App\Outbox;
 
+use App\Accounts\RegisterGuard;
 use App\Models\EventDelivery;
 use App\Modules\ModuleRejected;
 use App\Modules\UrlGuard;
@@ -23,7 +24,7 @@ use Throwable;
  */
 final class Deliverer
 {
-    public function __construct(private readonly UrlGuard $guard) {}
+    public function __construct(private readonly UrlGuard $guard, private readonly RegisterGuard $register) {}
 
     /** Frist, bis ein eingereihter oder laufender Versuch als verloren gilt (Zeitlimit plus Reserve). */
     public static function leaseUntil(): Carbon
@@ -33,6 +34,10 @@ final class Deliverer
 
     public function deliver(EventDelivery $delivery, int $attempt): EventDelivery
     {
+        // Löschregister nicht angewendet (#84, M1): nichts zustellen; «deliver-due» holt es nach dem Anwenden nach
+        if (! $this->register->applied()) {
+            return $delivery;
+        }
         $claimed = DB::transaction(function () use ($delivery, $attempt) {
             $current = EventDelivery::query()->lockForUpdate()->find($delivery->id);
             if ($current === null || $current->status !== EventDelivery::PENDING || $current->attempts !== $attempt) {

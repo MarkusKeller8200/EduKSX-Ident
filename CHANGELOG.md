@@ -6,8 +6,38 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
+
+- **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem
+  Dienst-Token seiner Instanz (#91) nach dem Stand von höchstens 500 Paaren aus `subject` und Organisation. Antwort je
+  Paar `active`, `unassigned`, `removed` oder `unknown`, dazu `state_id`. Organisationen ausserhalb der Instanz sind
+  immer `removed`. Begrenzung je Instanz und Stunde, Warnung bei vielen `unknown`, Fehler ohne Werte aus der Anfrage,
+  Protokoll nur mit Anzahlen. Schalter `IDENT_ACCOUNTS_STATUS_ENABLED` (Vorgabe aus). Steckbrief: `scopes_offered`
+  `ident:accounts.status`. Neu `ident:deletion-register renew-state`. Betrieb: `docs/BETRIEB.md` §11.
+
 ### Sicherheit
 
+- **Löschregister verschlüsselt und nach dem Zurückspielen angewendet (#84, DB-Standard B3 Nr. 2–4):** Jede Zeile des
+  Löschregisters wird mit `IDENT_DELETION_REGISTER_KEY` verschlüsselt (in Produktion Pflicht). Klartextzeilen bleiben
+  lesbar, bis `ident:deletion-register encrypt-legacy` sie umwandelt. Neue Tabelle `ident_state` mit Zähler, Wächterkennung
+  und `state_id`. Ident erkennt eine zurückgespielte Datenbank. Bis das Register angewendet ist, meldet `/health` die
+  kritische Prüfung `deletion_register` als `fail` (503), `api/*` antwortet mit 503, und Zeitplan, Betreiberbefehle und
+  Zustellung ruhen. `php artisan ident:deletion-register tick` (jede Minute) wendet das Register an. Dabei werden Konten
+  erneut gelöscht und Löschereignisse erneut gesendet, und es gibt eine neue `state_id`. Weitere Befehle: `status`,
+  `apply`. Betrieb: `docs/BETRIEB.md` §10.
+- **Dienst-Tokens je Instanz eines Moduls (#91, Bestandsabgleich BA5, BA9):** Instanzen mit eigenem Servicekonto aus
+  eduksx/core (Token `ident_sa_…`, nur Hash, Ablauf, Wechsel mit Überlappung, Sperre, Audit) und zugeordneten
+  Organisationen; Befehl `php artisan ident:instance`, Middleware `ident.instance` (Modul, Instanz und Organisationen
+  nur aus dem Token). Recht `ident.operate` nur für die Betreiberperson im Befehl. Audit nach 365 Tagen gelöscht.
+  Grundlage für `POST /api/v1/accounts/status` (#92). Neue Tabellen `module_instances`, `module_instance_organizations`
+  und die Servicekonten-Tabellen aus eduksx/core.
+- **Gescheiterte Lösch- und Entzugsereignisse an den Betrieb (#88, Plan S3 K7):** `php artisan ident:events report`
+  (täglich 06:30 Zürich) meldet endgültig nicht zugestellte `ident.user.deleted`, `ident.organization.deleted`,
+  `ident.membership.removed` und `ident.role.changed` je Art und Modul als `ident.events.undelivered` (Stufe error,
+  erscheint im Morgenbericht); `ident:events prune` meldet mit `ident.events.dropped` (Stufe critical), wenn ein
+  solches Ereignis nach 30 Tagen gelöscht wird. Nur Art, Modul, Anzahl und Zeitpunkt, keine Kennung und keine IDs.
+  Erneut zustellen: `docs/BETRIEB.md` §8. Arten in `ident.events.report_types`.
 - **Nie verknüpfte Konten werden gelöscht (#81, Risiko I13):** Ein Konto, dessen Anmeldung nach dem Vorschlag über
   Edulog nie abgeschlossen wurde (kein `subject`), wird nach `IDENT_UNLINKED_ACCOUNT_DAYS` Tagen (Vorgabe 30) samt
   Zugehörigkeiten gelöscht, auch schon bestätigten: Befehl `ident:accounts prune-unlinked`, täglich 03:45. Neu:

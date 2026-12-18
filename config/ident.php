@@ -71,8 +71,32 @@ return [
     'accounts' => [
         'unlinked_days' => (int) env('IDENT_UNLINKED_ACCOUNT_DAYS', 30),
     ],
+
+    /*
+    | Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH). Vorgabe aus; einschalten erst,
+    | wenn das Löschregister verschlüsselt und getrennt gesichert ist (#84, Operation #214). Warnung bei vielen unbekannten
+    | Subjekten: je Aufruf mehr als `unknown_min` und mehr als `unknown_ratio` der Paare, über 24 Stunden mehr als
+    | `unknown_min_24h` und mehr als `unknown_ratio`.
+    */
+    'accounts_status' => [
+        'enabled' => (bool) env('IDENT_ACCOUNTS_STATUS_ENABLED', false),
+        'unknown_min' => 5,
+        'unknown_min_24h' => 50,
+        'unknown_ratio' => 0.1,
+    ],
     // Pflicht in Produktion; ausserhalb davon ohne Angabe storage/app/loeschregister/register.jsonl
     'deletion_register' => env('IDENT_DELETION_REGISTER') ?: null,
+    // Schlüssel des Löschregisters (#84, 32 Byte, `base64:…`), getrennt von APP_KEY und vom Register abgelegt; in
+    // Produktion Pflicht. Ohne Schlüssel (nur ausserhalb Produktion) schreibt Ident Klartextzeilen.
+    'deletion_register_key' => env('IDENT_DELETION_REGISTER_KEY') ?: null,
+
+    /*
+    | Instanzen der Module (#91): Audit der Servicekonten (Kürzel der Betreiberperson, abgewiesene Zugriffe) so viele
+    | Tage aufbewahren, dann `ident:instance prune-audit` (Vorschlag 1 Jahr wie das Sicherheitsprotokoll; Frist OFFEN).
+    */
+    'instances' => [
+        'audit_retention_days' => (int) env('IDENT_INSTANCES_AUDIT_DAYS', 365),
+    ],
 
     /*
     | Kürzel der Betreiberperson für ändernde Befehle (#77), sonst je Aufruf `--operator=`. Steht im Sicherheitsprotokoll.
@@ -91,6 +115,9 @@ return [
         // Aufbewahrung in Tagen: zugestellte Ereignisse, übrige (fehlgeschlagene) höchstens 30
         'delivered_retention_days' => (int) env('IDENT_EVENTS_DELIVERED_RETENTION_DAYS', 7),
         'retention_days' => (int) env('IDENT_EVENTS_RETENTION_DAYS', 30),
+        // Lösch- und Entzugsereignisse: endgültig gescheiterte meldet `ident:events report` täglich dem Betrieb, nur Art,
+        // Modul, Anzahl und Zeitpunkt (#88, Plan S3 K7). Ohne Zustellung löscht das Modul nie; die Daten bleiben liegen.
+        'report_types' => ['ident.user.deleted', 'ident.organization.deleted', 'ident.membership.removed', 'ident.role.changed'],
         // Zitadel-Ereignisse (Actions v2, Ziel «events») → S4-Art (#10). In Zitadel genau diese Ereignisse abonnieren.
         'zitadel' => [
             'user.removed' => 'deleted',

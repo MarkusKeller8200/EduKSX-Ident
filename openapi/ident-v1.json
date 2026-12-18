@@ -32,6 +32,10 @@
     {
       "name": "me",
       "description": "Angaben zur angemeldeten Person (S7)."
+    },
+    {
+      "name": "accounts",
+      "description": "Bestandsabgleich für Module mit Dienst-Token einer Instanz (#91, #92)."
     }
   ],
   "paths": {
@@ -400,6 +404,115 @@
           }
         }
       }
+    },
+    "/api/v1/accounts/status": {
+      "post": {
+        "operationId": "accountStatus",
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Bestandsabgleich: Stand der Konten eines Moduls",
+        "description": "#92 (KONZEPT-BESTANDSABGLEICH §4.1): Status je Paar aus `subject` und Organisation für die Organisationen der anfragenden Instanz. Fremde Organisationen sind immer `removed`. Inhalt wird weder gespeichert noch protokolliert. Antwort mit `Cache-Control: no-store`.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status je Paar in der Reihenfolge der Anfrage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountStatus"
+                },
+                "example": {
+                  "issuer": "https://ident.schule.example",
+                  "state_id": "0193a5b2-7c41-7d3e-9a10-2f6b8c4d1e99",
+                  "generated_at": "2026-12-18T12:00:00Z",
+                  "accounts": [
+                    {
+                      "subject": "312345678901234567",
+                      "organization_id": "0193a5b2-7c41-7d3e-9a10-2f6b8c4d1e01",
+                      "status": "active"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:accounts.status` fehlt (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Anfrage grösser als 256 KB (`payload_too_large`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage entspricht nicht dem Schema (`validation_failed`), ohne Werte und ohne Liste der Fehler.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Begrenzung je Instanz und Stunde überschritten (`too_many_requests`, `Retry-After`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bestandsabgleich ausgeschaltet oder Löschregister nicht angewendet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -415,6 +528,11 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Access-Token der Person aus Zitadel (RS256). Geprüft werden Signatur (JWKS des Ausstellers), `iss`, `aud` (Projekt-ID) und `exp` (#64)."
+      },
+      "serviceToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dienst-Token einer Instanz (`ident_sa_…`, #91), Scope `ident:accounts.status`."
       }
     },
     "schemas": {
@@ -549,6 +667,106 @@
                 "icon": {
                   "type": "string",
                   "format": "uri"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AccountStatusRequest": {
+        "type": "object",
+        "description": "EduKSX-Architektur spec/v2/account-status-request.schema.json",
+        "required": [
+          "issuer",
+          "accounts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 255
+          },
+          "accounts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "required": [
+                "subject",
+                "organization_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "pattern": "^[^@\\s]+$"
+                },
+                "organization_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AccountStatus": {
+        "type": "object",
+        "description": "EduKSX-Architektur spec/v2/account-status.schema.json",
+        "required": [
+          "issuer",
+          "state_id",
+          "generated_at",
+          "accounts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri"
+          },
+          "state_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "subject",
+                "organization_id",
+                "status"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "pattern": "^[^@\\s]+$"
+                },
+                "organization_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "unassigned",
+                    "removed",
+                    "unknown"
+                  ]
                 }
               }
             }
