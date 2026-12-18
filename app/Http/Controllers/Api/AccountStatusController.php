@@ -114,8 +114,8 @@ final class AccountStatusController
         $callCount = RateLimiter::increment($calls, 3600);
         $pairCount = RateLimiter::increment($sum, 3600, $pairs);
         if ($callCount > $maxCalls || $pairCount > $maxPairs) {
-            RateLimiter::decrement($calls);
-            RateLimiter::decrement($sum, $pairs);
+            RateLimiter::decrement($calls, 3600);
+            RateLimiter::decrement($sum, 3600, $pairs);
             $retry = max(RateLimiter::availableIn($calls), RateLimiter::availableIn($sum), 1);
             $this->reject($instance, 429, 'too_many_requests', 'Zu viele Abfragen; später erneut versuchen.', ['Retry-After' => (string) $retry]);
         }
