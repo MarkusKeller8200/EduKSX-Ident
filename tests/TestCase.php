@@ -13,6 +13,27 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         // Namensauflösung ohne Netz: Testnamen zeigen auf eine öffentliche Adresse (SSRF-Schutz, #8)
         $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host) => ['93.184.216.34'], false));
+        // Löschregister (#81) je Test in einer eigenen Datei, nicht im Speicher der Anwendung
+        $this->deletionRegister = tempnam(sys_get_temp_dir(), 'ident-loeschregister-');
+        config(['ident.deletion_register' => $this->deletionRegister]);
+    }
+
+    protected string $deletionRegister = '';
+
+    protected function tearDown(): void
+    {
+        if ($this->deletionRegister !== '' && is_file($this->deletionRegister)) {
+            unlink($this->deletionRegister);
+        }
+        parent::tearDown();
+    }
+
+    /** @return list<array<string, string>> Einträge des Löschregisters */
+    protected function registerEntries(): array
+    {
+        $lines = array_filter(explode("\n", (string) file_get_contents($this->deletionRegister)));
+
+        return array_values(array_map(fn (string $l) => (array) json_decode($l, true), $lines));
     }
 
     /**

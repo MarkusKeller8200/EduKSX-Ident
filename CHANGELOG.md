@@ -8,6 +8,15 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Sicherheit
 
+- **Nie verknüpfte Konten werden gelöscht (#81, Risiko I13):** Ein Konto, dessen Anmeldung nach dem Vorschlag über
+  Edulog nie abgeschlossen wurde (kein `subject`), wird nach `IDENT_UNLINKED_ACCOUNT_DAYS` Tagen (Vorgabe 30) samt
+  Zugehörigkeiten gelöscht, auch schon bestätigten: Befehl `ident:accounts prune-unlinked`, täglich 03:45. Neu:
+  Löschregister nach DB-Standard B3 (`IDENT_DELETION_REGISTER`, in Produktion Pflicht; eine Zeile JSON je
+  Kontolöschung mit pseudonymer Konto-UUID, keine Klartextdaten), auch für `user.removed`. Beim Löschen eines Kontos
+  entfallen auch die Einträge der Historie zu seinen Zugehörigkeiten.
+- **Konto erst mit dem ersten Vorschlag (#82, Risiko I14):** `POST /api/v1/zitadel/claims` legt kein Konto mehr an.
+  Wer sich ausserhalb von Edulog anmeldet oder dessen Schule nicht aufgenommen ist, erhält leere Claims; Ident speichert
+  nichts über ihn. Bestehende Konten bleiben.
 - **Betreiberbefehle nachvollziehbar (#77):** Ändernde Befehle (`ident:confirm`, `ident:revoke`, `ident:roles`,
   `ident:organization`, `ident:module` ausser list/show/refresh, `ident:events retry`) verlangen das Kürzel der
   Betreiberperson (`--operator=` oder `IDENT_OPERATOR`) und schreiben einen Eintrag ins Sicherheitsprotokoll von

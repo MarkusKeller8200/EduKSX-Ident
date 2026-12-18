@@ -46,20 +46,39 @@ Regel in AGENTS.md. Status: Im Test.
 
 ## 4. Konto anlegen und verknüpfen (B5)
 
-Der erste Aufruf von `POST /api/v1/zitadel/claims` legt das Konto an oder verknüpft ein Edulog-Konto mit der
-Zitadel-Kennung (`App\Accounts\AccountLinker`). Erhalten zwei Instanzen diesen Aufruf gleichzeitig, entscheiden die
-eindeutigen Schlüssel der Datenbank:
+Ein Konto entsteht nur mit dem ersten Vorschlag einer Zugehörigkeit (#82): heute in der Antwort auf
+`RetrieveIdentityProviderIntent`, wenn eine Edulog-Institution einer aufgenommenen Organisation entspricht. Der Aufruf
+`POST /api/v1/zitadel/claims` legt kein Konto mehr an; er verknüpft ein Edulog-Konto mit der Zitadel-Kennung
+(`App\Accounts\AccountLinker`). Ohne Konto liefert er leere Claims. Erhalten zwei Instanzen diesen Aufruf gleichzeitig,
+entscheiden die eindeutigen Schlüssel der Datenbank:
 
 | Fall | Verhalten | Status |
 | --- | --- | --- |
-| Beide legen dasselbe Konto an | `createOrFirst`: Der zweite Aufruf liest das Konto des ersten; kein Fehler, kein Protokolleintrag mit Werten | Im Test |
+| Anmeldung ohne Konto (ausserhalb von Edulog oder Schule nicht aufgenommen) | Leere Claims, kein Konto, nichts gespeichert (#82) | Im Test |
 | Beide verknüpfen dasselbe Edulog-Konto | Bedingtes UPDATE nur, wenn `subject` leer oder schon dasselbe ist; beide erhalten dasselbe Konto | Im Test |
 | Edulog-Konto ist schon mit einer **anderen** Zitadel-Kennung verknüpft | Kein Überschreiben, keine Dublette: `409 account_link_conflict`, die Anmeldung bricht ab, die Administration klärt den Fall. Protokoll: nur `ident.account_link_conflict` mit Konto-UUID | Im Test |
 | Aufruf ohne Kennung der Person | `400 missing_subject`, kein Konto | Im Test |
-| Ein gleichzeitiger Aufruf **ohne** Edulog-Kennung hat zur Zitadel-Kennung schon ein eigenes Konto angelegt | Das Edulog-Konto bleibt unverändert, `409 account_link_conflict`. Folgeaufrufe finden das Konto ohne Edulog und liefern Claims ohne die Edulog-Zugehörigkeiten; die Administration führt die Konten zusammen (selten, Zitadel liefert die Metadaten bei jedem Aufruf mit) | Offen |
+| Zur Zitadel-Kennung gibt es schon ein Konto **ohne** Edulog-Kennung (angelegt vor #82) | Das Edulog-Konto bleibt unverändert, `409 account_link_conflict`; die Administration führt die Konten zusammen. Seit #82 entstehen solche Konten nicht mehr | Offen |
 
 Die Antwort auf `RetrieveIdentityProviderIntent` legt das Edulog-Konto mit `firstOrCreate` an; Laravel nutzt dafür
 bereits `createOrFirst`, gleichzeitige Aufrufe enden also beim selben Konto.
+
+**Nie verknüpfte Konten (#81):** Bleibt die Anmeldung nach dem Vorschlag aus, erhält das Konto kein `subject`. Der
+geplante Befehl `ident:accounts prune-unlinked` (täglich 03:45) löscht solche Konten nach `IDENT_UNLINKED_ACCOUNT_DAYS`
+Tagen (Vorgabe 30, Entscheid 18.12.2026) samt Zugehörigkeiten, auch schon bestätigten: Meldet sich die Person
+später an, entsteht ein neuer Vorschlag, der neu zu bestätigen ist. Jede Kontolöschung, auch über `user.removed`,
+steht im Löschregister `IDENT_DELETION_REGISTER` (eine Zeile JSON: Art, pseudonyme Konto-UUID, Zeitpunkt, Grund; keine
+Klartextdaten) und entfernt auch die Einträge der Historie zu den Zugehörigkeiten des Kontos.
+
+| Punkt | Verhalten | Status |
+| --- | --- | --- |
+| Ort des Registers | In Produktion Pflicht, sonst wird nicht gelöscht. Ausserhalb der Datenbank unter `/opt/eduksx/loeschregister/ident/register.jsonl` (KONZEPT-SELBSTHOSTING 4.3a), für beide Instanzen dieselbe Datei, Rechte 0600 | Im Test |
+| Register nicht beschreibbar | Keine Löschung, Transaktion zurückgerollt. Der Lauf wiederholt sich am nächsten Tag; `user.removed` antwortet 500 (ob Zitadel erneut zustellt, auf test prüfen, §7) | Im Test |
+| Zwei Instanzen | Ohne geteilten Cache läuft der Befehl auf beiden; jedes Konto wird unter Sperre erneut geprüft, doppelte Löschungen oder Einträge entstehen nicht | Im Test |
+| Seltener Wettlauf mit einer Anmeldung um 03:45 | Löscht der Lauf ein Konto genau während einer Anmeldung, scheitert diese einmal (500 bzw. 409); die nächste Anmeldung legt Konto und Vorschlag neu an | Im Test |
+| Verschlüsseln, eigene Sicherung, Anwenden vor dem Start nach einer Wiederherstellung (B3 Nr. 2–4) | noch nicht gebaut; beim Anwenden vor dem Löschen Grund und Verknüpfung prüfen | Offen |
+| Sofort endgültig statt zuerst vorläufig gelöscht (B3 «Konten») | Abweichung: Nie verknüpfte Konten hatten nie Zugang, die Frist von 30 Tagen ersetzt den Papierkorb; wie bei `user.removed`. Festhalten in EduKSX-Architektur | Offen |
+| Altbestand vor #82 | Konten, die `claims` vor #82 ohne Vorschlag angelegt hat (nur auf dev/test, Ident läuft nicht produktiv), bleiben; vor dem Produktivbetrieb bereinigen | Offen |
 
 ## 5. Totalausfall (B6)
 
@@ -94,3 +113,4 @@ Den Baustein im Modul liefert eduksx/core (Folge-Issue). Status: Offen.
 - Ein gesperrtes Konto erhält auch dann kein Token. Status: Offen.
 - Ruft Zitadel das Ziel `claims` auch beim Erneuern des Tokens auf? Status: Offen.
 - Was zeigen Login V2 und das Modul, wenn beide Instanzen stehen? Status: Offen.
+- Stellt Zitadel `user.removed` erneut zu, wenn die Brücke mit 500 antwortet (Löschregister nicht beschreibbar)? Status: Offen.

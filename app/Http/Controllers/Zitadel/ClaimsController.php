@@ -9,8 +9,10 @@ use Illuminate\Http\Request;
 
 /**
  * Actions v2 `preuserinfo` / `preaccesstoken` (#4): ergänzt die Claims eduksx_orgs und eduksx_roles. Verknüpft dabei
- * ein Edulog-Konto mit seiner Zitadel-Kennung (`sub`), sobald Zitadel sie kennt. Anlegen und Verknüpfen sind fest gegen
- * gleichzeitige Aufrufe zweier Instanzen (#62, siehe AccountLinker).
+ * ein Edulog-Konto mit seiner Zitadel-Kennung (`sub`), sobald Zitadel sie kennt; das Verknüpfen ist fest gegen
+ * gleichzeitige Aufrufe zweier Instanzen (#62, siehe AccountLinker). Ohne Konto (kein Vorschlag, #82) leere Claims:
+ * Das Modul zeigt «Zugang wartet auf Bestätigung», Ident legt nichts an. Name und E-Mail aus Zitadel liest die Brücke
+ * hier nicht mehr.
  */
 final class ClaimsController
 {
@@ -25,19 +27,13 @@ final class ClaimsController
             }
         }
 
-        $account = $accounts->forZitadelUser($issuer, $subject, is_string($techId) ? $techId : null,
-            $this->text($request->input('userinfo.name')), $this->text($request->input('userinfo.email')));
+        $account = $accounts->forZitadelUser($issuer, $subject, is_string($techId) ? $techId : null);
 
-        $c = $claims->forAccount($account);
+        $c = $account === null ? ClaimsBuilder::empty() : $claims->forAccount($account);
 
         return response()->json(['append_claims' => [
             ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
             ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
         ]]);
-    }
-
-    private function text(mixed $value): ?string
-    {
-        return is_string($value) && $value !== '' ? $value : null;
     }
 }

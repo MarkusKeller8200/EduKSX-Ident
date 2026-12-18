@@ -26,10 +26,12 @@ Hand gepflegt.
 
 | Zweck | Rechtsgrundlage / Auftrag | Betroffene | Datenkategorien (Klassen) | Tabellen | Operationen (`operationId`) | Empfänger (Scopes, Module, Dritte) | Löschfrist |
 |---|---|---|---|---|---|---|---|
-| Anmeldung über Zitadel/Edulog: Konto anlegen, Zugehörigkeit vorschlagen | **OFFEN** | Lehrpersonen, Verwaltung (Lernende werden abgewiesen) | Kennung (`subject`, `edulog_tech_id`), Name, E-Mail (personenbezogen) | `accounts`, `memberships` | `mapEdulogIntent` | Zitadel (Profil, E-Mail, Metadaten) | **OFFEN** |
+| Anmeldung über Zitadel/Edulog: Konto anlegen, Zugehörigkeit vorschlagen | **OFFEN** | Lehrpersonen, Verwaltung (Lernende werden abgewiesen; ein Konto entsteht nur mit einem Vorschlag für eine aufgenommene Organisation, auf anderen Anmeldewegen keines, #82) | Kennung (`subject`, `edulog_tech_id`), Name, E-Mail (personenbezogen) | `accounts`, `memberships` | `mapEdulogIntent` | Zitadel (Profil, E-Mail, Metadaten) | bis zur Löschung in Zitadel; nie verknüpfte Konten nach 30 Tagen (`ident:accounts prune-unlinked`, #81) |
 | Plattform-Claims für die Module | **OFFEN** | Lehrpersonen, Verwaltung | Organisationen und Modulrollen (intern) | `memberships`, `module_roles`, `organizations` | `appendClaims` | Module über das Token (Claims `eduksx_orgs`, `eduksx_roles`) | – |
 | Modulliste der angemeldeten Person (S7, #64) | **OFFEN** | Lehrpersonen, Verwaltung | Kennung `sub` aus dem Token (nur zum Nachschlagen, nicht gespeichert), Organisation, Modulschlüssel (intern) | `accounts`, `memberships`, `module_roles`, `modules` | `listMyModules` | das anfragende Modul (nur Module der Person, keine Rollen; Zwischenspeicher nur im Modul, höchstens 5 Minuten) | – (nicht gespeichert) |
 | Löschung bei gelöschtem Konto in Zitadel | **OFFEN** | alle Konten | Kennung (nur als Hash im Protokoll) | `accounts`, `memberships`, `module_roles` | `receiveZitadelEvent` | – | sofort |
+| Löschung nie verknüpfter Konten (#81): Anmeldung nach dem Vorschlag nie abgeschlossen | **OFFEN** | Lehrpersonen, Verwaltung | Konto mit Name, E-Mail, Edulog-Kennung, Vorschläge | `accounts`, `memberships`, `module_roles` | – (Befehl `ident:accounts prune-unlinked`, täglich) | Module nur bei schon bestätigter Zugehörigkeit (`ident.membership.removed`, `ident.role.changed`) | nach 30 Tagen (`IDENT_UNLINKED_ACCOUNT_DAYS`) |
+| Löschregister (DB B3, #81): Nachweis jeder Kontolöschung, verhindert das Wiederbeleben aus Sicherungen | – (keine Klartextdaten) | – | Art, Konto-UUID (pseudonym), Zeitpunkt, Grund (intern) | – (Datei ausserhalb der Datenbank) | – | – | **OFFEN** (eigene Aufbewahrung, länger als die Sicherungen) |
 | Historie der Zugehörigkeiten (#13): wer wann bestätigt, abgelehnt, Rollen geändert hat | **OFFEN** | Lehrpersonen, Verwaltung; Organisations-Admins als Handelnde | Status, Org-Rolle, Modulrollen, Zeitpunkte, Konto-IDs (intern); Name nur zur Anzeige im Befehl | `data_changes` | – (Befehl `ident:history`) | – | **OFFEN** (Aufbewahrung der Historie); Bezug auf gelöschte Konten als Handelnde wird sofort entfernt |
 | Ereignisse an die Module (S4, #9, #10, #51): Änderungen an Konten, Organisationen, Zugehörigkeiten und Rollen melden | **OFFEN** | Lehrpersonen, Verwaltung | nur IDs: Konto-ID, Kennung `sub` (pseudonym), Organisations-ID, Org- und Modulrollen, `traceparent`; keine Namen, keine E-Mail-Adressen | `outbox_events`, `event_deliveries` | `receiveZitadelEvent`; Befehle `ident:confirm`, `ident:revoke`, `ident:roles`, `ident:organization` | Module im Modulverzeichnis, nur die abonnierten Arten (`events_consumed`), `ident.role.changed` nur an das betroffene Modul; signiert, nur HTTPS | zugestellte Ereignisse 7 Tage, übrige höchstens 30 Tage (`ident:events prune`) |
 | Modulverzeichnis (#8): angeschlossene Module mit Steckbrief und Signaturschlüsseln | – (kein Personenbezug) | – | Modulschlüssel, Adressen, Steckbrief (öffentlich), Signaturschlüssel (geheim, verschlüsselt) | `modules` | – (Befehl `ident:module`) | – | bis zum Entfernen des Moduls |
@@ -58,7 +60,7 @@ Hand gepflegt.
 |---|---|
 | Auskunft, Datenherausgabe | vorgesehen: `GET /api/v1/me/data-export` bzw. «Meine Daten» (DB B8, API C9); noch nicht gebaut (Status: Offen) |
 | Berichtigung | |
-| Löschung | über `ident.user.deleted` (S4) und Löschregister |
+| Löschung | über `ident.user.deleted` (S4) und Löschregister; nie verknüpfte Konten automatisch nach 30 Tagen (#81) |
 | Einschränkung | `is_processing_restricted` (DB B13) |
 
 ## 6. Verlauf

@@ -64,6 +64,17 @@ return [
     ],
 
     /*
+    | Konten (#81, #82): Nie mit Zitadel verknüpfte Konten (Anmeldung über Edulog nicht abgeschlossen) werden nach so
+    | vielen Tagen gelöscht (Entscheid 18.12.2026: 30). Löschregister (DB-Standard B3) ausserhalb der Datenbank, nur
+    | anhängend; im Betrieb `/opt/eduksx/loeschregister/ident/register.jsonl` (KONZEPT-SELBSTHOSTING 4.3a).
+    */
+    'accounts' => [
+        'unlinked_days' => (int) env('IDENT_UNLINKED_ACCOUNT_DAYS', 30),
+    ],
+    // Pflicht in Produktion; ausserhalb davon ohne Angabe storage/app/loeschregister/register.jsonl
+    'deletion_register' => env('IDENT_DELETION_REGISTER') ?: null,
+
+    /*
     | Kürzel der Betreiberperson für ändernde Befehle (#77), sonst je Aufruf `--operator=`. Steht im Sicherheitsprotokoll.
     */
     'operator' => env('IDENT_OPERATOR'),

@@ -12,6 +12,16 @@ use App\Models\Membership;
  */
 final class ClaimsBuilder
 {
+    /**
+     * Claims ohne Konto (#82): keine Organisation, keine Rollen.
+     *
+     * @return array{eduksx_orgs: list<array{id: string, name: string, role: string}>, eduksx_roles: object}
+     */
+    public static function empty(): array
+    {
+        return ['eduksx_orgs' => [], 'eduksx_roles' => (object) []];
+    }
+
     /** @return array{eduksx_orgs: list<array{id: string, name: string, role: string}>, eduksx_roles: object} */
     public function forAccount(Account $account): array
     {

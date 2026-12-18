@@ -190,6 +190,9 @@ final class ZitadelBridgeTest extends TestCase
         $this->assertSame(1, Account::query()->count());
         $this->assertSame(1, Membership::query()->count());
         $this->assertSame(0, DB::table('data_changes')->where('actor_id', $a->id)->count(), 'Historie ohne Bezug auf das gelöschte Konto (B2)');
+        $entry = $this->registerEntries()[0];
+        $this->assertSame(['account', $a->id, 'zitadel_user_removed'], [$entry['kind'], $entry['id'], $entry['reason']]);
+        $this->assertStringNotContainsString('z-9', (string) file_get_contents($this->deletionRegister), 'keine Kennung im Register');
     }
 
     public function test_edulog_intent_rejects_empty_or_invalid_body(): void
@@ -232,18 +235,41 @@ final class ZitadelBridgeTest extends TestCase
         });
     }
 
-    /** #62 B5: Zwei Instanzen erhalten den ersten Aufruf gleichzeitig – es entsteht genau ein Konto, ohne Fehler. */
-    public function test_concurrent_first_call_creates_one_account(): void
+    /** #82 (I14): Wer sich ausserhalb von Edulog anmeldet und keinen Vorschlag hat, erhält leere Claims und kein Konto. */
+    public function test_login_outside_edulog_creates_no_account(): void
     {
-        $other = (string) Str::uuid7();
-        $this->raceAfterFirstLookup('subject', fn () => DB::table('accounts')->insert(['id' => $other,
-            'issuer' => 'https://ident.example', 'subject' => 'z-60', 'created_at' => now(), 'updated_at' => now()]));
-
         $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-60'],
             'userinfo' => ['name' => 'Erika Erfunden', 'email' => 'e.erfunden@schule.example']])->assertOk()
+            ->assertJsonPath('append_claims.0.value', [])
             ->assertJsonPath('append_claims.1.value', []);
 
-        $this->assertSame($other, Account::query()->sole()->id, 'Konto des schnelleren Aufrufs wird verwendet');
+        $this->assertSame(0, Account::query()->count());
+    }
+
+    /** #82 (I14): Edulog-Person ohne aufgenommene Schule: Anmeldung läuft weiter, Ident legt kein Konto an. */
+    public function test_edulog_person_without_known_school_gets_no_account(): void
+    {
+        $this->zitadel('edulog-intent', 'intent', $this->intent($this->edulogPerson('teacher', ['Unbekannte Schule'])))
+            ->assertOk()->assertJsonPath('addHumanUser.profile.givenName', 'Lara');
+        $meta = [['key' => 'edulog_techid', 'value' => base64_encode('"5ca28bef-e599-497f-9ae8-83ae4aef7001"')]];
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-64'], 'user_metadata' => $meta])->assertOk()
+            ->assertJsonPath('append_claims.0.value', []);
+
+        $this->assertSame(0, Account::query()->count());
+
+        // Wird die Schule aufgenommen, entsteht das Konto mit dem Vorschlag bei der nächsten Anmeldung
+        Organization::query()->create(['name' => 'Unbekannte Schule']);
+        $this->zitadel('edulog-intent', 'intent', $this->intent($this->edulogPerson('teacher', ['Unbekannte Schule'])))->assertOk();
+        $this->assertSame(Membership::PROPOSED, Account::query()->sole()->memberships()->sole()->status);
+    }
+
+    /** #82: Ein bestehendes Konto bleibt bei erneuter Anmeldung, auch wenn keine Institution mehr passt. */
+    public function test_existing_edulog_account_is_kept(): void
+    {
+        $a = Account::query()->create(['issuer' => 'https://ident.example', 'edulog_tech_id' => '5ca28bef-e599-497f-9ae8-83ae4aef7001']);
+        $this->zitadel('edulog-intent', 'intent', $this->intent($this->edulogPerson('teacher', ['Unbekannte Schule'])))->assertOk();
+
+        $this->assertSame($a->id, Account::query()->sole()->id);
     }
 
     /** #62 B5: Die andere Instanz hat das Edulog-Konto gerade mit derselben Kennung verknüpft – kein Konflikt. */
@@ -286,7 +312,7 @@ final class ZitadelBridgeTest extends TestCase
     }
 
     /**
-     * #62 B5: Ein gleichzeitiger Aufruf ohne Edulog-Kennung hat zur Zitadel-Kennung schon ein eigenes Konto angelegt.
+     * #62 B5: Zur Zitadel-Kennung gibt es schon ein anderes Konto (gleichzeitig verknüpft oder aus der Zeit vor #82).
      * Das Edulog-Konto wird nicht verändert, der Aufruf abgewiesen und nur die Konto-UUID protokolliert.
      */
     public function test_link_conflict_with_concurrently_created_account(): void
