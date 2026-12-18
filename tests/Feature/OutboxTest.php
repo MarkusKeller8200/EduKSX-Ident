@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\EventDelivery;
 use App\Models\OutboxEvent;
-use App\Outbox\DeliverEvent;
 use App\Outbox\Deliverer;
+use App\Outbox\DeliverEvent;
 use App\Outbox\Outbox;
 use EduKSX\Core\Events\Signer;
 use EduKSX\Core\Spec\InvalidSchemaData;
