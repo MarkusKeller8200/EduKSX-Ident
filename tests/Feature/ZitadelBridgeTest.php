@@ -148,6 +148,7 @@ final class ZitadelBridgeTest extends TestCase
 
         $m = $account->memberships()->sole();
         $this->assertSame('admin', $m->org_role, 'Schulleitung: Vorschlag Organisations-Admin');
+        $this->connectModule('glossary');
         app(Memberships::class)->confirm($m, null, ['glossary' => ['editor', 'reader']]);
 
         $r = $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-42']])->assertOk();

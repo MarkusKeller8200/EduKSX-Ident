@@ -16,6 +16,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   SSRF-Schutz: nur HTTPS, keine Zugangsdaten in der Adresse, nur öffentliche Adressen, Abruf an die geprüfte Adresse
   gebunden, ohne Weiterleitungen, mit Zeit- und Grössenlimit.
 
+### Behoben
+
+- **Modulrollen streng (#12):** `ident:confirm` und die Bestätigung nehmen nur noch Rollen an, deren Modul im
+  Modulverzeichnis angeschlossen ist und die im Steckbrief stehen; Modulschlüssel und Rolle müssen den Mustern von
+  `oidc-claims.schema.json` folgen (keine stille Umwandlung in Kleinbuchstaben mehr). Die CHECK-Regeln in
+  `module_roles` folgen denselben Mustern (Migration baut die Tabelle neu auf und bricht ab, wenn bestehende Zeilen
+  die Regeln verletzen). Test prüft die Claims gegen das Schema.
+
 ## [0.2.0] – 2026-12-18
 
 ### Sicherheit

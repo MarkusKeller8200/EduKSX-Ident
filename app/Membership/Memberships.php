@@ -6,6 +6,7 @@ use App\Edulog\Attributes;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Roles\ModuleRoleRules;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class Memberships
 {
+    public function __construct(private readonly ModuleRoleRules $rules) {}
+
     /**
      * Vorschläge aus den Edulog-Institutionen (`o`, Name oder Kürzel). Bestehende Entscheide bleiben unverändert.
      *
@@ -39,13 +42,15 @@ final class Memberships
     }
 
     /**
-     * Bestätigen und Modulrollen setzen. `$by` = null: Entscheid der Plattform (Super-Admin, DB-E6).
+     * Bestätigen und Modulrollen setzen. `$by` = null: Entscheid der Plattform (Super-Admin, DB-E6). Rollen nur aus dem
+     * Steckbrief angeschlossener Module (#12).
      *
      * @param  array<string, list<string>>  $moduleRoles  z. B. ['glossary' => ['reader']]
      */
     public function confirm(Membership $membership, ?Account $by, array $moduleRoles = [], ?string $orgRole = null): Membership
     {
         $this->assertMayDecide($membership, $by);
+        $moduleRoles = $this->rules->validate($moduleRoles);
 
         return DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
             $membership->update([
@@ -56,8 +61,8 @@ final class Memberships
             ]);
             $membership->moduleRoles()->delete();
             foreach ($moduleRoles as $module => $roles) {
-                foreach (array_unique($roles) as $role) {
-                    $membership->moduleRoles()->create(['module' => strtolower($module), 'role' => strtolower($role)]);
+                foreach ($roles as $role) {
+                    $membership->moduleRoles()->create(['module' => $module, 'role' => $role]);
                 }
             }
 

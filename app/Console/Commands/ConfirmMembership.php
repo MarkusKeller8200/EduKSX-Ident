@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Membership\Memberships;
 use App\Models\Membership;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 
 /**
@@ -34,7 +35,13 @@ final class ConfirmMembership extends Command
             }
             $roles[$module][] = $role;
         }
-        $memberships->confirm($m, null, $roles, $this->option('admin') ? 'admin' : null);
+        try {
+            $memberships->confirm($m, null, $roles, $this->option('admin') ? 'admin' : null);
+        } catch (ProblemException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info('Bestätigt.');
 
         return self::SUCCESS;
