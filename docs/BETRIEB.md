@@ -76,7 +76,7 @@ Klartextdaten) und entfernt auch die Einträge der Historie zu den Zugehörigkei
 | Register nicht beschreibbar | Keine Löschung, Transaktion zurückgerollt. Der Lauf wiederholt sich am nächsten Tag; `user.removed` antwortet 500 (ob Zitadel erneut zustellt, auf test prüfen, §7) | Im Test |
 | Zwei Instanzen | Ohne geteilten Cache läuft der Befehl auf beiden; jedes Konto wird unter Sperre erneut geprüft, doppelte Löschungen oder Einträge entstehen nicht | Im Test |
 | Seltener Wettlauf mit einer Anmeldung um 03:45 | Löscht der Lauf ein Konto genau während einer Anmeldung, scheitert diese einmal (500 bzw. 409); die nächste Anmeldung legt Konto und Vorschlag neu an | Im Test |
-| Verschlüsseln, eigene Sicherung, Anwenden vor dem Start nach einer Wiederherstellung (B3 Nr. 2–4) | noch nicht gebaut; beim Anwenden vor dem Löschen Grund und Verknüpfung prüfen | Offen |
+| Verschlüsseln, eigene Sicherung, Anwenden vor dem Start nach einer Wiederherstellung (B3 Nr. 2–4) | gebaut mit #84, siehe §10 | Im Test |
 | Sofort endgültig statt zuerst vorläufig gelöscht (B3 «Konten») | Abweichung: Nie verknüpfte Konten hatten nie Zugang, die Frist von 30 Tagen ersetzt den Papierkorb; wie bei `user.removed`. Festhalten in EduKSX-Architektur | Offen |
 | Altbestand vor #82 | Konten, die `claims` vor #82 ohne Vorschlag angelegt hat (nur auf dev/test, Ident läuft nicht produktiv), bleiben; vor dem Produktivbetrieb bereinigen | Offen |
 
@@ -171,3 +171,49 @@ sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und A
 - Jeder Schritt steht im Sicherheitsprotokoll (Kürzel der Betreiberperson) und im Audit der Servicekonten
   (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht, mit den gesperrten Servicekonten entfernter Instanzen
   (`prune-audit`, täglich 03:50 UTC; Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.
+
+## 10. Löschregister: Schlüssel, Sicherung, Zurückspielen (#84, DB-Standard B3 Nr. 2–4)
+
+Das Löschregister `IDENT_DELETION_REGISTER` hält jede endgültige Löschung eines Kontos fest. Jede Zeile ist mit einem
+eigenen Schlüssel verschlüsselt (`enc1:<Schlüssel-ID>:…`, AES-256-GCM). Daneben liegt die Wächterdatei
+`<register>.state`. Ident erkennt damit, dass die Datenbank aus einer älteren Sicherung stammt, und hält sich an, bis
+das Register angewendet ist.
+
+| Punkt | Vorgehen | Status |
+| --- | --- | --- |
+| Schlüssel erzeugen | `php -r 'echo "base64:".base64_encode(random_bytes(32)), PHP_EOL;'` → `IDENT_DELETION_REGISTER_KEY`; in Produktion Pflicht (ohne Schlüssel wird nicht gelöscht) | Im Test |
+| Schlüssel ablegen | Getrennt vom Register und von `APP_KEY`: Geheimnis-Verwaltung von Operation und Wiederherstellungsblatt (1Password). Ohne Schlüssel ist das Register wertlos | Offen |
+| Schlüssel wechseln | Noch nicht vorgesehen (nur eine Schlüssel-ID). Bis dahin: Schlüssel nicht wechseln; ein Wechsel braucht ein eigenes Issue | Offen |
+| Klartextzeilen aus der Zeit vor #84 | Einmal im Wartungsfenster: **alle** Instanzen anhalten (`php artisan down` wirkt mit dem Treiber «file» nur auf dem eigenen Container), `php artisan ident:deletion-register encrypt-legacy --operator=<Kürzel>`, `php artisan up`. Danach keine Klartextzeilen mehr; solange welche da sind, meldet `/health` in Produktion «degraded». Ältere Stände des Registers in der Sicherung enthalten die Klartextzeilen bis zum Ablauf ihrer Aufbewahrung | Offen |
+| Eigene Sicherung | Verzeichnis `/opt/eduksx/loeschregister/ident/` (Register **und** `.state`) in einem eigenen restic-Repository, nach jeder Löschung und mindestens stündlich, Aufbewahrung länger als die Datensicherung, Objektsperre (Operation-Issue) | Offen |
+| Start | Nach `migrate` einmal `php artisan ident:deletion-register tick`; danach jede Minute über den Zeitplan | Offen |
+| Zustand | `php artisan ident:deletion-register status` (angewendet, nicht angewendet, defekt); `/health` → `checks.deletion_register` | Im Test |
+
+**Wie das Zurückspielen erkannt wird.** Jede Löschung erhöht in derselben Transaktion den Zähler in `ident_state`.
+`tick` wechselt jede Minute eine Wächterkennung in Datenbank und Wächterdatei. Nicht angewendet heisst: Die Datei ist
+länger als der Zähler, oder die Kennung der Datenbank steht nicht mehr in der Wächterdatei (Sicherung älter als etwa
+zwei Minuten).
+
+**Solange nicht angewendet:** `/health` meldet `fail` (503), der Proxy schickt keine Anfragen. Die API antwortet mit 503
+(auch der Zitadel-Webhook; ob Zitadel `user.removed` dann wiederholt, ist ZU PRÜFEN auf test, §7). Der Zeitplan ruht ausser
+`tick` (die Aufgaben von eduksx/core ohne Personendaten aus Ident laufen weiter). Betreiberbefehle und `ident:history`
+verweigern, und Ereignisse an die Module warten.
+
+**Anwenden** (automatisch über `tick` innert einer Minute, von Hand `ident:deletion-register apply --operator=<Kürzel>`):
+
+- Jedes Konto, das im Register steht und noch da ist, wird erneut gelöscht, je Konto in einer Transaktion.
+- Alte, nicht zugestellte Ereignisse der Person werden verworfen, und die Löschereignisse gehen erneut an die Module.
+- Ein Konto mit dem Grund `unlinked_expired`, das inzwischen angemeldet ist, bleibt bestehen (Commit damals gescheitert).
+- Danach gibt es eine neue `state_id` (Bestandsabgleich BA15). Die Module gleichen ihren Bestand dann über
+  `POST /api/v1/accounts/status` ab (#92).
+- Protokoll `ident.register.applied` (critical, Morgenbericht) und Sicherheitsprotokoll `ident.deletion_register.applied`
+  enthalten nur Anzahlen.
+- Das Anwenden gilt als Vorfall (KONZEPT-NOTFALL §4): Ursache klären. Löschungen von Zugehörigkeiten und Rollen stehen
+  nicht im Register; sie gleicht der Bestandsabgleich aus.
+
+| Fall | Bedeutung | Vorgehen | Status |
+| --- | --- | --- | --- |
+| Erstes `tick` nach dem Update auf #84 | Der Zähler beginnt bei 0, das vorhandene Register wird einmal angewendet (alle Konten schon gelöscht, Anzahl 0) | Erwartet, kein Vorfall | Im Test |
+| Fehlalarm nach gescheitertem Commit | Zeile angehängt, Löschung zurückgerollt: Die Datei ist länger als der Zähler, und `tick` wendet an (Konto wird gelöscht, ausser es ist inzwischen verknüpft) | Selten; im Sicherheitsprotokoll erkennbar an den Anzahlen | Im Test |
+| Defekt (`broken`) | Datei kürzer als der Zähler, Datei oder Wächterdatei fehlt, Zeile unlesbar oder Schlüssel falsch | Ident bleibt angehalten (`ident.register.broken`, critical). Register und `.state` aus der eigenen Sicherung zurückholen (KONZEPT-NOTFALL N1); geht das nicht, neues Register ab Stichtag nach N3 | Offen |
+

@@ -73,6 +73,9 @@ return [
     ],
     // Pflicht in Produktion; ausserhalb davon ohne Angabe storage/app/loeschregister/register.jsonl
     'deletion_register' => env('IDENT_DELETION_REGISTER') ?: null,
+    // Schlüssel des Löschregisters (#84, 32 Byte, `base64:…`), getrennt von APP_KEY und vom Register abgelegt; in
+    // Produktion Pflicht. Ohne Schlüssel (nur ausserhalb Produktion) schreibt Ident Klartextzeilen.
+    'deletion_register_key' => env('IDENT_DELETION_REGISTER_KEY') ?: null,
 
     /*
     | Instanzen der Module (#91): Audit der Servicekonten (Kürzel der Betreiberperson, abgewiesene Zugriffe) so viele

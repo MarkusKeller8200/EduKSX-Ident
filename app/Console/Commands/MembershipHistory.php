@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Accounts\RegisterGuard;
 use App\Models\Account;
 use EduKSX\Core\Data\DataChanges;
 use Illuminate\Console\Command;
@@ -21,6 +22,12 @@ final class MembershipHistory extends Command
 
     public function handle(): int
     {
+        // Löschregister nicht angewendet (#84, M1): keine Auskunft über womöglich wiederbelebte Personen
+        if (! app(RegisterGuard::class)->applied()) {
+            $this->error('Löschregister nicht angewendet: zuerst php artisan ident:deletion-register status/apply (BETRIEB.md §10).');
+
+            return self::FAILURE;
+        }
         $id = (string) $this->argument('membership');
         $rows = DB::table(DataChanges::table())->where('subject_type', 'memberships')->where('subject_id', $id)
             ->orderBy('id')->get();

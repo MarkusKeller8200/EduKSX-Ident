@@ -56,11 +56,12 @@ nicht erreicht. Die Spalte «Gruppe» verweist auf das Formular im Paket für di
 | I12 | Zusammenführen von Angaben aus Anmeldedienst und Edulog ergibt mehr, als für die Zuordnung nötig ist | Lehrpersonen, Verwaltung | tief | tief | Übernommen werden nur Kennung, Name, E-Mail-Adresse und die Angaben für den Vorschlag der Zugehörigkeit; über Edulog werden Lernende und unbekannte Rollen abgewiesen | tief | D | Im Test |
 | I13 | Konten ohne Löschweg: Ein über Edulog vorgeschlagenes Konto, dessen Anmeldung nie abgeschlossen wurde, behält Name und E-Mail-Adresse, weil die Löschung an der Kennung des Anmeldedienstes hängt | Lehrpersonen, Verwaltung | mittel | tief | Unverknüpfte Konten werden nach 30 Tagen samt Vorschlägen gelöscht, mit Eintrag im Löschregister (`ident:accounts prune-unlinked`, täglich, #81) | tief | F | Im Test (#81) |
 | I14 | Konten für Personen, die Ident nicht führen soll (zum Beispiel Lernende), entstehen auf Anmeldewegen ausserhalb von Edulog, weil dort keine Rolle geprüft wird | Lernende, weitere Personen | mittel | mittel | Ohne bestätigte Zugehörigkeit keine Organisation und keine Rolle im Token. Ein Konto entsteht nur mit dem ersten Vorschlag für eine aufgenommene Organisation (heute über Edulog mit Rollenprüfung); andere Anmeldewege legen kein Konto an (#82). Endgültige Regel für Entra ID und Google über EduKSX-Architektur #242 (mit #63) | tief | A, D | Im Test (#82) |
+| I15 | Wiederbeleben gelöschter Personen, wenn eine ältere Sicherung der Datenbank zurückgespielt wird (Konten, Zugehörigkeiten und Rollen leben wieder auf, Module erhalten keine Löschung) | alle Konten | tief | hoch | Löschregister verschlüsselt ausserhalb der Datenbank (eigener Schlüssel, eigene Sicherung); Ident erkennt das Zurückspielen an Zähler und Wächterkennung, hält API, Zeitplan, Betreiberbefehle und Zustellung an (`/health` 503) und wendet das Register innert einer Minute an: Konten erneut gelöscht, Löschereignisse erneut an die Module, neue `state_id` für den Bestandsabgleich (#84). Restrisiken: Löschungen von Zugehörigkeiten und Rollen stehen nicht im Register (Ausgleich über den Bestandsabgleich, #92); ein Fehlalarm nach gescheitertem Commit hält Ident kurz an; ein defektes Register oder ein verlorener Schlüssel legt Ident still (Notfall N1/N3) | tief | F | Im Test (#84) |
 
 **Höchste Restrisiken:** I3, I8 und I11 bleiben «mittel», bis der zweite Faktor für Administrationen nachgewiesen
 (#63), die Etappe 3 gebaut (#36) und Auskunft, Berichtigung und die Frist der Historie geregelt sind. I1, I2 und I7
 sind heute «mittel» und erreichen «tief» erst mit dem Token je Modul und Organisation (#36), der Bestätigung durch
-Organisations-Admins (#38) und mit Rechtsgrundlagen und Vertrag. Für I13 und I14 sind Massnahmen gebaut (#81, #82, Status Im Test).
+Organisations-Admins (#38) und mit Rechtsgrundlagen und Vertrag. Für I13, I14 und I15 sind Massnahmen gebaut (#81, #82, #84, Status Im Test).
 
 ## 4. Massnahmen und Nachweise
 
@@ -89,6 +90,7 @@ Organisations-Admins (#38) und mit Rechtsgrundlagen und Vertrag. Für I13 und I1
 
 ## 6. Verlauf
 
+- 2026-12-18: I15 (Wiederbeleben nach dem Zurückspielen einer Sicherung, Löschregister verschlüsselt und angewendet, #84) ergänzt.
 - 2026-12-18: I13 (Löschung nie verknüpfter Konten nach 30 Tagen, #81) und I14 (Konto erst mit dem ersten Vorschlag, #82) mit Massnahmen nachgeführt.
 - 2026-12-18: Abschnitte 2 bis 5 ausgefüllt, Risiken I1 bis I14 bewertet, Verweis auf das Paket für die Vorabkontrolle im Core (#68).
 - 2026-12-18: Risiken «Ausfall der Brücke» und «Kontoübernahme über Metadaten» ergänzt (#62, Datenschutzprüfung B8).
