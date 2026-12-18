@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\EventDelivery;
 use App\Models\OutboxEvent;
+use App\Outbox\DeliverEvent;
+use App\Outbox\Deliverer;
 use App\Outbox\Outbox;
 use EduKSX\Core\Events\Signer;
 use EduKSX\Core\Spec\InvalidSchemaData;
@@ -161,6 +163,23 @@ final class OutboxTest extends TestCase
         $this->travel(61)->seconds();
         $this->artisan('ident:events', ['action' => 'deliver-due'])->assertSuccessful();
         $this->assertSame('module_inactive', EventDelivery::query()->where('status', EventDelivery::FAILED)->sole()->last_error);
+    }
+
+    public function test_duplicate_job_does_not_deliver_twice_and_errors_count_as_attempt(): void
+    {
+        $this->connectModule('glossary', events: ['ident.user.deleted']);
+        app(Outbox::class)->record(...$this->userDeleted());
+        $delivery = EventDelivery::query()->sole();
+        (new DeliverEvent($delivery->id, 0))->handle(app(Deliverer::class));   // veralteter Auftrag
+        Http::assertSentCount(1);
+        $this->assertSame(1, $delivery->refresh()->attempts);
+
+        // unerwarteter Fehler (Modul ohne gültigen Schlüssel): zählt als Fehlversuch statt hängen zu bleiben
+        $broken = $this->connectModule('codex', events: ['ident.user.deleted']);
+        $broken->forceFill(['signing_key' => 'kurz'])->save();
+        app(Outbox::class)->record(...$this->userDeleted());
+        $failed = EventDelivery::query()->where('module_id', $broken->id)->sole();
+        $this->assertSame([EventDelivery::PENDING, 1, 'internal_error'], [$failed->status, $failed->attempts, $failed->last_error]);
     }
 
     public function test_prune_keeps_pending_and_recent(): void

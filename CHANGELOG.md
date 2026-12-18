@@ -13,8 +13,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   zwei gültig), aktiv/inaktiv und dem zuletzt geprüften Steckbrief. Befehl `ident:module` (add, list, show, refresh,
   rotate-key, finish-rotation, deactivate, activate). Der Steckbrief wird gegen `module-manifest.schema.json` geprüft,
   `roles` und `events_consumed` daraus übernommen und täglich aufgefrischt; bei einem Fehler bleibt der letzte gültige.
-  SSRF-Schutz: nur HTTPS, keine Zugangsdaten in der Adresse, nur öffentliche Adressen, Abruf an die geprüfte Adresse
-  gebunden, ohne Weiterleitungen, mit Zeit- und Grössenlimit.
+  SSRF-Schutz: nur HTTPS auf Port 443, keine Zugangsdaten in der Adresse, nur öffentliche Adressen (auch IPv6-Formen
+  mit eingebetteter IPv4-Adresse, CGNAT u. a. gesperrt), Abruf an die geprüfte Adresse gebunden, ohne Weiterleitungen,
+  mit Zeit- und Grössenlimit; `IDENT_MODULES_ALLOW_PRIVATE` wirkt nie in `production`.
 - **Modulliste der Person (#64, Plattform S7):** `GET /api/v1/me/modules?organization=<UUID>` liefert die aktiven
   Module, in denen die angemeldete Person in dieser Organisation eine Rolle hat – nur Schlüssel, Name, Adresse und
   Symbol (`icon` aus dem Steckbrief), keine Rollen, `Cache-Control: no-store` (Auflage D5). Anmeldung mit dem
@@ -25,8 +26,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   in derselben Transaktion wie die Änderung geschrieben; zugestellt wird nach dem Commit über die Warteschlange, nur an
   aktive Module, die die Art in `events_consumed` führen. Signatur `EduKSX-Signature` mit dem Schlüssel des Moduls
   (beim Wechsel mit beiden). Wiederholung nach 1, 5, 15 Min., 1, 3, 6, 12 und 24 Std., danach «fehlgeschlagen» mit
-  Meldung. Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich nach
-  `IDENT_EVENTS_RETENTION_DAYS`, Vorgabe 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
+  Meldung. Jeder Versuch wird unter Sperre beansprucht (keine Doppelzustellung, unerwartete Fehler zählen als
+  Fehlversuch). Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich: zugestellte Ereignisse nach
+  7 Tagen, übrige nach höchstens 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
 - **Ereignisse auslösen (#10):** `ident.user.deleted` (Zitadel `user.removed`), `ident.user.disabled`
   (`user.deactivated`, `user.locked`), `ident.user.updated` (`user.reactivated`, `user.unlocked`,
   `user.human.profile.changed`, `user.human.email.changed`, `user.username.changed`; Zuordnung in

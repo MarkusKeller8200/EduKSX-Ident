@@ -123,7 +123,8 @@ final class ModuleDirectoryTest extends TestCase
     {
         $guard = $this->app->make(UrlGuard::class);
         foreach (['http://glossary.example', 'https://intern.example', 'https://v6.example', 'https://127.0.0.1',
-            'https://[::1]/x', 'https://user:pw@glossary.example', 'ftp://glossary.example', 'https://leer.example', 'kein-url', 'http://:80'] as $url) {
+            'https://[::1]/x', 'https://user:pw@glossary.example', 'ftp://glossary.example', 'https://leer.example', 'kein-url', 'http://:80',
+            'https://glossary.example:8443/x', 'https://[::ffff:127.0.0.1]/', 'https://[64:ff9b::7f00:1]/', 'https://100.64.0.1', 'https://198.18.0.1'] as $url) {
             try {
                 $guard->check($url);
                 $this->fail("{$url} hätte abgewiesen werden müssen.");
@@ -131,8 +132,10 @@ final class ModuleDirectoryTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
-        $this->assertSame(['url' => 'https://glossary.example:8443/x', 'host' => 'glossary.example', 'port' => 8443, 'ip' => '93.184.216.34'],
-            $guard->check('https://glossary.example:8443/x'));
+        $this->assertSame(['url' => 'https://glossary.example/x', 'host' => 'glossary.example', 'port' => 443, 'ip' => '93.184.216.34'],
+            $guard->check('https://glossary.example/x'));
+        $this->assertTrue(UrlGuard::isPublic('::ffff:93.184.216.34'));
+        $this->assertFalse(UrlGuard::isPublic('kein-ip'));
 
         // Webhook-Ziel geht ebenfalls durch den Schutz
         $this->fakeManifest($this->manifest());
@@ -142,7 +145,12 @@ final class ModuleDirectoryTest extends TestCase
         // dev: http und interne Adressen erlaubt
         $dev = new UrlGuard(fn () => ['127.0.0.1'], true);
         $this->assertSame(80, $dev->check('http://localhost/x')['port']);
-        $this->assertSame('10.0.0.5', (new UrlGuard(null, true))->check('http://10.0.0.5')['ip']);
+        $this->assertSame('10.0.0.5', (new UrlGuard(null, true))->check('http://10.0.0.5:8080')['ip']);
+
+        // in production nie: auch mit allow_private nur HTTPS an öffentliche Adressen
+        $this->app['env'] = 'production';
+        $this->expectException(ModuleRejected::class);
+        (new UrlGuard(null, true))->check('http://10.0.0.5');
     }
 
     public function test_key_rotation_keeps_two_keys_until_finished(): void

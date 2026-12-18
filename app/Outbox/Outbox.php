@@ -7,7 +7,6 @@ use App\Models\EventDelivery;
 use App\Models\OutboxEvent;
 use EduKSX\Core\Events\CloudEvent;
 use EduKSX\Core\Logging\TraceContext;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,16 +36,14 @@ final class Outbox
 
         return DB::transaction(function () use ($event, $type, $subject, $payload, $modules) {
             $outbox = OutboxEvent::query()->create(['id' => $event['id'], 'type' => $type, 'subject' => $subject, 'payload' => $payload]);
-            $first = (int) (((array) config('ident.events.retry_delays', [60]))[0] ?? 60);
             foreach ($modules as $module) {
                 $delivery = EventDelivery::query()->create([
                     'event_id' => $outbox->id,
                     'module_id' => $module->id,
                     'status' => EventDelivery::PENDING,
-                    // Sicherheitsnetz: holt die Zustellung nach, falls der sofortige Auftrag verloren geht
-                    'next_attempt_at' => Carbon::now()->addSeconds($first),
                 ]);
-                DeliverEvent::dispatch($delivery->id)->afterCommit();
+                // nach Ablauf der Frist holt «deliver-due» die Zustellung nach, falls der Auftrag verloren geht
+                DeliverEvent::enqueue($delivery, afterCommit: true);
             }
 
             return $outbox;

@@ -13,13 +13,24 @@ final class DeliverEvent implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly string $deliveryId) {}
+    /** @param  int  $attempt  Zahl der Versuche beim Einreihen; ein Auftrag mit veraltetem Stand tut nichts */
+    public function __construct(public readonly string $deliveryId, public readonly int $attempt = 0) {}
 
     public function handle(Deliverer $deliverer): void
     {
         $delivery = EventDelivery::query()->find($this->deliveryId);
         if ($delivery !== null) {
-            $deliverer->deliver($delivery);
+            $deliverer->deliver($delivery, $this->attempt);
+        }
+    }
+
+    /** Einreihen: Frist bis zum Nachholen setzen, damit «deliver-due» denselben Versuch nicht nochmals einreiht. */
+    public static function enqueue(EventDelivery $delivery, bool $afterCommit = false): void
+    {
+        $delivery->update(['next_attempt_at' => Deliverer::leaseUntil()]);
+        $job = self::dispatch($delivery->id, $delivery->attempts);
+        if ($afterCommit) {
+            $job->afterCommit();
         }
     }
 }

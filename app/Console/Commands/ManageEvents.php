@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  *     php artisan ident:events list [--failed]
  *     php artisan ident:events retry <zustellung> | retry --failed
  *     php artisan ident:events deliver-due      (jede Minute geplant: fällige Wiederholungen)
- *     php artisan ident:events prune            (täglich geplant: nach ident.events.retention_days löschen)
+ *     php artisan ident:events prune            (täglich: zugestellte nach 7, übrige nach höchstens 30 Tagen löschen)
  */
 final class ManageEvents extends Command
 {
@@ -59,8 +59,8 @@ final class ManageEvents extends Command
             return $this->reject('Keine offene oder fehlgeschlagene Zustellung gefunden.');
         }
         foreach ($deliveries as $delivery) {
-            $delivery->update(['status' => EventDelivery::PENDING, 'attempts' => 0, 'next_attempt_at' => Carbon::now()]);
-            DeliverEvent::dispatch($delivery->id);
+            $delivery->update(['status' => EventDelivery::PENDING, 'attempts' => 0]);
+            DeliverEvent::enqueue($delivery);
         }
         $this->info($deliveries->count().' Zustellung(en) neu angestossen.');
 
@@ -69,10 +69,11 @@ final class ManageEvents extends Command
 
     private function deliverDue(): int
     {
-        $due = EventDelivery::query()->where('status', EventDelivery::PENDING)->where('next_attempt_at', '<=', Carbon::now())
-            ->orderBy('next_attempt_at')->limit(500)->pluck('id');
-        foreach ($due as $id) {
-            DeliverEvent::dispatch((string) $id);
+        $due = EventDelivery::query()->where('status', EventDelivery::PENDING)
+            ->where(fn ($q) => $q->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', Carbon::now()))
+            ->orderBy('next_attempt_at')->limit(500)->get();
+        foreach ($due as $delivery) {
+            DeliverEvent::enqueue($delivery);
         }
         $this->line($due->count().' fällige Zustellung(en) angestossen.');
 
@@ -81,8 +82,12 @@ final class ManageEvents extends Command
 
     private function prune(): int
     {
-        $cutoff = Carbon::now()->subDays((int) config('ident.events.retention_days', 30));
-        $deleted = OutboxEvent::query()->where('created_at', '<', $cutoff)
+        // zugestellte Ereignisse kurz, übrige höchstens 30 Tage; offene bleiben, bis sie zugestellt oder aufgegeben sind
+        $delivered = Carbon::now()->subDays(max(1, (int) config('ident.events.delivered_retention_days', 7)));
+        $cutoff = Carbon::now()->subDays(min(30, max(1, (int) config('ident.events.retention_days', 30))));
+        $deleted = OutboxEvent::query()->where('created_at', '<', $delivered)
+            ->whereDoesntHave('deliveries', fn ($q) => $q->where('status', '!=', EventDelivery::DELIVERED))->delete();
+        $deleted += OutboxEvent::query()->where('created_at', '<', $cutoff)
             ->whereDoesntHave('deliveries', fn ($q) => $q->where('status', EventDelivery::PENDING))->delete();
         $this->line("{$deleted} Ereignis(se) gelöscht.");
 
