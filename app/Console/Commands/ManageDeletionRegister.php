@@ -17,6 +17,7 @@ use Throwable;
  *     php artisan ident:deletion-register status          Zustand: ok, nicht angewendet oder defekt
  *     php artisan ident:deletion-register tick            (jede Minute geplant) anwenden, falls nötig, sonst Wächterkennung wechseln
  *     php artisan ident:deletion-register apply           von Hand anwenden (Betreiberkennung)
+ *     php artisan ident:deletion-register renew-state     neue state_id von Hand (Betreiberkennung; Bestandsabgleich BA15, #92)
  *     php artisan ident:deletion-register encrypt-legacy  Klartextzeilen einmalig verschlüsseln (Betreiberkennung, nur nach php artisan down)
  *
  * Ausgaben und Protokoll nur mit Anzahlen, keine Konto-IDs.
@@ -25,8 +26,8 @@ final class ManageDeletionRegister extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:deletion-register {action : status, tick, apply, encrypt-legacy}
-        {--operator= : Kürzel der Betreiberperson (apply, encrypt-legacy; sonst IDENT_OPERATOR)}';
+    protected $signature = 'ident:deletion-register {action : status, tick, apply, renew-state, encrypt-legacy}
+        {--operator= : Kürzel der Betreiberperson (apply, renew-state, encrypt-legacy; sonst IDENT_OPERATOR)}';
 
     protected $description = 'Löschregister prüfen, nach dem Zurückspielen anwenden oder Klartextzeilen verschlüsseln';
 
@@ -36,6 +37,7 @@ final class ManageDeletionRegister extends Command
             'status' => $this->status($guard, $register),
             'tick' => $this->tick($guard, $applier),
             'apply' => $this->apply($applier),
+            'renew-state' => $this->renewState(),
             'encrypt-legacy' => $this->encryptLegacy($register),
             default => $this->reject('Unbekannte Aktion «'.$this->argument('action').'».'),
         };
@@ -112,6 +114,22 @@ final class ManageDeletionRegister extends Command
         $this->info("Angewendet: {$result['entries']} Einträge, {$result['deleted']} Konten gelöscht, {$result['skipped']} übersprungen.");
 
         return ['entries' => $result['entries'], 'deleted' => $result['deleted'], 'skipped' => $result['skipped']];
+    }
+
+    /**
+     * Neue `state_id` ohne Anwenden (#92, BA15), etwa wenn andere Daten von Ident zurückgespielt wurden: Die Module wenden
+     * im laufenden Abgleich dann nichts an und beginnen neu.
+     */
+    private function renewState(): int
+    {
+        if ($this->operator() === null) {
+            return self::FAILURE;
+        }
+        RegisterGuard::renewStateId();
+        $this->audit('state.renewed');
+        $this->info('Neue state_id gesetzt.');
+
+        return self::SUCCESS;
     }
 
     private function encryptLegacy(DeletionRegister $register): int

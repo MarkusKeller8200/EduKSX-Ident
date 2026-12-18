@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => [],
+        'scopes_offered' => ['ident:accounts.status'],   // Bestandsabgleich (#92)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],

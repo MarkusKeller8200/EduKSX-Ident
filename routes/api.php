@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
 use App\Http\Controllers\Zitadel\ClaimsController;
 use App\Http\Controllers\Zitadel\EdulogIntentController;
@@ -15,3 +16,7 @@ Route::prefix('v1/zitadel')->middleware('throttle:api')->group(function () {
 
 // S7 (#64): Module der angemeldeten Person – Access-Token der Person aus Zitadel (Bearer)
 Route::get('v1/me/modules', MeModulesController::class)->middleware('throttle:api');
+
+// Bestandsabgleich (#92, KONZEPT-BESTANDSABGLEICH §4.1): Dienst-Token einer Instanz (#91); eigene Begrenzung je Instanz
+Route::post('v1/accounts/status', AccountStatusController::class)
+    ->middleware(['eduksx.service-token:ident:accounts.status', 'ident.instance']);

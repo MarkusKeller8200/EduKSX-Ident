@@ -71,6 +71,19 @@ return [
     'accounts' => [
         'unlinked_days' => (int) env('IDENT_UNLINKED_ACCOUNT_DAYS', 30),
     ],
+
+    /*
+    | Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH). Vorgabe aus; einschalten erst,
+    | wenn das Löschregister verschlüsselt und getrennt gesichert ist (#84, Operation #214). Warnung bei vielen unbekannten
+    | Subjekten: je Aufruf mehr als `unknown_min` und mehr als `unknown_ratio` der Paare, über 24 Stunden mehr als
+    | `unknown_min_24h` und mehr als `unknown_ratio`.
+    */
+    'accounts_status' => [
+        'enabled' => (bool) env('IDENT_ACCOUNTS_STATUS_ENABLED', false),
+        'unknown_min' => 5,
+        'unknown_min_24h' => 50,
+        'unknown_ratio' => 0.1,
+    ],
     // Pflicht in Produktion; ausserhalb davon ohne Angabe storage/app/loeschregister/register.jsonl
     'deletion_register' => env('IDENT_DELETION_REGISTER') ?: null,
     // Schlüssel des Löschregisters (#84, 32 Byte, `base64:…`), getrennt von APP_KEY und vom Register abgelegt; in
