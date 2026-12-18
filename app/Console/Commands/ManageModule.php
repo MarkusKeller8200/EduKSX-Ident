@@ -31,7 +31,7 @@ final class ManageModule extends Command
                 'list' => $this->list(),
                 'refresh' => $this->refresh($directory),
                 'show' => $this->show($this->module()),
-                'rotate-key' => $this->secret('Neuer Schlüssel (der bisherige gilt bis «finish-rotation»):', $directory->rotateKey($this->module())),
+                'rotate-key' => $this->printSecret('Neuer Schlüssel (der bisherige gilt bis «finish-rotation»):', $directory->rotateKey($this->module())),
                 'finish-rotation' => $this->done($directory->finishRotation($this->module()), 'Schlüsselwechsel abgeschlossen; nur noch der neue Schlüssel gilt.'),
                 'deactivate' => $this->done($directory->setActive($this->module(), false), 'Deaktiviert: keine Ereignisse mehr an dieses Modul.'),
                 'activate' => $this->done($directory->setActive($this->module(), true), 'Aktiviert.'),
@@ -52,7 +52,7 @@ final class ManageModule extends Command
         [$module, $secret] = $directory->register($this->key(), $url, is_string($webhook) && $webhook !== '' ? $webhook : null);
         $this->show($module);
 
-        return $this->secret('Signaturschlüssel (im Modul als EDUKSX_EVENTS_KEYS eintragen):', $secret);
+        return $this->printSecret('Signaturschlüssel (im Modul als EDUKSX_EVENTS_KEYS eintragen):', $secret);
     }
 
     private function list(): int
@@ -95,7 +95,7 @@ final class ManageModule extends Command
         return self::SUCCESS;
     }
 
-    private function secret(string $label, string $secret): int
+    private function printSecret(string $label, string $secret): int
     {
         $this->warn($label);
         $this->line($secret);
