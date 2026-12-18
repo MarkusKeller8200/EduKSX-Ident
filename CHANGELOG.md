@@ -22,6 +22,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   (beim Wechsel mit beiden). Wiederholung nach 1, 5, 15 Min., 1, 3, 6, 12 und 24 Std., danach «fehlgeschlagen» mit
   Meldung. Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich nach
   `IDENT_EVENTS_RETENTION_DAYS`, Vorgabe 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
+- **Ereignisse auslösen (#10):** `ident.user.deleted` (Zitadel `user.removed`), `ident.user.disabled`
+  (`user.deactivated`, `user.locked`), `ident.user.updated` (`user.reactivated`, `user.unlocked`,
+  `user.human.profile.changed`, `user.human.email.changed`, `user.username.changed`; Zuordnung in
+  `ident.events.zitadel`, diese Ereignisse in Zitadel abonnieren), `ident.organization.created`/`.updated`/`.deleted`
+  aus `ident:organization` (neu `--delete` mit Rückfrage), `ident.membership.added` beim Bestätigen,
+  `ident.membership.removed` beim Ablehnen einer bestätigten Zugehörigkeit, `ident.role.changed` je Modul mit
+  geänderten Rollen, nur an dieses Modul. `data` nur mit IDs und Rollen; Konten ohne Zitadel-Kennung erzeugen keine
+  Personen-Ereignisse.
 
 ### Behoben
 

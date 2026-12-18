@@ -53,9 +53,20 @@ return [
     | aufbewahrt (Tage), denn sie trägt die pseudonyme Kennung `sub`.
     */
     'events' => [
-        'source' => env('IDENT_EVENTS_SOURCE', env('APP_URL', 'http://localhost')),
+        'source' => env('IDENT_EVENTS_SOURCE') ?: env('APP_URL', 'http://localhost'),
         'retry_delays' => [60, 300, 900, 3600, 10800, 21600, 43200, 86400],
         'timeout' => 10,
         'retention_days' => (int) env('IDENT_EVENTS_RETENTION_DAYS', 30),
+        // Zitadel-Ereignisse (Actions v2, Ziel «events») → S4-Art (#10). In Zitadel genau diese Ereignisse abonnieren.
+        'zitadel' => [
+            'user.removed' => 'deleted',
+            'user.deactivated' => 'disabled',
+            'user.locked' => 'disabled',
+            'user.reactivated' => 'updated',
+            'user.unlocked' => 'updated',
+            'user.human.profile.changed' => 'updated',
+            'user.human.email.changed' => 'updated',
+            'user.username.changed' => 'updated',
+        ],
     ],
 ];

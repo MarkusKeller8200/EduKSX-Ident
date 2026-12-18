@@ -6,6 +6,7 @@ use App\Edulog\Attributes;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Outbox\IdentEvents;
 use App\Roles\ModuleRoleRules;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class Memberships
 {
-    public function __construct(private readonly ModuleRoleRules $rules) {}
+    public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events) {}
 
     /**
      * Vorschläge aus den Edulog-Institutionen (`o`, Name oder Kürzel). Bestehende Entscheide bleiben unverändert.
@@ -53,6 +54,8 @@ final class Memberships
         $moduleRoles = $this->rules->validate($moduleRoles);
 
         return DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
+            $before = $this->rolesOf($membership);
             $membership->update([
                 'status' => Membership::CONFIRMED,
                 'org_role' => $orgRole ?? $membership->org_role,
@@ -65,6 +68,11 @@ final class Memberships
                     $membership->moduleRoles()->create(['module' => $module, 'role' => $role]);
                 }
             }
+            // Ereignisse (#10): neue Zugehörigkeit, geänderte Rollen je Modul
+            if (! $wasConfirmed) {
+                $this->events->membership('added', $membership);
+            }
+            $this->events->rolesChanged($membership, $wasConfirmed ? $before : [], $moduleRoles);
 
             return $membership->refresh();
         });
@@ -73,10 +81,30 @@ final class Memberships
     public function reject(Membership $membership, ?Account $by): Membership
     {
         $this->assertMayDecide($membership, $by);
-        $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
-        $membership->moduleRoles()->delete();
 
-        return $membership;
+        return DB::transaction(function () use ($membership, $by) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
+            $before = $this->rolesOf($membership);
+            $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
+            $membership->moduleRoles()->delete();
+            if ($wasConfirmed) {
+                $this->events->membership('removed', $membership);
+                $this->events->rolesChanged($membership, $before, []);
+            }
+
+            return $membership;
+        });
+    }
+
+    /** @return array<string, list<string>> Modulrollen, wie sie jetzt gespeichert sind */
+    private function rolesOf(Membership $membership): array
+    {
+        $out = [];
+        foreach ($membership->moduleRoles()->get() as $role) {
+            $out[(string) $role->module][] = (string) $role->role;
+        }
+
+        return $out;
     }
 
     private function assertMayDecide(Membership $membership, ?Account $by): void
