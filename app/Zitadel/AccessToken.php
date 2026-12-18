@@ -52,8 +52,8 @@ final class AccessToken
         $audiences = is_array($aud) ? $aud : [$aud];
         $valid = ($claims['iss'] ?? null) === config('ident.issuer')
             && in_array($audience, $audiences, true)
-            && is_int($claims['exp'] ?? null) && $claims['exp'] + $leeway > $now
-            && (! isset($claims['nbf']) || (is_int($claims['nbf']) && $claims['nbf'] - $leeway <= $now))
+            && is_int($claims['exp'] ?? null) && $now < $claims['exp'] + $leeway
+            && (! isset($claims['nbf']) || (is_int($claims['nbf']) && $now >= $claims['nbf'] - $leeway))
             && is_string($claims['sub'] ?? null) && $claims['sub'] !== '';
         if (! $valid) {
             throw $this->invalid();
