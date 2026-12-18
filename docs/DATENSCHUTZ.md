@@ -44,6 +44,22 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 - Aufbewahrungsfrist je Datenart (gesetzliche Grundlage bzw. Archivpflicht).
 - Wer löscht wann und wie (automatisch, von Hand)? Wie werden Löschungen nachgewiesen?
 - Umgang mit Daten ausgetretener Personen und mit Testdaten.
+- Halt auf dem Sicherheitsprotokoll von Ident (#96, HI11): Einträge unter Halt bleiben bis zum Ende des Halts und
+  12 Monate danach (höchstens 5 Jahre plus 12 Monate). Anträge bleiben mit Betreiberkürzel 1 Jahr nach dem Entscheid,
+  bestätigte so lange, wie ihr Halt läuft. Die zweite Betreiberperson ist bis #36 eine organisatorische Massnahme.
+  Eigener Anlass: Schule schriftlich benachrichtigen und das im Geschäftsfall festhalten. Überfällige Halte werden
+  dem Betrieb gemeldet. Ein Halt wirkt nicht auf Sicherungen. Status: Offen (Grundlage der längeren Aufbewahrung bei
+  der Fachperson).
+  - Mögliche Gründe (Recherche 18.12.2026, keine Rechtsauskunft): § 5 IDG (aufbewahren, solange benötigt, höchstens
+    10 Jahre, § 8 Abs. 1 Archivgesetz); § 8 IDG (Erforderlichkeit im Einzelfall: Geschäftsnummer, Anlass, jährliche
+    Überprüfung); § 7 IDG und § 13 lit. d/e IVSV (Zurechenbarkeit, Nachvollziehbarkeit); § 9 IDG (Zweckbindung, keine
+    andere Verwendung); § 20 f. IDG (laufendes Gesuch um Zugang, Art `request`); Verfahrensrecht (Art `proceeding`,
+    Vorbild Stadt Zürich AS 236.100 Art. 9quater Abs. 3, dort nur für Videoüberwachung; StPO zu prüfen). Ein Halt ist in IDG, IDV und IVSV nicht
+    ausdrücklich geregelt. Status: Offen.
+  - Grundlage im Vertrag über das Bearbeiten im Auftrag: [Vorlage Auftragsbearbeitung Teil E](https://github.com/MarkusKeller8200/EduKSX-Architektur/blob/main/docs/vorlagen/AUFTRAGSBEARBEITUNG-ZH.md)
+    (HV1–HV15, Architektur #265, PR 267); eigener Anlass nur bei Sicherheitsvorfall der Plattform oder behördlicher
+    Anordnung, mit Meldung an die Schule ohne Namen (KONZEPT-DATENSCHUTZ-ZH §3a, DZ6). Status: Offen (Vertrag noch
+    nicht abgeschlossen, Prüfauftrag Frage 21 bei der Fachperson).
 
 ## 3. Zugriffskonzept
 

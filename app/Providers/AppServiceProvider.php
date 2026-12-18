@@ -9,7 +9,10 @@ use EduKSX\Core\Data\DataClass;
 use EduKSX\Core\Data\DataClasses;
 use EduKSX\Core\Platform\Health;
 use EduKSX\Core\Platform\HealthResult;
+use EduKSX\Core\Security\SecurityHoldOverdue;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -37,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
         });
         // Servicekonten der Modulinstanzen (#91): nur die Betreiberperson im Befehl, nie ein Konto aus der Anmeldung
         Gate::define('ident.operate', fn (?object $user = null): bool => $user instanceof OperatorActor);
+        // überfälliger Halt auf dem Sicherheitsprotokoll (#96, F78 b): Stufe «error» erscheint im Morgenbericht des
+        // Betriebs (wie #88); nur IDs und Datum, keine Geschäftsnummer, keine Namen
+        Event::listen(SecurityHoldOverdue::class, fn (SecurityHoldOverdue $e) => Log::error('ident.security_hold.overdue',
+            ['organization' => $e->organizationId, 'hold' => $e->holdId, 'review_on' => $e->reviewOn]));
     }
 
     /**

@@ -96,4 +96,27 @@ return [
         'max_age' => 86400,
         'supports_credentials' => false,
     ],
+
+    /*
+    | Sicherheitsprotokoll (Core-Baustein). `mergeConfigFrom` mischt nur die oberste Ebene: Darum steht hier der ganze
+    | Block mit den Vorgaben des Core (Stand eduksx/core v0.9.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
+    | zur Kategorie `holds` und bleiben, solange ihr Halt läuft, danach die Frist (DB-Standard A7a Regel 8, DB-E25).
+    */
+    'security_log' => [
+        'table' => 'security_events',
+        'retention_days' => 365,
+        'retention' => [
+            'roles' => 1825,
+            'approvals' => 1825,
+            'sensitive' => 1825,
+            'emergency' => 1825,
+            'holds' => 365,
+        ],
+        'categories' => [
+            'ident.hold_' => 'holds',
+        ],
+        'end_actions' => [],
+        'max_days' => 3650,
+        'denied_window_minutes' => 60,
+    ],
 ];
