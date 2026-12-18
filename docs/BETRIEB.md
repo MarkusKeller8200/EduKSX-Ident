@@ -1,0 +1,96 @@
+# Betrieb – EduKSX-Ident
+
+Wie die Brücke betrieben wird, damit die Anmeldung einen Ausfall einer Instanz übersteht (Auflage Z2, #62).
+Grundlage: [VERGLEICH-BRUECKE-AUSFALL-2026-12.md](https://github.com/MarkusKeller8200/EduKSX-Architektur/blob/main/docs/VERGLEICH-BRUECKE-AUSFALL-2026-12.md)
+im Repo EduKSX-Architektur, Entscheid 18.12.2026: **V1, zwei Instanzen der Brücke ohne Zwischenspeicher; stehen beide,
+gibt es keine Anmeldung.**
+
+**Status je Punkt:** Offen, In Arbeit, Im Test, 🟢 Erledigt.
+
+## 1. Massnahmen B1–B8
+
+| Nr. | Massnahme | Wo | Status |
+| --- | --- | --- | --- |
+| B1 | Zwei Instanzen hinter dem Proxy, Zustandsprüfung je Instanz über `/health`, Einspielen nacheinander | MarKusSX-Operation #186 | Offen |
+| B2 | Zustandsabfrage mit Datenbank, ohne Personendaten: `GET /health` aus eduksx/core (§2) | Ident #62 | Im Test |
+| B3 | Ziel in Zitadel mit kurzem Zeitlimit (Vorschlag 2 Sekunden), `interruptOnError` bleibt an | Einrichtung Zitadel | Offen |
+| B4 | Migrationen abwärtsverträglich (§3) | Ident #62, Regel in AGENTS.md | Im Test |
+| B5 | Konto anlegen und verknüpfen fest gegen gleichzeitige Aufrufe (§4) | Ident #62 | Im Test |
+| B6 | Totalausfall: Anmeldung bricht ab, Meldung ohne technische Einzelheiten (§5) | Ident #62, Login V2, eduksx/core | In Arbeit |
+| B7 | Überwachung: Ausfall einer Instanz meldet sich, bevor die zweite auch steht | MarKusSX-Operation #186 | Offen |
+| B8 | Datenschutzprüfung des Plans (`privacy-reviewer`): unbedenklich mit Auflagen, Auflagen in §6 | Ident #62 | 🟢 Erledigt |
+
+## 2. Zustandsabfrage für den Proxy (B2)
+
+| Pfad | Prüft | Antwort | Wofür |
+| --- | --- | --- | --- |
+| `GET /up` | nur, ob PHP antwortet | `200`, ohne Inhalt | Lebenszeichen von aussen (KONZEPT-QUALITAET) |
+| `GET /health` | Datenbank und Migrationen (kritisch), Warteschlange, Speicher | `200` bei `ok`/`degraded`, `503` bei `fail`; JSON nach `spec/v1/health.schema.json` | **Zustandsprüfung des Proxys je Instanz** |
+
+- Der Proxy schickt Aufrufe nur an Instanzen, deren `/health` mit `200` antwortet. `/up` genügt dafür nicht: Es
+  meldet eine Instanz ohne Datenbank als gesund. Status: Offen (B1).
+- Ausstehende Migrationen ergeben `503`: Eine neue Version erhält erst Aufrufe, wenn ihre Migrationen gelaufen sind.
+- Die Antwort enthält nur Status, Modulschlüssel, Version, Zeitpunkt und feste Meldungen, keine Personendaten,
+  Ausnahmetexte oder Hostnamen (Test `HealthTest`). Status: Im Test.
+- `/health` ist nur aus dem internen Netz bzw. für den Proxy erreichbar, nicht öffentlich: Version und Zustand der
+  Datenbank zeigen Angreifern, welche Lücken sich lohnen (Auflage Datenschutz). Umsetzung im Proxy, Operation #186.
+  Status: Offen.
+
+## 3. Migrationen abwärtsverträglich (B4)
+
+Beim Einspielen laufen alte und neue Version kurz gleichzeitig an derselben Datenbank. Deshalb gilt für die Brücke
+DB-Standard A5 ohne Ausnahme: **erweitern – umstellen – aufräumen über zwei Versionen.** Eine Migration der Version n
+entfernt oder benennt nichts um, was Version n−1 noch liest oder schreibt. Neue Spalten sind nullbar oder haben einen
+Standardwert. Bewusste Ausnahmen tragen den Vermerk `abwaertskompatibel: <Grund>` und brauchen eine Wartungspause.
+Regel in AGENTS.md. Status: Im Test.
+
+## 4. Konto anlegen und verknüpfen (B5)
+
+Der erste Aufruf von `POST /api/v1/zitadel/claims` legt das Konto an oder verknüpft ein Edulog-Konto mit der
+Zitadel-Kennung (`App\Accounts\AccountLinker`). Erhalten zwei Instanzen diesen Aufruf gleichzeitig, entscheiden die
+eindeutigen Schlüssel der Datenbank:
+
+| Fall | Verhalten | Status |
+| --- | --- | --- |
+| Beide legen dasselbe Konto an | `createOrFirst`: Der zweite Aufruf liest das Konto des ersten; kein Fehler, kein Protokolleintrag mit Werten | Im Test |
+| Beide verknüpfen dasselbe Edulog-Konto | Bedingtes UPDATE nur, wenn `subject` leer oder schon dasselbe ist; beide erhalten dasselbe Konto | Im Test |
+| Edulog-Konto ist schon mit einer **anderen** Zitadel-Kennung verknüpft | Kein Überschreiben, keine Dublette: `409 account_link_conflict`, die Anmeldung bricht ab, die Administration klärt den Fall. Protokoll: nur `ident.account_link_conflict` mit Konto-UUID | Im Test |
+| Aufruf ohne Kennung der Person | `400 missing_subject`, kein Konto | Im Test |
+| Ein gleichzeitiger Aufruf **ohne** Edulog-Kennung hat zur Zitadel-Kennung schon ein eigenes Konto angelegt | Das Edulog-Konto bleibt unverändert, `409 account_link_conflict`. Folgeaufrufe finden das Konto ohne Edulog und liefern Claims ohne die Edulog-Zugehörigkeiten; die Administration führt die Konten zusammen (selten, Zitadel liefert die Metadaten bei jedem Aufruf mit) | Offen |
+
+Die Antwort auf `RetrieveIdentityProviderIntent` legt das Edulog-Konto mit `firstOrCreate` an; Laravel nutzt dafür
+bereits `createOrFirst`, gleichzeitige Aufrufe enden also beim selben Konto.
+
+## 5. Totalausfall (B6)
+
+Stehen beide Instanzen oder die Datenbank, bricht die Anmeldung ab (`interruptOnError` an). Es gibt bewusst keinen
+Ersatzweg und keinen Zwischenspeicher. Wo die Person das merkt, hängt vom Aufruf ab:
+
+| Aufruf | Wann | Was die Person sieht | Status |
+| --- | --- | --- | --- |
+| `edulog-intent` | Anmeldung über Edulog, in Login V2 | Login V2 zeigt bei Fehlern der Brücke nur «Unknown error occurred» (PoC P5, I14). Ob sich der Text anpassen lässt, ist auf test zu prüfen | Offen |
+| `claims` (`preaccesstoken`, `preuserinfo`) | beim Ausstellen und Erneuern des Tokens, nachdem die Anmeldeseite schon zurück zum Modul geleitet hat | Annahme: Der Token-Abruf des Moduls scheitert; das Modul muss die Meldung zeigen, nicht Login V2. Auf test zu bestätigen | Offen |
+| laufende Sitzung | Erneuern des Tokens | Nach höchstens 5 Minuten endet der Zugang; der Core verweigert privilegierte Rechte, sobald sein Sperrstand veraltet (R38) | Offen |
+
+Vorgabe für die Meldung, wo immer sie erscheint (Auflage Datenschutz): **«Die Anmeldung ist zurzeit nicht möglich.
+Bitte versuchen Sie es in einigen Minuten erneut.»** Keine Problem-Details, keine Hostnamen, keine Kennungen.
+Den Baustein im Modul liefert eduksx/core (Folge-Issue). Status: Offen.
+
+## 6. Auflagen der Datenschutzprüfung (B8, 18.12.2026)
+
+| Nr. | Auflage | Status |
+| --- | --- | --- |
+| 1 | Ein gesetztes, anderes `subject` wird nie überschrieben; Aufruf abweisen, keine Dublette. Auch ein leeres `subject` abweisen | Im Test |
+| 2 | Protokolle bei Fehlern der Kontoanlage: nur Ausnahmeklasse, Konto-UUID, fester Ereignisname bzw. Hash; keine Meldungstexte der Datenbank. Datenbankfehler (`QueryException`) protokolliert Ident nur mit Klasse und SQLSTATE (`bootstrap/app.php`); gehört auf Dauer in eduksx/core | Im Test |
+| 3 | `/health` nur intern bzw. für den Proxy erreichbar | Offen (Operation #186) |
+| 4 | Tests nur mit erfundenen Daten; Prüfung, dass sie nicht in `/health` erscheinen | Im Test |
+| 5 | Meldung bei Totalausfall ohne technische Einzelheiten; keine Ersatzwege, kein Zwischenspeicher | In Arbeit |
+| 6 | DSFA und Verzeichnis nachführen (Verfügbarkeit, Kontoübernahme über Metadaten, Schutz von `/health`) | Im Test |
+| – | ZU PRÜFEN: Können Personen oder untergeordnete Administrationen die Metadaten `edulog_techid` in Zitadel selbst setzen? Davon hängt ab, wie schwer das Übernahmerisiko wiegt | Offen |
+
+## 7. Auf test zu prüfen (sobald Operation #186 Zitadel und die Brücke dort betreibt)
+
+- Anmeldung funktioniert, während eine Instanz der Brücke steht. Status: Offen.
+- Ein gesperrtes Konto erhält auch dann kein Token. Status: Offen.
+- Ruft Zitadel das Ziel `claims` auch beim Erneuern des Tokens auf? Status: Offen.
+- Was zeigen Login V2 und das Modul, wenn beide Instanzen stehen? Status: Offen.

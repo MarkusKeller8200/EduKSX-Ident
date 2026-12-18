@@ -22,6 +22,9 @@ Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bi
 
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
+Die Brücke läuft in zwei Instanzen an derselben Datenbank; der Proxy prüft jede über `GET /health` (nicht `/up`).
+Einzelheiten, Migrationsregel und Verhalten bei Totalausfall: [docs/BETRIEB.md](docs/BETRIEB.md) (#62).
+
 ## Entwicklung
 
 PHP 8.5, Composer. `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.

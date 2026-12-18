@@ -6,6 +6,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Brücke ausfallsicher für zwei Instanzen (#62, B5):** Konto anlegen und Edulog-Konto verknüpfen sind fest gegen
+  gleichzeitige Aufrufe (`createOrFirst`, bedingtes UPDATE). Eine bereits gesetzte, andere Zitadel-Kennung wird nicht
+  mehr überschrieben (`409 account_link_conflict`, Protokoll nur mit Konto-UUID); ein Aufruf ohne Kennung wird mit
+  `400 missing_subject` abgewiesen statt ein Konto ohne Kennung anzulegen.
+
+### Doku
+
+- **Betrieb (#62):** `docs/BETRIEB.md` mit Massnahmen B1–B8, `/health` als Zustandsprüfung des Proxys (B2), Verhalten
+  bei Totalausfall (B6) und Auflagen der Datenschutzprüfung; Regel «Migrationen abwärtsverträglich» in AGENTS.md (B4);
+  DSFA und Verzeichnis nachgeführt.
+
 ### Geändert
 
 - **Laravel-Workflows entfernt (#70):** `issues.yml`, `pull-requests.yml`, `update-changelog.yml` und

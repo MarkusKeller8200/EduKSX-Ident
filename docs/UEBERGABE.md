@@ -33,6 +33,13 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 18.12.2026 (01:30–) – Brücke ausfallsicher (#62, Variante V1)
+
+- Grundlage EduKSX-Architektur PR 220 (gemergt): zwei Instanzen ohne Zwischenspeicher. Umgesetzt B2, B4, B5, B6 (Doku),
+  B8 (privacy-reviewer: unbedenklich mit Auflagen); Stand und Auflagen in [BETRIEB.md](BETRIEB.md).
+- Verhaltensänderung: ein gesetztes, anderes `subject` wird nicht mehr überschrieben (`409 account_link_conflict`).
+- Offen: B1/B3/B7 und Prüfung auf test (Operation #186); Meldung bei Totalausfall im Modul (eduksx/core).
+
 ### Sitzung 17.12.2026 (00:15–) – Issues bewerten, Meilensteine, Release 0.1.0
 
 - Alle offenen Issues bewertet; neue Meilensteine 0.2.0 Core-Umstieg, 0.3.0 Ereignisse, 0.4.0 Funktionsrollen,

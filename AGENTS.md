@@ -79,3 +79,12 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
 - Nichtziel: kein Identitätsanbieter gegenüber Edulog (I12)
 
 <!-- /blueprint:github-ablauf -->
+
+## Betrieb mit zwei Instanzen (#62)
+
+- Die Brücke läuft in zwei Instanzen an derselben Datenbank ([docs/BETRIEB.md](docs/BETRIEB.md)). Darum gilt:
+- **Migrationen abwärtsverträglich** (DB-Standard A5, B4): erweitern – umstellen – aufräumen über zwei Versionen.
+  Eine Migration entfernt oder benennt nichts um, was die vorige Version noch liest oder schreibt; neue Spalten sind
+  nullbar oder haben einen Standardwert. Ausnahmen nur mit Vermerk `abwaertskompatibel: <Grund>` und Wartungspause.
+- **Kein Zustand im Prozess:** Was zwei Aufrufe teilen müssen (Wiederholschutz, Konten), liegt in der Datenbank und wird
+  über eindeutige Schlüssel entschieden, nicht über eine vorherige Suche.

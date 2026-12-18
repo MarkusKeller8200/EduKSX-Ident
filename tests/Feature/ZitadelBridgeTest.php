@@ -8,8 +8,12 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Zitadel\SignatureVerifier;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -202,5 +206,104 @@ final class ZitadelBridgeTest extends TestCase
         $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-7']])->assertOk()
             ->assertJsonPath('append_claims.0.value', [])
             ->assertJsonPath('append_claims.1.value', []);
+    }
+
+    /**
+     * Führt $race einmal aus, direkt nachdem die Brücke zum ersten Mal in `accounts` gesucht hat: So arbeitet eine
+     * zweite Instanz zwischen Suche und Anlage bzw. Verknüpfung (#62, B5).
+     */
+    private function raceAfterFirstLookup(string $sqlPart, \Closure $race): void
+    {
+        $done = false;
+        DB::listen(function (QueryExecuted $q) use (&$done, $sqlPart, $race): void {
+            $sql = strtolower($q->sql);
+            if (! $done && str_starts_with($sql, 'select') && str_contains($sql, 'accounts') && str_contains($sql, $sqlPart)) {
+                $done = true;
+                $race();
+            }
+        });
+    }
+
+    /** #62 B5: Zwei Instanzen erhalten den ersten Aufruf gleichzeitig – es entsteht genau ein Konto, ohne Fehler. */
+    public function test_concurrent_first_call_creates_one_account(): void
+    {
+        $other = (string) Str::uuid7();
+        $this->raceAfterFirstLookup('subject', fn () => DB::table('accounts')->insert(['id' => $other,
+            'issuer' => 'https://ident.example', 'subject' => 'z-60', 'created_at' => now(), 'updated_at' => now()]));
+
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-60'],
+            'userinfo' => ['name' => 'Erika Erfunden', 'email' => 'e.erfunden@schule.example']])->assertOk()
+            ->assertJsonPath('append_claims.1.value', []);
+
+        $this->assertSame($other, Account::query()->sole()->id, 'Konto des schnelleren Aufrufs wird verwendet');
+    }
+
+    /** #62 B5: Die andere Instanz hat das Edulog-Konto gerade mit derselben Kennung verknüpft – kein Konflikt. */
+    public function test_concurrent_link_of_edulog_account(): void
+    {
+        $a = Account::query()->create(['issuer' => 'https://ident.example', 'edulog_tech_id' => 'tech-61']);
+        $this->raceAfterFirstLookup('edulog_tech_id', fn () => DB::table('accounts')->where('id', $a->id)
+            ->update(['subject' => 'z-61', 'lock_version' => 1]));
+        $meta = [['key' => 'edulog_techid', 'value' => base64_encode('"tech-61"')]];
+
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-61'], 'user_metadata' => $meta])->assertOk();
+
+        $account = Account::query()->sole();
+        $this->assertSame([$a->id, 'z-61', 2], [$account->id, $account->subject, (int) $account->lock_version]);
+    }
+
+    /** #62, Auflage Datenschutz: Eine gesetzte, andere Zitadel-Kennung wird nie überschrieben; keine Dublette. */
+    public function test_existing_subject_is_never_overwritten(): void
+    {
+        Log::spy();
+        $a = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-alt',
+            'edulog_tech_id' => 'tech-62', 'display_name' => 'Erika Erfunden']);
+        $meta = [['key' => 'edulog_techid', 'value' => base64_encode('"tech-62"')]];
+
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-neu'], 'user_metadata' => $meta])
+            ->assertStatus(409)->assertJson(['code' => 'account_link_conflict'])
+            ->assertDontSee('Erika')->assertDontSee('z-alt');
+
+        $this->assertSame('z-alt', Account::query()->sole()->subject);
+        Log::shouldHaveReceived('warning')->with('ident.account_link_conflict', ['account' => $a->id]);
+    }
+
+    /** #62, Auflage Datenschutz: ohne Kennung kein Konto (früher entstand eines mit leerem `subject`). */
+    public function test_claims_without_subject_are_rejected(): void
+    {
+        foreach ([['user' => ['id' => '']], ['userinfo' => ['name' => 'Erika Erfunden']]] as $body) {
+            $this->zitadel('claims', 'claims', $body)->assertStatus(400)->assertJson(['code' => 'missing_subject']);
+        }
+        $this->assertSame(0, Account::query()->count());
+    }
+
+    /**
+     * #62 B5: Ein gleichzeitiger Aufruf ohne Edulog-Kennung hat zur Zitadel-Kennung schon ein eigenes Konto angelegt.
+     * Das Edulog-Konto wird nicht verändert, der Aufruf abgewiesen und nur die Konto-UUID protokolliert.
+     */
+    public function test_link_conflict_with_concurrently_created_account(): void
+    {
+        Log::spy();
+        $a = Account::query()->create(['issuer' => 'https://ident.example', 'edulog_tech_id' => 'tech-63']);
+        $this->raceAfterFirstLookup('edulog_tech_id', fn () => DB::table('accounts')->insert(['id' => (string) Str::uuid7(),
+            'issuer' => 'https://ident.example', 'subject' => 'z-63', 'created_at' => now(), 'updated_at' => now()]));
+        $meta = [['key' => 'edulog_techid', 'value' => base64_encode('"tech-63"')]];
+
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-63'], 'user_metadata' => $meta])
+            ->assertStatus(409)->assertJson(['code' => 'account_link_conflict']);
+
+        $this->assertNull($a->refresh()->subject);
+        Log::shouldHaveReceived('warning')->with('ident.account_link_conflict', ['account' => $a->id]);
+    }
+
+    /** #62, Auflage Datenschutz: Datenbankfehler kommen ohne SQL und ohne Werte ins Protokoll. */
+    public function test_database_errors_are_logged_without_values(): void
+    {
+        Log::spy();
+        report(new QueryException('pgsql', 'insert into accounts (email) values (?)', ['e.erfunden@schule.example'],
+            new \PDOException('SQLSTATE[23505]: Unique violation: e.erfunden@schule.example')));
+
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context = []) => $message === 'ident.database_error'
+            && ! str_contains((string) json_encode($context), 'erfunden'));
     }
 }

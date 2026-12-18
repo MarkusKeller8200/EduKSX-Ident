@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Account;
+use EduKSX\Core\Spec\Schemas;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * Zustandsabfrage für den Proxy vor den beiden Instanzen der Brücke (#62, B2): `GET /health` aus eduksx/core prüft
+ * Datenbank und Migrationen und antwortet mit 503, sobald eine davon fehlt. Die Antwort enthält keine Personendaten.
+ */
+final class HealthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_health_is_ok_and_contains_no_personal_data(): void
+    {
+        Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-health-4711',
+            'edulog_tech_id' => 'tech-health-4711', 'display_name' => 'Hanna Gesundheitstest',
+            'email' => 'h.gesundheitstest@schule.example']);
+
+        $r = $this->getJson('/health')->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('module', 'ident')
+            ->assertJsonPath('checks.database.status', 'ok')
+            ->assertJsonPath('checks.migrations.status', 'ok')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        foreach (['z-health-4711', 'tech-health-4711', 'Hanna', 'Gesundheitstest', 'schule.example'] as $value) {
+            $r->assertDontSee($value, false);
+        }
+        $this->assertSame([], Schemas::errors('health', json_decode((string) $r->getContent())));
+    }
+
+    public function test_health_fails_with_503_when_database_is_unreachable(): void
+    {
+        config(['database.connections.unerreichbar' => ['driver' => 'sqlite', 'prefix' => '',
+            'database' => '/nicht/vorhanden/ident.sqlite']]);
+        $default = DB::getDefaultConnection();
+        DB::setDefaultConnection('unerreichbar');
+        try {
+            $r = $this->getJson('/health');
+        } finally {
+            DB::setDefaultConnection($default);
+        }
+
+        $r->assertStatus(503)->assertJsonPath('status', 'fail')->assertJsonPath('checks.database.status', 'fail');
+        $r->assertDontSee('/nicht/vorhanden', false);   // feste Meldung, kein Ausnahmetext mit Pfad oder Hostname
+        $this->assertSame([], Schemas::errors('health', json_decode((string) $r->getContent())));
+    }
+}

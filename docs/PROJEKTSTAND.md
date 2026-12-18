@@ -17,6 +17,7 @@
 | Organisationen, Konten, Zugehörigkeiten | im PR | 0.1.0 | KONZEPT-IDENT 2.1, I7, I14 |
 | Claims, Edulog-Abbildung, Ereignisse | im PR | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
 | Umstieg auf eduksx/core 0.8, Datenklassen, OpenAPI-Vertrag, Wiederholschutz | Erledigt | 0.2.0 | Modulvorlage, DB-Standard B2, API-Standard B7 |
+| Brücke für zwei Instanzen: Konto-Anlage gegen Gleichzeitigkeit, `/health` für den Proxy, Migrationsregel (#62) | Im Test | 0.3.0 | VERGLEICH-BRUECKE-AUSFALL-2026-12, [BETRIEB.md](BETRIEB.md) |
 
 ## Offen bzw. geplant
 
