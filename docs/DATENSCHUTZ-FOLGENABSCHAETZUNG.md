@@ -6,7 +6,7 @@ Vorlage aus EduKSX-Architektur ([Modulvorlage](https://github.com/MarkusKeller82
 Zürich gilt **zusätzlich** die Vorlage des Kantons; bei besonderen Risiken legt der Kunde das Vorhaben der bzw. dem
 Datenschutzbeauftragten zur **Vorabkontrolle** vor. Arbeitshilfe, keine Rechtsberatung; nur erfundene Beispiele.
 
-Stand: 2026-12-17 · Modulversion: 0.1.0 · Erstellt von: Claude (Entwurf) · Geprüft durch Fachperson: **OFFEN** · Ob die DSFA nötig ist, klärt #42.
+Stand: 2026-12-17 · Modulversion: 0.1.0 · Erstellt von: Claude (Entwurf) · Geprüft durch Fachperson: **OFFEN** · DSFA nötig, Vorabkontrolle voraussichtlich nötig (#42, [Entscheide](DATENSCHUTZ.md#entscheide)).
 
 ## 1. Vorhaben
 

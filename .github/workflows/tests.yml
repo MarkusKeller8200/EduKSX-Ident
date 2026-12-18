@@ -62,7 +62,10 @@ jobs:
           DB_DATABASE: core_test
           DB_USERNAME: core
           DB_PASSWORD: core
-        run: composer test
+        # PHPUnit direkt statt `composer test` (#55): Collision bis 8.9.6 zeigt unter `artisan test` jede unterdrückte
+        # PHP-Warnung an, hier das `@file_get_contents` von phpdotenv auf die fehlende `.env`. Behoben in Collision 8.x
+        # nach 8.9.6 («hide issues that PHPUnit does not report»); PHPUnit selbst blendet unterdrückte Warnungen aus.
+        run: php vendor/bin/phpunit --fail-on-warning
 
   core-version:
     # Hinweis, keine Sperre (#32): gesperrte Version von eduksx/core mit dem neuesten Core-Tag vergleichen. Das Update
