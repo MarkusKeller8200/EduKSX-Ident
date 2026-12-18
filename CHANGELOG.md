@@ -6,6 +6,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-18
+
 ### Sicherheit
 
 - **Wiederholschutz für signierte Rückrufe (#54, API-Standard B7):** Eine gültige `ZITADEL-Signature` gilt genau

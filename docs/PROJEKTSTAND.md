@@ -5,6 +5,10 @@
 
 > Nachtrag 16.12.2026: GitHub-Blueprint 0.12.0 übernommen und Projekt-Icon ergänzt (#39, im PR).
 
+> Nachtrag 18.12.2026: Version 0.2.0 «Core-Umstieg und Konformität» vorbereitet: eduksx/core 0.8 von Packagist,
+> Datenklassen, OpenAPI-Vertrag, Protokoll-Maskierung, Wiederholschutz (#54), DSFA-Einschätzung (#42). Offen danach:
+> DSFA ausfüllen und Vorabkontrolle (#68), Beobachtung Zitadel auf test (#66, 0.3.0).
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
@@ -12,6 +16,7 @@
 | Grundgerüst mit eduksx/core | im PR | 0.1.0 | EduKSX-Architektur KONZEPT-IDENT |
 | Organisationen, Konten, Zugehörigkeiten | im PR | 0.1.0 | KONZEPT-IDENT 2.1, I7, I14 |
 | Claims, Edulog-Abbildung, Ereignisse | im PR | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
+| Umstieg auf eduksx/core 0.8, Datenklassen, OpenAPI-Vertrag, Wiederholschutz | Erledigt | 0.2.0 | Modulvorlage, DB-Standard B2, API-Standard B7 |
 
 ## Offen bzw. geplant
 
