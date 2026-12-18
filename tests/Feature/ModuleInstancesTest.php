@@ -61,7 +61,7 @@ final class ModuleInstancesTest extends TestCase
         return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), $instance, 'test')['plain'];
     }
 
-    private function call(?string $token): TestResponse
+    private function request(?string $token): TestResponse
     {
         return $this->getJson('api/v1/__instanz_test', $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
     }
@@ -72,8 +72,8 @@ final class ModuleInstancesTest extends TestCase
         $b = $this->instanceWithToken('core-b', 'Schule Instanz B');
         $this->assertStringStartsWith('ident_sa_', $a);
 
-        $this->call($a)->assertOk()->assertExactJson(['instance' => 'core-a', 'module' => 'core', 'organizations' => [$this->schuleA->id]]);
-        $this->call($b)->assertOk()->assertJsonPath('organizations', [$this->schuleB->id]);
+        $this->request($a)->assertOk()->assertExactJson(['instance' => 'core-a', 'module' => 'core', 'organizations' => [$this->schuleA->id]]);
+        $this->request($b)->assertOk()->assertJsonPath('organizations', [$this->schuleB->id]);
 
         // Parameter der Anfrage ändern nichts (D4)
         $this->getJson('api/v1/__instanz_test?instance=core-b&organization='.$this->schuleB->id, ['Authorization' => "Bearer {$a}"])
@@ -83,29 +83,29 @@ final class ModuleInstancesTest extends TestCase
     public function test_rejects_missing_unknown_revoked_and_disabled_tokens(): void
     {
         $token = $this->instanceWithToken();
-        $this->assertStringContainsString('no-store', (string) $this->call(null)->assertStatus(401)->headers->get('Cache-Control'));
-        $this->call('ident_sa_'.str_repeat('x', 40))->assertStatus(401);
+        $this->assertStringContainsString('no-store', (string) $this->request(null)->assertStatus(401)->headers->get('Cache-Control'));
+        $this->request('ident_sa_'.str_repeat('x', 40))->assertStatus(401);
 
         $this->artisan('ident:instance', ['action' => 'disable', 'instance' => 'core-a'])->assertSuccessful();
-        $this->call($token)->assertStatus(401);
+        $this->request($token)->assertStatus(401);
         $this->artisan('ident:instance', ['action' => 'enable', 'instance' => 'core-a'])->assertSuccessful();
-        $this->call($token)->assertOk();
+        $this->request($token)->assertOk();
 
         $id = ServiceAccountToken::query()->sole()->id;
         $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => $id])->assertSuccessful();
-        $this->call($token)->assertStatus(401);
+        $this->request($token)->assertStatus(401);
     }
 
     public function test_expired_token_and_inactive_module_are_rejected(): void
     {
         $token = $this->instanceWithToken();
         $this->travel(91)->days();
-        $this->call($token)->assertStatus(401);
+        $this->request($token)->assertStatus(401);
         $this->travelBack();
 
         $fresh = $this->issue('core-a');
         ModuleInstance::query()->sole()->module->update(['active' => false]);
-        $this->call($fresh)->assertStatus(401)->assertDontSee('inaktiv');
+        $this->request($fresh)->assertStatus(401)->assertDontSee('inaktiv');
         $this->assertSame('denied', ServiceAccountAudit::query()->where('action', 'instance.used')->sole()->result);
     }
 
@@ -116,33 +116,33 @@ final class ModuleInstancesTest extends TestCase
         $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'core-x', '--module' => 'core',
             '--scope' => ['ident:other.read']])->assertSuccessful();
 
-        $this->call($this->issue('core-x'))->assertStatus(403);
+        $this->request($this->issue('core-x'))->assertStatus(403);
     }
 
     public function test_rotation_with_overlap(): void
     {
         $old = $this->instanceWithToken();
         $new = $this->issue('core-a');
-        $this->call($old)->assertOk();
-        $this->call($new)->assertOk();
+        $this->request($old)->assertOk();
+        $this->request($new)->assertOk();
 
         $oldId = ServiceAccountToken::query()->where('token_hash', hash('sha256', $old))->sole()->id;
         $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => $oldId])->assertSuccessful();
-        $this->call($old)->assertStatus(401);
-        $this->call($new)->assertOk();
+        $this->request($old)->assertStatus(401);
+        $this->request($new)->assertOk();
     }
 
     public function test_assignment_and_deleted_organization(): void
     {
         $token = $this->instanceWithToken();
         $this->artisan('ident:instance', ['action' => 'assign', 'instance' => 'core-a', 'organization' => 'Schule Instanz B'])->assertSuccessful();
-        $this->assertEqualsCanonicalizing([$this->schuleA->id, $this->schuleB->id], $this->call($token)->json('organizations'));
+        $this->assertEqualsCanonicalizing([$this->schuleA->id, $this->schuleB->id], $this->request($token)->json('organizations'));
 
         $this->artisan('ident:instance', ['action' => 'unassign', 'instance' => 'core-a', 'organization' => $this->schuleA->id])->assertSuccessful();
         $this->assertSame(['instance.assigned', 'instance.unassigned'], ServiceAccountAudit::query()
             ->whereIn('action', ['instance.assigned', 'instance.unassigned'])->orderBy('id')->pluck('action')->all());
         Organization::query()->whereKey($this->schuleB->id)->delete();
-        $this->call($token)->assertOk()->assertJsonPath('organizations', []);
+        $this->request($token)->assertOk()->assertJsonPath('organizations', []);
     }
 
     public function test_operator_is_actor_and_only_operator_may_manage(): void
