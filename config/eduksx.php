@@ -27,6 +27,26 @@ return [
     ],
 
     /*
+    | Dienst-Tokens der Modulinstanzen (#91, Plattform S2, Bestandsabgleich BA5): Baustein Servicekonten aus eduksx/core.
+    | Verwalten und Scopes vergeben darf nur die Betreiberperson im Befehl `ident:instance` (Recht `ident.operate`).
+    */
+    'service_accounts' => [
+        'scopes' => [
+            'ident:accounts.status' => 'Bestandsabgleich der Konten (POST /api/v1/accounts/status, #92)',
+        ],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate']],
+        'ability' => 'ident.operate',
+        'manage_all_ability' => 'ident.operate',
+        'legacy_prefixes' => [],
+        'legacy_scopes' => [],
+        'tables' => [
+            'accounts' => 'service_accounts',
+            'tokens' => 'service_account_tokens',
+            'audit' => 'service_account_audit',
+        ],
+    ],
+
+    /*
     | Basis der Fehlertypen (API-Standard A6). Gemeinsame Typen: {base}/{code}, modul-eigene: {base}/{module}/{code}.
     */
     'problem_base_url' => env('EDUKSX_PROBLEM_BASE_URL', 'https://docs.eduksx.ch/problems'),

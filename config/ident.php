@@ -78,6 +78,14 @@ return [
     'deletion_register_key' => env('IDENT_DELETION_REGISTER_KEY') ?: null,
 
     /*
+    | Instanzen der Module (#91): Audit der Servicekonten (Kürzel der Betreiberperson, abgewiesene Zugriffe) so viele
+    | Tage aufbewahren, dann `ident:instance prune-audit` (Vorschlag 1 Jahr wie das Sicherheitsprotokoll; Frist OFFEN).
+    */
+    'instances' => [
+        'audit_retention_days' => (int) env('IDENT_INSTANCES_AUDIT_DAYS', 365),
+    ],
+
+    /*
     | Kürzel der Betreiberperson für ändernde Befehle (#77), sonst je Aufruf `--operator=`. Steht im Sicherheitsprotokoll.
     */
     'operator' => env('IDENT_OPERATOR'),

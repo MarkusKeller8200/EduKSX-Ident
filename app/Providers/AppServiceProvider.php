@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Accounts\RegisterGuard;
+use App\Instances\OperatorActor;
 use EduKSX\Core\Data\DataClass;
 use EduKSX\Core\Data\DataClasses;
 use EduKSX\Core\Platform\Health;
 use EduKSX\Core\Platform\HealthResult;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
             RegisterGuard::PENDING => HealthResult::fail('Löschregister nicht angewendet.'),
             default => HealthResult::fail('Löschregister fehlt, ist unlesbar oder der Schlüssel passt nicht.'),
         });
+        // Servicekonten der Modulinstanzen (#91): nur die Betreiberperson im Befehl, nie ein Konto aus der Anmeldung
+        Gate::define('ident.operate', fn (?object $user = null): bool => $user instanceof OperatorActor);
     }
 
     /**
@@ -68,6 +72,9 @@ class AppServiceProvider extends ServiceProvider
                 'guard_nonce' => $i, 'register_applied_at' => $i] + $timestamps,
             'event_deliveries' => ['id' => $i, 'event_id' => $i, 'module_id' => $i, 'status' => $i, 'attempts' => $i,
                 'next_attempt_at' => $i, 'last_status' => $i, 'last_error' => $i, 'delivered_at' => $i] + $timestamps,
+            // Instanzen der Module (#91): kein Personenbezug; Tokens nur als Hash in service_account_tokens (eduksx/core)
+            'module_instances' => ['id' => $i, 'module_id' => $i, 'service_account_id' => $i, 'name' => $i] + $timestamps,
+            'module_instance_organizations' => ['instance_id' => $i, 'organization_id' => $i, 'created_at' => $i],
         ]);
     }
 }

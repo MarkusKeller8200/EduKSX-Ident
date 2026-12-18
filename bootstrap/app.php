@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateInstance;
 use App\Http\Middleware\RequireAppliedRegister;
 use App\Http\Middleware\VerifyZitadelSignature;
 use EduKSX\Core\Http\Problem;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Hinter Traefik: HTTPS und Client-IP aus den Proxy-Headern
         $middleware->trustProxies(at: '*');
-        $middleware->alias(['zitadel.signature' => VerifyZitadelSignature::class]);
+        $middleware->alias(['zitadel.signature' => VerifyZitadelSignature::class, 'ident.instance' => AuthenticateInstance::class]);
         // Löschregister nicht angewendet (#84): keine Anfrage an die API, auch nicht aus Zitadel
         $middleware->prependToGroup('api', RequireAppliedRegister::class);
     })
