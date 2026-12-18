@@ -159,7 +159,7 @@ sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und A
 | --- | --- | --- |
 | Instanz anlegen | `php artisan ident:instance add core-ksx --module=core --scope=ident:accounts.status --organization="<Schule>"` | Im Test |
 | Organisation zuordnen bzw. lösen | `ident:instance assign|unassign core-ksx "<Schule>"` | Im Test |
-| Token ausstellen (Vorgabe 90 Tage, höchstens 365) | `ident:instance token core-ksx --label=2027-01` – nur interaktiv | Im Test |
+| Token ausstellen (Vorgabe 90 Tage, höchstens 365) | `ident:instance token core-ksx --label=2027-01` – nur interaktiv, Bezeichnung nur technisch (a–z, 0–9, `.-_`) | Im Test |
 | Wechsel mit Überlappung | neues Token ausstellen, beim Modul ablegen, altes mit `revoke-token <id>` widerrufen | Im Test |
 | Sperren bzw. freigeben | `ident:instance disable|enable core-ksx` (alle Tokens sofort ungültig) | Im Test |
 | Entfernen | `ident:instance remove core-ksx` (Tokens widerrufen, Servicekonto gesperrt, Zuordnungen weg) | Im Test |
@@ -169,5 +169,5 @@ sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und A
   Tickets, Chats oder Protokollen. Status: Offen.
 - Namen, Bezeichnungen und Zweck nur technisch, keine Namen von Personen. Status: Im Test.
 - Jeder Schritt steht im Sicherheitsprotokoll (Kürzel der Betreiberperson) und im Audit der Servicekonten
-  (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht (`prune-audit`, täglich 03:50 UTC;
-  Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.
+  (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht, mit den gesperrten Servicekonten entfernter Instanzen
+  (`prune-audit`, täglich 03:50 UTC; Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.

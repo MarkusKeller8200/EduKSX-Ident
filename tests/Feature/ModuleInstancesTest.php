@@ -8,6 +8,7 @@ use App\Instances\OperatorActor;
 use App\Models\Account;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
+use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,6 +139,8 @@ final class ModuleInstancesTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->schuleA->id, $this->schuleB->id], $this->call($token)->json('organizations'));
 
         $this->artisan('ident:instance', ['action' => 'unassign', 'instance' => 'core-a', 'organization' => $this->schuleA->id])->assertSuccessful();
+        $this->assertSame(['instance.assigned', 'instance.unassigned'], ServiceAccountAudit::query()
+            ->whereIn('action', ['instance.assigned', 'instance.unassigned'])->orderBy('id')->pluck('action')->all());
         Organization::query()->whereKey($this->schuleB->id)->delete();
         $this->call($token)->assertOk()->assertJsonPath('organizations', []);
     }
@@ -163,7 +166,9 @@ final class ModuleInstancesTest extends TestCase
         $this->instanceWithToken();
         $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--no-interaction' => true])
             ->expectsOutputToContain('nur interaktiv')->assertFailed();
-        $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--days' => 30])
+        $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--label' => 'Anna Muster'])
+            ->expectsOutputToContain('nur technisch')->assertFailed();
+        $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--days' => 30, '--label' => '2027-01'])
             ->expectsOutputToContain('Geheimnis')->assertSuccessful();
         $this->assertSame(2, ServiceAccountToken::query()->whereNull('revoked_at')->count());
 
@@ -184,9 +189,13 @@ final class ModuleInstancesTest extends TestCase
 
     public function test_prune_audit_after_retention(): void
     {
-        $this->instanceWithToken();
+        $this->instanceWithToken('core-a');
+        $this->instanceWithToken('core-b');
+        $this->artisan('ident:instance', ['action' => 'remove', 'instance' => 'core-b'])
+            ->expectsConfirmation('Instanz «core-b» entfernen und alle Tokens widerrufen?', 'yes')->assertSuccessful();
         $this->travel(366)->days();
         $this->artisan('ident:instance', ['action' => 'prune-audit'])->assertSuccessful();
         $this->assertSame(0, ServiceAccountAudit::query()->count());
+        $this->assertSame(1, ServiceAccount::query()->count());   // nur noch das Servicekonto der bestehenden Instanz
     }
 }

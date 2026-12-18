@@ -5,6 +5,7 @@ namespace App\Instances;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
+use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccounts;
 use EduKSX\Core\Service\ServiceAccountToken;
@@ -22,6 +23,9 @@ final class ModuleInstances
     public const NAME_PATTERN = '/^[a-z][a-z0-9-]{1,59}$/';
 
     public const DEFAULT_DAYS = 90;
+
+    /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
+    public const LABEL_PATTERN = '/^[a-z0-9][a-z0-9._-]{0,39}$/';
 
     public function __construct(private readonly ServiceAccounts $accounts) {}
 
@@ -45,14 +49,32 @@ final class ModuleInstances
         });
     }
 
-    public function assign(ModuleInstance $instance, Organization $organization): bool
+    public function assign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
-        return $instance->organizations()->syncWithoutDetaching([$organization->id])['attached'] !== [];
+        $changed = $instance->organizations()->syncWithoutDetaching([$organization->id])['attached'] !== [];
+        if ($changed) {
+            $this->log($actor, $instance, 'instance.assigned', $organization);
+        }
+
+        return $changed;
     }
 
-    public function unassign(ModuleInstance $instance, Organization $organization): bool
+    public function unassign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
-        return $instance->organizations()->detach($organization->id) > 0;
+        $changed = $instance->organizations()->detach($organization->id) > 0;
+        if ($changed) {
+            $this->log($actor, $instance, 'instance.unassigned', $organization);
+        }
+
+        return $changed;
+    }
+
+    /** Zuordnung auch im Audit der Servicekonten (Auflage Datenschutz zur Umsetzung, 2), nur mit IDs. */
+    private function log(OperatorActor $actor, ModuleInstance $instance, string $action, Organization $organization): void
+    {
+        ServiceAccountAudit::query()->create(['service_account_id' => $instance->service_account_id,
+            'actor_id' => $actor->getAuthIdentifier(), 'action' => $action,
+            'details' => ['organization_id' => $organization->id], 'result' => 'ok']);
     }
 
     /**
@@ -97,6 +119,11 @@ final class ModuleInstances
     /** Audit der Servicekonten nach der Frist löschen (Auflage Datenschutz 4, Vorgabe 365 Tage wie das Sicherheitsprotokoll). */
     public function pruneAudit(int $days): int
     {
-        return (int) ServiceAccountAudit::query()->where('created_at', '<', Carbon::now()->subDays(max(30, $days)))->delete();
+        $cutoff = Carbon::now()->subDays(max(30, $days));
+        // gesperrte Servicekonten entfernter Instanzen nach derselben Frist mitlöschen (Tokens fallen mit)
+        ServiceAccount::query()->where('status', 'disabled')->where('updated_at', '<', $cutoff)
+            ->whereNotIn('id', ModuleInstance::query()->select('service_account_id'))->delete();
+
+        return (int) ServiceAccountAudit::query()->where('created_at', '<', $cutoff)->delete();
     }
 }

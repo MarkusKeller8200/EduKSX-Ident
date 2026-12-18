@@ -61,7 +61,7 @@ final class ManageInstances extends Command
         try {
             return match ($action) {
                 'add' => $this->add($instances, $actor),
-                'assign', 'unassign' => $this->assignment($instances, $action === 'assign'),
+                'assign', 'unassign' => $this->assignment($instances, $actor, $action === 'assign'),
                 'token' => $this->token($instances, $actor),
                 'revoke-token' => $this->revoke($instances, $actor),
                 'disable', 'enable' => $this->status($instances, $actor, $action === 'enable'),
@@ -103,14 +103,14 @@ final class ManageInstances extends Command
         return self::SUCCESS;
     }
 
-    private function assignment(ModuleInstances $instances, bool $assign): int
+    private function assignment(ModuleInstances $instances, OperatorActor $actor, bool $assign): int
     {
         $instance = $this->instance();
         $org = $this->organization((string) $this->argument('organization'));
         if ($instance === null || $org === null) {
             return $this->reject('Instanz oder Organisation nicht gefunden.');
         }
-        $changed = $assign ? $instances->assign($instance, $org) : $instances->unassign($instance, $org);
+        $changed = $assign ? $instances->assign($actor, $instance, $org) : $instances->unassign($actor, $instance, $org);
         if ($changed) {
             $this->audit($assign ? 'instance.assigned' : 'instance.unassigned', $org->id, ['instance_id' => $instance->id]);
         }
@@ -130,7 +130,10 @@ final class ManageInstances extends Command
             return $this->reject('Instanz nicht gefunden.');
         }
         $label = (string) ($this->option('label') ?: now()->format('Y-m-d'));
-        ['token' => $token, 'plain' => $plain] = $instances->issueToken($actor, $instance, Str::limit($label, 80, ''), (int) $this->option('days'));
+        if (preg_match(ModuleInstances::LABEL_PATTERN, $label) !== 1) {
+            return $this->reject('Bezeichnung nur technisch: a–z, 0–9, Punkt, Bindestrich, Unterstrich, höchstens 40 Zeichen.');
+        }
+        ['token' => $token, 'plain' => $plain] = $instances->issueToken($actor, $instance, $label, (int) $this->option('days'));
         $this->audit('instance.token_issued', null, ['instance_id' => $instance->id, 'token_id' => $token->id,
             'expires_at' => $token->expires_at->toIso8601String()]);
         $this->warn('Token sofort als Geheimnis beim Modul ablegen; es wird nicht noch einmal angezeigt. Keine Kopie aufbewahren.');
