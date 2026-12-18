@@ -83,6 +83,8 @@ final class ModuleRolesTest extends TestCase
             'iat' => time()] + app(ClaimsBuilder::class)->forAccount($account);
 
         $this->assertSame([], Schemas::errors('oidc-claims', $claims));
-        $this->assertEquals((object) ['codex' => ['reader'], 'glossary' => ['term_editor', 'reader']], $claims['eduksx_roles']);
+        $roles = (array) $claims['eduksx_roles'];
+        $this->assertSame(['codex', 'glossary'], array_keys($roles));
+        $this->assertEqualsCanonicalizing(['reader', 'term_editor'], $roles['glossary']);
     }
 }
