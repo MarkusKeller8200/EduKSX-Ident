@@ -11,9 +11,9 @@ use Illuminate\Http\Request;
 
 /**
  * Actions v2 Response auf `RetrieveIdentityProviderIntent` (#5, Login V2): Edulog-Attribute abbilden, Lernende und
- * unbekannte Rolle abweisen, leeren oder ungültigen Body mit 400 beantworten, Konto und Vorschläge für Zugehörigkeiten anlegen.
- * Ein neues Konto entsteht nur, wenn mindestens eine Institution einer aufgenommenen Organisation entspricht (#82, I14:
- * Konto erst mit dem ersten Vorschlag); sonst läuft die Anmeldung ohne Konto in Ident weiter. Die Antwort wird als Objekt
+ * unbekannte Rolle abweisen, leeren oder ungültigen Body mit 400 beantworten, Konto und Vorschläge für Zugehörigkeiten
+ * anlegen. Ein neues Konto entsteht nur, wenn mindestens eine Institution einer aufgenommenen Organisation entspricht
+ * (#82, I14: Konto erst mit dem ersten Vorschlag); sonst läuft die Anmeldung ohne Konto in Ident weiter. Die Antwort wird als Objekt
  * weitergereicht (leere Objekte bleiben `{}` – sonst lehnt Zitadel das Protobuf-JSON ab).
  */
 final class EdulogIntentController

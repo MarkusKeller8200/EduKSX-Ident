@@ -5,7 +5,6 @@ namespace App\Accounts;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Outbox\IdentEvents;
-use EduKSX\Core\Data\DataChanges;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -15,13 +14,14 @@ use Illuminate\Support\Facades\DB;
  * Löschweg (die Löschung aus Zitadel trifft nur Konten mit `subject`). Solche Konten werden nach
  * `ident.accounts.unlinked_days` (Vorgabe 30, Entscheid 18.12.2026) samt Zugehörigkeiten und Modulrollen gelöscht.
  *
- * Wie bei `user.removed`: Bezug als Handelnde in der Historie entfernen, Eintrag im Löschregister. Ein Ereignis
+ * Wie bei `user.removed` (AccountErasure): Eintrag im Löschregister, Historie bereinigen. Auch schon bestätigte
+ * Zugehörigkeiten gehen mit; meldet sich die Person später an, ist ein neuer Vorschlag zu bestätigen. Ein Ereignis
  * `ident.user.deleted` entfällt (ohne `subject` kennt es kein Modul); wurde eine Zugehörigkeit schon bestätigt, gehen
  * `ident.membership.removed` und `ident.role.changed` an die Module.
  */
 final class UnlinkedAccounts
 {
-    public function __construct(private readonly IdentEvents $events, private readonly DeletionRegister $register) {}
+    public function __construct(private readonly IdentEvents $events, private readonly AccountErasure $erasure) {}
 
     /** @return int Anzahl gelöschter Konten */
     public function prune(): int
@@ -57,9 +57,7 @@ final class UnlinkedAccounts
                 $this->events->membership('removed', $membership);
                 $this->events->rolesChanged($membership, $before, []);
             }
-            $this->register->account((string) $account->id, DeletionRegister::REASON_UNLINKED);
-            DataChanges::forget((string) $account->id);
-            Account::query()->whereKey($account->id)->delete();
+            $this->erasure->erase($account, DeletionRegister::REASON_UNLINKED);
 
             return 1;
         });

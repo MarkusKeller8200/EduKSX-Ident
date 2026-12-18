@@ -98,6 +98,9 @@ der Datenschutzbeauftragte auf Grundlage der DSFA.
   Edulog entstehen Konten ohne Rollenprüfung (I14). I13 und I14 sind mit #81 und #82 umgesetzt (Status: Im Test):
   Nie verknüpfte Konten werden nach 30 Tagen gelöscht, und ein Konto entsteht nur mit dem ersten Vorschlag für eine
   aufgenommene Organisation. Die endgültige Regel für weitere Anmeldewege (Entra ID, Google) klärt EduKSX-Architektur #242.
+  Offen daraus: Löschregister verschlüsseln, getrennt sichern und nach einer Wiederherstellung anwenden (B3 Nr. 2–4);
+  Altbestand von Konten ohne Edulog-Kennung aus der Zeit vor #82 vor dem Produktivbetrieb bereinigen; Zitadel legt bei
+  unbekannter Schule weiterhin einen Benutzer an (Regel mit #242).
   Formular,
   ISDS-Konzept und die Fragen an die Datenschutzbeauftragte liegen für Ident und das Rollenmodell gemeinsam im Core:
   [Unterlagen für die Vorabkontrolle](https://github.com/MarkusKeller8200/EduKSX-Core/blob/main/docs/vorabkontrolle/README.md).

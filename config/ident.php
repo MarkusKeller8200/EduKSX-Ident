@@ -71,7 +71,8 @@ return [
     'accounts' => [
         'unlinked_days' => (int) env('IDENT_UNLINKED_ACCOUNT_DAYS', 30),
     ],
-    'deletion_register' => env('IDENT_DELETION_REGISTER') ?: storage_path('app/loeschregister/register.jsonl'),
+    // Pflicht in Produktion; ausserhalb davon ohne Angabe storage/app/loeschregister/register.jsonl
+    'deletion_register' => env('IDENT_DELETION_REGISTER') ?: null,
 
     /*
     | Kürzel der Betreiberperson für ändernde Befehle (#77), sonst je Aufruf `--operator=`. Steht im Sicherheitsprotokoll.

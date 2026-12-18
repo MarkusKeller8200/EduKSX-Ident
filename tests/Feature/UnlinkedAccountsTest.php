@@ -83,7 +83,7 @@ final class UnlinkedAccountsTest extends TestCase
         $m = Membership::query()->create(['account_id' => $account->id, 'organization_id' => $org->id,
             'status' => 'proposed', 'org_role' => 'member', 'source' => 'edulog']);
         app(Memberships::class)->confirm($m, null, ['glossary' => ['reader']]);
-        $this->assertGreaterThan(0, DB::table('data_changes')->count());
+        $this->assertGreaterThan(0, DB::table('data_changes')->where('subject_id', $m->id)->count());
 
         $this->artisan('ident:accounts', ['action' => 'prune-unlinked'])->assertSuccessful();
 
@@ -93,6 +93,61 @@ final class UnlinkedAccountsTest extends TestCase
         $this->assertContains('ident.membership.removed', $types);
         $this->assertContains('ident.role.changed', $types);
         $this->assertNotContains('ident.user.deleted', $types, 'ohne subject kennt kein Modul die Person');
+        $this->assertSame(0, DB::table('data_changes')->where('subject_id', $m->id)->count(), 'Historie der Zugehörigkeit gelöscht (B3)');
+    }
+
+    /** Hat das gelöschte Konto als Organisations-Admin entschieden, entfällt dieser Bezug; fremde Historie bleibt. */
+    public function test_history_of_other_accounts_keeps_entries_without_actor(): void
+    {
+        $this->connectModule('glossary');
+        $org = Organization::query()->create(['name' => 'Schule A']);
+        $admin = $this->edulogAccount('tech-admin', 40);
+        Membership::query()->create(['account_id' => $admin->id, 'organization_id' => $org->id, 'status' => 'confirmed',
+            'org_role' => 'admin', 'source' => 'edulog']);
+        $person = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-p']);
+        $m = Membership::query()->create(['account_id' => $person->id, 'organization_id' => $org->id,
+            'status' => 'proposed', 'org_role' => 'member', 'source' => 'edulog']);
+        app(Memberships::class)->confirm($m, $admin, ['glossary' => ['reader']]);
+        $this->assertGreaterThan(0, DB::table('data_changes')->where('actor_id', $admin->id)->count());
+
+        $this->artisan('ident:accounts', ['action' => 'prune-unlinked'])->assertSuccessful();
+
+        $this->assertSame([$person->id], Account::query()->pluck('id')->all());
+        $this->assertSame(0, DB::table('data_changes')->where('actor_id', $admin->id)->count(), 'kein Bezug als Handelnde (B2)');
+        $this->assertGreaterThan(0, DB::table('data_changes')->where('subject_id', $m->id)->count(), 'Historie der anderen Person bleibt');
+    }
+
+    public function test_production_requires_register_path(): void
+    {
+        config(['ident.deletion_register' => null]);
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->edulogAccount('tech-p', 40);
+
+        try {
+            app(UnlinkedAccounts::class)->prune();
+            $this->fail('In Produktion ohne IDENT_DELETION_REGISTER darf nicht gelöscht werden.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('IDENT_DELETION_REGISTER', $e->getMessage());
+        }
+        $this->assertSame(1, Account::query()->count());
+    }
+
+    public function test_register_file_is_private(): void
+    {
+        $path = sys_get_temp_dir().'/ident-register-'.bin2hex(random_bytes(4)).'/register.jsonl';
+        config(['ident.deletion_register' => $path]);
+        $this->edulogAccount('tech-f', 40);
+
+        $this->artisan('ident:accounts', ['action' => 'prune-unlinked'])->assertSuccessful();
+
+        $this->assertSame('600', substr(sprintf('%o', fileperms($path)), -3));
+        unlink($path);
+        rmdir(dirname($path));
+    }
+
+    public function test_unknown_action_fails(): void
+    {
+        $this->artisan('ident:accounts', ['action' => 'alles'])->assertFailed();
     }
 
     /** Ist das Register nicht beschreibbar, wird nichts gelöscht (B3: keine Löschung ohne Registereintrag). */

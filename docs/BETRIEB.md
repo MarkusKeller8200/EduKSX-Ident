@@ -65,12 +65,20 @@ bereits `createOrFirst`, gleichzeitige Aufrufe enden also beim selben Konto.
 
 **Nie verknüpfte Konten (#81):** Bleibt die Anmeldung nach dem Vorschlag aus, erhält das Konto kein `subject`. Der
 geplante Befehl `ident:accounts prune-unlinked` (täglich 03:45) löscht solche Konten nach `IDENT_UNLINKED_ACCOUNT_DAYS`
-Tagen (Vorgabe 30, Entscheid 18.12.2026) samt Vorschlägen. Jede Kontolöschung, auch über `user.removed`, steht im
-Löschregister `IDENT_DELETION_REGISTER` (eine Zeile JSON: Art, Konto-UUID, Zeitpunkt, Grund; keine Personendaten).
-Im Betrieb liegt es ausserhalb der Datenbank unter `/opt/eduksx/loeschregister/ident/` (KONZEPT-SELBSTHOSTING 4.3a);
-beide Instanzen schreiben in dieselbe Datei. Ist es nicht beschreibbar, wird nicht gelöscht (Status: Im Test).
-Verschlüsseln, eigene Sicherung und Anwenden vor dem Start nach einer Wiederherstellung sind noch nicht gebaut
-(Status: Offen).
+Tagen (Vorgabe 30, Entscheid 18.12.2026) samt Zugehörigkeiten, auch schon bestätigten: Meldet sich die Person
+später an, entsteht ein neuer Vorschlag, der neu zu bestätigen ist. Jede Kontolöschung, auch über `user.removed`,
+steht im Löschregister `IDENT_DELETION_REGISTER` (eine Zeile JSON: Art, pseudonyme Konto-UUID, Zeitpunkt, Grund; keine
+Klartextdaten) und entfernt auch die Einträge der Historie zu den Zugehörigkeiten des Kontos.
+
+| Punkt | Verhalten | Status |
+| --- | --- | --- |
+| Ort des Registers | In Produktion Pflicht, sonst wird nicht gelöscht. Ausserhalb der Datenbank unter `/opt/eduksx/loeschregister/ident/register.jsonl` (KONZEPT-SELBSTHOSTING 4.3a), für beide Instanzen dieselbe Datei, Rechte 0600 | Im Test |
+| Register nicht beschreibbar | Keine Löschung, Transaktion zurückgerollt. Der Lauf wiederholt sich am nächsten Tag; `user.removed` antwortet 500 (ob Zitadel erneut zustellt, auf test prüfen, §7) | Im Test |
+| Zwei Instanzen | Ohne geteilten Cache läuft der Befehl auf beiden; jedes Konto wird unter Sperre erneut geprüft, doppelte Löschungen oder Einträge entstehen nicht | Im Test |
+| Seltener Wettlauf mit einer Anmeldung um 03:45 | Löscht der Lauf ein Konto genau während einer Anmeldung, scheitert diese einmal (500 bzw. 409); die nächste Anmeldung legt Konto und Vorschlag neu an | Im Test |
+| Verschlüsseln, eigene Sicherung, Anwenden vor dem Start nach einer Wiederherstellung (B3 Nr. 2–4) | noch nicht gebaut; beim Anwenden vor dem Löschen Grund und Verknüpfung prüfen | Offen |
+| Sofort endgültig statt zuerst vorläufig gelöscht (B3 «Konten») | Abweichung: Nie verknüpfte Konten hatten nie Zugang, die Frist von 30 Tagen ersetzt den Papierkorb; wie bei `user.removed`. Festhalten in EduKSX-Architektur | Offen |
+| Altbestand vor #82 | Konten, die `claims` vor #82 ohne Vorschlag angelegt hat (nur auf dev/test, Ident läuft nicht produktiv), bleiben; vor dem Produktivbetrieb bereinigen | Offen |
 
 ## 5. Totalausfall (B6)
 
@@ -105,3 +113,4 @@ Den Baustein im Modul liefert eduksx/core (Folge-Issue). Status: Offen.
 - Ein gesperrtes Konto erhält auch dann kein Token. Status: Offen.
 - Ruft Zitadel das Ziel `claims` auch beim Erneuern des Tokens auf? Status: Offen.
 - Was zeigen Login V2 und das Modul, wenn beide Instanzen stehen? Status: Offen.
+- Stellt Zitadel `user.removed` erneut zu, wenn die Brücke mit 500 antwortet (Löschregister nicht beschreibbar)? Status: Offen.
