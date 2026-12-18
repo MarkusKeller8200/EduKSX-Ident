@@ -25,27 +25,26 @@ final class AuthenticateInstance
     public function handle(Request $request, Closure $next): Response
     {
         $token = $request->attributes->get('service_token');
-        $instance = $token instanceof ServiceAccountToken
-            ? ModuleInstance::query()->with('module')->where('service_account_id', $token->service_account_id)->first()
-            : null;
-        $reason = match (true) {
-            ! $token instanceof ServiceAccountToken => 'kein Token',
-            $instance === null => 'keine Instanz',
-            ! $instance->module->active => 'Modul inaktiv',
-            default => null,
-        };
-        if ($reason !== null || $instance === null) {
-            if ($token instanceof ServiceAccountToken) {
-                $this->accounts->logUse($token, 'instance.used', ['reason' => $reason], 'denied');
-            }
-            throw ProblemException::common(401, 'unauthenticated', 'Gültiges Dienst-Token einer Instanz nötig.', [
-                'WWW-Authenticate' => 'Bearer realm="'.Module::key().'"',
-                'Cache-Control' => 'no-store',
-            ]);
+        if (! $token instanceof ServiceAccountToken) {
+            throw $this->unauthenticated();
+        }
+        $instance = ModuleInstance::query()->with('module')->where('service_account_id', $token->service_account_id)->first();
+        if ($instance === null || ! $instance->module->active) {
+            $this->accounts->logUse($token, 'instance.used', ['reason' => $instance === null ? 'keine Instanz' : 'Modul inaktiv'], 'denied');
+
+            throw $this->unauthenticated();
         }
         $request->attributes->set(self::ATTRIBUTE, $instance);
 
         return $next($request);
+    }
+
+    private function unauthenticated(): ProblemException
+    {
+        return ProblemException::common(401, 'unauthenticated', 'Gültiges Dienst-Token einer Instanz nötig.', [
+            'WWW-Authenticate' => 'Bearer realm="'.Module::key().'"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     /** Instanz der laufenden Anfrage (nur hinter dieser Middleware). */
