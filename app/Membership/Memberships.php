@@ -88,8 +88,8 @@ final class Memberships
      */
     private function replaceModuleRoles(Membership $membership, array $moduleRoles): void
     {
-        $before = self::roleMap($membership->moduleRoles()->get(['module', 'role'])->map(
-            fn (ModuleRole $r) => [(string) $r->module, (string) $r->role])->all());
+        $before = self::roleMap(array_values($membership->moduleRoles()->get(['module', 'role'])->map(
+            fn (ModuleRole $r) => [(string) $r->module, (string) $r->role])->all()));
         $pairs = [];
         foreach ($moduleRoles as $module => $roles) {
             foreach ($roles as $role) {

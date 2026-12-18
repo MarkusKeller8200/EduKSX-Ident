@@ -32,7 +32,7 @@ final class MembershipHistory extends Command
 
         $names = Account::query()->whereKey($rows->pluck('actor_id')->filter()->unique()->all())
             ->pluck('display_name', 'id');
-        $this->table(['Zeitpunkt (UTC)', 'Aktion', 'Wer', 'Quelle', 'Änderungen'], $rows->map(fn (object $r) => [
+        $this->table(['Zeitpunkt (UTC)', 'Aktion', 'Wer', 'Quelle', 'Änderungen'], $rows->map(fn (\stdClass $r) => [
             (string) $r->occurred_at,
             self::ACTIONS[$r->action] ?? (string) $r->action,
             $this->actor($r, $names->all()),
@@ -44,7 +44,7 @@ final class MembershipHistory extends Command
     }
 
     /** @param  array<string, string|null>  $names */
-    private function actor(object $row, array $names): string
+    private function actor(\stdClass $row, array $names): string
     {
         return match ((string) $row->actor_type) {
             'platform' => 'Plattform',
