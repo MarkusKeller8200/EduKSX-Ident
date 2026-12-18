@@ -172,12 +172,18 @@ final class ZitadelBridgeTest extends TestCase
         $org = Organization::query()->create(['name' => 'Schule A']);
         $a = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-9']);
         Membership::query()->create(['account_id' => $a->id, 'organization_id' => $org->id, 'status' => 'confirmed',
-            'org_role' => 'member', 'source' => 'manual']);
+            'org_role' => 'admin', 'source' => 'manual']);
+        $other = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-10']);
+        $m = Membership::query()->create(['account_id' => $other->id, 'organization_id' => $org->id,
+            'status' => 'proposed', 'org_role' => 'member', 'source' => 'edulog']);
+        app(Memberships::class)->confirm($m, $a, ['glossary' => ['reader']]);
+        $this->assertGreaterThan(0, DB::table('data_changes')->where('actor_id', $a->id)->count());
 
         $this->zitadel('events', 'events', ['event_type' => 'user.removed', 'aggregateID' => 'z-9'])->assertNoContent();
 
-        $this->assertSame(0, Account::query()->count());
-        $this->assertSame(0, Membership::query()->count());
+        $this->assertSame(1, Account::query()->count());
+        $this->assertSame(1, Membership::query()->count());
+        $this->assertSame(0, DB::table('data_changes')->where('actor_id', $a->id)->count(), 'Historie ohne Bezug auf das gelöschte Konto (B2)');
     }
 
     public function test_edulog_intent_rejects_empty_or_invalid_body(): void
