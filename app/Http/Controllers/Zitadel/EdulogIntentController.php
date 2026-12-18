@@ -11,7 +11,9 @@ use Illuminate\Http\Request;
 
 /**
  * Actions v2 Response auf `RetrieveIdentityProviderIntent` (#5, Login V2): Edulog-Attribute abbilden, Lernende und
- * unbekannte Rolle abweisen, leeren oder ungültigen Body mit 400 beantworten, Konto und Vorschläge für Zugehörigkeiten anlegen. Die Antwort wird als Objekt
+ * unbekannte Rolle abweisen, leeren oder ungültigen Body mit 400 beantworten, Konto und Vorschläge für Zugehörigkeiten anlegen.
+ * Ein neues Konto entsteht nur, wenn mindestens eine Institution einer aufgenommenen Organisation entspricht (#82, I14:
+ * Konto erst mit dem ersten Vorschlag); sonst läuft die Anmeldung ohne Konto in Ident weiter. Die Antwort wird als Objekt
  * weitergereicht (leere Objekte bleiben `{}` – sonst lehnt Zitadel das Protobuf-JSON ab).
  */
 final class EdulogIntentController
@@ -41,12 +43,14 @@ final class EdulogIntentController
             throw new ProblemException(403, 'edulog_role_not_allowed', 'Für diese Rolle ist EduKSX noch nicht freigegeben.');
         }
 
-        $account = Account::query()->firstOrCreate(['edulog_tech_id' => $a->techId()], [
-            'issuer' => (string) config('ident.issuer'),
-            'display_name' => trim($a->first('givenName').' '.$a->first('sn')),
-            'email' => $a->first('mail') ?: null,
-        ]);
-        $memberships->proposeFromEdulog($account, $a);
+        if ($memberships->knowsInstitutionOf($a) || Account::query()->where('edulog_tech_id', $a->techId())->exists()) {
+            $account = Account::query()->firstOrCreate(['edulog_tech_id' => $a->techId()], [
+                'issuer' => (string) config('ident.issuer'),
+                'display_name' => trim($a->first('givenName').' '.$a->first('sn')),
+                'email' => $a->first('mail') ?: null,
+            ]);
+            $memberships->proposeFromEdulog($account, $a);
+        }
 
         $profile = (object) ['givenName' => $a->first('givenName'), 'familyName' => $a->first('sn'),
             'displayName' => trim($a->first('givenName').' '.$a->first('sn')), 'preferredLanguage' => $a->language()];

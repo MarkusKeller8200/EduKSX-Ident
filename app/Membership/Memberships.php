@@ -31,6 +31,18 @@ final class Memberships
 {
     public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events) {}
 
+    /** Entspricht mindestens eine Edulog-Institution (`o`) einer aufgenommenen Organisation? (#82) */
+    public function knowsInstitutionOf(Attributes $attributes): bool
+    {
+        foreach ($attributes->values('o') as $institution) {
+            if (Organization::findByInstitution($institution) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Vorschläge aus den Edulog-Institutionen (`o`, Name oder Kürzel). Bestehende Entscheide bleiben unverändert.
      *

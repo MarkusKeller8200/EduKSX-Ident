@@ -46,20 +46,31 @@ Regel in AGENTS.md. Status: Im Test.
 
 ## 4. Konto anlegen und verknüpfen (B5)
 
-Der erste Aufruf von `POST /api/v1/zitadel/claims` legt das Konto an oder verknüpft ein Edulog-Konto mit der
-Zitadel-Kennung (`App\Accounts\AccountLinker`). Erhalten zwei Instanzen diesen Aufruf gleichzeitig, entscheiden die
-eindeutigen Schlüssel der Datenbank:
+Ein Konto entsteht nur mit dem ersten Vorschlag einer Zugehörigkeit (#82): heute in der Antwort auf
+`RetrieveIdentityProviderIntent`, wenn eine Edulog-Institution einer aufgenommenen Organisation entspricht. Der Aufruf
+`POST /api/v1/zitadel/claims` legt kein Konto mehr an; er verknüpft ein Edulog-Konto mit der Zitadel-Kennung
+(`App\Accounts\AccountLinker`). Ohne Konto liefert er leere Claims. Erhalten zwei Instanzen diesen Aufruf gleichzeitig,
+entscheiden die eindeutigen Schlüssel der Datenbank:
 
 | Fall | Verhalten | Status |
 | --- | --- | --- |
-| Beide legen dasselbe Konto an | `createOrFirst`: Der zweite Aufruf liest das Konto des ersten; kein Fehler, kein Protokolleintrag mit Werten | Im Test |
+| Anmeldung ohne Konto (ausserhalb von Edulog oder Schule nicht aufgenommen) | Leere Claims, kein Konto, nichts gespeichert (#82) | Im Test |
 | Beide verknüpfen dasselbe Edulog-Konto | Bedingtes UPDATE nur, wenn `subject` leer oder schon dasselbe ist; beide erhalten dasselbe Konto | Im Test |
 | Edulog-Konto ist schon mit einer **anderen** Zitadel-Kennung verknüpft | Kein Überschreiben, keine Dublette: `409 account_link_conflict`, die Anmeldung bricht ab, die Administration klärt den Fall. Protokoll: nur `ident.account_link_conflict` mit Konto-UUID | Im Test |
 | Aufruf ohne Kennung der Person | `400 missing_subject`, kein Konto | Im Test |
-| Ein gleichzeitiger Aufruf **ohne** Edulog-Kennung hat zur Zitadel-Kennung schon ein eigenes Konto angelegt | Das Edulog-Konto bleibt unverändert, `409 account_link_conflict`. Folgeaufrufe finden das Konto ohne Edulog und liefern Claims ohne die Edulog-Zugehörigkeiten; die Administration führt die Konten zusammen (selten, Zitadel liefert die Metadaten bei jedem Aufruf mit) | Offen |
+| Zur Zitadel-Kennung gibt es schon ein Konto **ohne** Edulog-Kennung (angelegt vor #82) | Das Edulog-Konto bleibt unverändert, `409 account_link_conflict`; die Administration führt die Konten zusammen. Seit #82 entstehen solche Konten nicht mehr | Offen |
 
 Die Antwort auf `RetrieveIdentityProviderIntent` legt das Edulog-Konto mit `firstOrCreate` an; Laravel nutzt dafür
 bereits `createOrFirst`, gleichzeitige Aufrufe enden also beim selben Konto.
+
+**Nie verknüpfte Konten (#81):** Bleibt die Anmeldung nach dem Vorschlag aus, erhält das Konto kein `subject`. Der
+geplante Befehl `ident:accounts prune-unlinked` (täglich 03:45) löscht solche Konten nach `IDENT_UNLINKED_ACCOUNT_DAYS`
+Tagen (Vorgabe 30, Entscheid 18.12.2026) samt Vorschlägen. Jede Kontolöschung, auch über `user.removed`, steht im
+Löschregister `IDENT_DELETION_REGISTER` (eine Zeile JSON: Art, Konto-UUID, Zeitpunkt, Grund; keine Personendaten).
+Im Betrieb liegt es ausserhalb der Datenbank unter `/opt/eduksx/loeschregister/ident/` (KONZEPT-SELBSTHOSTING 4.3a);
+beide Instanzen schreiben in dieselbe Datei. Ist es nicht beschreibbar, wird nicht gelöscht (Status: Im Test).
+Verschlüsseln, eigene Sicherung und Anwenden vor dem Start nach einer Wiederherstellung sind noch nicht gebaut
+(Status: Offen).
 
 ## 5. Totalausfall (B6)
 

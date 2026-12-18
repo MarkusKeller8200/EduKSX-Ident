@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Konto zum Aufruf aus Zitadel finden, verknüpfen oder anlegen (#62, B5). Zwei Instanzen der Brücke teilen sich die
- * Datenbank und können denselben ersten Aufruf gleichzeitig erhalten. Deshalb entscheiden die eindeutigen Schlüssel
- * (`issuer` + `subject`, `edulog_tech_id`), nicht eine vorherige Suche:
+ * Konto zum Aufruf aus Zitadel finden oder verknüpfen (#62, B5). Angelegt wird hier kein Konto (#82, Risiko I14): Ein
+ * Konto entsteht nur mit dem ersten Vorschlag einer Zugehörigkeit (heute über Edulog, später über Einladungen). Wer
+ * sich auf einem anderen Weg anmeldet und kein Konto hat, erhält leere Claims; Ident speichert nichts über ihn.
  *
- * - Anlegen mit `createOrFirst`: Wer zu spät kommt, liest das Konto des anderen Aufrufs.
+ * Zwei Instanzen der Brücke teilen sich die Datenbank und können denselben Aufruf gleichzeitig erhalten. Deshalb
+ * entscheidet beim Verknüpfen der eindeutige Schlüssel (`issuer` + `subject`), nicht eine vorherige Suche:
+ *
  * - Verknüpfen eines Edulog-Kontos mit einem bedingten UPDATE: nur, wenn `subject` noch leer oder schon dasselbe ist.
  *   Ein gesetztes, anderes `subject` wird nie überschrieben; der Aufruf wird abgewiesen und es entsteht keine
  *   Dublette (Auflage Datenschutz zu #62). Die Administration klärt den Fall.
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\Log;
  */
 final class AccountLinker
 {
-    public function forZitadelUser(string $issuer, string $subject, ?string $techId, ?string $name, ?string $email): Account
+    public function forZitadelUser(string $issuer, string $subject, ?string $techId): ?Account
     {
         if ($subject === '') {
             throw new ProblemException(400, 'missing_subject', 'Der Aufruf enthält keine Kennung der Person.');
@@ -41,8 +43,7 @@ final class AccountLinker
             }
         }
 
-        return Account::query()->createOrFirst(['issuer' => $issuer, 'subject' => $subject],
-            ['display_name' => $name, 'email' => $email]);
+        return null;   // kein Vorschlag, kein Konto (#82)
     }
 
     private function link(Account $account, string $issuer, string $subject): Account
@@ -54,7 +55,7 @@ final class AccountLinker
                     ->orWhere(fn ($q) => $q->where('subject', $subject)->where('issuer', $issuer)))
                 ->update(['subject' => $subject, 'issuer' => $issuer, 'lock_version' => DB::raw('lock_version + 1')]));
         } catch (UniqueConstraintViolationException) {
-            // Ein gleichzeitiger Aufruf ohne Edulog-Kennung hat das Konto zu dieser Kennung schon angelegt
+            // Ein anderes Konto trägt diese Kennung schon (z. B. aus der Zeit vor #82)
             $linked = 0;
         }
 
