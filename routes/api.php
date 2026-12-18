@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccessStaffingController;
 use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
@@ -25,3 +26,5 @@ Route::post('v1/accounts/status', AccountStatusController::class)
 // Sperr- und Sicherheitsversionsstand (#36, E52, Architektur KONZEPT-IDENT IA1–IA6): Dienst-Token einer Instanz
 Route::get('v1/access/state', AccessStateController::class)
     ->middleware(['eduksx.service-token:ident:access.state', 'ident.instance']);
+Route::post('v1/access/staffing', AccessStaffingController::class)
+    ->middleware(['eduksx.service-token:ident:access.staffing', 'ident.instance']);

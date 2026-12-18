@@ -49,6 +49,9 @@ final class RoleAssignments
     /** Rollen, die diese Rechte nie erhalten (Auflage A7, EA1). */
     public const NEVER_FOR_SPECIAL = ['org_admin', 'ict.system_admin'];
 
+    /** Schulpräsidium: Vergabe immer mit zweiter Person, nie durch das begünstigte Konto (#95, P6, EA5). */
+    public const PRESIDENT = 'board.president';
+
     /** Format einer Referenz (Auftrag, Grundlage): keine Namen, keine Gründe (A3, A6). */
     public const REFERENCE = '/^[A-Za-z0-9._\/-]{1,100}$/';
 
@@ -57,7 +60,8 @@ final class RoleAssignments
 
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
-    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes) {}
+    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes, private readonly Staffing $staffing,
+        private readonly AccessNotices $notices) {}
 
     /**
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
@@ -83,7 +87,7 @@ final class RoleAssignments
         if ($special && in_array($role, self::NEVER_FOR_SPECIAL, true)) {
             $this->refuse(self::NEVER_MESSAGE);
         }
-        $needsSecond = $special || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role)) !== [];
+        $needsSecond = $special || $role === self::PRESIDENT || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role)) !== [];
         $now = Carbon::now();
 
         return DB::transaction(function () use ($draft, $needsSecond, $requestedBy, $order, $operator, $now) {
@@ -124,6 +128,9 @@ final class RoleAssignments
             ]);
             $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
                 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
+            if ($this->notifiable($assignment->function_role)) {
+                $this->notices->forAssignment($assignment, 'granted');   // Meldung an die Schule (#95, HI12, EA1)
+            }
 
             return $assignment;
         });
@@ -295,6 +302,12 @@ final class RoleAssignments
         return DB::transaction(function () use ($assignment, $state, $effect, $order, $operator) {
             $assignment->forceFill(['state' => $state, 'order_reference' => $order, 'operator' => $operator,
                 'ended_at' => $state === RoleAssignment::REVOKED ? Carbon::now() : null])->save();
+            if (in_array($state, [RoleAssignment::SUSPENDED, RoleAssignment::REVOKED], true)) {
+                $this->staffing->recordLossOf($assignment);   // Entzug der letzten 30 Tage (#102, EA7)
+            }
+            if ($this->notifiable($assignment->function_role)) {
+                $this->notices->forAssignment($assignment, $state === RoleAssignment::ACTIVE ? 'granted' : 'withdrawn');   // #95, HI12
+            }
             $modules = $this->modulesOf($assignment);
             if ($modules !== []) {
                 $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, strtolower((string) $assignment->id), $modules);
@@ -316,6 +329,30 @@ final class RoleAssignments
         }
 
         return false;
+    }
+
+    /**
+     * Rolle mit Halt- oder Einschränkungsrecht oder Schulpräsidium (#95, C5): Vergabe und Entzug ergeben einen
+     * Meldeauftrag; beim Beantragen und Genehmigen zeigt der Befehl die übrigen Berechtigten.
+     */
+    public function notifiable(string $role): bool
+    {
+        return $role === self::PRESIDENT || $this->special($role);
+    }
+
+    /**
+     * Übrige Berechtigte der Organisation (wirksam, gesperrt, beantragt), in beide Richtungen auch das Schulpräsidium
+     * (C5). Nur für die Ausgabe im Terminal der Betreiberperson (C6), nie ins Protokoll.
+     *
+     * @return list<RoleAssignment>
+     */
+    public function holders(string $organizationId, ?string $exceptAssignmentId = null): array
+    {
+        return array_values(RoleAssignment::query()->where('organization_id', strtolower($organizationId))
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REQUESTED])
+            ->when($exceptAssignmentId !== null, fn ($q) => $q->whereKeyNot($exceptAssignmentId))
+            ->orderBy('function_role')->orderBy('created_at')->get()
+            ->filter(fn (RoleAssignment $a) => $this->notifiable($a->function_role))->all());
     }
 
     /** Gibt die Rolle `access.audit.hold` (Vorlage des Core oder Manifest) oder `*.restrict_processing` (HI4, EA1)? */
