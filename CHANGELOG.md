@@ -7,6 +7,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
 
 - **Halt auf dem Sicherheitsprotokoll von Ident (#96, KONZEPT-ROLLEN §8a HI11):** `php artisan ident:hold` zum
   Beantragen, Bestätigen, Ablehnen, Verschieben und Aufheben eines Halts. Bestätigt wird durch eine zweite
