@@ -13,6 +13,8 @@ Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender
   PostgreSQL. Letztes Release **v0.2.0** (18.12.2026). Nächstes nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen lassen sich die Abhängigkeiten nicht laden (GitHub-Downloads
   gesperrt, PHP 8.3 statt 8.5) → Tests, Pint und PHPStan nur in der CI; `php -l` geht mit Docker (`php:8.5-cli`).
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.9) plus `'ident.hold_' => 'holds'`
+  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: Offen.
 
 **Offene Issues und ihr Status**
 
