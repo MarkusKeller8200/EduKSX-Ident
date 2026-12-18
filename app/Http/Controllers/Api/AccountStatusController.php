@@ -20,8 +20,8 @@ use Illuminate\Support\Str;
  * Dienst-Token seiner Instanz (#91, Scope `ident:accounts.status`) nach dem Stand der Konten, die es aus Ident führt.
  * Schemas: EduKSX-Architektur `spec/v2/account-status-request.schema.json` und `account-status.schema.json`.
  *
- * Reihenfolge (R1): Token → Scope → Instanz (Middleware) → Schalter (503) → Grösse (413) → Begrenzung (429) → Form
- * (422). Fehler nennen nie Werte aus der Anfrage (BA11). Der Inhalt wird weder gespeichert noch protokolliert; das
+ * Reihenfolge (R1): Token → Scope → Instanz (Middleware) → Schalter (503) → Grösse (413) → Form (422) → Begrenzung
+ * (429). Fehler nennen nie Werte aus der Anfrage (BA11). Der Inhalt wird weder gespeichert noch protokolliert; das
  * Protokoll trägt nur Instanz, Anzahl Paare und Anzahl je Status (Q8, R6).
  */
 final class AccountStatusController
@@ -84,7 +84,7 @@ final class AccountStatusController
             }
             $subject = $item['subject'];
             $org = $item['organization_id'];
-            if (strlen($subject) > 255 || preg_match('/^[^@\s]+$/u', $subject) !== 1 || ! Str::isUuid($org)) {
+            if (mb_strlen($subject) > 255 || preg_match('/^[^@\s]+$/Du', $subject) !== 1 || ! Str::isUuid($org)) {
                 $this->invalid($instance);
             }
             // uniqueItems wie im Schema: genau dasselbe Paar nur einmal
@@ -93,7 +93,7 @@ final class AccountStatusController
                 $this->invalid($instance);
             }
             $seen[$key] = true;
-            $pairs[] = ['subject' => $subject, 'organization_id' => strtolower($org)];
+            $pairs[] = ['subject' => $subject, 'organization_id' => $org];
         }
 
         return $pairs;
@@ -110,12 +110,15 @@ final class AccountStatusController
         $maxPairs = max(self::MAX_PAIRS, 2 * $inventory);
         $calls = "ident-accounts-status-calls:{$instance->id}";
         $sum = "ident-accounts-status-pairs:{$instance->id}";
-        if (RateLimiter::attempts($calls) >= $maxCalls || RateLimiter::attempts($sum) + $pairs > $maxPairs) {
+        // zuerst zählen, dann vergleichen: auch gleichzeitige Aufrufe überschreiten die Grenze nicht
+        $callCount = RateLimiter::increment($calls, 3600);
+        $pairCount = RateLimiter::increment($sum, 3600, $pairs);
+        if ($callCount > $maxCalls || $pairCount > $maxPairs) {
+            RateLimiter::decrement($calls);
+            RateLimiter::decrement($sum, $pairs);
             $retry = max(RateLimiter::availableIn($calls), RateLimiter::availableIn($sum), 1);
             $this->reject($instance, 429, 'too_many_requests', 'Zu viele Abfragen; später erneut versuchen.', ['Retry-After' => (string) $retry]);
         }
-        RateLimiter::increment($calls, 3600);
-        RateLimiter::increment($sum, 3600, $pairs);
     }
 
     /**
@@ -142,7 +145,7 @@ final class AccountStatusController
 
     private function invalid(ModuleInstance $instance): never
     {
-        $this->reject($instance, 422, 'invalid_request', 'Die Anfrage entspricht nicht dem Schema.');
+        $this->reject($instance, 422, 'validation_failed', 'Die Anfrage entspricht nicht dem Schema.');
     }
 
     /** @param  array<string, string>  $headers */
@@ -150,6 +153,6 @@ final class AccountStatusController
     {
         Log::notice('ident.accounts_status.rejected', ['instance' => $instance->id, 'status' => $status]);
 
-        throw new ProblemException($status, $code, $detail, $headers + ['Cache-Control' => 'no-store']);
+        throw ProblemException::common($status, $code, $detail, $headers + ['Cache-Control' => 'no-store']);
     }
 }

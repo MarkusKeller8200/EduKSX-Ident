@@ -225,6 +225,6 @@ verweigern, und Ereignisse an die Module warten.
 | Instanz und Token | §9: Instanz mit Scope `ident:accounts.status` und den Organisationen anlegen, Token beim Modul ablegen | Im Test |
 | Proxy | Inhalt von Anfrage und Antwort **nicht** protokollieren (nur Methode, Pfad, Status, Dauer); Vorgabe für Operation #212 | Offen |
 | Begrenzung | je Instanz und Stunde höchstens `max(10, 2 × ⌈Bestand/500⌉)` Aufrufe und `max(500, 2 × Bestand)` Paare, sonst 429 mit `Retry-After` | Im Test |
-| Protokoll | `ident.accounts_status` (Instanz, Anzahl Paare, Anzahl je Status), `ident.accounts_status.rejected` (Instanz, HTTP-Status), Warnungen `ident.accounts_status.unknown_high` und `…unknown_high_24h`; keine Kennungen. Aufbewahrung wie das Anwendungsprotokoll (VictoriaLogs) | Im Test |
+| Protokoll | `ident.accounts_status` (Instanz, Anzahl Paare, Anzahl je Status), `ident.accounts_status.rejected` (Instanz, HTTP-Status), Warnungen `ident.accounts_status.unknown_high` und `…unknown_high_24h`; keine Kennungen. Aufbewahrung 14 Tage wie das Anwendungsprotokoll (VictoriaLogs) | Im Test |
 | Neue `state_id` von Hand | `php artisan ident:deletion-register renew-state --operator=<Kürzel>`, wenn Daten von Ident zurückgespielt wurden, die nicht über §10 erkannt werden; nach dem Anwenden des Löschregisters geschieht es selbst | Im Test |
 

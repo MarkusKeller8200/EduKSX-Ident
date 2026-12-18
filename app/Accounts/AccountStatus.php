@@ -30,7 +30,7 @@ final class AccountStatus
     public const UNKNOWN = 'unknown';
 
     /**
-     * @param  list<array{subject: string, organization_id: string}>  $pairs  geprüft, Organisation in Kleinschreibung
+     * @param  list<array{subject: string, organization_id: string}>  $pairs  geprüft; Organisation wird so zurückgegeben, wie gesendet
      * @return list<array{subject: string, organization_id: string, status: string}>
      */
     public function resolve(ModuleInstance $instance, string $issuer, array $pairs): array
@@ -38,13 +38,14 @@ final class AccountStatus
         $own = array_flip(array_map('strtolower', $instance->organizationIds()));
         $subjects = [];
         foreach ($pairs as $pair) {
-            if (isset($own[$pair['organization_id']])) {
+            if (isset($own[strtolower($pair['organization_id'])])) {
                 $subjects[$pair['subject']] = true;
             }
         }
 
         $accounts = [];
-        foreach (array_chunk(array_keys($subjects), 500) as $chunk) {
+        // Subjekte aus Ziffern würden als Schlüssel zu int: als Text binden
+        foreach (array_chunk(array_map('strval', array_keys($subjects)), 500) as $chunk) {
             foreach (Account::query()->where('issuer', $issuer)->whereIn('subject', $chunk)->get(['id', 'subject']) as $account) {
                 $accounts[(string) $account->subject] = (string) $account->id;
             }
@@ -64,7 +65,7 @@ final class AccountStatus
 
         $result = [];
         foreach ($pairs as $pair) {
-            $org = $pair['organization_id'];
+            $org = strtolower($pair['organization_id']);
             $account = $accounts[$pair['subject']] ?? null;
             $status = match (true) {
                 ! isset($own[$org]) => self::REMOVED,
@@ -73,7 +74,7 @@ final class AccountStatus
                 ! $memberships[$account.'|'.$org] => self::UNASSIGNED,
                 default => self::ACTIVE,
             };
-            $result[] = ['subject' => $pair['subject'], 'organization_id' => $org, 'status' => $status];
+            $result[] = ['subject' => $pair['subject'], 'organization_id' => $pair['organization_id'], 'status' => $status];
         }
 
         return $result;
