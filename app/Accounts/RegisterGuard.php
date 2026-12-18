@@ -171,7 +171,9 @@ final class RegisterGuard
             throw new RuntimeException('Wächterdatei des Löschregisters unlesbar.');
         }
 
-        return array_values(array_filter([$data['current'], $data['previous'] ?? null], 'is_string'));
+        $previous = $data['previous'] ?? null;
+
+        return is_string($previous) ? [$data['current'], $previous] : [$data['current']];
     }
 
     private function writeStateFile(string $current, ?string $previous): void

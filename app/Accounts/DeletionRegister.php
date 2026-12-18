@@ -64,10 +64,7 @@ final class DeletionRegister
         RegisterGuard::state();
         DB::table(RegisterGuard::TABLE)->where('id', 1)->lockForUpdate()->first();
         $this->append($line);
-        DB::table(RegisterGuard::TABLE)->where('id', 1)->update([
-            'register_entries' => DB::raw('register_entries + 1'),
-            'register_bytes' => DB::raw('register_bytes + '.strlen($line)),
-        ]);
+        DB::table(RegisterGuard::TABLE)->where('id', 1)->incrementEach(['register_entries' => 1, 'register_bytes' => strlen($line)]);
     }
 
     /** Grösse der Datei in Byte (0, wenn es sie noch nicht gibt). */
@@ -133,7 +130,7 @@ final class DeletionRegister
             return false;
         }
         try {
-            $read = min($size, 8192);
+            $read = max(1, min($size, 8192));
             fseek($handle, -$read, SEEK_END);
             $tail = rtrim((string) fread($handle, $read), "\n");
             $last = substr($tail, (int) strrpos("\n".$tail, "\n"));
