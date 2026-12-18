@@ -14,10 +14,11 @@ welche Rollen sie in den Modulen hat:
 | --- | --- | --- |
 | `preuserinfo`, `preaccesstoken` | `POST /api/v1/zitadel/claims` | Claims `eduksx_orgs` und `eduksx_roles` – nur bestätigte Zugehörigkeiten |
 | Antwort `RetrieveIdentityProviderIntent` (Login V2) | `POST /api/v1/zitadel/edulog-intent` | Edulog-Attribute abbilden, Lernende und unbekannte Rolle abweisen, Vorschläge anlegen |
-| Ereignisse `user.removed` u. a. | `POST /api/v1/zitadel/events` | Konto und Zugehörigkeiten löschen |
+| Ereignisse `user.removed`, `user.deactivated`, `user.locked`, `user.human.profile.changed` u. a. (`ident.events.zitadel`) | `POST /api/v1/zitadel/events` | Konto löschen bzw. Ereignisse `ident.user.*` an die Module |
 
 Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
-`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Organisationen mit Kürzeln:
+`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
+geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`.
 
 **Modulverzeichnis (#8):** Module, die Ereignisse erhalten, werden mit Schlüssel aus dem Modulregister und gültigem
@@ -30,6 +31,11 @@ zwei gültigen Schlüsseln), `deactivate`, `activate`. Abrufe nur über HTTPS an
 (`Authorization: Bearer …`) liefert die Module für die gemeinsame Kopfzeile (Antwort nach EduKSX-Architektur
 `spec/v1/me-modules.schema.json`). Dafür `IDENT_API_AUDIENCE` auf die Projekt-ID in Zitadel setzen; ohne sie antwortet
 der Endpunkt mit 503.
+
+**Ereignisse an die Module (#9, #10):** Ident meldet Änderungen an Konten, Organisationen, Zugehörigkeiten und Rollen
+als signierte CloudEvents (Plattform S4) an die Module, die sie im Steckbrief abonniert haben. Zustellung über die
+Warteschlange (`php artisan queue:work`) mit Wiederholungen; `php artisan schedule:work` bzw. Cron für fällige
+Wiederholungen und Aufräumen; Übersicht und erneutes Zustellen mit `php artisan ident:events list|retry`.
 
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 

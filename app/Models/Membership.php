@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use EduKSX\Core\Data\RecordsDataChanges;
 use EduKSX\Core\Eloquent\OptimisticLocking;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Zugehörigkeit eines Kontos zu einer Organisation (I14). Aus Edulog entsteht nur ein Vorschlag (`proposed`); erst ein
- * Organisations-Admin bestätigt (`confirmed`) und vergibt Modulrollen (I7).
+ * Organisations-Admin bestätigt (`confirmed`) und vergibt Modulrollen (I7). Jede Änderung landet in der Historie
+ * (`data_changes`, #13); die Modulrollen schreibt App\Membership\Memberships als Eintrag `module_roles` dazu.
  *
  * @property string $status
  * @property string $org_role
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Membership extends Model
 {
-    use HasUuids, OptimisticLocking;
+    use HasUuids, OptimisticLocking, RecordsDataChanges;
 
     public const PROPOSED = 'proposed';
 

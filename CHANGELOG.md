@@ -20,6 +20,32 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Symbol (`icon` aus dem Steckbrief), keine Rollen, `Cache-Control: no-store` (Auflage D5). Anmeldung mit dem
   Access-Token der Person aus Zitadel (Entscheid 18.12.2026): Prüfung von Signatur (JWKS), `iss`, `aud`, `exp` ohne
   Zusatzpaket. Neu: `IDENT_API_AUDIENCE` (Projekt-ID in Zitadel), optional `IDENT_JWKS_URL`.
+- **Ausgangswarteschlange der S4-Ereignisse (#9):** Tabellen `outbox_events` und `event_deliveries`. Ereignisse als
+  CloudEvents 1.0 (UUID v7, `source` = `IDENT_EVENTS_SOURCE`), vor dem Speichern gegen `event.schema.json` geprüft und
+  in derselben Transaktion wie die Änderung geschrieben; zugestellt wird nach dem Commit über die Warteschlange, nur an
+  aktive Module, die die Art in `events_consumed` führen. Signatur `EduKSX-Signature` mit dem Schlüssel des Moduls
+  (beim Wechsel mit beiden). Wiederholung nach 1, 5, 15 Min., 1, 3, 6, 12 und 24 Std., danach «fehlgeschlagen» mit
+  Meldung. Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich nach
+  `IDENT_EVENTS_RETENTION_DAYS`, Vorgabe 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
+- **Ereignisse auslösen (#10):** `ident.user.deleted` (Zitadel `user.removed`), `ident.user.disabled`
+  (`user.deactivated`, `user.locked`), `ident.user.updated` (`user.reactivated`, `user.unlocked`,
+  `user.human.profile.changed`, `user.human.email.changed`, `user.username.changed`; Zuordnung in
+  `ident.events.zitadel`, diese Ereignisse in Zitadel abonnieren), `ident.organization.created`/`.updated`/`.deleted`
+  aus `ident:organization` (neu `--delete` mit Rückfrage), `ident.membership.added` beim Bestätigen,
+  `ident.membership.removed` beim Ablehnen einer bestätigten Zugehörigkeit, `ident.role.changed` je Modul mit
+  geänderten Rollen, nur an dieses Modul. `data` nur mit IDs und Rollen; Konten ohne Zitadel-Kennung erzeugen keine
+  Personen-Ereignisse.
+- **Historie der Zugehörigkeiten (#13, DB-Standard A7, B2):** Vorschlag, Bestätigen, Ablehnen und jede Änderung der
+  Modulrollen stehen in `data_changes` (Baustein aus eduksx/core) – wer (Organisations-Admin mit Konto-ID oder
+  Plattform), wann, Werte vorher/nachher. Die Modulrollen erscheinen als ein Eintrag `module_roles` an der
+  Zugehörigkeit. Ausgabe mit `php artisan ident:history <id>`. Wird ein Konto in Zitadel gelöscht, entfällt sein
+  Bezug als handelnde Person in der Historie.
+
+### Geändert
+
+- **Laravel-Workflows entfernt (#70):** `issues.yml`, `pull-requests.yml`, `update-changelog.yml` und
+  `dependabot-auto-merge.yml` (riefen `laravel/.github` auf) sind nie gelaufen und brachen bei jedem Ereignis mit
+  `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
 

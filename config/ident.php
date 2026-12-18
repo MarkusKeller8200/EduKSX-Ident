@@ -57,4 +57,27 @@ return [
         // SSRF-Schutz: nur HTTPS an öffentliche Adressen. Nur in dev (lokale Module, http) einschalten.
         'allow_private' => (bool) env('IDENT_MODULES_ALLOW_PRIVATE', false),
     ],
+
+    /*
+    | Ereignisse an die Module (#9, Plattform S4): `source` der CloudEvents = Adresse von Ident. Zustellung mit wachsendem
+    | Abstand (Sekunden je Versuch: 1 Min. bis 24 Std.), danach «fehlgeschlagen». Ausgangswarteschlange begrenzt
+    | aufbewahrt (Tage), denn sie trägt die pseudonyme Kennung `sub`.
+    */
+    'events' => [
+        'source' => env('IDENT_EVENTS_SOURCE') ?: env('APP_URL', 'http://localhost'),
+        'retry_delays' => [60, 300, 900, 3600, 10800, 21600, 43200, 86400],
+        'timeout' => 10,
+        'retention_days' => (int) env('IDENT_EVENTS_RETENTION_DAYS', 30),
+        // Zitadel-Ereignisse (Actions v2, Ziel «events») → S4-Art (#10). In Zitadel genau diese Ereignisse abonnieren.
+        'zitadel' => [
+            'user.removed' => 'deleted',
+            'user.deactivated' => 'disabled',
+            'user.locked' => 'disabled',
+            'user.reactivated' => 'updated',
+            'user.unlocked' => 'updated',
+            'user.human.profile.changed' => 'updated',
+            'user.human.email.changed' => 'updated',
+            'user.username.changed' => 'updated',
+        ],
+    ],
 ];

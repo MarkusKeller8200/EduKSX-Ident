@@ -17,12 +17,12 @@
 | Organisationen, Konten, Zugehörigkeiten | im PR | 0.1.0 | KONZEPT-IDENT 2.1, I7, I14 |
 | Claims, Edulog-Abbildung, Ereignisse | im PR | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
 | Umstieg auf eduksx/core 0.8, Datenklassen, OpenAPI-Vertrag, Wiederholschutz | Erledigt | 0.2.0 | Modulvorlage, DB-Standard B2, API-Standard B7 |
+| Historie der Zugehörigkeiten (`data_changes`, `ident:history`, #13) | Im Test | 0.3.0 | DB-Standard A7, B2 |
 
 ## Offen bzw. geplant
 
 - S4: `ident.user.deleted` u. a. als CloudEvent an die Module (API-Standard B7)
 - Portal für Organisations-Admins (Bestätigen, Rollen, Einladungen); bis dahin `php artisan ident:confirm`
-- Historie (`data_changes`) mit Core 0.2
 
 ## Technik
 

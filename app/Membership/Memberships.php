@@ -5,18 +5,31 @@ namespace App\Membership;
 use App\Edulog\Attributes;
 use App\Models\Account;
 use App\Models\Membership;
+use App\Models\ModuleRole;
 use App\Models\Organization;
+use App\Outbox\IdentEvents;
 use App\Roles\ModuleRoleRules;
+use Closure;
+use EduKSX\Core\Data\Actor;
+use EduKSX\Core\Data\DataChanges;
+use EduKSX\Core\Data\DataClasses;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Zugehörigkeiten nach I7 und I14: Edulog erzeugt Vorschläge, bestätigt wird durch eine Person mit Rolle `admin` in
  * derselben Organisation (oder die Plattform); erst dann zählen Organisations- und Modulrollen.
+ *
+ * Historie (#13, DB-Standard A7): Änderungen an der Zugehörigkeit schreibt das Modell selbst (RecordsDataChanges),
+ * die Modulrollen als ein Eintrag `module_roles` vorher/nachher an der Zugehörigkeit. Wer entschieden hat, steht als
+ * `admin` mit Konto-ID bzw. `platform` (Entscheid der Plattform) in `actor_type`/`actor_id`.
+ *
+ * Rollen nur aus dem Steckbrief angeschlossener Module (#12). Ereignisse an die Module (#10) in derselben Transaktion:
+ * `ident.membership.added`/`.removed` und `ident.role.changed` je Modul mit geänderten Rollen.
  */
 final class Memberships
 {
-    public function __construct(private readonly ModuleRoleRules $rules) {}
+    public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events) {}
 
     /**
      * Vorschläge aus den Edulog-Institutionen (`o`, Name oder Kürzel). Bestehende Entscheide bleiben unverändert.
@@ -42,8 +55,7 @@ final class Memberships
     }
 
     /**
-     * Bestätigen und Modulrollen setzen. `$by` = null: Entscheid der Plattform (Super-Admin, DB-E6). Rollen nur aus dem
-     * Steckbrief angeschlossener Module (#12).
+     * Bestätigen und Modulrollen setzen. `$by` = null: Entscheid der Plattform (Super-Admin, DB-E6).
      *
      * @param  array<string, list<string>>  $moduleRoles  z. B. ['glossary' => ['reader']]
      */
@@ -52,31 +64,114 @@ final class Memberships
         $this->assertMayDecide($membership, $by);
         $moduleRoles = $this->rules->validate($moduleRoles);
 
-        return DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
+        return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $membership->update([
                 'status' => Membership::CONFIRMED,
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,
                 'decided_at' => now(),
             ]);
-            $membership->moduleRoles()->delete();
-            foreach ($moduleRoles as $module => $roles) {
-                foreach ($roles as $role) {
-                    $membership->moduleRoles()->create(['module' => $module, 'role' => $role]);
-                }
+            [$before, $after] = $this->replaceModuleRoles($membership, $moduleRoles);
+            if (! $wasConfirmed) {
+                $this->events->membership('added', $membership);
             }
+            $this->events->rolesChanged($membership, $wasConfirmed ? $before : [], $after);
 
             return $membership->refresh();
-        });
+        }));
     }
 
     public function reject(Membership $membership, ?Account $by): Membership
     {
         $this->assertMayDecide($membership, $by);
-        $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
-        $membership->moduleRoles()->delete();
 
-        return $membership;
+        return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
+            $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
+            [$before] = $this->replaceModuleRoles($membership, []);
+            if ($wasConfirmed) {
+                $this->events->membership('removed', $membership);
+                $this->events->rolesChanged($membership, $before, []);
+            }
+
+            return $membership;
+        }));
+    }
+
+    /**
+     * Modulrollen ersetzen und die Änderung als ein Eintrag in der Historie festhalten (nur wenn sich etwas ändert).
+     * Die Rollen sind schon geprüft (#12); nichts wird umgeschrieben.
+     *
+     * @param  array<string, list<string>>  $moduleRoles
+     * @return array{0: array<string, list<string>>, 1: array<string, list<string>>} vorher, nachher
+     */
+    private function replaceModuleRoles(Membership $membership, array $moduleRoles): array
+    {
+        $before = self::roleMap(array_values($membership->moduleRoles()->get(['module', 'role'])->map(
+            fn (ModuleRole $r) => [(string) $r->module, (string) $r->role])->all()));
+        $pairs = [];
+        foreach ($moduleRoles as $module => $roles) {
+            foreach ($roles as $role) {
+                $pairs[] = [(string) $module, $role];
+            }
+        }
+        $after = self::roleMap($pairs);
+
+        $membership->moduleRoles()->delete();
+        foreach ($after as $module => $roles) {
+            foreach ($roles as $role) {
+                $membership->moduleRoles()->create(['module' => $module, 'role' => $role]);
+            }
+        }
+        if ($before !== $after) {
+            DataChanges::write('memberships', (string) $membership->getKey(), 'updated',
+                DataClasses::filterChanges('memberships', ['module_roles' => ['old' => $before, 'new' => $after]]),
+                (string) $membership->organization_id);
+        }
+
+        return [$before, $after];
+    }
+
+    /**
+     * Sortierte Form für Vergleich und Historie, z. B. ['glossary' => ['editor', 'reader']].
+     *
+     * @param  list<array{0: string, 1: string}>  $pairs
+     * @return array<string, list<string>>
+     */
+    private static function roleMap(array $pairs): array
+    {
+        $map = [];
+        foreach ($pairs as [$module, $role]) {
+            $map[$module][] = $role;
+        }
+        ksort($map);
+        foreach ($map as $module => $roles) {
+            $roles = array_values(array_unique($roles));
+            sort($roles);
+            $map[$module] = $roles;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Wer entscheidet, steht in der Historie: Organisations-Admin mit Konto-ID oder die Plattform (Super-Admin, DB-E6).
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    private function decidedBy(?Account $by, Closure $callback): mixed
+    {
+        $actor = $by === null ? new Actor('platform') : new Actor('admin', (string) $by->getKey());
+        DataChanges::resolveActorUsing(fn () => $actor);
+        try {
+            return $callback();
+        } finally {
+            DataChanges::resolveActorUsing(null);
+        }
     }
 
     private function assertMayDecide(Membership $membership, ?Account $by): void

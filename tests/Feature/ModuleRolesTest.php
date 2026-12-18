@@ -59,8 +59,9 @@ final class ModuleRolesTest extends TestCase
         foreach ([['glossary', 'Editor'], ['glossary', 'glossary-editor'], ['glossary', '_x'], ['1glossary', 'reader'],
             ['g', 'reader'], ['glossary_x', 'reader'], [str_repeat('a', 17), 'reader']] as [$module, $role]) {
             try {
-                DB::table('module_roles')->insert(['id' => (string) Str::uuid7(), 'membership_id' => $m->id,
-                    'module' => $module, 'role' => $role, 'created_at' => now(), 'updated_at' => now()]);
+                // eigener Sicherungspunkt: PostgreSQL bricht sonst die ganze Testtransaktion ab
+                DB::transaction(fn () => DB::table('module_roles')->insert(['id' => (string) Str::uuid7(), 'membership_id' => $m->id,
+                    'module' => $module, 'role' => $role, 'created_at' => now(), 'updated_at' => now()]));
                 $this->fail("{$module}:{$role} hätte die CHECK-Regel verletzen müssen.");
             } catch (QueryException) {
                 $this->addToAssertionCount(1);
