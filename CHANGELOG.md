@@ -7,6 +7,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Geändert
+- **eduksx/core auf `^0.9`** (v0.9.0): Die Ereignisse werden gegen die Schemas aus Core 0.9 geprüft, mit `subject` in den Ereignissen zu Zugehörigkeiten und Rollen (#87).
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
 
 ### Neu
@@ -132,6 +133,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Geändert
 
+- **`subject` in Zugehörigkeits-Ereignissen (#87, Plan S3 K5):** `ident.membership.added`, `ident.membership.removed`
+  und `ident.role.changed` tragen neben `user_id` die Zitadel-Kennung `subject`, damit ein Modul den Entzug seinem
+  Konto zuordnet. Konten ohne abgeschlossene Anmeldung haben keine Kennung; ihre Ereignisse bleiben ohne `subject`.
+  Braucht eduksx/core 0.9 (Schema S4 aus EduKSX-Architektur #257).
 - **Laravel-Workflows entfernt (#70):** `issues.yml`, `pull-requests.yml`, `update-changelog.yml` und
   `dependabot-auto-merge.yml` (riefen `laravel/.github` auf) sind nie gelaufen und brachen bei jedem Ereignis mit
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
