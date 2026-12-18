@@ -114,3 +114,7 @@ Den Baustein im Modul liefert eduksx/core (Folge-Issue). Status: Offen.
 - Ruft Zitadel das Ziel `claims` auch beim Erneuern des Tokens auf? Status: Offen.
 - Was zeigen Login V2 und das Modul, wenn beide Instanzen stehen? Status: Offen.
 - Stellt Zitadel `user.removed` erneut zu, wenn die Brücke mit 500 antwortet (Löschregister nicht beschreibbar)? Status: Offen.
+- #81: Ein nie verknüpftes Konto ist nach Ablauf der Frist gelöscht und steht im Löschregister; ein verknüpftes Konto
+  bleibt. Status: Offen.
+- #82: Anmeldung ausserhalb von Edulog bzw. mit nicht aufgenommener Schule legt kein Konto an; Lehrpersonen einer
+  aufgenommenen Schule melden sich weiterhin an. Status: Offen.
