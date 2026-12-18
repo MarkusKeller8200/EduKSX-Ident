@@ -6,6 +6,16 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Modulverzeichnis (#8, Plattform S4/S5):** Tabelle `modules` mit Modulschlüssel (nur aus dem Modulregister),
+  Basisadresse, Webhook-Ziel (Vorgabe: Empfangspfad von eduksx/core), Signaturschlüssel (verschlüsselt, beim Wechsel
+  zwei gültig), aktiv/inaktiv und dem zuletzt geprüften Steckbrief. Befehl `ident:module` (add, list, show, refresh,
+  rotate-key, finish-rotation, deactivate, activate). Der Steckbrief wird gegen `module-manifest.schema.json` geprüft,
+  `roles` und `events_consumed` daraus übernommen und täglich aufgefrischt; bei einem Fehler bleibt der letzte gültige.
+  SSRF-Schutz: nur HTTPS, keine Zugangsdaten in der Adresse, nur öffentliche Adressen, Abruf an die geprüfte Adresse
+  gebunden, ohne Weiterleitungen, mit Zeit- und Grössenlimit.
+
 ## [0.2.0] – 2026-12-18
 
 ### Sicherheit

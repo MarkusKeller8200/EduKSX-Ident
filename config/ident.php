@@ -29,4 +29,21 @@ return [
         'allowed_roles' => ['teacher', 'administration', 'principal', 'technician'],
         'admin_roles' => ['principal', 'administration'],
     ],
+
+    /*
+    | Modulverzeichnis (#8, Plattform S4/S5). Modulschlüssel nur aus dem Modulregister (EduKSX-Architektur
+    | docs/REGISTER-MODULE.md, Stand 17.12.2026): ohne `core` (Paket, kein Dienst), `ident` (Ident selbst) und
+    | `services` (reserviert). Neue Schlüssel kommen erst nach dem PR im Register hierher.
+    */
+    'modules' => [
+        'register' => ['ops', 'glossary', 'codex', 'intranet', 'timetable', 'connect', 'licence', 'portal', 'shop',
+            'sign', 'time', 'staffing', 'flow', 'planner', 'registry', 'healthcare'],
+        // Pfad des Empfangs S4 im Modul (eduksx/core, eduksx.events.path), wenn kein eigenes Webhook-Ziel angegeben ist
+        'webhook_path' => 'api/v1/platform-events',
+        // Abruf des Steckbriefs: Zeitlimit in Sekunden und höchste Grösse in Bytes
+        'timeout' => 5,
+        'max_bytes' => 262144,
+        // SSRF-Schutz: nur HTTPS an öffentliche Adressen. Nur in dev (lokale Module, http) einschalten.
+        'allow_private' => (bool) env('IDENT_MODULES_ALLOW_PRIVATE', false),
+    ],
 ];

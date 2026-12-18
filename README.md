@@ -20,6 +20,12 @@ Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bi
 `php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`.
 
+**Modulverzeichnis (#8):** Module, die Ereignisse erhalten, werden mit Schlüssel aus dem Modulregister und gültigem
+Steckbrief (`/.well-known/eduksx-module.json`) angeschlossen: `php artisan ident:module add glossary --url=https://…`.
+Weitere Aktionen: `list`, `show`, `refresh` (täglich geplant), `rotate-key` und `finish-rotation` (Schlüsselwechsel mit
+zwei gültigen Schlüsseln), `deactivate`, `activate`. Abrufe nur über HTTPS an öffentliche Adressen
+(`IDENT_MODULES_ALLOW_PRIVATE=true` nur in dev).
+
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
 ## Entwicklung

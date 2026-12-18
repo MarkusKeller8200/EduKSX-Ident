@@ -46,6 +46,10 @@ class AppServiceProvider extends ServiceProvider
             'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
             // Wiederholschutz (#54): nur Prüfwert, Ziel und Ablauf, keine Inhalte
             'signed_callbacks' => ['fingerprint' => $i, 'target' => $i, 'expires_at' => $i],
+            // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
+            'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
+                'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'lock_version' => $i] + $timestamps,
         ]);
     }
 }

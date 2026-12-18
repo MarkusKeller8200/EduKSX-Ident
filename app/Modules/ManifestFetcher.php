@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Modules;
+
+use EduKSX\Core\Spec\Schemas;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Steckbrief eines Moduls abrufen und prüfen (#8, Plattform S5, spec/v1/module-manifest.schema.json): über den
+ * SSRF-Schutz, ohne Weiterleitungen, mit Zeit- und Grössenlimit; der Modulschlüssel muss zum Eintrag passen.
+ */
+final class ManifestFetcher
+{
+    public const PATH = '/.well-known/eduksx-module.json';
+
+    public function __construct(private readonly UrlGuard $guard) {}
+
+    /** @return array<string, mixed> geprüfter Steckbrief */
+    public function fetch(string $moduleKey, string $baseUrl): array
+    {
+        $target = $this->guard->check(rtrim($baseUrl, '/').self::PATH);
+        try {
+            $response = Http::timeout((int) config('ident.modules.timeout', 5))
+                ->withoutRedirecting()
+                ->accept('application/json')
+                ->withOptions(['curl' => [CURLOPT_RESOLVE => [self::pin($target)]]])
+                ->get($target['url']);
+        } catch (ConnectionException) {
+            throw new ModuleRejected("Steckbrief von «{$target['host']}» nicht erreichbar.");
+        }
+        if ($response->status() !== 200) {
+            throw new ModuleRejected("Steckbrief von «{$target['host']}»: Antwort {$response->status()} statt 200.");
+        }
+        $body = $response->body();
+        if (strlen($body) > (int) config('ident.modules.max_bytes', 262144)) {
+            throw new ModuleRejected('Steckbrief zu gross.');
+        }
+        $manifest = json_decode($body, true);
+        if (! is_array($manifest) || array_is_list($manifest)) {
+            throw new ModuleRejected('Steckbrief ist kein JSON-Objekt.');
+        }
+        $errors = Schemas::errors('module-manifest', $manifest);
+        if ($errors !== []) {
+            throw new ModuleRejected("Steckbrief ungültig:\n- ".implode("\n- ", $errors));
+        }
+        if ($manifest['module'] !== $moduleKey) {
+            throw new ModuleRejected("Steckbrief nennt Modul «{$manifest['module']}», erwartet «{$moduleKey}».");
+        }
+
+        /** @var array<string, mixed> $manifest */
+        return $manifest;
+    }
+
+    /** @param  array{host: string, port: int, ip: string}  $target */
+    private static function pin(array $target): string
+    {
+        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
+
+        return "{$target['host']}:{$target['port']}:{$ip}";
+    }
+}
