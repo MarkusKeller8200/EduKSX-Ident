@@ -15,6 +15,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `roles` und `events_consumed` daraus übernommen und täglich aufgefrischt; bei einem Fehler bleibt der letzte gültige.
   SSRF-Schutz: nur HTTPS, keine Zugangsdaten in der Adresse, nur öffentliche Adressen, Abruf an die geprüfte Adresse
   gebunden, ohne Weiterleitungen, mit Zeit- und Grössenlimit.
+- **Ausgangswarteschlange der S4-Ereignisse (#9):** Tabellen `outbox_events` und `event_deliveries`. Ereignisse als
+  CloudEvents 1.0 (UUID v7, `source` = `IDENT_EVENTS_SOURCE`), vor dem Speichern gegen `event.schema.json` geprüft und
+  in derselben Transaktion wie die Änderung geschrieben; zugestellt wird nach dem Commit über die Warteschlange, nur an
+  aktive Module, die die Art in `events_consumed` führen. Signatur `EduKSX-Signature` mit dem Schlüssel des Moduls
+  (beim Wechsel mit beiden). Wiederholung nach 1, 5, 15 Min., 1, 3, 6, 12 und 24 Std., danach «fehlgeschlagen» mit
+  Meldung. Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich nach
+  `IDENT_EVENTS_RETENTION_DAYS`, Vorgabe 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
 
 ### Behoben
 
