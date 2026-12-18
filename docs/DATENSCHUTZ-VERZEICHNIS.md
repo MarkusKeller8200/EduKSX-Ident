@@ -16,7 +16,7 @@ Stand: 2026-12-17 · Modulversion: 0.1.0 · Verantwortlich (Modul): Projektveran
 | Auftragsbearbeitungsvertrag | **OFFEN** |
 | Anwendbares Recht | IDG ZH (öffentliches Organ); strengstes gilt (DB B7) |
 | Höchste Datenklasse | personenbezogen (Felder); Einstufung Kanton ZH im Steckbrief: vertraulich (Schutzbedarf nach AGENTS.md) |
-| Folgenabschätzung nötig? | **OFFEN** – Klärung in #42 |
+| Folgenabschätzung nötig? | Ja, Vorabkontrolle voraussichtlich nötig (#42); Entwurf in [DATENSCHUTZ-FOLGENABSCHAETZUNG.md](DATENSCHUTZ-FOLGENABSCHAETZUNG.md) (#68) |
 | Datenort | **OFFEN** (Server noch nicht bestimmt); Vorgabe Schweiz |
 
 ## 2. Bearbeitungen
@@ -56,7 +56,7 @@ Hand gepflegt.
 
 | Recht | Umsetzung im Modul |
 |---|---|
-| Auskunft, Datenherausgabe | `GET /api/v1/me/data-export` bzw. «Meine Daten» (DB B8, API C9) |
+| Auskunft, Datenherausgabe | vorgesehen: `GET /api/v1/me/data-export` bzw. «Meine Daten» (DB B8, API C9); noch nicht gebaut (Status: Offen) |
 | Berichtigung | |
 | Löschung | über `ident.user.deleted` (S4) und Löschregister |
 | Einschränkung | `is_processing_restricted` (DB B13) |

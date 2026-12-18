@@ -92,3 +92,11 @@ der Datenschutzbeauftragte auf Grundlage der DSFA.
   Auslagerung Nachweis der Geheimhaltung und Vertragsentwurf. Zeitpunkt: frühzeitig, spätestens vor dem
   Produktivbetrieb. Die Vorlage [`DATENSCHUTZ-FOLGENABSCHAETZUNG.md`](DATENSCHUTZ-FOLGENABSCHAETZUNG.md) bereitet die
   DSFA vor; geprüft durch eine Fachperson ist sie noch nicht.
+- **Stand 18.12.2026 (#68):** Die Folgenabschätzung ist als Entwurf ausgefüllt (Risiken I1 bis I14). Die unabhängige
+  Datenschutzprüfung nennt drei Lücken, die vor der Vorabkontrolle zu klären sind: Das Token trägt Modulrollen ohne
+  Bezug zur Organisation (I1), Konten ohne Kennung des Anmeldedienstes haben keinen Löschweg (I13), ausserhalb von
+  Edulog entstehen Konten ohne Rollenprüfung (I14). Formular,
+  ISDS-Konzept und die Fragen an die Datenschutzbeauftragte liegen für Ident und das Rollenmodell gemeinsam im Core:
+  [Unterlagen für die Vorabkontrolle](https://github.com/MarkusKeller8200/EduKSX-Core/blob/main/docs/vorabkontrolle/README.md).
+  «Keine besonderen Personendaten» gilt für den heutigen Stand; mit den Zuweisungen der Etappe 3 (#36) wird das neu
+  beurteilt. Status: Im Test.

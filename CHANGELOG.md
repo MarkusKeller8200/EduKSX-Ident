@@ -21,6 +21,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Folgenabschätzung ausgefüllt (#68):** `docs/DATENSCHUTZ-FOLGENABSCHAETZUNG.md` mit Notwendigkeit, vierzehn bewerteten
+  Risiken, Massnahmen und Ergebnis (Entwurf, Prüfung durch Fachperson offen). Die Unterlagen für die Vorabkontrolle
+  liegen gemeinsam mit dem Rollenmodell in EduKSX-Core (`docs/vorabkontrolle/`).
 - **Modulverzeichnis (#8, Plattform S4/S5):** Tabelle `modules` mit Modulschlüssel (nur aus dem Modulregister),
   Basisadresse, Webhook-Ziel (Vorgabe: Empfangspfad von eduksx/core), Signaturschlüssel (verschlüsselt, beim Wechsel
   zwei gültig), aktiv/inaktiv und dem zuletzt geprüften Steckbrief. Befehl `ident:module` (add, list, show, refresh,
