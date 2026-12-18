@@ -8,6 +8,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Sicherheit
 
+- **Löschregister verschlüsselt und nach dem Zurückspielen angewendet (#84, DB-Standard B3 Nr. 2–4):** Jede Zeile des
+  Löschregisters wird mit `IDENT_DELETION_REGISTER_KEY` verschlüsselt (in Produktion Pflicht). Klartextzeilen bleiben
+  lesbar, bis `ident:deletion-register encrypt-legacy` sie umwandelt. Neue Tabelle `ident_state` mit Zähler, Wächterkennung
+  und `state_id`. Ident erkennt eine zurückgespielte Datenbank. Bis das Register angewendet ist, meldet `/health` die
+  kritische Prüfung `deletion_register` als `fail` (503), `api/*` antwortet mit 503, und Zeitplan, Betreiberbefehle und
+  Zustellung ruhen. `php artisan ident:deletion-register tick` (jede Minute) wendet das Register an. Dabei werden Konten
+  erneut gelöscht und Löschereignisse erneut gesendet, und es gibt eine neue `state_id`. Weitere Befehle: `status`,
+  `apply`. Betrieb: `docs/BETRIEB.md` §10.
 - **Dienst-Tokens je Instanz eines Moduls (#91, Bestandsabgleich BA5, BA9):** Instanzen mit eigenem Servicekonto aus
   eduksx/core (Token `ident_sa_…`, nur Hash, Ablauf, Wechsel mit Überlappung, Sperre, Audit) und zugeordneten
   Organisationen; Befehl `php artisan ident:instance`, Middleware `ident.instance` (Modul, Instanz und Organisationen

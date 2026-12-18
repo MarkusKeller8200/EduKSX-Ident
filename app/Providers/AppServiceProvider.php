@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Accounts\DeletionRegister;
 use App\Accounts\RegisterGuard;
 use App\Instances\OperatorActor;
 use EduKSX\Core\Data\DataClass;
@@ -29,7 +30,8 @@ class AppServiceProvider extends ServiceProvider
         self::defineDataClasses();
         // Löschregister angewendet und lesbar (#84, L5): sonst «fail» und 503 auf /health; Meldungen nur feste Texte
         Health::register('deletion_register', fn () => match (app(RegisterGuard::class)->status()) {
-            RegisterGuard::OK => HealthResult::ok(),
+            RegisterGuard::OK => app()->isProduction() && app(DeletionRegister::class)->startsWithLegacy()
+                ? HealthResult::degraded('Klartextzeilen im Löschregister: encrypt-legacy ausführen.') : HealthResult::ok(),
             RegisterGuard::PENDING => HealthResult::fail('Löschregister nicht angewendet.'),
             default => HealthResult::fail('Löschregister fehlt, ist unlesbar oder der Schlüssel passt nicht.'),
         });

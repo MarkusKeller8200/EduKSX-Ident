@@ -2,6 +2,7 @@
 
 namespace App\Accounts;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -46,7 +47,8 @@ final class RegisterGuard
             DB::table(self::TABLE)->insertOrIgnore(['id' => 1, 'state_id' => (string) Str::uuid(), 'register_entries' => 0,
                 'register_bytes' => 0, 'guard_nonce' => null, 'register_applied_at' => null,
                 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
-            $row = DB::table(self::TABLE)->where('id', 1)->first();
+            $row = DB::table(self::TABLE)->where('id', 1)->first()
+                ?? throw new RuntimeException('Zustand von Ident nicht lesbar.');
         }
 
         return $row;
@@ -70,6 +72,9 @@ final class RegisterGuard
             $file = $this->readStateFile();
             $bytes = $this->register->bytes();
             $stored = (int) $state->register_bytes;
+            if ($bytes !== $stored) {
+                [$bytes, $stored] = $this->settled();
+            }
             if ($bytes < $stored || ! $this->register->lastLineReadable()) {
                 return self::BROKEN;
             }
@@ -91,6 +96,30 @@ final class RegisterGuard
     }
 
     /**
+     * Datei und Zähler mit geteilter Sperre auf `ident_state` lesen: Eine laufende Löschung hält die Zeile bis zum
+     * Commit gesperrt, danach stimmen Datei und Zähler wieder überein. Wartet höchstens 3 Sekunden (PostgreSQL);
+     * danach gilt der ungesperrte Stand.
+     *
+     * @return array{int, int} Byte der Datei und laut Zähler
+     */
+    private function settled(): array
+    {
+        try {
+            return DB::transaction(function () {
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::statement("SET LOCAL lock_timeout = '3s'");
+                }
+                $state = DB::table(self::TABLE)->where('id', 1)->sharedLock()->first()
+                    ?? throw new RuntimeException('Zustand von Ident nicht lesbar.');
+
+                return [$this->register->bytes(), (int) $state->register_bytes];
+            });
+        } catch (QueryException) {
+            return [$this->register->bytes(), (int) self::state()->register_bytes];
+        }
+    }
+
+    /**
      * Neue Wächterkennung in Datei und Datenbank (jede Minute über `tick`). Erst die Datei (aktuelle und vorherige
      * Kennung), dann die Datenbank: Ein Leser sieht nie eine Kennung, die in der Datei fehlt.
      */
@@ -104,17 +133,24 @@ final class RegisterGuard
         DB::table(self::TABLE)->where('id', 1)->update(['guard_nonce' => $nonce, 'updated_at' => Carbon::now()]);
     }
 
-    /** Nach dem Anwenden: Zähler auf die Datei setzen, neue `state_id` (BA15) und neue Wächterkennung. */
-    public function markApplied(int $entries, int $bytes): string
+    /**
+     * Nach dem Anwenden: unter Sperre Zähler auf die Datei setzen (auch Einträge, die während des Anwendens regulär
+     * dazukamen), neue `state_id` (BA15) und neue Wächterkennung.
+     */
+    public function markApplied(): string
     {
-        $stateId = (string) Str::uuid();
-        $nonce = Str::random(40);
-        $this->writeStateFile($nonce, null);
-        DB::table(self::TABLE)->where('id', 1)->update(['state_id' => $stateId, 'register_entries' => $entries,
-            'register_bytes' => $bytes, 'guard_nonce' => $nonce, 'register_applied_at' => Carbon::now(),
-            'updated_at' => Carbon::now()]);
+        return DB::transaction(function () {
+            self::state();
+            DB::table(self::TABLE)->where('id', 1)->lockForUpdate()->first();
+            $stateId = (string) Str::uuid();
+            $nonce = Str::random(40);
+            $this->writeStateFile($nonce, null);
+            DB::table(self::TABLE)->where('id', 1)->update(['state_id' => $stateId,
+                'register_entries' => $this->register->lineCount(), 'register_bytes' => $this->register->bytes(),
+                'guard_nonce' => $nonce, 'register_applied_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
 
-        return $stateId;
+            return $stateId;
+        });
     }
 
     public function stateFilePath(): string

@@ -17,7 +17,7 @@ use Throwable;
  *     php artisan ident:deletion-register status          Zustand: ok, nicht angewendet oder defekt
  *     php artisan ident:deletion-register tick            (jede Minute geplant) anwenden, falls nötig, sonst Wächterkennung wechseln
  *     php artisan ident:deletion-register apply           von Hand anwenden (Betreiberkennung)
- *     php artisan ident:deletion-register encrypt-legacy  Klartextzeilen einmalig verschlüsseln (Betreiberkennung, Wartungsfenster)
+ *     php artisan ident:deletion-register encrypt-legacy  Klartextzeilen einmalig verschlüsseln (Betreiberkennung, nur nach php artisan down)
  *
  * Ausgaben und Protokoll nur mit Anzahlen, keine Konto-IDs.
  */
@@ -60,7 +60,7 @@ final class ManageDeletionRegister extends Command
     private function tick(RegisterGuard $guard, RegisterApplier $applier): int
     {
         // ein Lauf zugleich, auch über mehrere Prozesse
-        return Cache::lock('ident-deletion-register', 600)->get(function () use ($guard, $applier) {
+        $result = Cache::lock('ident-deletion-register', 600)->get(function () use ($guard, $applier) {
             $status = $guard->status();
             if ($status === RegisterGuard::BROKEN) {
                 Log::critical('ident.register.broken');
@@ -69,12 +69,14 @@ final class ManageDeletionRegister extends Command
                 return self::FAILURE;
             }
             if ($status === RegisterGuard::PENDING) {
-                return $this->runApply($applier);
+                return $this->runApply($applier) === null ? self::FAILURE : self::SUCCESS;
             }
             $guard->rotate();
 
             return self::SUCCESS;
-        }) ?? self::SUCCESS;
+        });
+
+        return is_int($result) ? $result : self::SUCCESS;   // Sperre belegt: der andere Lauf erledigt es
     }
 
     private function apply(RegisterApplier $applier): int
@@ -83,28 +85,33 @@ final class ManageDeletionRegister extends Command
             return self::FAILURE;
         }
 
-        return Cache::lock('ident-deletion-register', 600)->get(function () use ($applier) {
-            $result = $this->runApply($applier);
-            if ($result === self::SUCCESS) {
-                $this->audit('deletion_register.applied');
+        $result = Cache::lock('ident-deletion-register', 600)->get(function () use ($applier) {
+            $counts = $this->runApply($applier);
+            if ($counts === null) {
+                return self::FAILURE;
             }
+            $this->audit('deletion_register.applied', null, $counts);
 
-            return $result;
-        }) ?? $this->reject('Läuft bereits.');
+            return self::SUCCESS;
+        });
+
+        return is_int($result) ? $result : $this->reject('Läuft bereits.');
     }
 
-    private function runApply(RegisterApplier $applier): int
+    /** @return ?array{entries: int, deleted: int, skipped: int} null bei Fehler (Meldung ausgegeben) */
+    private function runApply(RegisterApplier $applier): ?array
     {
         try {
-            $counts = $applier->apply();
+            $result = $applier->apply();
         } catch (Throwable $e) {
             Log::critical('ident.register.apply_failed', ['exception' => $e::class]);
+            $this->reject('Anwenden gescheitert (Schlüssel oder Datei prüfen, BETRIEB.md §10).');
 
-            return $this->reject('Anwenden gescheitert (Schlüssel oder Datei prüfen, BETRIEB.md §10).');
+            return null;
         }
-        $this->info("Angewendet: {$counts['entries']} Einträge, {$counts['deleted']} Konten gelöscht, {$counts['skipped']} übersprungen.");
+        $this->info("Angewendet: {$result['entries']} Einträge, {$result['deleted']} Konten gelöscht, {$result['skipped']} übersprungen.");
 
-        return self::SUCCESS;
+        return ['entries' => $result['entries'], 'deleted' => $result['deleted'], 'skipped' => $result['skipped']];
     }
 
     private function encryptLegacy(DeletionRegister $register): int

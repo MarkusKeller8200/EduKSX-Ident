@@ -55,6 +55,12 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 - Was wird wie oft gesichert, wo liegen die Sicherungen, wie lange werden sie aufbewahrt?
 - Sind Sicherungen verschlüsselt? Wann wurde die Wiederherstellung zuletzt getestet?
+- Löschregister (#84): Eine laufende Löschung gilt nicht als Zurückspielen (Sperre auf `ident_state`); `encrypt-legacy`
+  nur im Wartungsmodus, damit kein Eintrag verloren geht; Betreiberbefehle ruhen, solange das Register nicht angewendet
+  ist. Status: Im Test.
+- Löschregister (#84, M7): Nach `encrypt-legacy` keine Klartextzeilen in Produktion (`/health` meldet sonst «degraded»,
+  Klartext nach verschlüsselten Zeilen gilt als untergeschoben); Ablauf für den Schlüsselwechsel in BETRIEB.md §10.
+  Status: Offen (Schlüsselwechsel noch nicht gebaut).
 
 ## 6. Rechte der betroffenen Personen
 

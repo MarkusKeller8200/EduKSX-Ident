@@ -177,7 +177,14 @@ final class DeletionRegisterRestoreTest extends TestCase
         $this->assertSame(RegisterGuard::OK, $this->guard()->status());
 
         $this->artisan('ident:deletion-register', ['action' => 'encrypt-legacy'])
-            ->expectsOutputToContain('1 Zeilen verschlüsselt')->assertSuccessful();
+            ->expectsOutputToContain('Nur im Wartungsmodus')->assertFailed();
+        $this->app->maintenanceMode()->activate([]);
+        try {
+            $this->artisan('ident:deletion-register', ['action' => 'encrypt-legacy'])
+                ->expectsOutputToContain('1 Zeilen verschlüsselt')->assertSuccessful();
+        } finally {
+            $this->app->maintenanceMode()->deactivate();
+        }
         foreach (file($this->deletionRegister, FILE_IGNORE_NEW_LINES) as $line) {
             $this->assertStringStartsWith('enc1:', $line);
         }
@@ -223,6 +230,9 @@ final class DeletionRegisterRestoreTest extends TestCase
         $this->assertFalse($this->guard()->applied());
 
         $events = collect(app(Schedule::class)->events());
+        // nur die Aufgaben von Ident; die Aufgaben von eduksx/core (Ablauf Debug/Notfall, Prüfpunkt) tragen keine
+        // Personendaten aus Ident und laufen weiter
+        $events = $events->filter(fn ($e) => str_starts_with((string) $e->description, 'ident-'));
         $gated = $events->reject(fn ($e) => str_contains((string) $e->command, 'deletion-register'));
         $this->assertNotEmpty($gated);
         foreach ($gated as $event) {
@@ -230,5 +240,16 @@ final class DeletionRegisterRestoreTest extends TestCase
         }
         $tick = $events->first(fn ($e) => str_contains((string) $e->command, 'deletion-register'));
         $this->assertTrue($tick->filtersPass($this->app));
+    }
+
+    public function test_operator_commands_wait_while_the_register_is_not_applied(): void
+    {
+        file_put_contents($this->deletionRegister, "{\"kind\":\"account\",\"id\":\"x\",\"at\":\"x\",\"reason\":\"x\"}\n", FILE_APPEND);
+
+        $this->artisan('ident:organization', ['name' => 'Schule B'])
+            ->expectsOutputToContain('Löschregister nicht angewendet')->assertFailed();
+        $this->artisan('ident:history', ['membership' => (string) str()->uuid()])
+            ->expectsOutputToContain('Löschregister nicht angewendet')->assertFailed();
+        $this->assertSame(1, Organization::query()->count());
     }
 }

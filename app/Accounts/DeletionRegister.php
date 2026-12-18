@@ -59,9 +59,11 @@ final class DeletionRegister
     {
         $line = $this->encode(['kind' => 'account', 'id' => $accountId, 'at' => Carbon::now()->toIso8601ZuluString(),
             'reason' => $reason])."\n";
-        $this->append($line);
-        // Zähler in derselben Transaktion wie die Löschung (L2); `RegisterGuard::state()` legt die Zeile an
+        // Zuerst die Zeile `ident_state` sperren (bis zum Commit), dann anhängen und zählen: Wer den Zustand mit Sperre
+        // liest (RegisterGuard::settled, markApplied), sieht nie eine laufende Löschung als Zurückspielen
         RegisterGuard::state();
+        DB::table(RegisterGuard::TABLE)->where('id', 1)->lockForUpdate()->first();
+        $this->append($line);
         DB::table(RegisterGuard::TABLE)->where('id', 1)->update([
             'register_entries' => DB::raw('register_entries + 1'),
             'register_bytes' => DB::raw('register_bytes + '.strlen($line)),
@@ -93,12 +95,20 @@ final class DeletionRegister
             throw new RuntimeException('Löschregister nicht lesbar.');
         }
         $entries = [];
+        $encrypted = false;
         try {
             while (($line = fgets($handle)) !== false) {
                 $line = rtrim($line, "\n");
-                if ($line !== '') {
-                    $entries[] = $this->decode($line);
+                if ($line === '') {
+                    continue;
                 }
+                // Klartext nur vor der ersten verschlüsselten Zeile (Bestand vor #84); danach untergeschoben (M7)
+                $isEncrypted = str_starts_with($line, self::PREFIX);
+                if (! $isEncrypted && $encrypted && app()->isProduction()) {
+                    throw new RuntimeException('Löschregister: Klartextzeile nach verschlüsselten Zeilen.');
+                }
+                $encrypted = $encrypted || $isEncrypted;
+                $entries[] = $this->decode($line);
             }
         } finally {
             fclose($handle);
@@ -129,12 +139,38 @@ final class DeletionRegister
             $last = substr($tail, (int) strrpos("\n".$tail, "\n"));
             $this->decode($last);
 
-            return true;
+            // Klartext am Ende, aber verschlüsselt am Anfang: untergeschoben (M7)
+            return str_starts_with($last, self::PREFIX) || ! app()->isProduction() || $this->startsWithLegacy();
         } catch (Throwable) {
             return false;
         } finally {
             fclose($handle);
         }
+    }
+
+    /** Erste Zeile ist Klartext (vor #84): `encrypt-legacy` steht noch aus. */
+    public function startsWithLegacy(): bool
+    {
+        $path = $this->path();
+        if ($this->bytes() === 0) {
+            return false;
+        }
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        $first = (string) fgets($handle);
+        fclose($handle);
+
+        return $first !== '' && ! str_starts_with($first, self::PREFIX);
+    }
+
+    /** Anzahl Zeilen (Einträge) in der Datei. */
+    public function lineCount(): int
+    {
+        $path = $this->path();
+
+        return is_file($path) ? count((array) file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES)) : 0;
     }
 
     /** Anzahl Klartextzeilen (vor #84 geschrieben). */
@@ -154,51 +190,43 @@ final class DeletionRegister
 
     /**
      * Klartextzeilen einmalig verschlüsseln (L1, M7): Die Datei wird über eine Zwischendatei atomar ersetzt; der Zähler
-     * `register_bytes` folgt in derselben Sperre. Gibt die Zahl der verschlüsselten Zeilen zurück. Nur im Wartungsfenster
-     * ausführen (Ident angehalten, BETRIEB.md): Ein gleichzeitiges Anhängen könnte sonst in die ersetzte Datei gehen.
+     * `register_bytes` folgt. Nur im Wartungsmodus (`php artisan down`): Dann nimmt Ident keine Anfragen an und der
+     * Zeitplan ruht, niemand hängt an die ersetzte Datei an. Gibt die Zahl der verschlüsselten Zeilen zurück.
      */
     public function encryptLegacy(): int
     {
         if ($this->encrypter() === null) {
             throw new RuntimeException('Schlüssel fehlt: IDENT_DELETION_REGISTER_KEY setzen.');
         }
-        $path = $this->path();
-        if (! is_file($path)) {
+        if (! app()->maintenanceMode()->active()) {
+            throw new RuntimeException('Nur im Wartungsmodus: zuerst php artisan down.');
+        }
+        $converted = $this->legacyLines();
+        if ($converted === 0) {
             return 0;
         }
-        $lock = $this->lock($path);
-        try {
-            $converted = $this->legacyLines();
-            if ($converted === 0) {
-                return 0;
-            }
-            $out = '';
-            foreach ($this->entries() as $entry) {
-                $out .= $this->encode($entry)."\n";
-            }
-            $tmp = $path.'.tmp';
-            if (@file_put_contents($tmp, $out, LOCK_EX) !== strlen($out)) {
+        $path = $this->path();
+        $out = '';
+        foreach ($this->entries() as $entry) {
+            $out .= $this->encode($entry)."\n";
+        }
+        $tmp = $path.'.tmp';
+        if (@file_put_contents($tmp, $out, LOCK_EX) !== strlen($out) || ! @chmod($tmp, 0600)) {
+            @unlink($tmp);
+            throw new RuntimeException('Löschregister nicht beschreibbar.');
+        }
+        DB::transaction(function () use ($tmp, $path, $out) {
+            $state = RegisterGuard::state();
+            // ein Unterschied zwischen Datei und Zähler (nicht angewendet) bleibt erhalten
+            $delta = (int) $state->register_bytes - $this->bytes();
+            if (! @rename($tmp, $path)) {
                 @unlink($tmp);
                 throw new RuntimeException('Löschregister nicht beschreibbar.');
             }
-            @chmod($tmp, 0600);
-            DB::transaction(function () use ($tmp, $path, $out) {
-                RegisterGuard::state();
-                $before = $this->bytes();
-                $state = DB::table(RegisterGuard::TABLE)->where('id', 1)->lockForUpdate()->first();
-                // nur die Länge der Datei ändert sich; ein Unterschied zum Zähler (nicht angewendet) bleibt erhalten
-                $delta = (int) $state->register_bytes - $before;
-                if (! @rename($tmp, $path)) {
-                    throw new RuntimeException('Löschregister nicht beschreibbar.');
-                }
-                DB::table(RegisterGuard::TABLE)->where('id', 1)->update(['register_bytes' => max(0, strlen($out) + $delta)]);
-            });
+            DB::table(RegisterGuard::TABLE)->where('id', 1)->update(['register_bytes' => max(0, strlen($out) + $delta)]);
+        });
 
-            return $converted;
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
-        }
+        return $converted;
     }
 
     public function encrypts(): bool
@@ -264,17 +292,6 @@ final class DeletionRegister
         if ($new) {
             @chmod($path, 0600);
         }
-    }
-
-    /** @return resource Sperre gegen gleichzeitiges Anhängen während `encrypt-legacy` */
-    private function lock(string $path)
-    {
-        $handle = @fopen($path, 'rb');
-        if ($handle === false || ! flock($handle, LOCK_EX)) {
-            throw new RuntimeException('Löschregister nicht lesbar.');
-        }
-
-        return $handle;
     }
 
     private function key(): ?string

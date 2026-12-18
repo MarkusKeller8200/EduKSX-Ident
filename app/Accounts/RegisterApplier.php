@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\OutboxEvent;
 use App\Outbox\IdentEvents;
+use EduKSX\Core\Data\Actor;
+use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +22,8 @@ use Illuminate\Support\Facades\Log;
  * 3. erst am Schluss Zähler, neue `state_id` und Wächterkennung setzen.
  *
  * Das Anwenden gilt als Vorfall (KONZEPT-NOTFALL §4): Protokoll `ident.register.applied` (critical, für den
- * Morgenbericht) und Sicherheitsprotokoll, beide nur mit Anzahlen – keine Konto-IDs.
+ * Morgenbericht) und Sicherheitsprotokoll (`ident.deletion_register.applied`, Handelnde «system»), beide nur mit
+ * Anzahlen – keine Konto-IDs.
  */
 final class RegisterApplier
 {
@@ -34,11 +37,10 @@ final class RegisterApplier
     /** @return array{entries: int, deleted: int, skipped: int, state_id: string} */
     public function apply(): array
     {
-        $bytes = $this->register->bytes();
         $entries = $this->register->entries();
         $reasons = [];
         foreach ($entries as $entry) {
-            if (($entry['kind'] ?? 'account') === 'account') {
+            if ($entry['kind'] === 'account') {
                 // gilt ein Eintrag «Zitadel gelöscht», schlägt er «nie verknüpft» (dann ist das Konto sicher weg)
                 $id = $entry['id'];
                 $reasons[$id] = ($reasons[$id] ?? null) === DeletionRegister::REASON_ZITADEL_REMOVED
@@ -57,9 +59,11 @@ final class RegisterApplier
             }
         }
 
-        $stateId = $this->guard->markApplied(count($entries), $bytes);
+        $stateId = $this->guard->markApplied();
         $counts = ['entries' => count($entries), 'deleted' => $deleted, 'skipped' => $skipped];
         Log::critical('ident.register.applied', $counts);
+        SecurityLog::record('ident.deletion_register.applied', null, $counts,
+            'Löschregister nach Zurückspielen angewendet', Actor::system());
 
         return $counts + ['state_id' => $stateId];
     }
