@@ -51,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
             // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
             'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
-                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'lock_version' => $i] + $timestamps,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'lock_version' => $i] + $timestamps,
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             'event_deliveries' => ['id' => $i, 'event_id' => $i, 'module_id' => $i, 'status' => $i, 'attempts' => $i,

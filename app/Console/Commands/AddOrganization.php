@@ -14,12 +14,17 @@ use Illuminate\Support\Facades\DB;
  */
 final class AddOrganization extends Command
 {
-    protected $signature = 'ident:organization {name} {--alias=*} {--canton=} {--delete : Organisation mit Zugehörigkeiten löschen}';
+    use RequiresOperator;
+
+    protected $signature = 'ident:organization {name} {--alias=*} {--canton=} {--delete : Organisation mit Zugehörigkeiten löschen} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Organisation (Schule, Schulgemeinde, Gemeinde) mit Namen und Kürzeln anlegen, ergänzen oder löschen';
 
     public function handle(IdentEvents $events): int
     {
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
         $name = (string) $this->argument('name');
         if ($this->option('delete')) {
             return $this->delete($name, $events);
@@ -37,8 +42,10 @@ final class AddOrganization extends Command
             }
             if ($org->wasRecentlyCreated) {
                 $events->organization('created', $org);
+                $this->audit('organization.created', $org->id);
             } elseif ($changed) {
                 $events->organization('updated', $org);
+                $this->audit('organization.updated', $org->id);
             }
 
             return $org;
@@ -61,6 +68,7 @@ final class AddOrganization extends Command
         }
         DB::transaction(function () use ($org, $events) {
             $events->organization('deleted', $org);
+            $this->audit('organization.deleted', $org->id);
             $org->delete();
         });
         $this->info('Gelöscht.');

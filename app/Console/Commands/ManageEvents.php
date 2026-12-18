@@ -18,8 +18,11 @@ use Illuminate\Support\Carbon;
  */
 final class ManageEvents extends Command
 {
+    use RequiresOperator;
+
     protected $signature = 'ident:events {action : list, retry, deliver-due, prune} {delivery? : ID der Zustellung (retry)}
-        {--failed : nur fehlgeschlagene (list, retry)}';
+        {--failed : nur fehlgeschlagene (list, retry)}
+        {--operator= : Kürzel der Betreiberperson (retry; sonst IDENT_OPERATOR)}';
 
     protected $description = 'Ausgehende Ereignisse an Module anzeigen, erneut zustellen, fällige zustellen, alte löschen';
 
@@ -49,6 +52,9 @@ final class ManageEvents extends Command
 
     private function retry(): int
     {
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
         $id = $this->argument('delivery');
         if (! $this->option('failed') && ! is_string($id)) {
             return $this->reject('ID der Zustellung oder --failed angeben.');
@@ -62,6 +68,7 @@ final class ManageEvents extends Command
             $delivery->update(['status' => EventDelivery::PENDING, 'attempts' => 0]);
             DeliverEvent::enqueue($delivery);
         }
+        $this->audit('events.retried', null, ['deliveries' => $deliveries->pluck('id')->all()]);
         $this->info($deliveries->count().' Zustellung(en) neu angestossen.');
 
         return self::SUCCESS;

@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property bool $active
  * @property ?array<string, mixed> $manifest
  * @property ?Carbon $manifest_fetched_at
+ * @property ?Carbon $signing_key_rotated_at
  */
 class ConnectedModule extends Model
 {
@@ -40,6 +41,7 @@ class ConnectedModule extends Model
             'active' => 'boolean',
             'manifest' => 'array',
             'manifest_fetched_at' => 'datetime',
+            'signing_key_rotated_at' => 'datetime',
         ];
     }
 
@@ -71,10 +73,19 @@ class ConnectedModule extends Model
         return in_array($type, $this->eventsConsumed(), true);
     }
 
-    /** @return list<string> gültige Signaturschlüssel, der aktuelle zuerst */
+    /** @return list<string> gültige Signaturschlüssel, der aktuelle zuerst; der vorherige nur innerhalb der Frist (#76) */
     public function signingKeys(): array
     {
-        return array_values(array_filter([$this->signing_key, $this->signing_key_previous], fn ($k) => is_string($k) && $k !== ''));
+        $previous = $this->rotationExpired() ? null : $this->signing_key_previous;
+
+        return array_values(array_filter([$this->signing_key, $previous], fn ($k) => is_string($k) && $k !== ''));
+    }
+
+    /** Läuft ein Schlüsselwechsel länger als `ident.modules.rotation_days`? */
+    public function rotationExpired(): bool
+    {
+        return $this->signing_key_previous !== null && $this->signing_key_rotated_at !== null
+            && $this->signing_key_rotated_at->lt(Carbon::now()->subDays((int) config('ident.modules.rotation_days', 7)));
     }
 
     /** @return list<string> */
