@@ -608,9 +608,12 @@ final class RoleAssignmentsTest extends TestCase
         Membership::query()->where('account_id', $admin->id)->update(['org_role' => 'admin']);
         DB::table('role_assignments')->delete();
         $migration = require database_path('migrations/2026_12_18_170000_role_assignments.php');
+        $notices = require database_path('migrations/2026_12_18_220000_access_notices.php');   // verweist auf role_assignments
         DB::table('account_locks')->delete();
+        $notices->down();
         $migration->down();
         $migration->up();
+        $notices->up();
 
         $assignment = RoleAssignment::query()->sole();
         $this->assertSame(['org_admin', RoleAssignment::ACTIVE, ['organization' => strtolower((string) $this->schuleA->id)]],
