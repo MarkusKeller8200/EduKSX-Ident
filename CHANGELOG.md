@@ -7,6 +7,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
 
 - **Zuweisungen von Funktionsrollen, Claim Version 2 und Sperrstand (#36, Etappe 3, Teil T1–T4):** Register der Rechte
   aus dem Abschnitt `access` des Steckbriefs (E24, Architektur IA7), neue Fassungen erst nach
