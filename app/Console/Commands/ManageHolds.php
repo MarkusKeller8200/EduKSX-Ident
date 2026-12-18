@@ -40,7 +40,7 @@ final class ManageHolds extends Command
         {--target= : Ziel der Einträge als <art>:<id> (place)}
         {--from= : Zeitraum ab JJJJ-MM-TT (entries, place)}
         {--to= : Zeitraum bis JJJJ-MM-TT (entries, place)}
-        {--own-initiative : Der Betrieb setzt den Halt aus eigenem Anlass; die Schule ist zu benachrichtigen (place)}
+        {--own-initiative : Eigener Anlass des Betriebs, nur bei Sicherheitsvorfall der Plattform oder behördlicher Anordnung (DZ6); Schule ohne Namen benachrichtigen (place)}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Halt auf dem Sicherheitsprotokoll von Ident beantragen, bestätigen, ablehnen oder anzeigen (zweite Betreiberperson)';

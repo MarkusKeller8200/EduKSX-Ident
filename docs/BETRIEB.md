@@ -249,10 +249,13 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
   Status: Im Test.
 - Überprüfung höchstens ein Jahr voraus, Halt höchstens 5 Jahre; die Einträge bleiben bis zum Ende des Halts und
   danach 12 Monate (DB-Standard A7a Regel 8, DB-E25). Status: Im Test.
-- Eine Schule verlangt einen Halt über den Betrieb (Bearbeiten im Auftrag). Setzt der Betrieb ihn aus eigenem Anlass
-  (`--own-initiative`), benachrichtigt er die betroffene Schule (Schulleitung bzw. Datenschutz) schriftlich, ohne
-  Einträge zu nennen, und hält die Benachrichtigung im Geschäftsfall fest (Datum, Empfänger als Funktion). Status:
-  Offen (organisatorisch).
+- Eine Schule verlangt einen Halt über den Betrieb (Bearbeiten im Auftrag, [Vorlage Auftragsbearbeitung Teil E](https://github.com/MarkusKeller8200/EduKSX-Architektur/blob/main/docs/vorlagen/AUFTRAGSBEARBEITUNG-ZH.md), HV1–HV15).
+  Aus eigenem Anlass (`--own-initiative`) setzt der Betrieb einen Halt nur bei einem Sicherheitsvorfall der Plattform
+  oder auf behördliche Anordnung (KONZEPT-DATENSCHUTZ-ZH §3a, DZ6). Er benachrichtigt die betroffene Schule
+  schriftlich, ohne Namen und ohne Einträge zu nennen (HV7), bei betroffener Kontaktstelle das Schulpräsidium, und
+  hält die Benachrichtigung im Geschäftsfall fest (Datum, Empfänger als Funktion). Status: Offen (organisatorisch).
+- Auf Verlangen erhält die Schule eine Liste ihrer laufenden Halte (HV14): `ident:hold list --organization=…`, ohne
+  Einträge. Status: Im Test.
 - Überfällige Halte (Überprüfung seit 30 Tagen fällig) meldet der Zeitplan als Zeile `ident.security_hold.overdue`
   (Stufe «error», im Morgenbericht; nur IDs und Datum). Der Betrieb prüft den Halt mit `ident:hold list` (Spalte
   «Fällig») und verschiebt oder hebt ihn auf, je mit zweiter Person. Status: Im Test.
