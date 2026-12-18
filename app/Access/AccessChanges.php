@@ -5,9 +5,11 @@ namespace App\Access;
 use App\Models\ConnectedModule;
 use App\Outbox\Outbox;
 use EduKSX\Core\Access\RoleClaim;
+use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use LogicException;
 
 /**
@@ -87,9 +89,19 @@ final class AccessChanges
             $rows = (clone $base)->joinSub($latest, 'l', fn ($j) => $j->on('access_changes.kind', '=', 'l.kind')
                 ->on('access_changes.ref', '=', 'l.ref')->on('access_changes.security_version', '=', 'l.v'))
                 ->whereIn('access_changes.effect', ['locked', 'revoked'])->orderBy('access_changes.security_version')
-                ->limit(self::MAX_ENTRIES)->get(['access_changes.*']);
+                ->limit(self::MAX_ENTRIES + 1)->get(['access_changes.*']);
+            if ($rows->count() > self::MAX_ENTRIES) {
+                // ein abgeschnittener «vollständiger» Stand würde Sperren still verlieren: lieber Fehler, der Core bleibt beim alten Stand
+                Log::error('ident.access_state.too_large', ['module' => $module, 'limit' => self::MAX_ENTRIES]);
+                throw new ProblemException(503, 'state_too_large', 'Der vollständige Sperrstand ist zu gross; der Plattformbetrieb ist informiert.');
+            }
         } else {
-            $rows = (clone $base)->where('security_version', '>', $since)->orderBy('security_version')->limit(self::MAX_ENTRIES)->get();
+            $rows = (clone $base)->where('security_version', '>', $since)->orderBy('security_version')->limit(self::MAX_ENTRIES + 1)->get();
+            if ($rows->count() > self::MAX_ENTRIES) {
+                // Teilstand: Version des letzten gelieferten Eintrags, damit der Core ab dort weiter abholt
+                $rows = $rows->take(self::MAX_ENTRIES);
+                $current = (int) $rows->last()->security_version;
+            }
         }
         $state = [
             'context' => 'organization',
@@ -122,19 +134,32 @@ final class AccessChanges
     {
         $cutoff = ($now ?? Carbon::now())->copy()->subSeconds(RoleClaim::MAX_LIFETIME + 60);
         $removed = 0;
-        DB::transaction(function () use ($cutoff, &$removed) {
-            $old = DB::table('access_changes')->where('effective_at', '<', $cutoff)->orderBy('id')->lockForUpdate()->get();
-            foreach ($old as $r) {
-                $newer = DB::table('access_changes')->where('organization_id', $r->organization_id)->where('module', $r->module)
-                    ->where('kind', $r->kind)->where('ref', $r->ref)->where('security_version', '>', $r->security_version)->exists();
-                if ($r->effect === 'locked' && ! $newer) {
-                    continue;   // wirksame Sperre bleibt, bis sie aufgehoben oder entzogen wird
+        // je Block eine Transaktion; wirksame Sperren (letzter Eintrag ihres Ziels ist «locked») gar nicht erst laden
+        $lastId = 0;
+        do {
+            $batch = DB::transaction(function () use ($cutoff, &$lastId, &$removed): int {
+                $old = DB::table('access_changes as c')->where('c.effective_at', '<', $cutoff)->where('c.id', '>', $lastId)
+                    ->where(fn ($q) => $q->where('c.effect', '!=', 'locked')->orWhereExists(fn ($n) => $n->from('access_changes as n')
+                        ->whereColumn('n.organization_id', 'c.organization_id')->whereColumn('n.module', 'c.module')
+                        ->whereColumn('n.kind', 'c.kind')->whereColumn('n.ref', 'c.ref')->whereColumn('n.security_version', '>', 'c.security_version')))
+                    ->orderBy('c.id')->limit(500)->lockForUpdate()->get(['c.id', 'c.organization_id', 'c.module', 'c.security_version']);
+                $floors = [];
+                foreach ($old as $r) {
+                    $lastId = max($lastId, (int) $r->id);
+                    $key = $r->organization_id.'|'.$r->module;
+                    $floors[$key] = max($floors[$key] ?? 0, (int) $r->security_version);
                 }
-                $removed += DB::table('access_changes')->where('id', $r->id)->delete();
-                DB::table('access_versions')->where('organization_id', $r->organization_id)->where('module', $r->module)
-                    ->where('floor_version', '<', $r->security_version)->update(['floor_version' => $r->security_version]);
-            }
-        });
+                $removed += DB::table('access_changes')->whereIn('id', $old->pluck('id')->all())->delete();
+                ksort($floors);
+                foreach ($floors as $key => $version) {
+                    [$organizationId, $module] = explode('|', $key, 2);
+                    DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)
+                        ->where('floor_version', '<', $version)->update(['floor_version' => $version]);
+                }
+
+                return $old->count();
+            });
+        } while ($batch === 500);
 
         return $removed;
     }
@@ -155,6 +180,9 @@ final class AccessChanges
             DB::table('access_versions')->insertOrIgnore(['organization_id' => $organizationId, 'module' => $module,
                 'security_version' => 0, 'floor_version' => 0, 'created_at' => $now, 'updated_at' => $now]);
             $row = DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)->lockForUpdate()->first();
+            if ($row === null) {
+                throw new LogicException('Sicherheitsversion konnte nicht angelegt werden.');
+            }
         }
         $version = (int) $row->security_version + 1;
         DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)

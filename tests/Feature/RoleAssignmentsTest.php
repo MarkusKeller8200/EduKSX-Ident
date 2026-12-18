@@ -4,13 +4,16 @@ namespace Tests\Feature;
 
 use App\Access\AccessChanges;
 use App\Access\AccessRegister;
+use App\Access\AccountAccess;
 use App\Access\RoleAssignments;
 use App\Accounts\AccountErasure;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
+use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
+use App\Models\ModuleAccessManifest;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Models\OutboxEvent;
@@ -394,5 +397,223 @@ final class RoleAssignmentsTest extends TestCase
 
         $assignment = RoleAssignment::query()->sole();
         $this->assertSame(['test-op', 'SCH-2026-9', RoleAssignment::ACTIVE], [$assignment->operator, $assignment->order_reference, $assignment->state]);
+    }
+
+    public function test_a_manifest_giving_org_admin_a_special_right_is_never_approved(): void
+    {
+        $access = self::access();
+        $access['abilities']['terms.restrict_processing'] = self::ability(['inheritable' => false, 'delegable' => false,
+            'protection' => 'privileged', 'approval' => true, 'step_up' => true, 'expiry_required' => true,
+            'scope_types' => ['organization'], 'label' => 'Bearbeitung einschränken']);
+        $access['roles']['restrictor'] = ['terms.restrict_processing'];
+        $access['function_roles']['org_admin'] = ['reader', 'restrictor'];
+        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
+        $register = app(AccessRegister::class);
+
+        // der Baustein des Core weist das schon beim Einlesen ab (E84 f) …
+        $this->assertNotSame([], $register->record($this->glossary));
+        // … und die Freigabe prüft es noch einmal, falls eine solche Fassung doch im Register steht (B1)
+        $forged = ModuleAccessManifest::query()->create(['module_id' => $this->glossary->id,
+            'fingerprint' => str_repeat('f', 64), 'access' => $access]);
+        try {
+            $register->approve($this->glossary, $forged->fingerprint, 'test-op');
+            $this->fail('Fassung mit Sonderrecht für org_admin freigegeben');
+        } catch (ProblemException $e) {
+            $this->assertStringContainsString('org_admin', $e->getMessage());
+        }
+        $this->assertNull($forged->fresh()?->approved_at);
+        $this->artisan('ident:module', ['action' => 'approve-access', 'module' => 'glossary', '--fingerprint' => $forged->fingerprint, '--operator' => 'test-op'])->assertFailed();
+    }
+
+    public function test_basis_is_only_a_reference(): void
+    {
+        $by = $this->person('240', $this->schuleA);
+        $teacher = $this->person('241', $this->schuleA);
+        $assignments = app(RoleAssignments::class);
+        $args = [$this->schuleA, $teacher, 'pedagogy.teacher', ['organization' => (string) $this->schuleA->id], new DateTimeImmutable('-1 hour'), null];
+
+        $this->expectExceptionMessage('Referenz');
+        $assignments->request(...[...$args, 'Weil Frau Muster krank ist', $by, 'SCH-2026-10', 'test-op']);
+    }
+
+    public function test_a_suspended_last_org_admin_cannot_be_revoked_either(): void
+    {
+        $by = $this->person('250', $this->schuleA);
+        $admin = $this->person('251', $this->schuleA);
+        $second = $this->person('252', $this->schuleA);
+        $assignments = app(RoleAssignments::class);
+        $first = $this->grant($admin, 'org_admin', $by);
+        $assignments->suspend($first, 'SCH-2026-11', 'test-op');
+
+        try {
+            $assignments->revoke($first, 'SCH-2026-11', 'test-op');
+            $this->fail('gesperrter letzter Organisations-Admin entzogen');
+        } catch (ProblemException $e) {
+            $this->assertStringContainsString('E69', $e->getMessage());
+        }
+        $other = $this->grant($second, 'org_admin', $by);
+        $this->assertSame(RoleAssignment::REVOKED, $assignments->revoke($first->fresh() ?? $first, 'SCH-2026-11', 'test-op')->state);
+        $this->expectExceptionMessage('E69');
+        $assignments->revoke($other, 'SCH-2026-11', 'test-op');
+    }
+
+    public function test_approval_checks_the_beneficiary_again(): void
+    {
+        $by = $this->person('260', $this->schuleA);
+        $approver = $this->person('261', $this->schuleA);
+        $clerk = $this->person('262', $this->schuleA);
+        $requested = $this->grant($clerk, 'administration.clerk', $by, null, null, new DateTimeImmutable('+30 days'));
+        $this->assertSame(RoleAssignment::REQUESTED, $requested->state);
+        Membership::query()->where('account_id', $clerk->id)->update(['status' => Membership::REJECTED]);
+
+        $this->expectExceptionMessage('Das Konto hat keine bestätigte Zugehörigkeit');
+        app(RoleAssignments::class)->approve($requested, $approver, 'SCH-2026-12', 'test-op');
+    }
+
+    public function test_ending_a_membership_ends_its_assignments_and_reports_them(): void
+    {
+        $by = $this->person('270', $this->schuleA);
+        $teacher = $this->person('271', $this->schuleA);
+        $active = $this->grant($teacher, 'pedagogy.teacher', $by);
+        $requested = $this->grant($teacher, 'administration.clerk', $by, null, null, new DateTimeImmutable('+30 days'));
+        $membership = Membership::query()->where('account_id', $teacher->id)->sole();
+
+        app(Memberships::class)->revoke($membership, null);
+
+        $this->assertSame(RoleAssignment::REVOKED, $active->fresh()?->state, 'B4');
+        $this->assertSame(RoleAssignment::REJECTED, $requested->fresh()?->state);
+        $this->assertNotNull($active->fresh()?->ended_at);
+        $this->assertSame(1, DB::table('access_changes')->where('kind', 'assignment')->where('effect', 'revoked')
+            ->where('ref', strtolower((string) $active->id))->count());
+    }
+
+    public function test_erasure_also_lifts_a_lock_without_assignments(): void
+    {
+        $by = $this->person('280', $this->schuleA);
+        $teacher = $this->person('281', $this->schuleA);
+        $assignment = $this->grant($teacher, 'pedagogy.teacher', $by);
+        $access = app(AccountAccess::class);
+        DB::transaction(fn () => $access->lock($teacher, 'deactivated'));
+        app(RoleAssignments::class)->revoke($assignment, 'SCH-2026-13', 'test-op');
+
+        DB::transaction(fn () => app(AccountErasure::class)->erase($teacher, 'test'));
+
+        $this->assertSame('revoked', DB::table('access_changes')->where('kind', 'account')->where('ref', '281')
+            ->orderByDesc('security_version')->value('effect'), 'B2');
+        app(AccessChanges::class)->prune(Carbon::now()->addMinutes(7));
+        $this->assertSame(0, DB::table('access_changes')->where('ref', '281')->count(), 'kein sub bleibt im Verlauf');
+    }
+
+    public function test_end_of_password_lock_does_not_unlock_a_deactivated_account(): void
+    {
+        $by = $this->person('290', $this->schuleA);
+        $teacher = $this->person('291', $this->schuleA);
+        $this->grant($teacher, 'pedagogy.teacher', $by);
+        $send = function (string $type): void {
+            $json = (string) json_encode(['event_type' => $type, 'aggregateID' => '291']);
+            $this->call('POST', '/api/v1/zitadel/events', [], [], [], ['CONTENT_TYPE' => 'application/json',
+                'HTTP_ZITADEL_SIGNATURE' => SignatureVerifier::sign($json, 'k-events', time() - (++$this->sequence))], $json)->assertNoContent();
+        };
+        $last = fn () => DB::table('access_changes')->where('kind', 'account')->where('ref', '291')->orderByDesc('security_version')->value('effect');
+
+        $send('user.deactivated');
+        $send('user.locked');
+        $this->assertSame('locked', $last());
+        $send('user.unlocked');
+        $this->assertSame('locked', $last(), 'noch deaktiviert');
+        $send('user.reactivated');
+        $this->assertSame('unlocked', $last());
+        $this->assertSame(['locked', 'unlocked'], DB::table('access_changes')->where('ref', '291')->orderBy('security_version')->pluck('effect')->all(),
+            'eine zweite Ursache meldet keine neue Sperre');
+    }
+
+    public function test_truncated_delta_reports_the_version_of_its_last_entry_and_a_too_large_complete_state_fails(): void
+    {
+        $org = strtolower((string) $this->schuleA->id);
+        $rows = [];
+        for ($v = 1; $v <= AccessChanges::MAX_ENTRIES + 5; $v++) {
+            $rows[] = ['organization_id' => $org, 'module' => 'glossary', 'security_version' => $v, 'kind' => 'account',
+                'effect' => 'locked', 'ref' => "sub-{$v}", 'effective_at' => Carbon::now()];
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('access_changes')->insert($chunk);
+        }
+        DB::table('access_versions')->insert(['organization_id' => $org, 'module' => 'glossary',
+            'security_version' => AccessChanges::MAX_ENTRIES + 5, 'floor_version' => 0, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+        $changes = app(AccessChanges::class);
+
+        $delta = $changes->state($org, 'glossary', 2);
+        $this->assertCount(AccessChanges::MAX_ENTRIES, $delta['entries']);
+        $this->assertSame(AccessChanges::MAX_ENTRIES + 2, $delta['security_version'], 'Core holt ab hier weiter ab');
+        $this->assertFalse($delta['complete']);
+        $rest = $changes->state($org, 'glossary', $delta['security_version']);
+        $this->assertSame([AccessChanges::MAX_ENTRIES + 3, AccessChanges::MAX_ENTRIES + 4, AccessChanges::MAX_ENTRIES + 5],
+            array_column($rest['entries'], 'security_version'));
+
+        $this->expectException(ProblemException::class);
+        $changes->state($org, 'glossary', null);
+    }
+
+    public function test_requests_without_decision_expire(): void
+    {
+        $by = $this->person('300', $this->schuleA);
+        $clerk = $this->person('301', $this->schuleA);
+        $requested = $this->grant($clerk, 'administration.clerk', $by, null, null, new DateTimeImmutable('+300 days'));
+
+        app(RoleAssignments::class)->purge(Carbon::now()->addDays(RoleAssignments::REQUEST_DAYS + 1));
+
+        $this->assertSame(RoleAssignment::REJECTED, $requested->fresh()?->state, 'H1');
+    }
+
+    public function test_an_assignment_ends_exactly_at_valid_until(): void
+    {
+        $by = $this->person('310', $this->schuleA);
+        $teacher = $this->person('311', $this->schuleA);
+        $until = new DateTimeImmutable('+2 hours');
+        $this->grant($teacher, 'pedagogy.teacher', $by, null, null, $until);
+        $assignments = app(RoleAssignments::class);
+
+        $this->assertCount(1, $assignments->effective($teacher, (string) $this->schuleA->id, $until->modify('-1 second')));
+        $this->assertCount(0, $assignments->effective($teacher, (string) $this->schuleA->id, $until));
+    }
+
+    public function test_list_needs_uuid_and_operator(): void
+    {
+        $this->artisan('ident:assign', ['action' => 'list', '--operator' => 'test-op'])->assertFailed();
+        $this->artisan('ident:assign', ['action' => 'list', '--org' => $this->schuleA->id, '--operator' => 'test-op'])->assertSuccessful();
+        $this->artisan('ident:assign', ['action' => 'approve', 'assignment' => 'kein-uuid', '--approved-by' => 'x', '--order' => 'SCH-1', '--operator' => 'test-op'])
+            ->expectsOutputToContain('nicht gefunden')->assertFailed();
+    }
+
+    public function test_a_foreign_requested_organization_or_an_inactive_module_gives_no_roles(): void
+    {
+        $this->moduleInstance('glossary-e', 'ident:access.state', $this->schuleA, $this->schuleB);
+        $by = $this->person('320', $this->schuleA);
+        $teacher = $this->person('321', $this->schuleA);
+        $this->grant($teacher, 'pedagogy.teacher', $by);
+        $body = ['user' => ['id' => '321'], 'application' => ['client_id' => 'client-glossary']];
+
+        $foreign = self::appended($this->claims([...$body, 'scopes' => ['urn:eduksx:org:'.$this->schuleB->id]])->assertOk());
+        $this->assertArrayNotHasKey('eduksx_roles', $foreign, 'fremde Organisation angefordert');
+        $this->assertArrayHasKey('eduksx_roles', self::appended($this->claims($body)->assertOk()), 'eine Organisation: eindeutig');
+
+        $this->glossary->forceFill(['active' => false])->save();
+        $inactive = self::appended($this->claims($body)->assertOk());
+        $this->assertSame([], $inactive['eduksx_orgs'], 'H2');
+    }
+
+    public function test_migration_gives_confirmed_admins_org_admin(): void
+    {
+        $admin = $this->person('330', $this->schuleA);
+        Membership::query()->where('account_id', $admin->id)->update(['org_role' => 'admin']);
+        DB::table('role_assignments')->delete();
+        $migration = require database_path('migrations/2026_12_18_170000_role_assignments.php');
+        DB::table('account_locks')->delete();
+        $migration->down();
+        $migration->up();
+
+        $assignment = RoleAssignment::query()->sole();
+        $this->assertSame(['org_admin', RoleAssignment::ACTIVE, ['organization' => strtolower((string) $this->schuleA->id)]],
+            [$assignment->function_role, $assignment->state, $assignment->scopes]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use EduKSX\Core\Access\Assignment;
 use EduKSX\Core\Eloquent\OptimisticLocking;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -21,8 +22,8 @@ use Illuminate\Support\Carbon;
  * @property string $account_id
  * @property string $function_role
  * @property array<string, string> $scopes
- * @property Carbon $valid_from
- * @property ?Carbon $valid_until
+ * @property CarbonImmutable $valid_from
+ * @property ?CarbonImmutable $valid_until
  * @property ?string $basis
  * @property string $state
  * @property ?string $requested_by

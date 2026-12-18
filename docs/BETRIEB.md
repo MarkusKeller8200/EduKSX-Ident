@@ -238,5 +238,10 @@ verweigern, und Ereignisse an die Module warten.
 | Tokenlaufzeit | Access- und ID-Token in Zitadel höchstens 5 Minuten (R18) | Offen |
 | Vergeben | `php artisan ident:assign request --org=<ID> --account=<Konto> --role=<Funktionsrolle> --scope=organization:<ID> --requested-by=<Konto> --order=<Auftrag> --operator=<Kürzel>`; Antrag mit `approve <Zuweisung> --approved-by=<anderes Konto>` genehmigen; `suspend`, `resume`, `revoke`, `reject`, `list` | Im Test |
 | Sperrstand | Instanz mit Scope `ident:access.state` (`ident:instance add … --scope=ident:access.state`); Abruf `GET /api/v1/access/state?organization_id=…&since=…`; Protokoll `ident.access_state` ohne Kennungen; Begrenzung `IDENT_ACCESS_STATE_PER_MINUTE` (600) | Im Test |
-| Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
+| Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten in Blöcken zu 500, Anträge ohne Entscheid nach 90 Tagen abgelehnt, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
+| Herkunft des Manifests | Steckbriefe nur über HTTPS (HTTP nur in dev mit `allow_private`, nie in production); eine neue Fassung wird erst mit dem geprüften Fingerabdruck freigegeben. Eine Fassung, die `org_admin` oder `ict.system_admin` den Halt bzw. die eingeschränkte Bearbeitung gibt, wird nie frei (A7/B1) | Im Test |
+| Grosser Sperrstand | Mehr als 10 000 Einträge: Teilstand mit der Version des letzten Eintrags (der Core holt weiter ab); ein zu grosser vollständiger Stand ergibt 503 und das Protokoll `ident.access_state.too_large` (Fehler) – dann Plattformbetrieb | Im Test |
+| Token ohne Rollen | Fordert ein Modul keine oder eine fremde Organisation an und hat das Konto mehrere, enthält das Token nur `eduksx_orgs`: das Modul verweigert (gewollt, nicht schemagültig nach `oidc-claims`). Abgeschaltete Module erhalten keine Rollen | Im Test |
+| Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
+| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Abgleich folgt (#103) | Offen |
 

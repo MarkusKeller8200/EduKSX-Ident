@@ -2,6 +2,7 @@
 
 namespace App\Membership;
 
+use App\Access\RoleAssignments;
 use App\Edulog\Attributes;
 use App\Models\Account;
 use App\Models\Membership;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class Memberships
 {
-    public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events) {}
+    public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events, private readonly RoleAssignments $assignments) {}
 
     /** Entspricht mindestens eine Edulog-Institution (`o`) einer aufgenommenen Organisation? (#82) */
     public function knowsInstitutionOf(Attributes $attributes): bool
@@ -102,6 +103,8 @@ final class Memberships
             $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
             [$before] = $this->replaceModuleRoles($membership, []);
+            // Zuweisungen enden mit der Zugehörigkeit und gehen an den Sperrstand (#36, Auflage B4)
+            $this->assignments->endMembership($membership->account, $membership->organization, $by === null ? 'platform' : 'org-admin');
             if ($wasConfirmed) {
                 $this->events->membership('removed', $membership);
                 $this->events->rolesChanged($membership, $before, []);

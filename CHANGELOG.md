@@ -18,6 +18,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `RoleClaim::read`; alle anderen Module behalten Version 1. Sperr- und Versionsdienst: `ident.access.changed` an das
   betroffene Modul und `GET /api/v1/access/state` (Scope `ident:access.state`). Bestehende Organisations-Admins erhalten
   eine Zuweisung `org_admin`. Neue Einstellungen `IDENT_ASSIGNMENT_RETENTION_YEARS`, `IDENT_ACCESS_STATE_PER_MINUTE`.
+  Endet eine Zugehörigkeit, enden ihre Zuweisungen; Anträge verfallen nach 90 Tagen; Kontosperren aus Zitadel nach
+  Ursache. Noch offen: Eintrag `configuration/replaced` bei neuer Freigabe (T6), Abgleich Admin und `org_admin` (#103).
   Braucht eduksx/core 0.9 (bis dahin `dev-main as 0.9.0`).
 
 - **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem

@@ -50,6 +50,9 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Lokal testen: `composer install` scheitert an phpstan (nur dist); Abhängigkeiten ohne larastan in einem Hilfsordner
   installieren (`COMPOSER_PREFER_SOURCE=1 composer remove --dev larastan/larastan`), `vendor/` herüberholen, Tests mit
   Docker `php:8.5-cli`. PHPStan nur in der CI.
+- reviewer und privacy-reviewer eingearbeitet: Teilstand über 10 000 Einträge, B1–B4, letzter Admin auch gesperrt und
+  unter Sperre, Genehmigung prüft das Konto erneut, Kontosperre nach Ursache (`account_locks`), Anträge verfallen nach
+  90 Tagen, abgeschaltetes Modul ohne Rollen. Offen B5 (mit der Frist der Rechtevergabe) und #103 (Admin ↔ `org_admin`).
 - Offen: Prüfung auf test, ob Zitadel die Scopes an `preaccesstoken` gibt (BETRIEB §12).
 
 ### Sitzung 18.12.2026 (01:30–) – Brücke ausfallsicher (#62, Variante V1)

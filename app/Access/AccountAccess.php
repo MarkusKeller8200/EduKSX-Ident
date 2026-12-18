@@ -15,6 +15,34 @@ final class AccountAccess
 {
     public function __construct(private readonly RoleAssignments $assignments, private readonly AccessChanges $changes) {}
 
+    /** Ursachen einer Sperre aus Zitadel: deaktiviert bzw. Passwortsperre. */
+    public const CAUSES = ['deactivated', 'locked'];
+
+    /**
+     * Sperre aus Zitadel mit ihrer Ursache festhalten und an die Module melden. Eine Freigabe hebt nur ihre eigene
+     * Ursache auf; erst wenn keine mehr besteht, geht `unlocked` hinaus (Ende der Passwortsperre gibt ein
+     * deaktiviertes Konto nicht frei).
+     *
+     * @param  'deactivated'|'locked'  $cause
+     */
+    public function lock(Account $account, string $cause): void
+    {
+        $wasLocked = DB::table('account_locks')->where('account_id', $account->id)->exists();
+        DB::table('account_locks')->insertOrIgnore(['account_id' => $account->id, 'cause' => $cause, 'created_at' => now()]);
+        if (! $wasLocked) {
+            $this->changed($account, 'locked');   // schon gesperrt: keine neue Meldung
+        }
+    }
+
+    /** @param  'deactivated'|'locked'  $cause */
+    public function unlock(Account $account, string $cause): void
+    {
+        DB::table('account_locks')->where('account_id', $account->id)->where('cause', $cause)->delete();
+        if (DB::table('account_locks')->where('account_id', $account->id)->doesntExist()) {
+            $this->changed($account, 'unlocked');
+        }
+    }
+
     /** @param  'locked'|'unlocked'|'revoked'  $effect */
     public function changed(Account $account, string $effect): void
     {
@@ -27,11 +55,24 @@ final class AccountAccess
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->get();
         foreach ($assignments as $assignment) {
             foreach ($this->assignments->modulesOf($assignment) as $module) {
-                $byOrganization[(string) $assignment->organization_id][$module] = true;
+                $byOrganization[strtolower((string) $assignment->organization_id)][$module] = true;
             }
         }
+        if ($effect === 'revoked') {
+            // auch dort, wo noch eine Sperre des Kontos steht, aber keine Zuweisung mehr (Auflage B2): sonst bliebe sie
+            // mit dem `sub` dauerhaft im Verlauf
+            $locks = DB::table('access_changes')->where('kind', 'account')->where('ref', $subject)
+                ->select('organization_id', 'module')->distinct()->get();
+            foreach ($locks as $lock) {
+                if ($this->locked((string) $lock->organization_id, (string) $lock->module, $subject)) {
+                    $byOrganization[strtolower((string) $lock->organization_id)][(string) $lock->module] = true;
+                }
+            }
+        }
+        ksort($byOrganization);   // feste Reihenfolge der Sperren gegen gegenseitiges Blockieren
         foreach ($byOrganization as $organizationId => $modules) {
             $modules = array_keys($modules);
+            sort($modules);
             if ($effect === 'unlocked') {
                 $modules = array_values(array_filter($modules, fn (string $m) => $this->locked($organizationId, $m, $subject)));
             }

@@ -10,8 +10,10 @@ use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
 use EduKSX\Core\Problem\ProblemException;
-use Exception;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 
 /**
  * Zuweisungen von Funktionsrollen (#36, Etappe 3), bis die gemeinsame Oberfläche kommt (E55). Nur auf schriftlichen
@@ -21,7 +23,7 @@ use Illuminate\Console\Command;
  *         --scope=organization:<ID> --until=2027-08-01T00:00:00Z --requested-by=<Konto-ID> --order=SCH-2026-17
  *     php artisan ident:assign approve <Zuweisung> --approved-by=<Konto-ID> --order=SCH-2026-17
  *     php artisan ident:assign reject|suspend|resume|revoke <Zuweisung> --order=…
- *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]
+ *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]   (mit Kürzel, wird protokolliert)
  *     php artisan ident:assign prune      (Verlauf des Sperrstands und abgelaufene Zuweisungen bereinigen)
  */
 final class ManageAssignments extends Command
@@ -53,7 +55,7 @@ final class ManageAssignments extends Command
             return self::SUCCESS;
         }
         $order = (string) $this->option('order');
-        if (preg_match('/^[A-Za-z0-9._\/-]{1,100}$/', $order) !== 1) {
+        if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
             return $this->reject('--order fehlt: Referenz des schriftlichen Auftrags der Schule (1–100 Zeichen, keine Namen).');
         }
         try {
@@ -68,8 +70,10 @@ final class ManageAssignments extends Command
             };
         } catch (ProblemException $e) {
             return $this->reject($e->getMessage());
-        } catch (Exception $e) {
-            return $this->reject('Eingabe ungültig: '.$e->getMessage());
+        } catch (ModelNotFoundException) {
+            return $this->reject('Organisation, Konto oder Zuweisung nicht gefunden.');
+        } catch (QueryException) {
+            return $this->reject('Eingabe ungültig (Datenbank hat sie abgewiesen).');   // ohne SQL-Text und Werte
         }
         if ($result === null) {
             return $this->reject("Unbekannte Aktion «{$action}».");
@@ -87,7 +91,7 @@ final class ManageAssignments extends Command
 
     private function requestAssignment(RoleAssignments $assignments, string $order): RoleAssignment
     {
-        $organization = Organization::query()->findOrFail((string) $this->option('org'));
+        $organization = Organization::query()->findOrFail($this->uuid((string) $this->option('org')));
         $scopes = [];
         foreach ((array) $this->option('scope') as $spec) {
             [$type, $id] = array_pad(explode(':', (string) $spec, 2), 2, '');
@@ -105,26 +109,45 @@ final class ManageAssignments extends Command
 
     private function list(): int
     {
-        $query = RoleAssignment::query()->where('organization_id', (string) $this->option('org'))->orderBy('created_at');
-        if (is_string($this->option('account')) && $this->option('account') !== '') {
-            $query->where('account_id', $this->option('account'));
+        $org = (string) $this->option('org');
+        $account = is_string($this->option('account')) ? $this->option('account') : '';
+        if (! Str::isUuid($org) || ($account !== '' && ! Str::isUuid($account))) {
+            return $this->reject('--org (und --account) als UUID angeben.');
+        }
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
+        $query = RoleAssignment::query()->where('organization_id', strtolower($org))->orderBy('created_at');
+        if ($account !== '') {
+            $query->where('account_id', strtolower($account));
         }
         $this->table(['Zuweisung', 'Konto', 'Rolle', 'Geltungsbereiche', 'Von', 'Bis', 'Zustand'], $query->get()->map(fn (RoleAssignment $a) => [
             $a->id, $a->account_id, $a->function_role, json_encode($a->scopes), $a->valid_from->format('Y-m-d\TH:i\Z'),
             $a->valid_until?->format('Y-m-d\TH:i\Z') ?? '–', $a->state,
         ])->all());
+        $this->audit('assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs
 
         return self::SUCCESS;
     }
 
     private function assignment(): RoleAssignment
     {
-        return RoleAssignment::query()->findOrFail((string) $this->argument('assignment'));
+        return RoleAssignment::query()->findOrFail($this->uuid((string) $this->argument('assignment')));
     }
 
     private function account(string $option): Account
     {
-        return Account::query()->findOrFail((string) $this->option($option));
+        return Account::query()->findOrFail($this->uuid((string) $this->option($option)));
+    }
+
+    /** Nur UUIDs an die Datenbank (PostgreSQL weist anderes mit einem Fehler ab). */
+    private function uuid(string $value): string
+    {
+        if (! Str::isUuid($value)) {
+            throw new ModelNotFoundException;
+        }
+
+        return strtolower($value);
     }
 
     private function time(string $option): ?DateTimeImmutable

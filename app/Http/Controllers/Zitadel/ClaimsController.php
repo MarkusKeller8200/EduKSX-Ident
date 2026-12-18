@@ -53,7 +53,8 @@ final class ClaimsController
             return response()->json(['append_claims' => $out]);
         }
 
-        $c = $account === null ? ClaimsBuilder::empty() : $claims->forAccount($account);
+        // abgeschaltetes Modul: keine Rollen, auch nicht die aller Module aus Version 1 (Hinweis H2)
+        $c = $account === null || ($module !== null && ! $module->active) ? ClaimsBuilder::empty() : $claims->forAccount($account);
 
         return response()->json(['append_claims' => [
             ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],

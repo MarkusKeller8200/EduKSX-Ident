@@ -80,6 +80,8 @@ class AppServiceProvider extends ServiceProvider
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
+            // Ursachen einer Kontosperre aus Zitadel (#36): nur Konto-ID und Art
+            'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             // Zustand (#84): Zähler und Kennungen, keine Personendaten

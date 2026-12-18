@@ -9,8 +9,8 @@ use Illuminate\Support\Str;
 
 /**
  * Etappe 3 des Rollenmodells (#36, Rollenkonzept im Core 1.28): Register der Rechte (E24), Zuweisungen von
- * Funktionsrollen, Sicherheitsversion je Organisation und Modul mit ihrem Verlauf (E52, E62) und die Client-ID je
- * Modul für den Claim Version 2 (E22). Nur erweitern (AGENTS.md, zwei Instanzen): neue Tabellen und eine nullbare
+ * Funktionsrollen, Sicherheitsversion je Organisation und Modul mit ihrem Verlauf (E52, E62), Ursachen einer
+ * Kontosperre und die Client-ID je Modul für den Claim Version 2 (E22). Nur erweitern (AGENTS.md, zwei Instanzen): neue Tabellen und eine nullbare
  * Spalte; die bisherigen Mitgliedschaften und Modulrollen (Claim Version 1) bleiben unverändert.
  *
  * Personendaten nur in `role_assignments` (Konto, Rolle, Geltungsbereiche, Gültigkeit, handelnde Konten). Zuweisungen
@@ -104,6 +104,17 @@ return new class extends Migration
             'access_changes_effect_check' => "\"effect\" in ('locked', 'unlocked', 'revoked')",
         ]);
 
+        // Ursachen einer Kontosperre aus Zitadel (deaktiviert, Passwortsperre): Freigabe erst, wenn keine mehr besteht
+        Schema::create('account_locks', function (Blueprint $t) {
+            $t->foreignUuid('account_id')->constrained('accounts')->cascadeOnDelete();
+            $t->string('cause', 20);
+            $t->timestamp('created_at');
+            $t->primary(['account_id', 'cause']);
+        });
+        StrictSchema::harden('account_locks', [
+            'account_locks_cause_check' => "\"cause\" in ('deactivated', 'locked')",
+        ]);
+
         $now = now();
         DB::table('memberships')->where('status', 'confirmed')->where('org_role', 'admin')->orderBy('id')
             ->each(function (object $m) use ($now) {
@@ -126,6 +137,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::dropIfExists('account_locks');
         Schema::dropIfExists('access_changes');
         Schema::dropIfExists('access_versions');
         Schema::dropIfExists('role_assignments');

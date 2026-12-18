@@ -6,6 +6,7 @@ use App\Access\AccessRegister;
 use App\Models\ConnectedModule;
 use App\Modules\ModuleDirectory;
 use App\Modules\ModuleRejected;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 
 /**
@@ -121,8 +122,12 @@ final class ManageModule extends Command
 
             return $this->reject('--fingerprint fehlt (eine der wartenden Fassungen).');
         }
-        if (! $register->approve($module, $fingerprint, (string) $this->operatorId)) {
-            return $this->reject('Diese Fassung kennt das Register nicht.');
+        try {
+            if (! $register->approve($module, $fingerprint, (string) $this->operatorId)) {
+                return $this->reject('Diese Fassung kennt das Register nicht.');
+            }
+        } catch (ProblemException $e) {
+            return $this->reject($e->getMessage());
         }
         $this->audit('module.access_approved', null, ['module' => $module->module_key, 'fingerprint' => $fingerprint]);
         $this->info("{$module->module_key}: Berechtigungsmanifest {$fingerprint} freigegeben.");

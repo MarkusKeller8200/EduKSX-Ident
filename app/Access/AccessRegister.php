@@ -5,6 +5,8 @@ namespace App\Access;
 use App\Models\ConnectedModule;
 use App\Models\ModuleAccessManifest;
 use EduKSX\Core\Access\AccessManifest;
+use EduKSX\Core\Access\CustomRole;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,12 +42,24 @@ final class AccessRegister
         return [];
     }
 
-    /** Fassung freigeben; danach gilt sie für Vergabe und Claim. false, wenn es die Fassung nicht gibt. */
+    /**
+     * Fassung freigeben; danach gilt sie für Vergabe und Claim. Der Plattformbetrieb nennt den Fingerabdruck, den er
+     * geprüft hat; nur genau diese Fassung wird frei. false, wenn es die Fassung nicht gibt.
+     *
+     * Abgewiesen wird eine Fassung, die `org_admin` oder `ict.system_admin` das Recht für den Halt oder die
+     * eingeschränkte Bearbeitung gibt (Auflage A7/B1): Bestehende Zuweisungen erhielten es sonst ohne zweite Person.
+     */
     public function approve(ConnectedModule $module, string $fingerprint, string $operator): bool
     {
         $release = ModuleAccessManifest::query()->where('module_id', $module->id)->where('fingerprint', $fingerprint)->first();
         if ($release === null) {
             return false;
+        }
+        foreach (RoleAssignments::NEVER_FOR_SPECIAL as $role) {
+            if (self::grantsSpecial($release->access, $role)) {
+                throw new ProblemException(422, 'invalid_access_manifest',
+                    "Diese Fassung gibt «{$role}» das Recht für den Halt bzw. die eingeschränkte Bearbeitung; das ist nie zulässig (A7, EA1).");
+            }
         }
         if ($release->approved_at === null) {
             $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
@@ -84,6 +98,29 @@ final class AccessRegister
         }
 
         return $out;
+    }
+
+    /**
+     * Gibt das Manifest der Funktionsrolle (über ihre Quellen) eine Modulrolle mit `access.audit.hold` oder
+     * `*.restrict_processing` (HI4, EA1)?
+     *
+     * @param  array<string, mixed>  $access
+     */
+    public static function grantsSpecial(array $access, string $role): bool
+    {
+        $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
+        $roles = is_array($access['roles'] ?? null) ? $access['roles'] : [];
+        foreach (CustomRole::sources($role, []) as $source) {
+            foreach ((array) ($mapping[$source] ?? []) as $moduleRole) {
+                foreach ((array) ($roles[$moduleRole] ?? []) as $ability) {
+                    if ($ability === RoleAssignments::HOLD_ABILITY || (is_string($ability) && AccessManifest::restrictsProcessing($ability))) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /** Version der Berechtigungskonfiguration des Moduls (R30): heute der Fingerabdruck der freigegebenen Fassung. */
