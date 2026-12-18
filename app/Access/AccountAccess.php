@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class AccountAccess
 {
-    public function __construct(private readonly RoleAssignments $assignments, private readonly AccessChanges $changes) {}
+    public function __construct(private readonly RoleAssignments $assignments, private readonly AccessChanges $changes, private readonly Staffing $staffing) {}
 
     /** Ursachen einer Sperre aus Zitadel: deaktiviert bzw. Passwortsperre. */
     public const CAUSES = ['deactivated', 'locked'];
@@ -56,6 +56,9 @@ final class AccountAccess
         $assignments = RoleAssignment::query()->where('account_id', $account->id)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->get();
         foreach ($assignments as $assignment) {
+            if ($effect !== 'unlocked') {
+                $this->staffing->recordLossOf($assignment);   // Sperre oder Löschung des Kontos (#102, EA7)
+            }
             foreach ($this->assignments->modulesOf($assignment) as $module) {
                 $byOrganization[strtolower((string) $assignment->organization_id)][$module] = true;
             }

@@ -145,4 +145,13 @@ return [
     'access_state' => [
         'per_minute' => (int) env('IDENT_ACCESS_STATE_PER_MINUTE', 600),
     ],
+
+    /*
+    | Besetzung `POST /api/v1/access/staffing` (#102, IA8): höchstens so viele Abfragen je Instanz und Minute und je
+    | Organisation und Stunde (über alle Module).
+    */
+    'access_staffing' => [
+        'per_minute' => (int) env('IDENT_ACCESS_STAFFING_PER_MINUTE', 30),
+        'per_org_hour' => (int) env('IDENT_ACCESS_STAFFING_PER_ORG_HOUR', 10),
+    ],
 ];

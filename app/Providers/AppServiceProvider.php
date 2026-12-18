@@ -89,10 +89,12 @@ class AppServiceProvider extends ServiceProvider
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
             // Ursachen einer Kontosperre aus Zitadel (#36): nur Konto-ID und Art
             'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],
+            // Verluste einer Rolle bzw. des Rechts für den Halt (#102): ohne Konto
+            'access_losses' => ['organization_id' => $i, 'module' => $i, 'target' => $i, 'lost_on' => $i],
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             // Zustand (#84): Zähler und Kennungen, keine Personendaten
-            'ident_state' => ['id' => $i, 'state_id' => $i, 'register_entries' => $i, 'register_bytes' => $i,
+            'ident_state' => ['id' => $i, 'state_id' => $i, 'register_entries' => $i, 'register_bytes' => $i, 'access_losses_since' => $i,
                 'guard_nonce' => $i, 'register_applied_at' => $i] + $timestamps,
             'event_deliveries' => ['id' => $i, 'event_id' => $i, 'module_id' => $i, 'status' => $i, 'attempts' => $i,
                 'next_attempt_at' => $i, 'last_status' => $i, 'last_error' => $i, 'delivered_at' => $i] + $timestamps,

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Access\AccessChanges;
 use App\Access\RoleAssignments;
+use App\Access\Staffing;
 use App\Models\Account;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
@@ -50,7 +51,8 @@ final class ManageAssignments extends Command
             return self::INVALID;
         }
         if ($action === 'prune') {
-            $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht.');
+            $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
+                .app(Staffing::class)->prune().' bereinigt.');
 
             return self::SUCCESS;
         }

@@ -57,7 +57,7 @@ final class RoleAssignments
 
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
-    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes) {}
+    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes, private readonly Staffing $staffing) {}
 
     /**
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
@@ -295,6 +295,9 @@ final class RoleAssignments
         return DB::transaction(function () use ($assignment, $state, $effect, $order, $operator) {
             $assignment->forceFill(['state' => $state, 'order_reference' => $order, 'operator' => $operator,
                 'ended_at' => $state === RoleAssignment::REVOKED ? Carbon::now() : null])->save();
+            if (in_array($state, [RoleAssignment::SUSPENDED, RoleAssignment::REVOKED], true)) {
+                $this->staffing->recordLossOf($assignment);   // Entzug der letzten 30 Tage (#102, EA7)
+            }
             $modules = $this->modulesOf($assignment);
             if ($modules !== []) {
                 $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, strtolower((string) $assignment->id), $modules);
