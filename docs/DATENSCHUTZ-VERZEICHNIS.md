@@ -29,6 +29,7 @@ Hand gepflegt.
 | Anmeldung über Zitadel/Edulog: Konto anlegen, Zugehörigkeit vorschlagen | **OFFEN** | Lehrpersonen, Verwaltung (Lernende werden abgewiesen) | Kennung (`subject`, `edulog_tech_id`), Name, E-Mail (personenbezogen) | `accounts`, `memberships` | `mapEdulogIntent` | Zitadel (Profil, E-Mail, Metadaten) | **OFFEN** |
 | Plattform-Claims für die Module | **OFFEN** | Lehrpersonen, Verwaltung | Organisationen und Modulrollen (intern) | `memberships`, `module_roles`, `organizations` | `appendClaims` | Module über das Token (Claims `eduksx_orgs`, `eduksx_roles`) | – |
 | Löschung bei gelöschtem Konto in Zitadel | **OFFEN** | alle Konten | Kennung (nur als Hash im Protokoll) | `accounts`, `memberships`, `module_roles` | `receiveZitadelEvent` | – | sofort |
+| Historie der Zugehörigkeiten (#13): wer wann bestätigt, abgelehnt, Rollen geändert hat | **OFFEN** | Lehrpersonen, Verwaltung; Organisations-Admins als Handelnde | Status, Org-Rolle, Modulrollen, Zeitpunkte, Konto-IDs (intern); Name nur zur Anzeige im Befehl | `data_changes` | – (Befehl `ident:history`) | – | **OFFEN** (Aufbewahrung der Historie); Bezug auf gelöschte Konten als Handelnde wird sofort entfernt |
 | Wiederholschutz für signierte Aufrufe aus Zitadel (#54) | – (kein Personenbezug) | – | technischer Prüfwert, Ziel, Ablaufzeit (intern) | `signed_callbacks` | `mapEdulogIntent`, `appendClaims`, `receiveZitadelEvent` | – | rund 11 Minuten, automatisch; Sicherungen können Einträge länger enthalten |
 
 ## 3. Bekanntgaben und Unterauftragnehmer

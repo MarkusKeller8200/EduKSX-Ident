@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Zitadel;
 
 use App\Models\Account;
 use App\Outbox\IdentEvents;
+use EduKSX\Core\Data\DataChanges;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +12,9 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Ereignisse aus Zitadel (#6, #10, Actions v2): Zuordnung nach `ident.events.zitadel`. `user.removed` löscht Konto und
- * Zugehörigkeiten (Löschen von Personendaten, DB-Standard B3) und meldet `ident.user.deleted`; Sperren und Änderungen
- * melden `ident.user.disabled` bzw. `ident.user.updated`. Unbekannte Konten und Arten: 204 ohne Wirkung.
+ * Zugehörigkeiten (Löschen von Personendaten, DB-Standard B3), in der Historie entfällt der Bezug auf die Person als
+ * Handelnde (B2, #13), und meldet `ident.user.deleted`; Sperren und Änderungen melden `ident.user.disabled` bzw.
+ * `ident.user.updated`. Unbekannte Konten und Arten: 204 ohne Wirkung.
  */
 final class EventsController
 {
@@ -29,6 +31,7 @@ final class EventsController
             foreach ($accounts as $account) {
                 $events->user($verb, $account);
                 if ($verb === 'deleted') {
+                    DataChanges::forget((string) $account->id);
                     $account->delete();
                 }
             }

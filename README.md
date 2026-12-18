@@ -17,7 +17,8 @@ welche Rollen sie in den Modulen hat:
 | Ereignisse `user.removed`, `user.deactivated`, `user.locked`, `user.human.profile.changed` u. a. (`ident.events.zitadel`) | `POST /api/v1/zitadel/events` | Konto löschen bzw. Ereignisse `ident.user.*` an die Module |
 
 Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
-`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Organisationen mit Kürzeln:
+`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
+geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`.
 
 **Modulverzeichnis (#8):** Module, die Ereignisse erhalten, werden mit Schlüssel aus dem Modulregister und gültigem
