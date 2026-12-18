@@ -177,6 +177,7 @@ final class ZitadelBridgeTest extends TestCase
         $other = Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-10']);
         $m = Membership::query()->create(['account_id' => $other->id, 'organization_id' => $org->id,
             'status' => 'proposed', 'org_role' => 'member', 'source' => 'edulog']);
+        $this->connectModule('glossary');
         app(Memberships::class)->confirm($m, $a, ['glossary' => ['reader']]);
         $this->assertGreaterThan(0, DB::table('data_changes')->where('actor_id', $a->id)->count());
 
