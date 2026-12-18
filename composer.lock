@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6648c7cde96594af84ada9b521c18b45",
+    "content-hash": "263548097200c5c5582bcc1b5e76d214",
     "packages": [
         {
             "name": "brick/math",
@@ -446,16 +446,16 @@
         },
         {
             "name": "eduksx/core",
-            "version": "dev-main",
+            "version": "v0.9.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MarkusKeller8200/EduKSX-Core.git",
-                "reference": "e6803a0f4a72199c506769df72e8534842d7b10c"
+                "reference": "c14cd397e4e89c40b74975dce50964f9db29775b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/e6803a0f4a72199c506769df72e8534842d7b10c",
-                "reference": "e6803a0f4a72199c506769df72e8534842d7b10c",
+                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/c14cd397e4e89c40b74975dce50964f9db29775b",
+                "reference": "c14cd397e4e89c40b74975dce50964f9db29775b",
                 "shasum": ""
             },
             "require": {
@@ -464,19 +464,23 @@
                 "opis/json-schema": "^2.6",
                 "php": "^8.5"
             },
+            "conflict": {
+                "web-auth/webauthn-lib": "<5.3.18"
+            },
             "require-dev": {
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.20",
                 "orchestra/testbench": "^11.0",
                 "phpat/phpat": "^0.12.5",
                 "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^12.0 || ^13.0"
+                "phpunit/phpunit": "^12.0 || ^13.0",
+                "web-auth/webauthn-lib": "^5.3.18"
             },
             "suggest": {
                 "ext-sodium": "Löschregister, Protokollpaket und verschlüsselte Sicherungen (#276, #278)",
-                "ext-zip": "Excel-Dateien (.xlsx) lesen und schreiben (Spreadsheet, #96)"
+                "ext-zip": "Excel-Dateien (.xlsx) lesen und schreiben (Spreadsheet, #96)",
+                "web-auth/webauthn-lib": "Passkeys (WebAuthn) zur Anmeldung und als zweiter Faktor, ab 5.3.18 (Auth\\Passkeys, #351)"
             },
-            "default-branch": true,
             "bin": [
                 "bin/eduksx-coverage",
                 "bin/eduksx-msi"
@@ -513,7 +517,7 @@
             "description": "Gemeinsame Bausteine der EduKSX-Plattform für Laravel-Module (Fehler, Sicherheit, Datenbank, Listen, Prüfungen, Steckbrief, Ereignisse, Historie).",
             "support": {
                 "issues": "https://github.com/MarkusKeller8200/EduKSX-Core/issues",
-                "source": "https://github.com/MarkusKeller8200/EduKSX-Core/tree/main"
+                "source": "https://github.com/MarkusKeller8200/EduKSX-Core/tree/v0.9.0"
             },
             "funding": [
                 {
@@ -525,7 +529,7 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-12-18T13:09:17+00:00"
+            "time": "2026-12-18T17:32:33+00:00"
         },
         {
             "name": "egulias/email-validator",
@@ -9270,18 +9274,9 @@
             "time": "2024-10-20T05:08:20+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "eduksx/core",
-            "version": "dev-main",
-            "alias": "0.9.0",
-            "alias_normalized": "0.9.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "eduksx/core": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
