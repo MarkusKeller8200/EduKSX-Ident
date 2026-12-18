@@ -149,11 +149,11 @@ final class AccessToken
     {
         $length = strlen($value);
         if ($length < 0x80) {
-            return chr($tag).chr($length).$value;
+            return pack('CC', $tag, $length).$value;
         }
         $bytes = ltrim(pack('N', $length), "\0");
 
-        return chr($tag).chr(0x80 | strlen($bytes)).$bytes.$value;
+        return pack('CC', $tag, 0x80 | strlen($bytes)).$bytes.$value;
     }
 
     /** @return array<string, mixed>|null */
