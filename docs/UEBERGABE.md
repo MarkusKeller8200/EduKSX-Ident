@@ -44,6 +44,14 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 18.12.2026 (21:00–) – Halt-Recht und Besetzung (#95, #102)
+
+- Vertrag `POST /api/v1/access/staffing` mit dem Core-Thread (Core #320, #339) abgestimmt: Architektur PR 276 (IA8,
+  Abweichung HI2/HI6). Ident PR 107 (Entwurf): Endpunkt, `access_losses`, Meldeaufträge `access_notices`,
+  `ident:notice`, `--confirmation` bei `ident:assign approve`. Meldeweg nach Kachel K1 (Empfehlung V1: Betrieb meldet
+  schriftlich). Auflagen privacy-reviewer C1–C11 im Plan (Projektdateien `ident-95-102/`).
+- Merge erst nach Architektur PR 276; Core erhält den Client (Core #320, #339).
+
 ### Sitzung 18.12.2026 (14:40–) – Etappe 3 Teil T1–T4 (#36)
 
 - Kachel Markus: erster PR mit T1–T4, T5–T8 folgen je als eigener PR unter #36. Kachel: Manifest der Rechte als

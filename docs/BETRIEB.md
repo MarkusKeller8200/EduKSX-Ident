@@ -281,3 +281,29 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
 | Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Abgleich folgt (#103) | Offen |
 
+## 14. Halt-Recht, Besetzung und Meldeaufträge (#95, #102)
+
+**Besetzung (#102, KONZEPT-IDENT IA8).** Module fragen über `POST /api/v1/access/staffing` (Scope
+`ident:access.staffing`, beim Eintragen der Instanz mitgeben), ob in einer Organisation Personen mit dem Recht der
+eingeschränkten Bearbeitung bzw. für den Halt da sind. Begrenzung: `IDENT_ACCESS_STAFFING_PER_MINUTE` (je Instanz,
+Vorgabe 30) und `IDENT_ACCESS_STAFFING_PER_ORG_HOUR` (je Organisation, Vorgabe 10). Viele abgewiesene Abfragen einer
+Instanz (`ident.access_staffing` mit `denied` im Sicherheitsprotokoll) deuten auf Ausforschen: Instanz prüfen, Token
+bei Bedarf widerrufen (§9). Nach dem Einspielen und nach dem Zurückspielen einer Sicherung meldet Ident 30 Tage lang
+«Entzug in 30 Tagen»; das ist gewollt (Auflage C2).
+
+**Halt- und Einschränkungsrecht, Schulpräsidium (#95).** `ident:assign approve` verlangt für diese Rollen
+`--confirmation=<Referenz>`: die schriftliche Bestätigung der Schule, dass die genehmigende Person nicht die
+begünstigte ist. Der Befehl zeigt die übrigen Berechtigten (Konto-IDs) nur im Terminal; nicht weitergeben.
+
+**Meldeaufträge.** Vergabe, Sperre und Entzug dieser Rollen sowie eine fehlende Mindestbesetzung (weniger als zwei
+Konten mit dem Recht für den Halt in einer Organisation mit Modulinstanz; alle 30 Tage, solange sie besteht) ergeben
+einen Auftrag. Ablauf:
+
+1. `php artisan ident:notice list` zeigt offene Aufträge (Organisation, Art, Zuweisung, Rolle bzw. Anzahl).
+2. Schriftlich über den Kanal des Auftrags an **das Schulpräsidium** und die übrigen Berechtigten melden, nie nur an
+   die auftraggebende Stelle (Auflage C7). Inhalt: Art, Rolle, Datum; keine Namen aus Ident.
+3. `php artisan ident:notice done <Auftrag> --dispatch=<Versandreferenz> --operator=<Kürzel>`.
+
+Der Morgenbericht `ident:notice report` (06:30) nennt offene Aufträge je Art (Stufe error). `ident:notice check`
+(03:55) prüft die Mindestbesetzung und löscht erledigte Aufträge nach 30 Tagen.
+

@@ -11,6 +11,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
 
 ### Neu
+- **Besetzung als Stufe (#102, Architektur KONZEPT-IDENT IA8):** `POST /api/v1/access/staffing` (Scope
+  `ident:access.staffing`) nennt einem Modul nur die Stufe (none, one, many) der Personen mit dem Recht der
+  eingeschränkten Bearbeitung bzw. für den Halt und ob in den letzten 30 Tagen ein Entzug lag; Entzüge ohne Konto in
+  `access_losses`. Neue Einstellungen `IDENT_ACCESS_STAFFING_PER_MINUTE`, `IDENT_ACCESS_STAFFING_PER_ORG_HOUR`.
+- **Halt-Recht und Meldeaufträge (#95, KONZEPT-ROLLEN HI4, HI5, HI12):** Schulpräsidium nur mit zweiter Person;
+  `ident:assign approve` verlangt für Halt-, Einschränkungsrecht und Schulpräsidium `--confirmation` und zeigt die
+  übrigen Berechtigten; Meldeaufträge an die Schule mit `ident:notice list/done/check/report` (BETRIEB §14).
+
 - **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
 
 - **Zuweisungen von Funktionsrollen, Claim Version 2 und Sperrstand (#36, Etappe 3, Teil T1–T4):** Register der Rechte

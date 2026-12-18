@@ -35,7 +35,8 @@
 | Modulrollen streng nach Schema und Steckbrief (#12) | Im Test (PR 73) | 0.3.0 | oidc-claims.schema.json |
 | S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Im Test (PR 73) | 0.3.0 | Plattform S4, SP6 |
 | Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
-| Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | In Arbeit (Entwurfs-PR) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
+| Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | Im Test (PR 104) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
+| Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | In Arbeit (Entwurfs-PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
 
 ## Offen bzw. geplant
 

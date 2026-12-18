@@ -39,6 +39,8 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 | Grundlage nur als Referenz (#36, B3) | `--basis` und `--order` nehmen nur Referenzen an (Buchstaben, Ziffern, `. _ / -`, höchstens 100 Zeichen), keine Namen oder Gründe | Im Test |
 | Ursache einer Kontosperre (#36) | `account_locks` hält nur Konto-ID und Art (deaktiviert, Passwortsperre), bis Zitadel sie aufhebt; fällt mit dem Konto | Im Test |
 | Referenz je Schritt (#36, B5) | Genehmigen, Sperren und Entziehen überschreiben Auftragsreferenz und Kürzel in der Zuweisung; die einzelnen Schritte stehen nur im Sicherheitsprotokoll (1 Jahr). Mit dem Entscheid zur Frist der Rechtevergabe festlegen, ob je Schritt eigene Felder nötig sind | Offen |
+| Besetzung und Entzüge (#102, C2, C4) | `access_losses` hält Entzüge ohne Konto nur mit Tag, gelöscht nach 31 Tagen (`ident:assign prune`); Abfragen stehen ohne Rollen und Einmalwert 12 Monate im Sicherheitsprotokoll; 30 Tage nach Einführung und nach dem Zurückspielen einer Sicherung meldet Ident «Entzug in 30 Tagen» | Im Test |
+| Meldeaufträge (#95, C9) | `access_notices` ohne Namen und Adressen; erledigte nach 30 Tagen gelöscht (`ident:notice check`, täglich); die Zuweisungs-ID fällt mit dem Konto weg | Im Test |
 | Frist der Rechtevergabe | Die Schritte der Vergabe stehen im Sicherheitsprotokoll von Ident (1 Jahr); der Core sieht für «Rollenverwaltung und Zuordnungen» 5 Jahre vor (E40). **ZU PRÜFEN** durch die Fachperson Datenschutz | Offen |
 
 - Aufbewahrungsfrist je Datenart (gesetzliche Grundlage bzw. Archivpflicht).
