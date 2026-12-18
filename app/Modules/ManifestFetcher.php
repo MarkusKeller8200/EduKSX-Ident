@@ -2,6 +2,7 @@
 
 namespace App\Modules;
 
+use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Logging\TraceContext;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Http\Client\ConnectionException;
@@ -43,9 +44,19 @@ final class ManifestFetcher
         if (! is_array($manifest) || array_is_list($manifest)) {
             throw new ModuleRejected('Steckbrief ist kein JSON-Objekt.');
         }
+        // Berechtigungsmanifest (E24, Architektur IA7) prüft der Baustein des Core streng; die übrigen Felder das Schema
+        $access = $manifest['access'] ?? null;
+        unset($manifest['access']);
         $errors = Schemas::errors('module-manifest', $manifest);
+        if ($access !== null) {
+            $errors = [...$errors, ...array_map(fn (string $p) => "access: {$p}", is_array($access) && ! array_is_list($access)
+                ? AccessManifest::problems($access) : ['Objekt erwartet.'])];
+        }
         if ($errors !== []) {
             throw new ModuleRejected("Steckbrief ungültig:\n- ".implode("\n- ", $errors));
+        }
+        if ($access !== null) {
+            $manifest['access'] = $access;
         }
         if ($manifest['module'] !== $moduleKey) {
             throw new ModuleRejected("Steckbrief nennt Modul «{$manifest['module']}», erwartet «{$moduleKey}».");

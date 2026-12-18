@@ -1,0 +1,408 @@
+<?php
+
+namespace App\Access;
+
+use App\Audit\OperatorLog;
+use App\Models\Account;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\RoleAssignment;
+use DateTimeImmutable;
+use EduKSX\Core\Access\AccessAdministration;
+use EduKSX\Core\Access\Assignment;
+use EduKSX\Core\Access\AssignmentRules;
+use EduKSX\Core\Access\CustomRole;
+use EduKSX\Core\Access\LocalClaim;
+use EduKSX\Core\Access\ScopeTypes;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Vergabe von Funktionsrollen in Ident (#36, Etappe 3; Rollenkonzept «Zuweisung und Zugang», «Rechte der
+ * Rechteverwaltung», «Funktionstrennung»). Die reinen Regeln kommen aus dem Baustein des Core (`AssignmentRules`,
+ * R44): gleiche Eingaben, gleiche Entscheidung wie im lokalen Betrieb.
+ *
+ * Bis die gemeinsame Oberfläche (Etappe 10, E55) da ist, vergibt der Plattformbetrieb über Befehle, und zwar nur auf
+ * schriftlichen Auftrag der Schule (HI12, Auflage A6): Jeder Schritt nennt die Auftragsreferenz, das Kürzel der
+ * Betreiberperson und die Konten, die beantragt bzw. genehmigt haben. Ob diese Konten dazu befugt sind (R26), belegt
+ * der schriftliche Auftrag; technisch geprüft wird es mit der Oberfläche.
+ *
+ * Regeln hier zusätzlich zum Core:
+ *
+ * - Konto und handelnde Konten haben eine bestätigte Zugehörigkeit zur Zielorganisation (I14).
+ * - Geltungsbereiche `pupil` und `relation` sind bis zur Herkunftsabfrage (T5) gesperrt (Auflage A1); der
+ *   organisationsweite Bereich nennt genau die Zielorganisation.
+ * - Sensibel (E37, E43) ist eine Zuweisung, wenn sie in irgendeinem Modul mit freigegebenem Manifest ein Recht mit
+ *   `sensitive` oder `approval` gibt. Dazu immer mit zweiter Person: Rechte `access.audit.hold` (HI4) und
+ *   `*.restrict_processing` (EA1); beide nie für `org_admin` und `ict.system_admin` (Auflage A7).
+ * - Ohne Genehmigung wird eine Zuweisung nie wirksam und steht nie im Token (E67).
+ * - Der letzte wirksame `org_admin` ist sperrbar, aber nicht entziehbar (E37, E69).
+ * - Sperren und Entzüge gehen sofort an den Sperrstand der betroffenen Module (E52, {@see AccessChanges}).
+ */
+final class RoleAssignments
+{
+    /** Rechte, deren Vergabe immer eine zweite Person braucht (HI4, EA1). */
+    public const HOLD_ABILITY = 'access.audit.hold';
+
+    /** Rollen, die diese Rechte nie erhalten (Auflage A7, EA1). */
+    public const NEVER_FOR_SPECIAL = ['org_admin', 'ict.system_admin'];
+
+    /** Format einer Referenz (Auftrag, Grundlage): keine Namen, keine Gründe (A3, A6). */
+    public const REFERENCE = '/^[A-Za-z0-9._\/-]{1,100}$/';
+
+    /** Anträge ohne Entscheid verfallen nach so vielen Tagen (Hinweis H1). */
+    public const REQUEST_DAYS = 90;
+
+    private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
+
+    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes) {}
+
+    /**
+     * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
+     *
+     * @param  array<string, string>  $scopes  Typ → ID
+     */
+    public function request(Organization $organization, Account $account, string $role, array $scopes,
+        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator): RoleAssignment
+    {
+        $this->assertMember($organization, $account, 'Das Konto');
+        $this->assertMember($organization, $requestedBy, 'Das antragstellende Konto');
+        if ($basis !== null && preg_match(self::REFERENCE, $basis) !== 1) {
+            $this->refuse('Die Grundlage ist nur eine Referenz (1–100 Zeichen: Buchstaben, Ziffern, . _ / -), keine Namen oder Gründe (E49, A3).');
+        }
+        $scopes = $this->scopes($organization, $scopes);
+        $draft = new RoleAssignment([
+            'organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => $role,
+            'scopes' => $scopes, 'valid_from' => $from, 'valid_until' => $until, 'basis' => $basis,
+        ]);
+        $core = $draft->toCore();
+        $this->fail([...AssignmentRules::problems($core), ...AssignmentRules::combinationProblems($core, $this->heldRoles($account, $organization))]);
+        $special = $this->special($role);
+        if ($special && in_array($role, self::NEVER_FOR_SPECIAL, true)) {
+            $this->refuse(self::NEVER_MESSAGE);
+        }
+        $needsSecond = $special || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role)) !== [];
+        $now = Carbon::now();
+
+        return DB::transaction(function () use ($draft, $needsSecond, $requestedBy, $order, $operator, $now) {
+            $draft->forceFill([
+                'state' => $needsSecond ? RoleAssignment::REQUESTED : RoleAssignment::ACTIVE,
+                'requested_by' => $requestedBy->id,
+                'decided_at' => $needsSecond ? null : $now,
+                'order_reference' => $order,
+                'operator' => $operator,
+            ])->save();
+
+            return $draft;
+        });
+    }
+
+    /** Antrag durch eine unabhängige zweite Person genehmigen (R32, E26, E36). */
+    public function approve(RoleAssignment $assignment, Account $approver, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::REQUESTED]);
+
+        return DB::transaction(function () use ($assignment, $approver, $order, $operator) {
+            // unter Sperre der Zugehörigkeiten prüfen: ein gleichzeitiger Entzug wartet bzw. wird gesehen
+            Membership::query()->where('organization_id', $assignment->organization_id)
+                ->whereIn('account_id', [$assignment->account_id, $approver->id])->orderBy('id')->lockForUpdate()->get();
+            $organization = $assignment->organization;
+            // seit dem Antrag kann das Konto die Organisation verlassen oder das Manifest sich geändert haben
+            $this->assertMember($organization, $assignment->account, 'Das Konto');
+            $this->assertMember($organization, $approver, 'Das genehmigende Konto');
+            if (in_array($assignment->function_role, self::NEVER_FOR_SPECIAL, true) && $this->special($assignment->function_role)) {
+                $this->refuse(self::NEVER_MESSAGE);
+            }
+            $core = $assignment->toCore();
+            $this->fail([
+                ...AssignmentRules::grantProblems($core, (string) $assignment->requested_by, (string) $approver->id, true),
+                ...($assignment->requested_by === null ? ['Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).'] : []),
+                ...AssignmentRules::problems($core),
+                ...AssignmentRules::combinationProblems($core, $this->heldRoles($assignment->account, $organization, $assignment->id)),
+            ]);
+            $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
+                'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
+
+            return $assignment;
+        });
+    }
+
+    public function reject(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::REQUESTED]);
+
+        return DB::transaction(function () use ($assignment, $order, $operator) {
+            $now = Carbon::now();
+            $assignment->forceFill(['state' => RoleAssignment::REJECTED, 'decided_at' => $now, 'ended_at' => $now,
+                'order_reference' => $order, 'operator' => $operator])->save();
+
+            return $assignment;
+        });
+    }
+
+    /** Sofort sperren (R37); wirkt über den Sperrstand ab Eingang der Meldung im Modul. */
+    public function suspend(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::ACTIVE]);
+
+        return $this->transition($assignment, RoleAssignment::SUSPENDED, 'locked', $order, $operator);
+    }
+
+    public function resume(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::SUSPENDED]);
+
+        return $this->transition($assignment, RoleAssignment::ACTIVE, 'unlocked', $order, $operator);
+    }
+
+    /**
+     * Entziehen. Der letzte Organisations-Admin bleibt (E37, E69: nur sperren); gezählt werden wirksame und gesperrte
+     * Zuweisungen, geprüft unter Sperre aller `org_admin`-Zuweisungen der Organisation (zwei Instanzen).
+     */
+    public function revoke(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED]);
+
+        return DB::transaction(function () use ($assignment, $order, $operator) {
+            if ($assignment->function_role === 'org_admin') {
+                $admins = RoleAssignment::query()->where('organization_id', $assignment->organization_id)->where('function_role', 'org_admin')
+                    ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('id')->lockForUpdate()->get();
+                $assignment->refresh();
+                $this->assertState($assignment, [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED]);
+                $now = Carbon::now();
+                $others = $admins->filter(fn (RoleAssignment $a) => $a->id !== $assignment->id && $a->valid_from <= $now
+                    && ($a->valid_until === null || $a->valid_until > $now));
+                if ($others->isEmpty()) {
+                    $this->refuse('Der letzte Organisations-Admin lässt sich nicht entziehen, nur sperren (E37, E69).');
+                }
+            }
+
+            return $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', $order, $operator);
+        });
+    }
+
+    /**
+     * Zugehörigkeit endet (entzogen oder abgelehnt; Auflage B4): alle Zuweisungen des Kontos in der Organisation enden
+     * mit, Anträge werden abgelehnt. Gilt auch für den letzten Organisations-Admin, denn ohne Zugehörigkeit trägt die
+     * Zuweisung nichts mehr (I14). Innerhalb der Transaktion des Aufrufers.
+     */
+    public function endMembership(string $accountId, string $organizationId, string $operator): int
+    {
+        $ended = 0;
+        $open = RoleAssignment::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
+            ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->orderBy('id')->lockForUpdate()->get();
+        foreach ($open as $assignment) {
+            if ($assignment->state === RoleAssignment::REQUESTED) {
+                $this->reject($assignment, 'membership-end', $operator);
+            } else {
+                $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', 'membership-end', $operator);
+            }
+            $ended++;
+        }
+
+        return $ended;
+    }
+
+    /**
+     * Wirksame Zuweisungen eines Kontos in einer Organisation zum Zeitpunkt (genehmigt, nicht gesperrt, gültig).
+     *
+     * @return list<RoleAssignment>
+     */
+    public function effective(Account $account, string $organizationId, ?DateTimeImmutable $now = null): array
+    {
+        $now ??= Carbon::now()->toDateTimeImmutable();
+
+        return array_values($this->effectiveQuery($organizationId, $now)->where('account_id', $account->id)
+            ->orderBy('id')->get()->all());
+    }
+
+    /**
+     * Module, in denen die Zuweisung Modulrollen gibt (nach den freigegebenen Manifesten).
+     *
+     * @return list<string>
+     */
+    public function modulesOf(RoleAssignment $assignment): array
+    {
+        $out = [];
+        foreach ($this->register->all() as $module => $access) {
+            $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
+            foreach (CustomRole::sources($assignment->function_role, []) as $source) {
+                if (($mapping[$source] ?? []) !== []) {
+                    $out[] = $module;
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Einträge des Claims für ein Modul aus den wirksamen Zuweisungen (dieselbe Auflösung wie lokal, R44).
+     *
+     * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
+     * @return list<array<string, mixed>>
+     */
+    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now): array
+    {
+        $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
+        $entries = [];
+        foreach ($this->effective($account, $organizationId, $now) as $assignment) {
+            $entries = [...$entries, ...LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping)];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Anträge ohne Entscheid nach {@see REQUEST_DAYS} Tagen ablehnen (H1) und beendete bzw. abgelehnte Zuweisungen nach
+     * der Frist löschen (Auflage A4, Core F38); gibt die Anzahl gelöschter zurück.
+     */
+    public function purge(?Carbon $now = null): int
+    {
+        $at = ($now ?? Carbon::now())->copy();
+        $expired = RoleAssignment::query()->where('state', RoleAssignment::REQUESTED)->where('created_at', '<', $at->copy()->subDays(self::REQUEST_DAYS));
+        foreach ($expired->clone()->select('organization_id')->distinct()->pluck('organization_id') as $organizationId) {
+            $ids = $expired->clone()->where('organization_id', $organizationId)->pluck('id')->all();
+            foreach (array_chunk($ids, 500) as $chunk) {
+                // lock_version erhöhen: eine gleichzeitige Genehmigung scheitert an der optimistischen Sperre
+                RoleAssignment::query()->whereKey($chunk)->where('state', RoleAssignment::REQUESTED)->incrementEach(['lock_version' => 1],
+                    ['state' => RoleAssignment::REJECTED, 'decided_at' => $at, 'ended_at' => $at, 'operator' => 'planer', 'updated_at' => $at]);
+                OperatorLog::record('planer', 'assignment.expired', (string) $organizationId, ['count' => count($chunk), 'assignment_ids' => $chunk]);
+            }
+        }
+        $limit = $at->copy()->subYears(max(1, (int) config('ident.assignments.retention_years', 5)));
+        $deleted = RoleAssignment::query()->whereNotNull('ended_at')->where('ended_at', '<', $limit)->delete();
+        $deleted += RoleAssignment::query()->whereNull('ended_at')->whereNotNull('valid_until')->where('valid_until', '<', $limit)->delete();
+
+        return $deleted;
+    }
+
+    /** @return Builder<RoleAssignment> */
+    private function effectiveQuery(string $organizationId, ?DateTimeImmutable $now = null): Builder
+    {
+        $now = $now === null ? Carbon::now() : Carbon::instance($now);
+
+        return RoleAssignment::query()->where('organization_id', strtolower($organizationId))->where('state', RoleAssignment::ACTIVE)
+            ->where('valid_from', '<=', $now)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now));
+    }
+
+    private function transition(RoleAssignment $assignment, string $state, string $effect, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($assignment, $state, $effect, $order, $operator) {
+            $assignment->forceFill(['state' => $state, 'order_reference' => $order, 'operator' => $operator,
+                'ended_at' => $state === RoleAssignment::REVOKED ? Carbon::now() : null])->save();
+            $modules = $this->modulesOf($assignment);
+            if ($modules !== []) {
+                $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, strtolower((string) $assignment->id), $modules);
+            }
+
+            return $assignment;
+        });
+    }
+
+    /** Gibt die Rolle in einem Modul ein Recht mit `sensitive` oder `approval` (E37, E43)? */
+    private function sensitive(string $role): bool
+    {
+        foreach ($this->register->all() as $access) {
+            $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
+                ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
+            if (AssignmentRules::sensitive($probe, $access)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Gibt die Rolle `access.audit.hold` (Vorlage des Core oder Manifest) oder `*.restrict_processing` (HI4, EA1)? */
+    private function special(string $role): bool
+    {
+        if (AccessAdministration::grants($role, self::HOLD_ABILITY)) {
+            return true;   // Vorlage der Rechteverwaltung im Core (E27, E76): genauer Rollenschlüssel
+        }
+        foreach ($this->register->all() as $access) {
+            if (AccessRegister::grantsSpecial($access, $role)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $scopes
+     * @return array<string, string>
+     */
+    private function scopes(Organization $organization, array $scopes): array
+    {
+        $out = [];
+        foreach ($scopes as $type => $id) {
+            $type = (string) $type;
+            if (! ScopeTypes::has($type) || ! is_string($id) || preg_match('/^[^@\s]{1,255}$/', $id) !== 1) {
+                $this->refuse("Geltungsbereich «{$type}» ist unbekannt oder ohne gültige ID.");
+            }
+            if (! ScopeTypes::allowedInToken($type)) {
+                $this->refuse("Geltungsbereich «{$type}» ist erst mit der Herkunftsabfrage zulässig (A1).");
+            }
+            if ($type === 'organization' && strtolower($id) !== strtolower((string) $organization->id)) {
+                $this->refuse('Der organisationsweite Geltungsbereich nennt genau die Zielorganisation.');
+            }
+            $out[$type] = $type === 'organization' ? strtolower($id) : $id;
+        }
+        if ($out === []) {
+            $this->refuse('Mindestens ein Geltungsbereich ist nötig; organisationsweit ausdrücklich mit organization:<ID>.');
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /** @return list<string> übrige wirksame Funktionsrollen des Kontos in der Organisation */
+    private function heldRoles(Account $account, Organization $organization, ?string $except = null): array
+    {
+        $query = RoleAssignment::query()->where('account_id', $account->id)->where('organization_id', $organization->id)
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REQUESTED]);
+        if ($except !== null) {
+            $query->whereKeyNot($except);
+        }
+
+        /** @var list<string> $roles */
+        $roles = $query->pluck('function_role')->unique()->values()->all();
+
+        return $roles;
+    }
+
+    private function assertMember(Organization $organization, Account $account, string $label): void
+    {
+        $confirmed = Membership::query()->where('account_id', $account->id)->where('organization_id', $organization->id)
+            ->where('status', Membership::CONFIRMED)->exists();
+        if (! $confirmed) {
+            $this->refuse("{$label} hat keine bestätigte Zugehörigkeit zu dieser Organisation (I14).");
+        }
+    }
+
+    /** @param  list<string>  $states */
+    private function assertState(RoleAssignment $assignment, array $states): void
+    {
+        if (! in_array($assignment->state, $states, true)) {
+            $this->refuse("Im Zustand «{$assignment->state}» ist dieser Schritt nicht möglich.");
+        }
+    }
+
+    /** @param  list<string>  $problems */
+    private function fail(array $problems): void
+    {
+        if ($problems !== []) {
+            $this->refuse(implode(' ', array_values(array_unique($problems))));
+        }
+    }
+
+    private function refuse(string $message): never
+    {
+        throw new ProblemException(422, 'invalid_assignment', $message);
+    }
+}

@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property ?array<string, mixed> $manifest
  * @property ?Carbon $manifest_fetched_at
  * @property ?Carbon $signing_key_rotated_at
+ * @property ?string $oidc_client_id
  */
 class ConnectedModule extends Model
 {

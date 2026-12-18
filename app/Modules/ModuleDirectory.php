@@ -2,6 +2,7 @@
 
 namespace App\Modules;
 
+use App\Access\AccessRegister;
 use App\Models\ConnectedModule;
 use Illuminate\Support\Carbon;
 
@@ -12,7 +13,8 @@ use Illuminate\Support\Carbon;
  */
 final class ModuleDirectory
 {
-    public function __construct(private readonly ManifestFetcher $fetcher, private readonly UrlGuard $guard) {}
+    public function __construct(private readonly ManifestFetcher $fetcher, private readonly UrlGuard $guard,
+        private readonly AccessRegister $access) {}
 
     /** @return array{0: ConnectedModule, 1: string} Modul und neuer Signaturschlüssel */
     public function register(string $key, string $baseUrl, ?string $webhookUrl = null): array
@@ -37,6 +39,7 @@ final class ModuleDirectory
             'manifest' => $manifest,
             'manifest_fetched_at' => Carbon::now(),
         ]);
+        $this->access->record($module);   // Register der Rechte (E24); Freigabe erst mit approve-access
 
         return [$module, $secret];
     }
@@ -47,6 +50,7 @@ final class ModuleDirectory
         $module->manifest = $this->fetcher->fetch($module->module_key, $module->base_url);
         $module->manifest_fetched_at = Carbon::now();
         $module->save();
+        $this->access->record($module);   // neue Fassung wartet auf die Freigabe (E74)
 
         return $module;
     }

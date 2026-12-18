@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Access\AccessRegister;
 use App\Models\ConnectedModule;
 use App\Modules\ModuleDirectory;
 use App\Modules\ModuleRejected;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 
 /**
@@ -19,8 +21,9 @@ final class ManageModule extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:module {action : add, list, show, refresh, rotate-key, finish-rotation, deactivate, activate}
+    protected $signature = 'ident:module {action : add, list, show, refresh, rotate-key, finish-rotation, deactivate, activate, approve-access, set-client}
         {module? : Modulschlüssel aus dem Modulregister} {--url= : Basisadresse (add)} {--webhook= : Webhook-Ziel (add, sonst Basisadresse + Empfangspfad)}
+        {--fingerprint= : Fassung des Berechtigungsmanifests (approve-access)} {--client-id= : Client-ID der Anwendung in Zitadel (set-client)}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR; nicht für list, show, refresh)}';
 
     protected $description = 'Angeschlossene Module mit Steckbrief registrieren, auffrischen, Schlüssel wechseln, (de)aktivieren';
@@ -41,6 +44,8 @@ final class ManageModule extends Command
                 'finish-rotation' => $this->done($directory->finishRotation($this->module()), 'rotation_finished', 'Schlüsselwechsel abgeschlossen; nur noch der neue Schlüssel gilt.'),
                 'deactivate' => $this->done($directory->setActive($this->module(), false), 'deactivated', 'Deaktiviert: keine Ereignisse mehr an dieses Modul.'),
                 'activate' => $this->done($directory->setActive($this->module(), true), 'activated', 'Aktiviert.'),
+                'approve-access' => $this->approveAccess(),
+                'set-client' => $this->setClient(),
                 default => $this->reject("Unbekannte Aktion «{$action}»."),
             };
         } catch (ModuleRejected $e) {
@@ -104,6 +109,51 @@ final class ManageModule extends Command
         return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 
+    /** Fassung des Berechtigungsmanifests freigeben (E24, E74); ohne --fingerprint die wartenden zeigen. */
+    private function approveAccess(): int
+    {
+        $module = $this->module();
+        $register = app(AccessRegister::class);
+        $fingerprint = (string) $this->option('fingerprint');
+        if ($fingerprint === '') {
+            foreach ($register->pending($module) as $p) {
+                $this->line("wartet: {$p->fingerprint} (seit {$p->created_at?->toIso8601String()}, ".count((array) ($p->access['abilities'] ?? [])).' Rechte)');
+            }
+
+            return $this->reject('--fingerprint fehlt (eine der wartenden Fassungen).');
+        }
+        try {
+            if (! $register->approve($module, $fingerprint, (string) $this->operatorId)) {
+                return $this->reject('Diese Fassung kennt das Register nicht.');
+            }
+        } catch (ProblemException $e) {
+            return $this->reject($e->getMessage());
+        }
+        $this->audit('module.access_approved', null, ['module' => $module->module_key, 'fingerprint' => $fingerprint]);
+        $this->info("{$module->module_key}: Berechtigungsmanifest {$fingerprint} freigegeben.");
+
+        return self::SUCCESS;
+    }
+
+    /** Client-ID der Anwendung des Moduls in Zitadel (E22): Anmeldungen damit erhalten Claims für dieses Modul. */
+    private function setClient(): int
+    {
+        $module = $this->module();
+        $client = (string) $this->option('client-id');
+        if (preg_match('/^[A-Za-z0-9@._-]{1,100}$/', $client) !== 1) {
+            return $this->reject('--client-id fehlt oder ist ungültig.');
+        }
+        $other = ConnectedModule::query()->where('oidc_client_id', $client)->whereKeyNot($module->id)->first();
+        if ($other !== null) {
+            return $this->reject("Diese Client-ID gehört schon zu «{$other->module_key}».");
+        }
+        $module->forceFill(['oidc_client_id' => $client])->save();
+        $this->audit('module.client_set', null, ['module' => $module->module_key]);
+        $this->info("{$module->module_key}: Client-ID gesetzt.");
+
+        return self::SUCCESS;
+    }
+
     private function show(ConnectedModule $m): int
     {
         $this->line("Modul:        {$m->module_key} (".($m->active ? 'aktiv' : 'inaktiv').')');
@@ -112,6 +162,10 @@ final class ManageModule extends Command
         $this->line('Rollen:       '.(implode(', ', $m->roles()) ?: '–'));
         $this->line('Abonniert:    '.(implode(', ', $m->eventsConsumed()) ?: '–'));
         $this->line('Schlüssel:    '.($m->signing_key_previous !== null ? 'Wechsel läuft (zwei gültig)' : 'einer gültig'));
+        $this->line('Client-ID:    '.($m->oidc_client_id ?? '–'));
+        $register = app(AccessRegister::class);
+        $this->line('Rechte:       '.($register->configurationVersion($m) ?? 'kein freigegebenes Manifest (Claim Version 1)')
+            .(count($register->pending($m)) > 0 ? ' – '.count($register->pending($m)).' Fassung(en) warten auf Freigabe' : ''));
 
         return self::SUCCESS;
     }

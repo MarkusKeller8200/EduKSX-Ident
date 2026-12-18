@@ -28,6 +28,19 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 **Status: OFFEN**
 
+| Punkt | Inhalt | Status |
+|---|---|---|
+| Zuweisungen (#36) | Je Zuweisung Konto, Funktionsrolle, Geltungsbereiche (nur technische IDs), Gültigkeit, Grundlage und Auftrag nur als Referenz, Zustand, handelnde Konten. Beendete und abgelehnte Zuweisungen 5 Jahre nach dem Ende (Vorgabe nach Core F38, `IDENT_ASSIGNMENT_RETENTION_YEARS`), bei Löschung des Kontos sofort; Bezüge auf Handelnde werden geleert. `pupil` und `relation` erst ab der Herkunftsabfrage (T5) nach nachgeführter Folgenabschätzung | Offen |
+| Claim Version 2 und Sperrstand (#36) | Ein Modul und eine Organisation je Token, nur mit eingetragener Instanz; Sperrstand und `ident.access.changed` nur mit technischen IDs (`sub`, Zuweisungs-ID), nur an betroffene Module; aufgehobene Sperren und Entzüge fallen nach Ablauf aller Tokens (6 Minuten) aus dem Verlauf | Offen |
+| Ende Claim Version 1 (A9) | Version 1 führt die Rollen aller Module zusammen. Sie endet, sobald alle angeschlossenen Module `access` ausgeben; Vorschlag: spätestens mit Meilenstein 0.6.0 «Rollenverwaltung». Rollen aus Zuweisungen fliessen nie in Version 1 | Offen |
+| Zuweisungen bei Ende der Zugehörigkeit (#36, B4) | Wird eine Zugehörigkeit entzogen oder abgelehnt, enden alle Zuweisungen des Kontos in dieser Organisation (Anträge abgelehnt) und gehen an den Sperrstand; danach gilt die Frist für beendete Zuweisungen | Im Test |
+| Offene Anträge (#36, H1) | Anträge ohne Entscheid gelten nach 90 Tagen als abgelehnt und werden danach wie beendete Zuweisungen gelöscht; die automatische Ablehnung steht mit Anzahl und Zuweisungs-IDs im Sicherheitsprotokoll (`ident.assignment.expired`) | Im Test |
+| Sperrstand nach Kontolöschung (#36, B2) | Nach der Löschung eines Kontos bleibt dessen `sub` nur bis zum Ablauf aller Tokens im Verlauf, auch bei früheren Sperren ohne wirksame Zuweisung | Im Test |
+| Grundlage nur als Referenz (#36, B3) | `--basis` und `--order` nehmen nur Referenzen an (Buchstaben, Ziffern, `. _ / -`, höchstens 100 Zeichen), keine Namen oder Gründe | Im Test |
+| Ursache einer Kontosperre (#36) | `account_locks` hält nur Konto-ID und Art (deaktiviert, Passwortsperre), bis Zitadel sie aufhebt; fällt mit dem Konto | Im Test |
+| Referenz je Schritt (#36, B5) | Genehmigen, Sperren und Entziehen überschreiben Auftragsreferenz und Kürzel in der Zuweisung; die einzelnen Schritte stehen nur im Sicherheitsprotokoll (1 Jahr). Mit dem Entscheid zur Frist der Rechtevergabe festlegen, ob je Schritt eigene Felder nötig sind | Offen |
+| Frist der Rechtevergabe | Die Schritte der Vergabe stehen im Sicherheitsprotokoll von Ident (1 Jahr); der Core sieht für «Rollenverwaltung und Zuordnungen» 5 Jahre vor (E40). **ZU PRÜFEN** durch die Fachperson Datenschutz | Offen |
+
 - Aufbewahrungsfrist je Datenart (gesetzliche Grundlage bzw. Archivpflicht).
 - Wer löscht wann und wie (automatisch, von Hand)? Wie werden Löschungen nachgewiesen?
 - Umgang mit Daten ausgetretener Personen und mit Testdaten.

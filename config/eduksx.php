@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status'],   // Bestandsabgleich (#92)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state'],   // Bestandsabgleich (#92), Sperrstand (#36)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -33,8 +33,9 @@ return [
     'service_accounts' => [
         'scopes' => [
             'ident:accounts.status' => 'Bestandsabgleich der Konten (POST /api/v1/accounts/status, #92)',
+            'ident:access.state' => 'Sperr- und Sicherheitsversionsstand (GET /api/v1/access/state, #36)',
         ],
-        'scope_abilities' => ['ident:accounts.status' => ['ident.operate']],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate']],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],

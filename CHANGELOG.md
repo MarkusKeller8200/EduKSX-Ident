@@ -13,6 +13,19 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Neu
 - **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
 
+- **Zuweisungen von Funktionsrollen, Claim Version 2 und Sperrstand (#36, Etappe 3, Teil T1–T4):** Register der Rechte
+  aus dem Abschnitt `access` des Steckbriefs (E24, Architektur IA7), neue Fassungen erst nach
+  `ident:module approve-access` (E74). Zuweisungen mit Geltungsbereich und Gültigkeit über `ident:assign` (nur mit
+  Auftragsreferenz und Betreiberkürzel), Regeln aus `eduksx/core` (R44): zweite Person bei eigener oder sensibler
+  Zuweisung und immer beim Recht `access.audit.hold` bzw. `*.restrict_processing`, Funktionstrennung, letzter
+  Organisations-Admin nur sperrbar. Claim `eduksx_roles` Version 2 für Module mit freigegebenem Manifest: ein Modul aus
+  der Client-ID (`ident:module set-client`), eine Organisation (Scope `urn:eduksx:org:<ID>`), Selbstprüfung mit
+  `RoleClaim::read`; alle anderen Module behalten Version 1. Sperr- und Versionsdienst: `ident.access.changed` an das
+  betroffene Modul und `GET /api/v1/access/state` (Scope `ident:access.state`). Bestehende Organisations-Admins erhalten
+  eine Zuweisung `org_admin`. Neue Einstellungen `IDENT_ASSIGNMENT_RETENTION_YEARS`, `IDENT_ACCESS_STATE_PER_MINUTE`.
+  Endet eine Zugehörigkeit, enden ihre Zuweisungen; Anträge verfallen nach 90 Tagen; Kontosperren aus Zitadel nach
+  Ursache. Noch offen: Eintrag `configuration/replaced` bei neuer Freigabe (T6), Abgleich Admin und `org_admin` (#103).
+  Braucht eduksx/core `^0.9`.
 - **Halt auf dem Sicherheitsprotokoll von Ident (#96, KONZEPT-ROLLEN §8a HI11):** `php artisan ident:hold` zum
   Beantragen, Bestätigen, Ablehnen, Verschieben und Aufheben eines Halts. Bestätigt wird durch eine zweite
   Betreiberperson, und wer von der Auswahl erfasst ist, ist ausgeschlossen (auch beim Ablehnen). Anträge gehören zur

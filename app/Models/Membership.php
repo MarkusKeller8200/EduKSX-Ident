@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Organisations-Admin bestätigt (`confirmed`) und vergibt Modulrollen (I7). Jede Änderung landet in der Historie
  * (`data_changes`, #13); die Modulrollen schreibt App\Membership\Memberships als Eintrag `module_roles` dazu.
  *
+ * @property string $account_id
+ * @property string $organization_id
  * @property string $status
  * @property string $org_role
  * @property string $source

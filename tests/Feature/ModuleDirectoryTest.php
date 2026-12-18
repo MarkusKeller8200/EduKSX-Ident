@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Access\AccessRegister;
 use App\Models\ConnectedModule;
 use App\Modules\ManifestFetcher;
 use App\Modules\ModuleRejected;
 use App\Modules\UrlGuard;
+use EduKSX\Core\Access\AccessManifest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -206,5 +208,28 @@ final class ModuleDirectoryTest extends TestCase
         $this->expectException(ModuleRejected::class);
         $this->expectExceptionMessage('nicht erreichbar');
         $this->app->make(ManifestFetcher::class)->fetch('glossary', 'https://glossary.example');
+    }
+
+    public function test_reads_the_core_example_with_access_and_waits_for_approval(): void
+    {
+        // Beispiel aus eduksx/core (Core #344): Steckbrief mit Abschnitt `access`, nur über HTTPS von der registrierten Adresse
+        $example = json_decode((string) file_get_contents(base_path('vendor/eduksx/core/resources/spec/v1/examples/module-manifest/valid/mit-berechtigungsmanifest.json')), true);
+        $this->fakeManifest($example);
+
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example/'])->assertSuccessful();
+
+        $module = ConnectedModule::findByKey('glossary');
+        $this->assertNotNull($module);
+        $register = app(AccessRegister::class);
+        $pending = $register->pending($module);
+        $this->assertCount(1, $pending);
+        $this->assertSame(AccessManifest::fingerprint($example['access']), $pending[0]->fingerprint, 'Fingerabdruck abgeglichen');
+        $this->assertNull($register->configurationVersion($module), 'neue Rechte erst nach Freigabe (R29, E74)');
+        $this->assertFalse($register->approve($module, str_repeat('0', 64), 'test-op'), 'nur der geprüfte Fingerabdruck gibt frei');
+        $this->assertTrue($register->approve($module, $pending[0]->fingerprint, 'test-op'));
+        $this->assertSame($pending[0]->fingerprint, $register->configurationVersion($module));
+
+        $this->expectException(ModuleRejected::class);
+        app(UrlGuard::class)->check('http://glossary.example/.well-known/eduksx-module.json');
     }
 }

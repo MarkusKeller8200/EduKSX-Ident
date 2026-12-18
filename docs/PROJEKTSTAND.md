@@ -16,6 +16,11 @@
 > Ausgangswarteschlange (#9), Ereignisse (#10), Entziehen und Rollen ändern (#11), traceparent (#51), Modulliste S7
 > (#64). Offen in 0.3.0: Beobachtung Zitadel auf test (#66), Anmeldung bei Ausfall der Brücke (#62, eigener Thread).
 
+> Nachtrag 18.12.2026 (15:30): Etappe 3 Teil T1–T4 (#36) im Entwurfs-PR: Register der Rechte, Zuweisungen mit zweiter
+> Person, Claim Version 2, Sperr- und Versionsdienst. Braucht eduksx/core `^0.9` (seit
+> v0.9.0 vom 18.12.2026). Offen in #36: T5 Herkunft, T6 Zuordnung/Veröffentlichung, T7 Überprüfung, T8 erster
+> Organisations-Admin und Plattformrollen. Plan: Projektordner `ident-36/plan-36.md`.
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
@@ -30,6 +35,7 @@
 | Modulrollen streng nach Schema und Steckbrief (#12) | Im Test (PR 73) | 0.3.0 | oidc-claims.schema.json |
 | S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Im Test (PR 73) | 0.3.0 | Plattform S4, SP6 |
 | Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
+| Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | In Arbeit (Entwurfs-PR) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
 
 ## Offen bzw. geplant
 

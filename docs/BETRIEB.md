@@ -262,3 +262,22 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 - Die zweite Person ist eine organisatorische Massnahme: Das Kürzel ist nicht an eine angemeldete Person mit zweitem
   Faktor gebunden (#36, DSFA I8). Zwei Personen dürfen nicht dasselbe Kürzel verwenden. Status: Offen.
 
+## 13. Zuweisungen, Claim Version 2 und Sperrstand (#36, T1–T4)
+
+| Schritt | Inhalt | Status |
+|---|---|---|
+| Manifest freigeben | Nach `ident:module add` bzw. `refresh` wartet eine neue Fassung des Abschnitts `access`: `php artisan ident:module approve-access <modul>` zeigt sie, `--fingerprint=<…> --operator=<Kürzel>` gibt sie frei (E74). Braucht ein Modul, das `access` im Steckbrief ausgibt (Core #344) | Offen |
+| Client-ID | `php artisan ident:module set-client <modul> --client-id=<Client-ID in Zitadel> --operator=<Kürzel>`; ohne sie erhält das Modul Version 1 | Offen |
+| Organisation anfordern | Das Modul fordert die Organisation mit dem Scope `urn:eduksx:org:<ID>` an. **Auf test prüfen:** ob Zitadel die angeforderten Scopes an die Action `preaccesstoken` gibt (Feld `scopes`); sonst gilt nur der Fall «genau eine Organisation» | Offen |
+| Tokenlaufzeit | Access- und ID-Token in Zitadel höchstens 5 Minuten (R18) | Offen |
+| Refresh-Token (Core F98 a, P221-9) | In Zitadel für die Anwendungen der Module: Refresh-Token mit Rotation, absolute Lebensdauer höchstens 12 Stunden (Sitzung des Core), Leerlauf höchstens 1 Stunde. Ein deaktiviertes oder gesperrtes Konto erhält beim Erneuern kein Token mehr; die Action `preaccesstoken` läuft bei jeder Erneuerung, sodass gesperrte, entzogene oder abgelaufene Zuweisungen spätestens dann aus dem Claim fallen. **Auf test prüfen** (Einstellungen und Verhalten bei `user.deactivated`/`user.locked`) | Offen |
+| Ende-zu-Ende mit dem Core (Core F98 d) | Auf test: Anmeldung über ein Modul mit `offline_access` und Scope `urn:eduksx:org:<ID>`, Claim Version 2 im Token, Erneuerung nach 5 Minuten, Sperre einer Zuweisung (`ident.access.changed` und `access/state`), Step-up mit `acr=mfa` | Offen |
+| Vergeben | `php artisan ident:assign request --org=<ID> --account=<Konto> --role=<Funktionsrolle> --scope=organization:<ID> --requested-by=<Konto> --order=<Auftrag> --operator=<Kürzel>`; Antrag mit `approve <Zuweisung> --approved-by=<anderes Konto>` genehmigen; `suspend`, `resume`, `revoke`, `reject`, `list` | Im Test |
+| Sperrstand | Instanz mit Scope `ident:access.state` (`ident:instance add … --scope=ident:access.state`); Abruf `GET /api/v1/access/state?organization_id=…&since=…`; Protokoll `ident.access_state` ohne Kennungen; Begrenzung `IDENT_ACCESS_STATE_PER_MINUTE` (600) | Im Test |
+| Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten in Blöcken zu 500, Anträge ohne Entscheid nach 90 Tagen abgelehnt, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
+| Herkunft des Manifests | Steckbriefe nur über HTTPS (HTTP nur in dev mit `allow_private`, nie in production); eine neue Fassung wird erst mit dem geprüften Fingerabdruck freigegeben. Eine Fassung, die `org_admin` oder `ict.system_admin` den Halt bzw. die eingeschränkte Bearbeitung gibt, wird nie frei (A7/B1) | Im Test |
+| Grosser Sperrstand | Mehr als 10 000 Einträge: Teilstand mit der Version des letzten Eintrags (der Core holt weiter ab); ein zu grosser vollständiger Stand ergibt 503 und das Protokoll `ident.access_state.too_large` (Fehler) – dann Plattformbetrieb | Im Test |
+| Token ohne Rollen | Fordert ein Modul keine oder eine fremde Organisation an und hat das Konto mehrere, enthält das Token nur `eduksx_orgs`: das Modul verweigert (gewollt, nicht schemagültig nach `oidc-claims`). Abgeschaltete Module erhalten keine Rollen | Im Test |
+| Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
+| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Abgleich folgt (#103) | Offen |
+
