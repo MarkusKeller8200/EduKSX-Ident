@@ -17,8 +17,8 @@
 > (#64). Offen in 0.3.0: Beobachtung Zitadel auf test (#66), Anmeldung bei Ausfall der Brücke (#62, eigener Thread).
 
 > Nachtrag 18.12.2026 (15:30): Etappe 3 Teil T1–T4 (#36) im Entwurfs-PR: Register der Rechte, Zuweisungen mit zweiter
-> Person, Claim Version 2, Sperr- und Versionsdienst. Braucht eduksx/core 0.9 (bis dahin `dev-main as 0.9.0`, Merge
-> erst nach dem Release). Offen in #36: T5 Herkunft, T6 Zuordnung/Veröffentlichung, T7 Überprüfung, T8 erster
+> Person, Claim Version 2, Sperr- und Versionsdienst. Braucht eduksx/core `^0.9` (seit
+> v0.9.0 vom 18.12.2026). Offen in #36: T5 Herkunft, T6 Zuordnung/Veröffentlichung, T7 Überprüfung, T8 erster
 > Organisations-Admin und Plattformrollen. Plan: Projektordner `ident-36/plan-36.md`.
 
 ## Umgesetzt

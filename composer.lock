@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6648c7cde96594af84ada9b521c18b45",
+    "content-hash": "263548097200c5c5582bcc1b5e76d214",
     "packages": [
         {
             "name": "brick/math",
@@ -446,16 +446,16 @@
         },
         {
             "name": "eduksx/core",
-            "version": "dev-main",
+            "version": "v0.9.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MarkusKeller8200/EduKSX-Core.git",
-                "reference": "80f998a7d243bc622d76b991e37cc802a058223b"
+                "reference": "c14cd397e4e89c40b74975dce50964f9db29775b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/80f998a7d243bc622d76b991e37cc802a058223b",
-                "reference": "80f998a7d243bc622d76b991e37cc802a058223b",
+                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/c14cd397e4e89c40b74975dce50964f9db29775b",
+                "reference": "c14cd397e4e89c40b74975dce50964f9db29775b",
                 "shasum": ""
             },
             "require": {
@@ -481,7 +481,6 @@
                 "ext-zip": "Excel-Dateien (.xlsx) lesen und schreiben (Spreadsheet, #96)",
                 "web-auth/webauthn-lib": "Passkeys (WebAuthn) zur Anmeldung und als zweiter Faktor, ab 5.3.18 (Auth\\Passkeys, #351)"
             },
-            "default-branch": true,
             "bin": [
                 "bin/eduksx-coverage",
                 "bin/eduksx-msi"
@@ -578,7 +577,7 @@
                 }
             ],
             "description": "Gemeinsame Bausteine der EduKSX-Plattform für Laravel-Module (Fehler, Sicherheit, Datenbank, Listen, Prüfungen, Steckbrief, Ereignisse, Historie).",
-            "time": "2026-12-18T15:44:56+00:00"
+            "time": "2026-12-18T17:32:33+00:00"
         },
         {
             "name": "egulias/email-validator",
@@ -9323,18 +9322,9 @@
             "time": "2024-10-20T05:08:20+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "eduksx/core",
-            "version": "dev-main",
-            "alias": "0.9.0",
-            "alias_normalized": "0.9.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "eduksx/core": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

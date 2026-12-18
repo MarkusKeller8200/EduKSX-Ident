@@ -21,7 +21,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   eine Zuweisung `org_admin`. Neue Einstellungen `IDENT_ASSIGNMENT_RETENTION_YEARS`, `IDENT_ACCESS_STATE_PER_MINUTE`.
   Endet eine Zugehörigkeit, enden ihre Zuweisungen; Anträge verfallen nach 90 Tagen; Kontosperren aus Zitadel nach
   Ursache. Noch offen: Eintrag `configuration/replaced` bei neuer Freigabe (T6), Abgleich Admin und `org_admin` (#103).
-  Braucht eduksx/core 0.9 (bis dahin `dev-main as 0.9.0`).
+  Braucht eduksx/core `^0.9`.
 
 - **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem
   Dienst-Token seiner Instanz (#91) nach dem Stand von höchstens 500 Paaren aus `subject` und Organisation. Antwort je
