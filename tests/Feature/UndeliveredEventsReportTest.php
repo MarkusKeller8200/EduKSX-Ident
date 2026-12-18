@@ -76,6 +76,30 @@ final class UndeliveredEventsReportTest extends TestCase
         Log::shouldNotHaveReceived('error');
     }
 
+    public function test_pending_retry_is_not_reported(): void
+    {
+        config(['ident.events.retry_delays' => [60]]);   // erster Fehlversuch nur vorläufig
+        $this->record('ident.user.deleted');
+        $this->assertSame(1, EventDelivery::query()->where('status', EventDelivery::PENDING)->count());
+
+        $this->artisan('ident:events', ['action' => 'report'])->expectsOutputToContain('Keine endgültig')->assertSuccessful();
+    }
+
+    public function test_prune_does_not_report_event_still_pending_elsewhere(): void
+    {
+        $this->record('ident.user.deleted');
+        // codex wartet noch auf einen Versuch: prune löscht das Ereignis nicht, also keine Meldung «dropped»
+        EventDelivery::query()->whereHas('module', fn ($q) => $q->where('module_key', 'codex'))
+            ->update(['status' => EventDelivery::PENDING, 'delivered_at' => null]);
+        $this->travel(31)->days();
+
+        Log::spy();
+        $this->artisan('ident:events', ['action' => 'prune'])->assertSuccessful();
+
+        Log::shouldNotHaveReceived('critical');
+        $this->assertSame(1, OutboxEvent::query()->count());
+    }
+
     public function test_retry_clears_the_report(): void
     {
         $this->record('ident.user.deleted');

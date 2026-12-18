@@ -130,12 +130,14 @@ Modul löscht bzw. entzieht nie, die Daten bleiben dort liegen. Den Bestandsabgl
 
 | Was | Wann | Meldung | Status |
 | --- | --- | --- | --- |
-| Zustellung endgültig gescheitert | sofort | `ident.events.failed` (Stufe error, mit Ereignis-ID für die Fehlersuche) | Im Test |
+| Zustellung endgültig gescheitert | sofort | `ident.events.failed` (Stufe error) mit pseudonymer Ereignis-ID für die Fehlersuche, Art, Modul, Fehlercode | Im Test |
 | Bestand der gescheiterten je Art und Modul | täglich 06:30 Zürich, `ident:events report` | `ident.events.undelivered` (Stufe error) mit Art, Modul, Anzahl, Zeitpunkt; erscheint im Morgenbericht | Im Test |
-| Gescheitertes Ereignis wird nach 30 Tagen gelöscht | täglich 03:30, `ident:events prune` | `ident.events.dropped` (Stufe critical): ab jetzt hilft nur noch der Bestandsabgleich bzw. Löschen im Modul von Hand | Im Test |
+| Gescheitertes Ereignis wird nach 30 Tagen gelöscht | täglich 03:30 UTC, `ident:events prune` | `ident.events.dropped` (Stufe critical): ab jetzt hilft nur noch der Bestandsabgleich bzw. Löschen im Modul von Hand | Im Test |
 
-Die Meldungen an den Betrieb tragen kein `subject`, keine Konto-, Organisations- oder Ereignis-ID. Wer welches Ereignis
-betrifft, sieht nur die Betreiberperson auf dem Server.
+`ident.events.undelivered` und `ident.events.dropped` tragen kein `subject`, keine Konto-, Organisations- oder
+Ereignis-ID; `ident.events.failed` trägt die pseudonyme Ereignis-ID. Wer welches Ereignis betrifft, sieht nur die
+Betreiberperson auf dem Server (`ident:events list --failed`). Die Protokolle landen in VictoriaLogs und im
+Morgenbericht des Betriebs (MarKusSX-Operation), Aufbewahrung dort 14 Tage (Folgenabschätzung).
 
 **Erneut zustellen:**
 
