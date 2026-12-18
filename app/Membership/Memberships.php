@@ -104,7 +104,7 @@ final class Memberships
             $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
             [$before] = $this->replaceModuleRoles($membership, []);
             // Zuweisungen enden mit der Zugehörigkeit und gehen an den Sperrstand (#36, Auflage B4)
-            $this->assignments->endMembership($membership->account, $membership->organization, $by === null ? 'platform' : 'org-admin');
+            $this->assignments->endMembership($membership->account_id, $membership->organization_id, $by === null ? 'platform' : 'org-admin');
             if ($wasConfirmed) {
                 $this->events->membership('removed', $membership);
                 $this->events->rolesChanged($membership, $before, []);

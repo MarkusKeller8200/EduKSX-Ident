@@ -137,7 +137,9 @@ final class ManageAssignments extends Command
 
     private function account(string $option): Account
     {
-        return Account::query()->findOrFail($this->uuid((string) $this->option($option)));
+        $value = $this->option($option);
+
+        return Account::query()->findOrFail($this->uuid(is_string($value) ? $value : ''));
     }
 
     /** Nur UUIDs an die Datenbank (PostgreSQL weist anderes mit einem Fehler ab). */

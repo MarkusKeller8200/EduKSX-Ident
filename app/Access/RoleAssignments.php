@@ -188,10 +188,10 @@ final class RoleAssignments
      * mit, Anträge werden abgelehnt. Gilt auch für den letzten Organisations-Admin, denn ohne Zugehörigkeit trägt die
      * Zuweisung nichts mehr (I14). Innerhalb der Transaktion des Aufrufers.
      */
-    public function endMembership(Account $account, Organization $organization, string $operator): int
+    public function endMembership(string $accountId, string $organizationId, string $operator): int
     {
         $ended = 0;
-        $open = RoleAssignment::query()->where('account_id', $account->id)->where('organization_id', $organization->id)
+        $open = RoleAssignment::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($open as $assignment) {

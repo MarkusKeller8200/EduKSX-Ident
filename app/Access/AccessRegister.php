@@ -74,7 +74,11 @@ final class AccessRegister
             ->orderByDesc('approved_at')->orderByDesc('created_at')->first();
     }
 
-    /** Fassungen, die noch auf die Freigabe warten. @return list<ModuleAccessManifest> */
+    /**
+     * Fassungen, die noch auf die Freigabe warten.
+     *
+     * @return list<ModuleAccessManifest>
+     */
     public function pending(ConnectedModule $module): array
     {
         return array_values(ModuleAccessManifest::query()->where('module_id', $module->id)->whereNull('approved_at')
