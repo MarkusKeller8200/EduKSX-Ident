@@ -41,6 +41,7 @@ final class Outbox
                     'event_id' => $outbox->id,
                     'module_id' => $module->id,
                     'status' => EventDelivery::PENDING,
+                    'attempts' => 0,
                 ]);
                 // nach Ablauf der Frist holt «deliver-due» die Zustellung nach, falls der Auftrag verloren geht
                 DeliverEvent::enqueue($delivery, afterCommit: true);

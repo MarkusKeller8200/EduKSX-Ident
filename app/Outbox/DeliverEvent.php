@@ -28,7 +28,7 @@ final class DeliverEvent implements ShouldQueue
     public static function enqueue(EventDelivery $delivery, bool $afterCommit = false): void
     {
         $delivery->update(['next_attempt_at' => Deliverer::leaseUntil()]);
-        $job = self::dispatch($delivery->id, $delivery->attempts);
+        $job = self::dispatch($delivery->id, (int) $delivery->attempts);
         if ($afterCommit) {
             $job->afterCommit();
         }
