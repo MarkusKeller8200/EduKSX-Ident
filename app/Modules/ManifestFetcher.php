@@ -2,6 +2,7 @@
 
 namespace App\Modules;
 
+use EduKSX\Core\Logging\TraceContext;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 /**
  * Steckbrief eines Moduls abrufen und prüfen (#8, Plattform S5, spec/v1/module-manifest.schema.json): über den
  * SSRF-Schutz, ohne Weiterleitungen, mit Zeit- und Grössenlimit; der Modulschlüssel muss zum Eintrag passen.
+ * Sendet `traceparent` und Request-ID mit (Dienst zu Dienst, #51).
  */
 final class ManifestFetcher
 {
@@ -24,6 +26,7 @@ final class ManifestFetcher
             $response = Http::timeout((int) config('ident.modules.timeout', 5))
                 ->withoutRedirecting()
                 ->accept('application/json')
+                ->withHeaders(TraceContext::headers())
                 ->withOptions(['curl' => [CURLOPT_RESOLVE => [self::pin($target)]]])
                 ->get($target['url']);
         } catch (ConnectionException) {

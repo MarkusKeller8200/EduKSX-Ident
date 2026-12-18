@@ -6,6 +6,7 @@ use App\Models\EventDelivery;
 use App\Modules\ModuleRejected;
 use App\Modules\UrlGuard;
 use EduKSX\Core\Events\Signer;
+use EduKSX\Core\Logging\TraceContext;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +37,7 @@ final class Deliverer
             $response = Http::timeout((int) config('ident.events.timeout', 10))
                 ->withoutRedirecting()
                 ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]])
-                ->withHeaders([Signer::HEADER => Signer::header($event->payload, $module->signingKeys())])
+                ->withHeaders([...TraceContext::headers(), Signer::HEADER => Signer::header($event->payload, $module->signingKeys())])
                 ->withBody($event->payload, 'application/cloudevents+json; charset=utf-8')
                 ->post($target['url']);
         } catch (ModuleRejected) {
