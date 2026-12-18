@@ -36,7 +36,8 @@ der Endpunkt mit 503.
 **Ereignisse an die Module (#9, #10):** Ident meldet Änderungen an Konten, Organisationen, Zugehörigkeiten und Rollen
 als signierte CloudEvents (Plattform S4) an die Module, die sie im Steckbrief abonniert haben. Zustellung über die
 Warteschlange (`php artisan queue:work`) mit Wiederholungen; `php artisan schedule:work` bzw. Cron für fällige
-Wiederholungen und Aufräumen; Übersicht und erneutes Zustellen mit `php artisan ident:events list|retry`.
+Wiederholungen und Aufräumen; Übersicht und erneutes Zustellen mit `php artisan ident:events list|retry`. Endgültig
+gescheiterte Lösch- und Entzugsereignisse meldet `ident:events report` täglich dem Betrieb (#88, [BETRIEB.md](docs/BETRIEB.md) §8).
 
 Ändernde Befehle verlangen das Kürzel der Betreiberperson (`--operator=mk` oder `IDENT_OPERATOR`) und stehen im
 Sicherheitsprotokoll (#77).

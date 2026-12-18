@@ -91,6 +91,9 @@ return [
         // Aufbewahrung in Tagen: zugestellte Ereignisse, übrige (fehlgeschlagene) höchstens 30
         'delivered_retention_days' => (int) env('IDENT_EVENTS_DELIVERED_RETENTION_DAYS', 7),
         'retention_days' => (int) env('IDENT_EVENTS_RETENTION_DAYS', 30),
+        // Lösch- und Entzugsereignisse: endgültig gescheiterte meldet `ident:events report` täglich dem Betrieb, nur Art,
+        // Modul, Anzahl und Zeitpunkt (#88, Plan S3 K7). Ohne Zustellung löscht das Modul nie; die Daten bleiben liegen.
+        'report_types' => ['ident.user.deleted', 'ident.organization.deleted', 'ident.membership.removed', 'ident.role.changed'],
         // Zitadel-Ereignisse (Actions v2, Ziel «events») → S4-Art (#10). In Zitadel genau diese Ereignisse abonnieren.
         'zitadel' => [
             'user.removed' => 'deleted',
