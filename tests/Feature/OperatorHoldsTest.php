@@ -9,6 +9,7 @@ use EduKSX\Core\Security\SecurityLog;
 use EduKSX\Core\Security\SecurityRetention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
@@ -58,7 +59,7 @@ final class OperatorHoldsTest extends TestCase
         $this->assertCount(1, $holds);
         $this->assertSame(1, $holds[0]['entries']);
 
-        $log = DB::table(SecurityLog::table())->where('action', 'like', 'ident.hold_%')->get();
+        $log = DB::table(SecurityLog::table())->where('action', 'like', 'ident.hold_%')->orderBy('id')->get();
         $this->assertSame(['ident.hold_requested', 'ident.hold_confirmed', 'ident.hold_confirmed'], $log->pluck('action')->all());
         $this->assertStringNotContainsString('ISV-2026-014', $log->toJson(), 'keine Geschäftsnummer im Protokoll');
         $this->assertNull(DB::table(SecurityHolds::REQUESTS)->where('id', $request)->value('payload'), 'Angaben nur, solange offen');
@@ -122,14 +123,53 @@ final class OperatorHoldsTest extends TestCase
 
     public function test_held_entries_outlive_their_retention(): void
     {
+        $ids = DB::table(SecurityLog::table())->whereIn('event_id', $this->events)->orderBy('id')->pluck('id')->all();
         $request = $this->place('op-b', [$this->events[2]]);
         $this->artisan('ident:hold', ['action' => 'confirm', 'id' => $request, '--operator' => 'op-c'])->assertSuccessful();
 
         $this->travel(400)->days();
         SecurityRetention::run();
 
-        $erased = DB::table(SecurityLog::table())->whereIn('event_id', $this->events)->pluck('erased_at', 'event_id');
-        $this->assertNotNull($erased[$this->events[0]], 'ohne Halt nach der Frist geleert');
-        $this->assertNull($erased[$this->events[2]], 'unter Halt erhalten');
+        // ohne Halt nach der Frist geleert (die Hülle am Anfang der Kette kann danach ganz wegfallen)
+        $this->assertFalse(DB::table(SecurityLog::table())->where('id', $ids[0])->whereNull('erased_at')->exists());
+        $this->assertTrue(DB::table(SecurityLog::table())->where('id', $ids[2])->whereNull('erased_at')->exists(), 'unter Halt erhalten');
+        // Anträge zum laufenden Halt gehören zur Kategorie «holds» und bleiben, solange er läuft (DB-E25)
+        $this->assertSame('holds', SecurityRetention::category('ident.hold_requested'));
+        $this->assertTrue(DB::table(SecurityLog::table())->where('action', 'ident.hold_requested')->whereNull('erased_at')->exists());
+    }
+
+    public function test_covered_operator_cannot_reject_but_requester_can_withdraw(): void
+    {
+        $request = $this->place('op-b', [$this->events[0]]);
+        $this->artisan('ident:hold', ['action' => 'reject', 'id' => $request, '--operator' => 'op-a'])
+            ->expectsOutputToContain('eigene Einträge')->assertFailed();
+        $this->assertSame('open', DB::table(SecurityHolds::REQUESTS)->where('id', $request)->value('state'));
+
+        $this->artisan('ident:hold', ['action' => 'reject', 'id' => $request, '--operator' => 'op-b'])->assertSuccessful();
+        $this->assertSame('rejected', DB::table(SecurityHolds::REQUESTS)->where('id', $request)->value('state'));
+    }
+
+    public function test_review_date_must_be_in_the_coming_year(): void
+    {
+        $base = ['action' => 'place', '--organization' => 'Schule Halt', '--case' => 'ISV-2026-016', '--kind' => 'incident',
+            '--event' => [$this->events[2]], '--operator' => 'op-b'];
+        $this->artisan('ident:hold', $base + ['--review-on' => now()->toDateString()])
+            ->expectsOutputToContain('höchstens ein Jahr')->assertFailed();
+        $this->artisan('ident:hold', $base + ['--review-on' => now()->addYear()->addDay()->toDateString()])
+            ->expectsOutputToContain('höchstens ein Jahr')->assertFailed();
+        $this->assertSame(0, DB::table(SecurityHolds::REQUESTS)->count());
+    }
+
+    public function test_overdue_hold_is_reported_to_operations(): void
+    {
+        $request = $this->place('op-b', [$this->events[2]]);
+        $this->artisan('ident:hold', ['action' => 'confirm', 'id' => $request, '--operator' => 'op-c'])->assertSuccessful();
+        Log::spy();
+
+        $this->travel(130)->days();
+        $this->assertSame(1, SecurityHolds::escalate());
+
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context) => $message === 'ident.security_hold.overdue'
+            && $context['organization'] === (string) $this->schule->id && ! str_contains((string) json_encode($context), 'ISV'))->once();
     }
 }

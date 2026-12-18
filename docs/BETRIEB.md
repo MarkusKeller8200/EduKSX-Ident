@@ -243,12 +243,19 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Übersicht | `ident:hold list --organization="<Schule>"` | Im Test |
 
 - Geschäftsnummer ohne Namen. Das Sicherheitsprotokoll nennt Schritt und Kürzel, nie Geschäftsnummer oder Auswahl.
-  Angaben eines Antrags stehen nur, solange er offen ist (offen höchstens 30 Tage). Status: Im Test.
+  Angaben eines Antrags stehen nur, solange er offen ist (offen höchstens 30 Tage). Entschiedene Anträge bleiben mit
+  Betreiberkürzel 365 Tage nach dem Entscheid, bestätigte so lange, wie ihr Halt läuft. Status: Im Test.
+- Wer von der Auswahl erfasst ist, lehnt einen fremden Antrag auch nicht ab; den eigenen Antrag zurückziehen geht.
+  Status: Im Test.
 - Überprüfung höchstens ein Jahr voraus, Halt höchstens 5 Jahre; die Einträge bleiben bis zum Ende des Halts und
   danach 12 Monate (DB-Standard A7a Regel 8, DB-E25). Status: Im Test.
 - Eine Schule verlangt einen Halt über den Betrieb (Bearbeiten im Auftrag). Setzt der Betrieb ihn aus eigenem Anlass
   (`--own-initiative`), benachrichtigt er die betroffene Schule (Schulleitung bzw. Datenschutz) schriftlich, ohne
-  Einträge zu nennen. Status: Offen (organisatorisch).
+  Einträge zu nennen, und hält die Benachrichtigung im Geschäftsfall fest (Datum, Empfänger als Funktion). Status:
+  Offen (organisatorisch).
+- Überfällige Halte (Überprüfung seit 30 Tagen fällig) meldet der Zeitplan als Zeile `ident.security_hold.overdue`
+  (Stufe «error», im Morgenbericht; nur IDs und Datum). Der Betrieb prüft den Halt mit `ident:hold list` (Spalte
+  «Fällig») und verschiebt oder hebt ihn auf, je mit zweiter Person. Status: Im Test.
 - Die zweite Person ist eine organisatorische Massnahme: Das Kürzel ist nicht an eine angemeldete Person mit zweitem
   Faktor gebunden (#36, DSFA I8). Zwei Personen dürfen nicht dasselbe Kürzel verwenden. Status: Offen.
 

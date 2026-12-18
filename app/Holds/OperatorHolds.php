@@ -119,10 +119,16 @@ final class OperatorHolds
     public function reject(string $operator, string $requestId): void
     {
         $request = $this->open($requestId);
+        $withdrawn = $request['requested_by'] === self::by($operator);
+        // wer von der Auswahl erfasst ist, verhindert den Halt auch nicht durch Ablehnen; den eigenen Antrag zurückziehen geht
+        if (! $withdrawn && $this->covers($request['organization_id'], $request['payload'], $operator)) {
+            $this->log('ident.hold_rejected', $request['id'], 'denied', $request['organization_id'], ['covered' => true], $operator);
+            throw new InvalidArgumentException('Die Auswahl erfasst eigene Einträge: Diesen Antrag lehnt eine andere Betreiberperson ab.');
+        }
         $this->decide($request['id'], 'rejected', $operator, $request['hold_id']);
         SecurityRetention::end(['type' => SecurityHolds::REQUEST_TARGET, 'id' => $request['id']]);
         $this->log('ident.hold_rejected', $request['id'], 'ok', $request['organization_id'],
-            ['step' => $request['step'], 'withdrawn' => $request['requested_by'] === self::by($operator)], $operator);
+            ['step' => $request['step'], 'withdrawn' => $withdrawn], $operator);
     }
 
     /**
@@ -164,6 +170,11 @@ final class OperatorHolds
         $review = $payload['review_on'] ?? null;
         $validDate = fn (mixed $d): bool => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1
             && DateTimeImmutable::createFromFormat('!Y-m-d', $d) !== false;
+        // dieselbe Grenze wie SecurityHolds: in der Zukunft und höchstens ein Jahr voraus (sonst bleibt ein unbrauchbarer Antrag offen)
+        $today = CarbonImmutable::now('UTC')->startOfDay();
+        if (is_string($review) && $validDate($review) && ($review <= $today->toDateString() || $review > $today->addYear()->toDateString())) {
+            throw new InvalidArgumentException('Das Datum der Überprüfung liegt in der Zukunft und höchstens ein Jahr voraus.');
+        }
         if ($step !== self::PLACE) {
             $holdId = strtolower((string) ($payload['hold_id'] ?? ''));
             $open = array_column(SecurityHolds::open($organizationId), 'id');

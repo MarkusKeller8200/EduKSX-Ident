@@ -10,7 +10,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 - **Halt auf dem Sicherheitsprotokoll von Ident (#96, KONZEPT-ROLLEN §8a HI11):** `php artisan ident:hold` zum
   Beantragen, Bestätigen, Ablehnen, Verschieben und Aufheben eines Halts. Bestätigt wird durch eine zweite
-  Betreiberperson, und wer von der Auswahl erfasst ist, ist ausgeschlossen. Grundlage ist `Security\SecurityHolds` aus
+  Betreiberperson, und wer von der Auswahl erfasst ist, ist ausgeschlossen (auch beim Ablehnen). Anträge gehören zur
+  Fristkategorie `holds` (`eduksx.security_log.categories`); überfällige Halte erscheinen als
+  `ident.security_hold.overdue` im Morgenbericht. Grundlage ist `Security\SecurityHolds` aus
   eduksx/core. Neue Migrationen aus eduksx/core: `security_holds`, `security_hold_entries`, `security_target_ends`,
   `security_hold_requests` und neue Spalten in `security_events`. Betrieb: `docs/BETRIEB.md` §12. Vorläufig
   `eduksx/core: dev-main as 0.9.0`; vor dem Merge auf `^0.9`.

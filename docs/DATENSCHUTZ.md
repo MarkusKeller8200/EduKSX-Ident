@@ -31,6 +31,12 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 - Aufbewahrungsfrist je Datenart (gesetzliche Grundlage bzw. Archivpflicht).
 - Wer löscht wann und wie (automatisch, von Hand)? Wie werden Löschungen nachgewiesen?
 - Umgang mit Daten ausgetretener Personen und mit Testdaten.
+- Halt auf dem Sicherheitsprotokoll von Ident (#96, HI11): Einträge unter Halt bleiben bis zum Ende des Halts und
+  12 Monate danach (höchstens 5 Jahre plus 12 Monate). Anträge bleiben mit Betreiberkürzel 1 Jahr nach dem Entscheid,
+  bestätigte so lange, wie ihr Halt läuft. Die zweite Betreiberperson ist bis #36 eine organisatorische Massnahme.
+  Eigener Anlass: Schule schriftlich benachrichtigen und das im Geschäftsfall festhalten. Überfällige Halte werden
+  dem Betrieb gemeldet. Ein Halt wirkt nicht auf Sicherungen. Status: Offen (Grundlage der längeren Aufbewahrung bei
+  der Fachperson).
 
 ## 3. Zugriffskonzept
 

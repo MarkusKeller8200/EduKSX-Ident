@@ -55,7 +55,7 @@ final class ManageHolds extends Command
         try {
             return match ($action) {
                 OperatorHolds::PLACE, OperatorHolds::EXTEND, OperatorHolds::RELEASE => $this->request($holds, $operator, $action),
-                'confirm' => $this->confirm($holds, $operator),
+                'confirm' => $this->confirmRequest($holds, $operator),
                 'reject' => $this->rejectRequest($holds, $operator),
                 'list' => $this->listHolds($holds),
                 'entries' => $this->entries($operator),
@@ -90,7 +90,7 @@ final class ManageHolds extends Command
         return self::SUCCESS;
     }
 
-    private function confirm(OperatorHolds $holds, string $operator): int
+    private function confirmRequest(OperatorHolds $holds, string $operator): int
     {
         $result = $holds->confirm($operator, (string) $this->argument('id'));
         $this->info(match ($result['step']) {
