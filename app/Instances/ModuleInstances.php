@@ -97,6 +97,6 @@ final class ModuleInstances
     /** Audit der Servicekonten nach der Frist löschen (Auflage Datenschutz 4, Vorgabe 365 Tage wie das Sicherheitsprotokoll). */
     public function pruneAudit(int $days): int
     {
-        return ServiceAccountAudit::query()->where('created_at', '<', Carbon::now()->subDays(max(30, $days)))->delete();
+        return (int) ServiceAccountAudit::query()->where('created_at', '<', Carbon::now()->subDays(max(30, $days)))->delete();
     }
 }

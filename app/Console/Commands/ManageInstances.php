@@ -141,7 +141,8 @@ final class ManageInstances extends Command
 
     private function revoke(ModuleInstances $instances, OperatorActor $actor): int
     {
-        $token = ServiceAccountToken::query()->find((string) $this->argument('instance'));
+        $id = (string) $this->argument('instance');
+        $token = Str::isUuid($id) ? ServiceAccountToken::query()->find($id) : null;
         $instance = $token === null ? null : ModuleInstance::query()->where('service_account_id', $token->service_account_id)->first();
         if ($token === null || $instance === null) {
             return $this->reject('Token einer Instanz nicht gefunden.');

@@ -1,5 +1,6 @@
 <?php
 
+use EduKSX\Core\Database\StrictSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +15,8 @@ return new class extends Migration
     {
         Schema::create('module_instances', function (Blueprint $t) {
             $t->uuid('id')->primary();
-            $t->foreignUuid('module_id')->constrained('modules')->cascadeOnDelete();
+            // Modul erst löschen, wenn seine Instanzen entfernt sind (Tokens widerrufen, Servicekonto gesperrt)
+            $t->foreignUuid('module_id')->index()->constrained('modules')->restrictOnDelete();
             $t->foreignUuid('service_account_id')->unique()->constrained('service_accounts')->restrictOnDelete();
             $t->string('name', 60)->unique();
             $t->timestamps();
@@ -25,6 +27,8 @@ return new class extends Migration
             $t->timestamp('created_at')->useCurrent();
             $t->primary(['instance_id', 'organization_id']);
         });
+        StrictSchema::harden('module_instances', []);
+        StrictSchema::harden('module_instance_organizations', []);
     }
 
     public function down(): void

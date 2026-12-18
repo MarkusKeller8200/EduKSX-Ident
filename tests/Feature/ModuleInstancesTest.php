@@ -173,6 +173,15 @@ final class ModuleInstancesTest extends TestCase
         $this->assertSame(0, ServiceAccountToken::query()->whereNull('revoked_at')->count());
     }
 
+    public function test_list_and_show(): void
+    {
+        $this->instanceWithToken();
+        $this->artisan('ident:instance', ['action' => 'list'])->expectsOutputToContain('core-a')->assertSuccessful();
+        $this->artisan('ident:instance', ['action' => 'show', 'instance' => 'core-a'])->expectsOutputToContain('Schule Instanz A')->assertSuccessful();
+        $this->artisan('ident:instance', ['action' => 'show', 'instance' => 'gibt-es-nicht'])->assertFailed();
+        $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => 'keine-uuid'])->assertFailed();
+    }
+
     public function test_prune_audit_after_retention(): void
     {
         $this->instanceWithToken();

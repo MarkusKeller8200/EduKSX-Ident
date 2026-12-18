@@ -21,4 +21,4 @@ Schedule::command('ident:events', ['report'])->timezone('Europe/Zurich')->dailyA
 Schedule::command('ident:accounts', ['prune-unlinked'])->dailyAt('03:45')->name('ident-accounts-prune-unlinked')->withoutOverlapping();
 
 // Audit der Servicekonten der Modulinstanzen nach der Frist löschen (#91)
-Schedule::command('ident:instance', ['prune-audit'])->dailyAt('03:50')->name('ident-instances-prune-audit');
+Schedule::command('ident:instance', ['prune-audit'])->dailyAt('03:50')->name('ident-instances-prune-audit')->withoutOverlapping();
