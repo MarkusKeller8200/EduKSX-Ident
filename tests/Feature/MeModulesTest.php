@@ -64,7 +64,7 @@ final class MeModulesTest extends TestCase
         return "$head.$body.".self::b64($signature);
     }
 
-    private function call(?string $token, ?string $organization = null): TestResponse
+    private function fetchModules(?string $token, ?string $organization = null): TestResponse
     {
         $query = $organization === null ? '' : '?organization='.$organization;
 
@@ -91,7 +91,7 @@ final class MeModulesTest extends TestCase
         $this->person('z-42', ['glossary' => ['reader'], 'registry' => ['editor']]);
         $this->person('z-43', ['codex' => ['reader']]);
 
-        $r = $this->call($this->token(), $this->org->id)->assertOk();
+        $r = $this->fetchModules($this->token(), $this->org->id)->assertOk();
         $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
         $this->assertSame(['organization' => $this->org->id, 'modules' => [
             ['module' => 'glossary', 'name' => 'Glossar', 'url' => 'https://glossary.schule.example', 'icon' => 'https://glossary.schule.example/icon.svg'],
@@ -107,9 +107,9 @@ final class MeModulesTest extends TestCase
         ConnectedModule::findByKey('registry')?->update(['active' => false]);
         $other = Organization::query()->create(['name' => 'Schule B']);
 
-        $this->call($this->token(), $this->org->id)->assertOk()->assertJsonCount(1, 'modules')
+        $this->fetchModules($this->token(), $this->org->id)->assertOk()->assertJsonCount(1, 'modules')
             ->assertJsonPath('modules.0.module', 'glossary');
-        $this->call($this->token(), $other->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
+        $this->fetchModules($this->token(), $other->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
     }
 
     public function test_unconfirmed_membership_is_forbidden(): void
@@ -118,8 +118,8 @@ final class MeModulesTest extends TestCase
         Membership::query()->create(['account_id' => $account->id, 'organization_id' => $this->org->id,
             'status' => 'proposed', 'org_role' => 'member', 'source' => 'edulog']);
 
-        $this->call($this->token(), $this->org->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
-        $this->call($this->token(['sub' => 'unbekannt']), $this->org->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
+        $this->fetchModules($this->token(), $this->org->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
+        $this->fetchModules($this->token(['sub' => 'unbekannt']), $this->org->id)->assertForbidden()->assertJson(['code' => 'not_a_member']);
     }
 
     public function test_invalid_tokens_are_rejected(): void
@@ -140,7 +140,7 @@ final class MeModulesTest extends TestCase
             'alg none' => self::b64('{"alg":"none","kid":"k1"}').'.'.$parts[1].'.',
         ];
         foreach ($cases as $token) {
-            $this->call($token, $this->org->id)->assertUnauthorized()->assertJson(['code' => 'invalid_token']);
+            $this->fetchModules($token, $this->org->id)->assertUnauthorized()->assertJson(['code' => 'invalid_token']);
         }
     }
 
@@ -148,15 +148,15 @@ final class MeModulesTest extends TestCase
     {
         $this->person('z-42', ['glossary' => ['reader']]);
 
-        $this->call($this->token())->assertStatus(400)->assertJson(['code' => 'invalid_organization']);
-        $this->call($this->token(), 'keine-uuid')->assertStatus(400);
+        $this->fetchModules($this->token())->assertStatus(400)->assertJson(['code' => 'invalid_organization']);
+        $this->fetchModules($this->token(), 'keine-uuid')->assertStatus(400);
     }
 
     public function test_without_audience_the_check_is_not_configured(): void
     {
         config(['ident.api.audience' => null]);
 
-        $this->call($this->token(), $this->org->id)->assertStatus(503)->assertJson(['code' => 'token_check_not_configured']);
+        $this->fetchModules($this->token(), $this->org->id)->assertStatus(503)->assertJson(['code' => 'token_check_not_configured']);
     }
 
     public function test_pem_from_jwk_matches_openssl(): void
