@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Accounts\RegisterGuard;
 use App\Accounts\UnlinkedAccounts;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -19,6 +20,12 @@ final class ManageAccounts extends Command
 
     public function handle(UnlinkedAccounts $accounts): int
     {
+        // Löschregister nicht angewendet (#84, M1): erst anwenden, dann weiter löschen
+        if (! app(RegisterGuard::class)->applied()) {
+            $this->error('Löschregister nicht angewendet: zuerst php artisan ident:deletion-register status/apply (BETRIEB.md §10).');
+
+            return self::FAILURE;
+        }
         if ($this->argument('action') !== 'prune-unlinked') {
             $this->error('Unbekannte Aktion «'.$this->argument('action').'».');
 

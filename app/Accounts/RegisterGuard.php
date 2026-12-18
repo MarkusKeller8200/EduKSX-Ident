@@ -98,7 +98,7 @@ final class RegisterGuard
     /**
      * Datei und Zähler mit geteilter Sperre auf `ident_state` lesen: Eine laufende Löschung hält die Zeile bis zum
      * Commit gesperrt, danach stimmen Datei und Zähler wieder überein. Wartet höchstens 3 Sekunden (PostgreSQL);
-     * danach gilt der ungesperrte Stand.
+     * ist die Sperre dann noch belegt, gilt eine längere Datei als laufende Löschung, nicht als Zurückspielen.
      *
      * @return array{int, int} Byte der Datei und laut Zähler
      */
@@ -115,7 +115,10 @@ final class RegisterGuard
                 return [$this->register->bytes(), (int) $state->register_bytes];
             });
         } catch (QueryException) {
-            return [$this->register->bytes(), (int) self::state()->register_bytes];
+            // Sperre belegt: eine Löschung läuft noch. Als übereinstimmend werten; `tick` prüft in einer Minute erneut
+            $stored = (int) self::state()->register_bytes;
+
+            return [min($this->register->bytes(), $stored), $stored];
         }
     }
 
