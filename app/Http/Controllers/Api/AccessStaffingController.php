@@ -53,7 +53,7 @@ final class AccessStaffingController
         if ($kind === 'roles') {
             /** @var list<string> $roles */
             $roles = array_values($body['roles']);
-            $access = $register->current($instance->module)?->access ?? [];
+            $access = $register->current($instance->module)->access ?? [];
             if (array_diff($roles, Staffing::restrictingRoles($access)) !== []) {
                 $this->log($instance, $organizationId, 'role_rejected');
 

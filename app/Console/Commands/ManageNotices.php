@@ -42,13 +42,14 @@ final class ManageNotices extends Command
     private function listOpen(AccessNotices $notices): int
     {
         $org = $this->option('org');
-        if ($org !== null && (! is_string($org) || ! Str::isUuid($org))) {
+        $org = is_string($org) && $org !== '' ? $org : null;
+        if ($org !== null && ! Str::isUuid($org)) {
             return $this->reject('--org als UUID angeben.');
         }
         $this->table(['Auftrag', 'Organisation', 'Art', 'Zuweisung', 'Rolle', 'Berechtigte', 'Seit'], array_map(fn (object $n) => [
             $n->id, $n->organization_id, self::label($n->kind), $n->assignment_id ?? '–', $n->function_role ?? '–',
             $n->holders ?? '–', $n->created_at,
-        ], $notices->open(is_string($org) ? $org : null)));
+        ], $notices->open($org)));
         $this->line('Empfänger: Schulpräsidium und übrige Berechtigte der Schule (schriftlich, Kanal des Auftrags; BETRIEB.md §14).');
 
         return self::SUCCESS;

@@ -83,6 +83,7 @@ final class Staffing
     /**
      * Stufe für Modulrollen eines Moduls.
      *
+     * @param  array<string, mixed>  $access
      * @param  list<string>  $roles  bereits geprüft (nur Rollen mit dem Recht)
      * @return array{level: 'none'|'one'|'many', withdrawn_30d: bool}
      */

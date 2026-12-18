@@ -348,11 +348,11 @@ final class RoleAssignments
      */
     public function holders(string $organizationId, ?string $exceptAssignmentId = null): array
     {
-        return RoleAssignment::query()->where('organization_id', strtolower($organizationId))
+        return array_values(RoleAssignment::query()->where('organization_id', strtolower($organizationId))
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REQUESTED])
             ->when($exceptAssignmentId !== null, fn ($q) => $q->whereKeyNot($exceptAssignmentId))
             ->orderBy('function_role')->orderBy('created_at')->get()
-            ->filter(fn (RoleAssignment $a) => $this->notifiable($a->function_role))->values()->all();
+            ->filter(fn (RoleAssignment $a) => $this->notifiable($a->function_role))->all());
     }
 
     /** Gibt die Rolle `access.audit.hold` (Vorlage des Core oder Manifest) oder `*.restrict_processing` (HI4, EA1)? */
