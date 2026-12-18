@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Membership\Memberships;
 use App\Models\Membership;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Console\Command;
  */
 final class ConfirmMembership extends Command
 {
+    use ParsesModuleRoles;
+
     protected $signature = 'ident:confirm {membership} {--role=* : modul:rolle} {--admin : als Organisations-Admin} {--reject}';
 
     protected $description = 'Zugehörigkeit bestätigen (mit Modulrollen) oder ablehnen – Entscheid der Plattform';
@@ -24,17 +27,17 @@ final class ConfirmMembership extends Command
 
             return self::SUCCESS;
         }
-        $roles = [];
-        foreach ((array) $this->option('role') as $spec) {
-            [$module, $role] = array_pad(explode(':', (string) $spec, 2), 2, '');
-            if ($module === '' || $role === '') {
-                $this->error("Rolle «{$spec}» muss die Form modul:rolle haben.");
-
-                return self::INVALID;
-            }
-            $roles[$module][] = $role;
+        $roles = $this->parseModuleRoles((array) $this->option('role'));
+        if ($roles === null) {
+            return self::INVALID;
         }
-        $memberships->confirm($m, null, $roles, $this->option('admin') ? 'admin' : null);
+        try {
+            $memberships->confirm($m, null, $roles, $this->option('admin') ? 'admin' : null);
+        } catch (ProblemException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info('Bestätigt.');
 
         return self::SUCCESS;

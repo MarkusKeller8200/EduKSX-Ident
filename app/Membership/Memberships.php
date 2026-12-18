@@ -7,6 +7,8 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleRole;
 use App\Models\Organization;
+use App\Outbox\IdentEvents;
+use App\Roles\ModuleRoleRules;
 use Closure;
 use EduKSX\Core\Data\Actor;
 use EduKSX\Core\Data\DataChanges;
@@ -21,9 +23,14 @@ use Illuminate\Support\Facades\DB;
  * Historie (#13, DB-Standard A7): Änderungen an der Zugehörigkeit schreibt das Modell selbst (RecordsDataChanges),
  * die Modulrollen als ein Eintrag `module_roles` vorher/nachher an der Zugehörigkeit. Wer entschieden hat, steht als
  * `admin` mit Konto-ID bzw. `platform` (Entscheid der Plattform) in `actor_type`/`actor_id`.
+ *
+ * Rollen nur aus dem Steckbrief angeschlossener Module (#12). Ereignisse an die Module (#10) in derselben Transaktion:
+ * `ident.membership.added`/`.removed` und `ident.role.changed` je Modul mit geänderten Rollen.
  */
 final class Memberships
 {
+    public function __construct(private readonly ModuleRoleRules $rules, private readonly IdentEvents $events) {}
+
     /**
      * Vorschläge aus den Edulog-Institutionen (`o`, Name oder Kürzel). Bestehende Entscheide bleiben unverändert.
      *
@@ -55,15 +62,21 @@ final class Memberships
     public function confirm(Membership $membership, ?Account $by, array $moduleRoles = [], ?string $orgRole = null): Membership
     {
         $this->assertMayDecide($membership, $by);
+        $moduleRoles = $this->rules->validate($moduleRoles);
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $membership->update([
                 'status' => Membership::CONFIRMED,
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,
                 'decided_at' => now(),
             ]);
-            $this->replaceModuleRoles($membership, $moduleRoles);
+            [$before, $after] = $this->replaceModuleRoles($membership, $moduleRoles);
+            if (! $wasConfirmed) {
+                $this->events->membership('added', $membership);
+            }
+            $this->events->rolesChanged($membership, $wasConfirmed ? $before : [], $after);
 
             return $membership->refresh();
         }));
@@ -74,26 +87,71 @@ final class Memberships
         $this->assertMayDecide($membership, $by);
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by) {
+            $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
-            $this->replaceModuleRoles($membership, []);
+            [$before] = $this->replaceModuleRoles($membership, []);
+            if ($wasConfirmed) {
+                $this->events->membership('removed', $membership);
+                $this->events->rolesChanged($membership, $before, []);
+            }
 
             return $membership;
         }));
     }
 
     /**
-     * Modulrollen ersetzen und die Änderung als ein Eintrag in der Historie festhalten (nur wenn sich etwas ändert).
+     * Bestätigte Zugehörigkeit entziehen (#11): Status «abgelehnt», Modulrollen weg; wirkt beim nächsten Token.
+     * Ereignisse wie beim Ablehnen: `ident.membership.removed` und `ident.role.changed` mit leeren Rollen.
+     */
+    public function revoke(Membership $membership, ?Account $by): Membership
+    {
+        $this->assertConfirmed($membership, 'entzogen');
+
+        return $this->reject($membership, $by);
+    }
+
+    /**
+     * Modulrollen einer bestätigten Zugehörigkeit ersetzen (#11); wirkt beim nächsten Token, meldet
+     * `ident.role.changed` je Modul mit geänderten Rollen.
      *
      * @param  array<string, list<string>>  $moduleRoles
      */
-    private function replaceModuleRoles(Membership $membership, array $moduleRoles): void
+    public function setRoles(Membership $membership, ?Account $by, array $moduleRoles): Membership
+    {
+        $this->assertMayDecide($membership, $by);
+        $this->assertConfirmed($membership, 'geändert');
+        $moduleRoles = $this->rules->validate($moduleRoles);
+
+        return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $moduleRoles) {
+            [$before, $after] = $this->replaceModuleRoles($membership, $moduleRoles);
+            $this->events->rolesChanged($membership, $before, $after);
+
+            return $membership->refresh();
+        }));
+    }
+
+    private function assertConfirmed(Membership $membership, string $what): void
+    {
+        if ($membership->status !== Membership::CONFIRMED) {
+            throw new ProblemException(409, 'membership_not_confirmed', "Nur bestätigte Zugehörigkeiten können {$what} werden.");
+        }
+    }
+
+    /**
+     * Modulrollen ersetzen und die Änderung als ein Eintrag in der Historie festhalten (nur wenn sich etwas ändert).
+     * Die Rollen sind schon geprüft (#12); nichts wird umgeschrieben.
+     *
+     * @param  array<string, list<string>>  $moduleRoles
+     * @return array{0: array<string, list<string>>, 1: array<string, list<string>>} vorher, nachher
+     */
+    private function replaceModuleRoles(Membership $membership, array $moduleRoles): array
     {
         $before = self::roleMap(array_values($membership->moduleRoles()->get(['module', 'role'])->map(
             fn (ModuleRole $r) => [(string) $r->module, (string) $r->role])->all()));
         $pairs = [];
         foreach ($moduleRoles as $module => $roles) {
             foreach ($roles as $role) {
-                $pairs[] = [strtolower((string) $module), strtolower((string) $role)];
+                $pairs[] = [(string) $module, $role];
             }
         }
         $after = self::roleMap($pairs);
@@ -109,6 +167,8 @@ final class Memberships
                 DataClasses::filterChanges('memberships', ['module_roles' => ['old' => $before, 'new' => $after]]),
                 (string) $membership->organization_id);
         }
+
+        return [$before, $after];
     }
 
     /**

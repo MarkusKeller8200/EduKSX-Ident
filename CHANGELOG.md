@@ -8,6 +8,42 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Modulverzeichnis (#8, Plattform S4/S5):** Tabelle `modules` mit Modulschlüssel (nur aus dem Modulregister),
+  Basisadresse, Webhook-Ziel (Vorgabe: Empfangspfad von eduksx/core), Signaturschlüssel (verschlüsselt, beim Wechsel
+  zwei gültig), aktiv/inaktiv und dem zuletzt geprüften Steckbrief. Befehl `ident:module` (add, list, show, refresh,
+  rotate-key, finish-rotation, deactivate, activate). Der Steckbrief wird gegen `module-manifest.schema.json` geprüft,
+  `roles` und `events_consumed` daraus übernommen und täglich aufgefrischt; bei einem Fehler bleibt der letzte gültige.
+  SSRF-Schutz: nur HTTPS auf Port 443, keine Zugangsdaten in der Adresse, nur öffentliche Adressen (auch IPv6-Formen
+  mit eingebetteter IPv4-Adresse, CGNAT u. a. gesperrt), Abruf an die geprüfte Adresse gebunden, ohne Weiterleitungen,
+  mit Zeit- und Grössenlimit; `IDENT_MODULES_ALLOW_PRIVATE` wirkt nie in `production`.
+- **Modulliste der Person (#64, Plattform S7):** `GET /api/v1/me/modules?organization=<UUID>` liefert die aktiven
+  Module, in denen die angemeldete Person in dieser Organisation eine Rolle hat – nur Schlüssel, Name, Adresse und
+  Symbol (`icon` aus dem Steckbrief), keine Rollen, `Cache-Control: no-store` (Auflage D5). Anmeldung mit dem
+  Access-Token der Person aus Zitadel (Entscheid 18.12.2026): Prüfung von Signatur (JWKS), `iss`, `aud`, `exp` ohne
+  Zusatzpaket. Neu: `IDENT_API_AUDIENCE` (Projekt-ID in Zitadel), optional `IDENT_JWKS_URL`.
+- **Ausgangswarteschlange der S4-Ereignisse (#9):** Tabellen `outbox_events` und `event_deliveries`. Ereignisse als
+  CloudEvents 1.0 (UUID v7, `source` = `IDENT_EVENTS_SOURCE`), vor dem Speichern gegen `event.schema.json` geprüft und
+  in derselben Transaktion wie die Änderung geschrieben; zugestellt wird nach dem Commit über die Warteschlange, nur an
+  aktive Module, die die Art in `events_consumed` führen. Signatur `EduKSX-Signature` mit dem Schlüssel des Moduls
+  (beim Wechsel mit beiden). Wiederholung nach 1, 5, 15 Min., 1, 3, 6, 12 und 24 Std., danach «fehlgeschlagen» mit
+  Meldung. Jeder Versuch wird unter Sperre beansprucht (keine Doppelzustellung, unerwartete Fehler zählen als
+  Fehlversuch). Befehl `ident:events` (list, retry, deliver-due jede Minute, prune täglich: zugestellte Ereignisse nach
+  7 Tagen, übrige nach höchstens 30). Protokolle nur mit Ereignis-ID, Art und Modulschlüssel.
+- **Ereignisse auslösen (#10):** `ident.user.deleted` (Zitadel `user.removed`), `ident.user.disabled`
+  (`user.deactivated`, `user.locked`), `ident.user.updated` (`user.reactivated`, `user.unlocked`,
+  `user.human.profile.changed`, `user.human.email.changed`, `user.username.changed`; Zuordnung in
+  `ident.events.zitadel`, diese Ereignisse in Zitadel abonnieren), `ident.organization.created`/`.updated`/`.deleted`
+  aus `ident:organization` (neu `--delete` mit Rückfrage), `ident.membership.added` beim Bestätigen,
+  `ident.membership.removed` beim Ablehnen einer bestätigten Zugehörigkeit, `ident.role.changed` je Modul mit
+  geänderten Rollen, nur an dieses Modul. `data` nur mit IDs und Rollen; Konten ohne Zitadel-Kennung erzeugen keine
+  Personen-Ereignisse.
+- **Zugehörigkeit entziehen und Rollen ändern (#11):** `ident:revoke <id>` entzieht eine bestätigte Zugehörigkeit
+  (Status «abgelehnt», Rollen weg) und meldet `ident.membership.removed` sowie `ident.role.changed` mit leeren Rollen;
+  `ident:roles <id> --set=modul:rolle …` bzw. `--clear` ersetzt die Modulrollen und meldet `ident.role.changed`. Beides
+  wirkt beim nächsten Token und steht in der Historie.
+- **traceparent weitergeben (#51):** Ereignisse tragen den W3C-Kontext `traceparent` (CloudEvents-Erweiterung) der
+  auslösenden Anfrage bzw. des Befehls; Abruf des Steckbriefs und Zustellung senden `traceparent` und Request-ID mit.
+  Eingehende Anfragen von Zitadel übernehmen einen vorhandenen Kontext (eduksx/core), sonst beginnt ein neuer.
 - **Historie der Zugehörigkeiten (#13, DB-Standard A7, B2):** Vorschlag, Bestätigen, Ablehnen und jede Änderung der
   Modulrollen stehen in `data_changes` (Baustein aus eduksx/core) – wer (Organisations-Admin mit Konto-ID oder
   Plattform), wann, Werte vorher/nachher. Die Modulrollen erscheinen als ein Eintrag `module_roles` an der
@@ -32,6 +68,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Laravel-Workflows entfernt (#70):** `issues.yml`, `pull-requests.yml`, `update-changelog.yml` und
   `dependabot-auto-merge.yml` (riefen `laravel/.github` auf) sind nie gelaufen und brachen bei jedem Ereignis mit
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
+
+### Behoben
+
+- **Modulrollen streng (#12):** `ident:confirm` und die Bestätigung nehmen nur noch Rollen an, deren Modul im
+  Modulverzeichnis angeschlossen ist und die im Steckbrief stehen; Modulschlüssel und Rolle müssen den Mustern von
+  `oidc-claims.schema.json` folgen (keine stille Umwandlung in Kleinbuchstaben mehr). Die CHECK-Regeln in
+  `module_roles` folgen denselben Mustern (Migration baut die Tabelle neu auf und bricht ab, wenn bestehende Zeilen
+  die Regeln verletzen). Test prüft die Claims gegen das Schema.
 
 ## [0.2.0] – 2026-12-18
 

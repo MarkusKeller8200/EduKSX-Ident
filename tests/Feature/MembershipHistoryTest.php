@@ -22,6 +22,9 @@ final class MembershipHistoryTest extends TestCase
     {
         parent::setUp();
         $this->org = Organization::query()->create(['name' => 'Schule A']);
+        // Rollen nur aus dem Steckbrief angeschlossener Module (#12)
+        $this->connectModule('glossary', ['reader', 'editor']);
+        $this->connectModule('registry', ['reader']);
     }
 
     private function account(string $subject, ?string $name = null): Account
@@ -49,7 +52,7 @@ final class MembershipHistoryTest extends TestCase
         $m = $this->membership($this->account('p'));
 
         $this->travelTo('2026-12-18 08:00:00');
-        app(Memberships::class)->confirm($m, $admin, ['Glossary' => ['reader', 'editor', 'reader']]);
+        app(Memberships::class)->confirm($m, $admin, ['glossary' => ['reader', 'editor', 'reader']]);
 
         $rows = $this->history($m);
         $this->assertSame(['created', 'updated', 'updated'], array_column($rows, 'action'));

@@ -16,6 +16,17 @@ return [
     ],
 
     /*
+    | Access-Tokens der Personen aus Zitadel (S7, #64): erwartete Zielgruppe `aud` (Projekt-ID in Zitadel), Adresse der
+    | Schlüssel (Standard: <issuer>/oauth/v2/keys), Zwischenspeicher der Schlüssel in Sekunden, Toleranz der Uhren.
+    */
+    'api' => [
+        'audience' => env('IDENT_API_AUDIENCE'),
+        'jwks_url' => env('IDENT_JWKS_URL'),
+        'jwks_ttl' => 3600,
+        'leeway' => 30,
+    ],
+
+    /*
     | Höchstalter einer signierten Anfrage aus Zitadel in Sekunden (API-Standard B7: 5 Minuten).
     */
     'signature_max_age' => 300,
@@ -28,5 +39,47 @@ return [
         'enabled' => (bool) env('IDENT_EDULOG_ENABLED', false),
         'allowed_roles' => ['teacher', 'administration', 'principal', 'technician'],
         'admin_roles' => ['principal', 'administration'],
+    ],
+
+    /*
+    | Modulverzeichnis (#8, Plattform S4/S5). Modulschlüssel nur aus dem Modulregister (EduKSX-Architektur
+    | docs/REGISTER-MODULE.md, Stand 17.12.2026): ohne `core` (Paket, kein Dienst), `ident` (Ident selbst) und
+    | `services` (reserviert). Neue Schlüssel kommen erst nach dem PR im Register hierher.
+    */
+    'modules' => [
+        'register' => ['ops', 'glossary', 'codex', 'intranet', 'timetable', 'connect', 'licence', 'portal', 'shop',
+            'sign', 'time', 'staffing', 'flow', 'planner', 'registry', 'healthcare'],
+        // Pfad des Empfangs S4 im Modul (eduksx/core, eduksx.events.path), wenn kein eigenes Webhook-Ziel angegeben ist
+        'webhook_path' => 'api/v1/platform-events',
+        // Abruf des Steckbriefs: Zeitlimit in Sekunden und höchste Grösse in Bytes
+        'timeout' => 5,
+        'max_bytes' => 262144,
+        // SSRF-Schutz: nur HTTPS an öffentliche Adressen. Nur in dev (lokale Module, http) einschalten.
+        'allow_private' => (bool) env('IDENT_MODULES_ALLOW_PRIVATE', false),
+    ],
+
+    /*
+    | Ereignisse an die Module (#9, Plattform S4): `source` der CloudEvents = Adresse von Ident. Zustellung mit wachsendem
+    | Abstand (Sekunden je Versuch: 1 Min. bis 24 Std.), danach «fehlgeschlagen». Ausgangswarteschlange begrenzt
+    | aufbewahrt (Tage), denn sie trägt die pseudonyme Kennung `sub`.
+    */
+    'events' => [
+        'source' => env('IDENT_EVENTS_SOURCE') ?: env('APP_URL', 'http://localhost'),
+        'retry_delays' => [60, 300, 900, 3600, 10800, 21600, 43200, 86400],
+        'timeout' => 10,
+        // Aufbewahrung in Tagen: zugestellte Ereignisse, übrige (fehlgeschlagene) höchstens 30
+        'delivered_retention_days' => (int) env('IDENT_EVENTS_DELIVERED_RETENTION_DAYS', 7),
+        'retention_days' => (int) env('IDENT_EVENTS_RETENTION_DAYS', 30),
+        // Zitadel-Ereignisse (Actions v2, Ziel «events») → S4-Art (#10). In Zitadel genau diese Ereignisse abonnieren.
+        'zitadel' => [
+            'user.removed' => 'deleted',
+            'user.deactivated' => 'disabled',
+            'user.locked' => 'disabled',
+            'user.reactivated' => 'updated',
+            'user.unlocked' => 'updated',
+            'user.human.profile.changed' => 'updated',
+            'user.human.email.changed' => 'updated',
+            'user.username.changed' => 'updated',
+        ],
     ],
 ];

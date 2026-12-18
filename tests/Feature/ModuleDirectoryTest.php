@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ConnectedModule;
+use App\Modules\ManifestFetcher;
+use App\Modules\ModuleRejected;
+use App\Modules\UrlGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Modulverzeichnis (#8): Registrieren mit Steckbrief, Abweisungen, SSRF-Schutz, Schlüsselwechsel, Auffrischen. */
+final class ModuleDirectoryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** Antwort des Moduls für den nächsten Abruf: [Body, Status] oder «offline» (Http::fake hängt Stubs nur an). */
+    private mixed $reply = [[], 404];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake(function () {
+            if ($this->reply === 'offline') {
+                return Http::failedConnection();
+            }
+
+            return Http::response($this->reply[0], $this->reply[1]);
+        });
+        config(['ident.modules.allow_private' => false]);
+        // Namensauflösung ohne Netz: *.example zeigt auf eine öffentliche Adresse, intern.example auf eine private
+        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host) => match ($host) {
+            'intern.example' => ['10.0.0.5'],
+            'v6.example' => ['fd00::1'],
+            'leer.example' => [],
+            default => ['93.184.216.34'],
+        }));
+    }
+
+    /** @return array<string, mixed> */
+    private function manifest(string $module = 'glossary', array $extra = []): array
+    {
+        return array_merge([
+            'manifest_version' => '1',
+            'module' => $module,
+            'name' => 'EduKSX-Glossary',
+            'version' => '1.0.0',
+            'operation_mode' => 'central',
+            'api_versions' => ['v1'],
+            'standards' => ['db' => '1.2.1', 'api' => '1.1.1'],
+            'roles' => ['reader', 'editor', 'admin'],
+            'events_consumed' => ['ident.user.deleted', 'ident.role.changed'],
+            'urls' => ['up' => '/up', 'health' => '/health'],
+        ], $extra);
+    }
+
+    private function fakeManifest(array $manifest, int $status = 200): void
+    {
+        $this->reply = [$manifest, $status];
+    }
+
+    public function test_registers_module_with_valid_manifest(): void
+    {
+        $this->fakeManifest($this->manifest());
+
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example/'])
+            ->expectsOutputToContain('Rollen:       reader, editor, admin')
+            ->expectsOutputToContain('Abonniert:    ident.user.deleted, ident.role.changed')
+            ->assertSuccessful();
+
+        $module = ConnectedModule::findByKey('glossary');
+        $this->assertNotNull($module);
+        $this->assertSame('https://glossary.example', $module->base_url);
+        $this->assertSame('https://glossary.example/api/v1/platform-events', $module->webhook_url);
+        $this->assertSame(['reader', 'editor', 'admin'], $module->roles());
+        $this->assertTrue($module->consumes('ident.role.changed'));
+        $this->assertFalse($module->consumes('ident.user.updated'));
+        $this->assertSame(64, strlen($module->signing_key));
+        // verschlüsselt gespeichert, nie im Klartext
+        $this->assertStringNotContainsString($module->signing_key, (string) DB::table('modules')->value('signing_key'));
+        $this->assertArrayNotHasKey('signing_key', $module->toArray());
+        Http::assertSent(fn ($request) => $request->url() === 'https://glossary.example/.well-known/eduksx-module.json');
+    }
+
+    public function test_rejects_unknown_key_invalid_manifest_and_mismatch(): void
+    {
+        $this->fakeManifest($this->manifest());
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'fantasie', '--url' => 'https://x.example'])
+            ->expectsOutputToContain('nicht im Modulregister')->assertFailed();
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'ident', '--url' => 'https://x.example'])->assertFailed();
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'codex', '--url' => 'https://x.example'])
+            ->expectsOutputToContain('erwartet «codex»')->assertFailed();
+
+        $this->fakeManifest($this->manifest(extra: ['roles' => ['Glossary-Editor']]));
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])
+            ->expectsOutputToContain('Steckbrief ungültig')->assertFailed();
+
+        $this->assertSame(0, ConnectedModule::query()->count());
+    }
+
+    public function test_rejects_bad_responses(): void
+    {
+        $this->fakeManifest(['nicht' => 'gefunden'], 404);
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])
+            ->expectsOutputToContain('Antwort 404')->assertFailed();
+
+        $this->reply = ['["liste"]', 200];
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])
+            ->expectsOutputToContain('kein JSON-Objekt')->assertFailed();
+
+        config(['ident.modules.max_bytes' => 10]);
+        $this->fakeManifest($this->manifest());
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])
+            ->expectsOutputToContain('zu gross')->assertFailed();
+
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary'])->expectsOutputToContain('--url fehlt')->assertFailed();
+        $this->artisan('ident:module', ['action' => 'add', '--url' => 'https://glossary.example'])->expectsOutputToContain('Modulschlüssel fehlt')->assertFailed();
+    }
+
+    public function test_ssrf_protection(): void
+    {
+        $guard = $this->app->make(UrlGuard::class);
+        foreach (['http://glossary.example', 'https://intern.example', 'https://v6.example', 'https://127.0.0.1',
+            'https://[::1]/x', 'https://user:pw@glossary.example', 'ftp://glossary.example', 'https://leer.example', 'kein-url', 'http://:80',
+            'https://glossary.example:8443/x', 'https://[::ffff:127.0.0.1]/', 'https://[64:ff9b::7f00:1]/', 'https://100.64.0.1', 'https://198.18.0.1'] as $url) {
+            try {
+                $guard->check($url);
+                $this->fail("{$url} hätte abgewiesen werden müssen.");
+            } catch (ModuleRejected) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame(['url' => 'https://glossary.example/x', 'host' => 'glossary.example', 'port' => 443, 'ip' => '93.184.216.34'],
+            $guard->check('https://glossary.example/x'));
+        $this->assertTrue(UrlGuard::isPublic('::ffff:93.184.216.34'));
+        $this->assertFalse(UrlGuard::isPublic('kein-ip'));
+
+        // Webhook-Ziel geht ebenfalls durch den Schutz
+        $this->fakeManifest($this->manifest());
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example', '--webhook' => 'https://intern.example/hook'])
+            ->expectsOutputToContain('interne Adresse')->assertFailed();
+
+        // dev: http und interne Adressen erlaubt
+        $dev = new UrlGuard(fn () => ['127.0.0.1'], true);
+        $this->assertSame(80, $dev->check('http://localhost/x')['port']);
+        $this->assertSame('10.0.0.5', (new UrlGuard(null, true))->check('http://10.0.0.5:8080')['ip']);
+
+        // in production nie: auch mit allow_private nur HTTPS an öffentliche Adressen
+        $this->app['env'] = 'production';
+        $this->expectException(ModuleRejected::class);
+        (new UrlGuard(null, true))->check('http://10.0.0.5');
+    }
+
+    public function test_key_rotation_keeps_two_keys_until_finished(): void
+    {
+        $this->fakeManifest($this->manifest());
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])->assertSuccessful();
+        $old = ConnectedModule::findByKey('glossary')?->signing_key;
+
+        $this->artisan('ident:module', ['action' => 'finish-rotation', 'module' => 'glossary'])->expectsOutputToContain('kein Schlüsselwechsel')->assertFailed();
+        $this->artisan('ident:module', ['action' => 'rotate-key', 'module' => 'glossary'])->expectsOutputToContain('Neuer Schlüssel')->assertSuccessful();
+        $module = ConnectedModule::findByKey('glossary');
+        $this->assertNotNull($module);
+        $this->assertSame([$module->signing_key, $old], $module->signingKeys());
+        $this->assertNotSame($old, $module->signing_key);
+        $this->artisan('ident:module', ['action' => 'rotate-key', 'module' => 'glossary'])->expectsOutputToContain('läuft schon')->assertFailed();
+        $this->artisan('ident:module', ['action' => 'show', 'module' => 'glossary'])->expectsOutputToContain('Wechsel läuft')->assertSuccessful();
+
+        $this->artisan('ident:module', ['action' => 'finish-rotation', 'module' => 'glossary'])->assertSuccessful();
+        $module->refresh();
+        $this->assertSame([$module->signing_key], $module->signingKeys());
+    }
+
+    public function test_refresh_activate_list_and_unknown(): void
+    {
+        $this->fakeManifest($this->manifest());
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])->assertSuccessful();
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example'])
+            ->expectsOutputToContain('schon angeschlossen')->assertFailed();
+
+        $this->fakeManifest($this->manifest(extra: ['roles' => ['reader']]));
+        $this->artisan('ident:module', ['action' => 'refresh'])->expectsOutputToContain('glossary: Steckbrief aufgefrischt')->assertSuccessful();
+        $this->assertSame(['reader'], ConnectedModule::findByKey('glossary')?->roles());
+
+        // Fehler beim Auffrischen: letzter gültiger Steckbrief bleibt
+        $this->fakeManifest([], 500);
+        $this->artisan('ident:module', ['action' => 'refresh', 'module' => 'glossary'])->expectsOutputToContain('letzte gültige')->assertFailed();
+        $this->assertSame(['reader'], ConnectedModule::findByKey('glossary')?->roles());
+
+        $this->artisan('ident:module', ['action' => 'deactivate', 'module' => 'glossary'])->assertSuccessful();
+        $this->assertFalse(ConnectedModule::findByKey('glossary')?->active);
+        $this->artisan('ident:module', ['action' => 'refresh'])->doesntExpectOutputToContain('glossary:')->assertSuccessful();
+        $this->artisan('ident:module', ['action' => 'list'])->expectsOutputToContain('inaktiv')->assertSuccessful();
+        $this->artisan('ident:module', ['action' => 'activate', 'module' => 'glossary'])->assertSuccessful();
+        $this->assertTrue(ConnectedModule::query()->active()->exists());
+
+        $this->artisan('ident:module', ['action' => 'show', 'module' => 'codex'])->expectsOutputToContain('nicht angeschlossen')->assertFailed();
+        $this->artisan('ident:module', ['action' => 'loeschen', 'module' => 'glossary'])->expectsOutputToContain('Unbekannte Aktion')->assertFailed();
+    }
+
+    public function test_connection_error(): void
+    {
+        $this->reply = 'offline';
+        $this->expectException(ModuleRejected::class);
+        $this->expectExceptionMessage('nicht erreichbar');
+        $this->app->make(ManifestFetcher::class)->fetch('glossary', 'https://glossary.example');
+    }
+}

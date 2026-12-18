@@ -3,7 +3,7 @@
   "info": {
     "title": "Ident-API",
     "version": "1.0.0",
-    "description": "Schnittstelle von EduKSX-Ident (API-Standard D3, Vertrag zuerst). Heute nur die Aufrufe aus Zitadel (Actions v2). Die Körper folgen dem JSON von Zitadel (Protobuf, camelCase) und sind darum nur grob beschrieben; massgebend ist die Zitadel-Dokumentation zu Actions v2.",
+    "description": "Schnittstelle von EduKSX-Ident (API-Standard D3, Vertrag zuerst). Aufrufe aus Zitadel (Actions v2) und die Modulliste der angemeldeten Person (S7). Die Körper folgen dem JSON von Zitadel (Protobuf, camelCase) und sind darum nur grob beschrieben; massgebend ist die Zitadel-Dokumentation zu Actions v2.",
     "contact": {
       "name": "EduKSX-Ident",
       "url": "https://github.com/MarkusKeller8200/EduKSX-Ident/issues"
@@ -28,6 +28,10 @@
     {
       "name": "zitadel",
       "description": "Aufrufe aus Zitadel (Actions v2), signiert mit ZITADEL-Signature, je Ziel eigener Schlüssel."
+    },
+    {
+      "name": "me",
+      "description": "Angaben zur angemeldeten Person (S7)."
     }
   ],
   "paths": {
@@ -296,6 +300,106 @@
           }
         }
       }
+    },
+    "/api/v1/me/modules": {
+      "get": {
+        "operationId": "listMyModules",
+        "tags": [
+          "me"
+        ],
+        "summary": "Module der angemeldeten Person",
+        "description": "S7 (#64): Module, auf die die Person in der gewählten Organisation Zugriff hat (aktive Module mit mindestens einer Rolle). Je Modul nur Schlüssel, Name, Adresse und Symbol, keine Rollen (Auflage D5). Antwort mit `Cache-Control: no-store`.",
+        "security": [
+          {
+            "personToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": true,
+            "description": "Gewählte Organisation (UUID aus `eduksx_orgs`).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Module der Person in dieser Organisation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeModules"
+                },
+                "example": {
+                  "organization": "0193a5b2-7c41-7d3e-9a10-2f6b8c4d1e01",
+                  "modules": [
+                    {
+                      "module": "glossary",
+                      "name": "Glossar",
+                      "url": "https://glossary.schule.example",
+                      "icon": "https://glossary.schule.example/icon.svg"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parameter `organization` fehlt oder ist keine UUID (`invalid_organization`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token fehlt, ist ungültig oder abgelaufen (`invalid_token`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine bestätigte Zugehörigkeit zu dieser Organisation (`not_a_member`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Abruflimit überschritten.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Prüfung des Tokens nicht eingerichtet oder Schlüssel nicht erreichbar (`token_check_not_configured`, `token_check_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -305,6 +409,12 @@
         "in": "header",
         "name": "ZITADEL-Signature",
         "description": "`t=<Unixzeit>,v1=<HMAC-SHA256(Schlüssel, \"<t>.<Body>\")>`; Zeitstempel höchstens 5 Minuten alt (API-Standard B7). Je Ziel (claims, intent, events) ein eigener Schlüssel."
+      },
+      "personToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access-Token der Person aus Zitadel (RS256). Geprüft werden Signatur (JWKS des Ausstellers), `iss`, `aud` (Projekt-ID) und `exp` (#64)."
       }
     },
     "schemas": {
@@ -395,6 +505,50 @@
                 },
                 "value": {
                   "description": "Wert des Claims."
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeModules": {
+        "type": "object",
+        "required": [
+          "organization",
+          "modules"
+        ],
+        "additionalProperties": false,
+        "description": "Nach EduKSX-Architektur `spec/v1/me-modules.schema.json`.",
+        "properties": {
+          "organization": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "module",
+                "name",
+                "url"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,15}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "icon": {
+                  "type": "string",
+                  "format": "uri"
                 }
               }
             }
