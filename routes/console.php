@@ -32,3 +32,7 @@ Schedule::command('ident:instance', ['prune-audit'])->dailyAt('03:50')->when($ap
 // Sperrstand (#36, IA6): aufgehobene Sperren und Entzüge nach Ablauf aller Tokens aus dem Verlauf; beendete
 // Zuweisungen nach der Frist löschen (Auflage A4)
 Schedule::command('ident:assign', ['prune', '--operator=planer'])->everyFiveMinutes()->when($applied)->name('ident-assign-prune')->withoutOverlapping();
+
+// Meldeaufträge an die Schule (#95, V1): Mindestbesetzung Halt prüfen, erledigte nach 30 Tagen löschen; Morgenbericht
+Schedule::command('ident:notice', ['check'])->dailyAt('03:55')->when($applied)->name('ident-notices-check')->withoutOverlapping();
+Schedule::command('ident:notice', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-notices-report');

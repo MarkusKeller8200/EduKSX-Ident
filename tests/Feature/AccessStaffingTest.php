@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Access\AccessNotices;
 use App\Access\AccessRegister;
 use App\Access\AccountAccess;
 use App\Access\RoleAssignments;
@@ -16,6 +17,7 @@ use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
+use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -24,7 +26,8 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Besetzung als Stufe (#102, #95; KONZEPT-IDENT IA8, Auflagen C1–C4, C10). Nur erfundene Daten.
+ * Besetzung als Stufe (#102; KONZEPT-IDENT IA8, Auflagen C1–C4, C10) und Halt-Recht mit Meldeaufträgen (#95, C5–C9).
+ * Nur erfundene Daten.
  */
 final class AccessStaffingTest extends TestCase
 {
@@ -274,5 +277,83 @@ final class AccessStaffingTest extends TestCase
         $this->roles()->assertOk();
         $this->roles()->assertOk();
         $this->roles()->assertStatus(429)->assertHeader('Retry-After');
+    }
+
+    public function test_the_president_always_needs_a_second_person(): void
+    {
+        $account = $this->person('p-1');
+        $assignment = app(RoleAssignments::class)->request($this->schuleA, $account, 'board.president', ['organization' => (string) $this->schuleA->id],
+            new DateTimeImmutable('-1 hour'), null, null, $this->person('p-1-a'), 'SCH-2026-P1', 'test-op');
+        $this->assertSame(RoleAssignment::REQUESTED, $assignment->state, 'P6');
+        $this->expectException(ProblemException::class);
+        app(RoleAssignments::class)->approve($assignment, $account, 'SCH-2026-P1', 'test-op');   // nie das begünstigte Konto
+    }
+
+    public function test_approve_of_a_special_role_shows_other_holders_and_needs_a_confirmation(): void
+    {
+        $president = $this->holder('p-2', 'board.president');
+        $account = $this->person('s-9');
+        $assignments = app(RoleAssignments::class);
+        $assignments->request($this->schuleA, $account, 'administration.clerk', ['organization' => (string) $this->schuleA->id],
+            new DateTimeImmutable('-1 hour'), null, null, $this->person('s-9-a'), 'SCH-2026-P2', 'test-op');
+        $assignment = $assignments->request($this->schuleA, $account, 'governance.security_officer', ['organization' => (string) $this->schuleA->id],
+            new DateTimeImmutable('-1 hour'), null, null, $this->person('s-9-c'), 'SCH-2026-P2', 'test-op');
+        $approver = $this->person('s-9-b');
+        $args = ['action' => 'approve', 'assignment' => (string) $assignment->id, '--approved-by' => (string) $approver->id,
+            '--order' => 'SCH-2026-P2', '--operator' => 'test-op'];
+
+        $this->artisan('ident:assign', $args)->expectsOutputToContain('--confirmation fehlt')->assertFailed();
+        $this->assertSame(RoleAssignment::REQUESTED, $assignment->fresh()?->state);
+
+        $this->artisan('ident:assign', [...$args, '--confirmation' => 'SCH-2026-P3'])
+            ->expectsOutputToContain((string) $president->account_id)->assertSuccessful();
+        $event = DB::table(SecurityLog::table())->where('action', 'ident.assignment.approve')->latest('occurred_at')->first();
+        $details = json_decode((string) $event?->details, true);
+        $this->assertSame(['SCH-2026-P3', 1], [$details['confirmation'], $details['holders_shown']], 'C6: nur Referenz und Anzahl');
+        $this->assertStringNotContainsString((string) $president->account_id, (string) $event?->details);
+    }
+
+    public function test_grant_and_withdrawal_create_notices_that_need_a_dispatch_reference(): void
+    {
+        $assignment = $this->holder('n-1');
+        app(RoleAssignments::class)->suspend($assignment, 'SCH-2026-N1', 'test-op');
+        $this->holder('t-2', 'pedagogy.teacher');
+        $notices = app(AccessNotices::class)->open();
+        $this->assertSame(['granted', 'withdrawn'], array_map(fn (object $n) => $n->kind, $notices));
+        $this->assertSame(strtolower((string) $assignment->id), $notices[0]->assignment_id);
+
+        $this->artisan('ident:notice', ['action' => 'done', 'notice' => $notices[0]->id, '--operator' => 'test-op'])
+            ->expectsOutputToContain('--dispatch fehlt')->assertFailed();
+        $this->artisan('ident:notice', ['action' => 'done', 'notice' => $notices[0]->id, '--dispatch' => 'BRIEF-2026-1', '--operator' => 'test-op'])
+            ->assertSuccessful();
+        $this->assertCount(1, app(AccessNotices::class)->open());
+        $this->assertSame(1, DB::table(SecurityLog::table())->where('action', AccessNotices::DONE_ACTION)->count(), 'C8');
+
+        $this->travel(31)->days();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->assertSame(0, DB::table('access_notices')->where('id', $notices[0]->id)->count(), 'C9: 30 Tage nach erledigt');
+
+        DB::table('role_assignments')->where('id', $assignment->id)->delete();   // Kontolöschung löscht die Zuweisungen
+        $this->assertNull(DB::table('access_notices')->where('id', $notices[1]->id)->value('assignment_id'), 'C9');
+    }
+
+    public function test_missing_minimum_staffing_is_reported_every_30_days_only_with_the_count(): void
+    {
+        $this->holder('h-2', 'governance.security_officer');
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $notices = DB::table('access_notices')->where('kind', 'min_staffing')->get();
+        $this->assertCount(1, $notices, 'nur Schule A hat eine Instanz; keine Wiederholung vor 30 Tagen');
+        $this->assertSame([strtolower((string) $this->schuleA->id), 1], [$notices[0]->organization_id, (int) $notices[0]->holders]);
+        $this->artisan('ident:notice', ['action' => 'report'])->expectsOutputToContain('Mindestbesetzung')->assertSuccessful();
+
+        $this->travel(31)->days();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->assertSame(2, DB::table('access_notices')->where('kind', 'min_staffing')->count());
+
+        $this->holder('h-3', 'governance.data_protection_officer');
+        $this->travel(31)->days();
+        $this->artisan('ident:notice', ['action' => 'check'])->assertSuccessful();
+        $this->assertSame(2, DB::table('access_notices')->where('kind', 'min_staffing')->count(), 'zwei Berechtigte: kein Auftrag');
     }
 }

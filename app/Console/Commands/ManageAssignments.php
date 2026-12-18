@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
  *     php artisan ident:assign request --org=<ID> --account=<Konto-ID> --role=pedagogy.teacher \
  *         --scope=organization:<ID> --until=2027-08-01T00:00:00Z --requested-by=<Konto-ID> --order=SCH-2026-17
  *     php artisan ident:assign approve <Zuweisung> --approved-by=<Konto-ID> --order=SCH-2026-17
+ *         [--confirmation=SCH-2026-18]   (Pflicht bei Halt-, Einschränkungsrecht und Schulpräsidium, #95, C6)
  *     php artisan ident:assign reject|suspend|resume|revoke <Zuweisung> --order=…
  *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]   (mit Kürzel, wird protokolliert)
  *     php artisan ident:assign prune      (Verlauf des Sperrstands und abgelaufene Zuweisungen bereinigen)
@@ -37,6 +38,7 @@ final class ManageAssignments extends Command
         {--scope=* : Geltungsbereich typ:id (je Typ einer)} {--from= : Beginn (UTC, ISO 8601; sonst jetzt)}
         {--until= : Ende, exklusiv (UTC, ISO 8601)} {--basis= : Grundlage als Referenz (E49)}
         {--requested-by= : antragstellendes Konto} {--approved-by= : genehmigendes Konto}
+        {--confirmation= : Referenz der schriftlichen Bestätigung der Schule «andere Person» (approve, #95)}
         {--order= : Referenz des schriftlichen Auftrags der Schule} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Funktionsrollen zuweisen, genehmigen, sperren und entziehen (nur auf schriftlichen Auftrag)';
@@ -60,7 +62,14 @@ final class ManageAssignments extends Command
         if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
             return $this->reject('--order fehlt: Referenz des schriftlichen Auftrags der Schule (1–100 Zeichen, keine Namen).');
         }
+        $holders = 0;
         try {
+            if (in_array($action, ['request', 'approve'], true)) {
+                $holders = $this->showHolders($assignments, $action);
+                if ($holders < 0) {
+                    return self::INVALID;
+                }
+            }
             $result = match ($action) {
                 'request' => $this->requestAssignment($assignments, $order),
                 'approve' => $assignments->approve($this->assignment(), $this->account('approved-by'), $order, (string) $this->operatorId),
@@ -84,11 +93,43 @@ final class ManageAssignments extends Command
             'assignment_id' => $result->id, 'account_id' => $result->account_id, 'function_role' => $result->function_role,
             'state' => $result->state, 'requested_by' => $result->requested_by, 'approved_by' => $result->approved_by,
             'order' => $order,
+            ...($action === 'approve' && $assignments->notifiable((string) $result->function_role)
+                ? ['confirmation' => $this->option('confirmation'), 'holders_shown' => $holders] : []),   // nur Referenz und Anzahl (C6)
         ]);
         $this->info("Zuweisung {$result->id}: {$result->state}.".($result->state === RoleAssignment::REQUESTED
             ? ' Wartet auf die Genehmigung durch eine zweite Person (approve --approved-by=…).' : ''));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Rolle mit Halt- oder Einschränkungsrecht oder Schulpräsidium (#95, P5, C5, C6): übrige Berechtigte nur im
+     * Terminal zeigen; `approve` verlangt die Referenz der schriftlichen Bestätigung der Schule, dass die genehmigende
+     * Person eine andere ist. Gibt die Anzahl gezeigter Zuweisungen zurück, -1 bei fehlender Referenz.
+     */
+    private function showHolders(RoleAssignments $assignments, string $action): int
+    {
+        if ($action === 'request') {
+            $role = (string) $this->option('role');
+            $organizationId = $this->uuid((string) $this->option('org'));
+            $except = null;
+        } else {
+            $assignment = $this->assignment();
+            [$role, $organizationId, $except] = [(string) $assignment->function_role, (string) $assignment->organization_id, (string) $assignment->id];
+        }
+        if (! $assignments->notifiable($role)) {
+            return 0;
+        }
+        if ($action === 'approve' && preg_match(RoleAssignments::REFERENCE, (string) $this->option('confirmation')) !== 1) {
+            $this->error('--confirmation fehlt: Referenz der schriftlichen Bestätigung der Schule, dass die genehmigende Person nicht die begünstigte ist (1–100 Zeichen, keine Namen).');
+
+            return -1;
+        }
+        $rows = $assignments->holders($organizationId, $except);
+        $this->warn('Übrige Berechtigte (Halt, eingeschränkte Bearbeitung, Schulpräsidium) – nur zur Prüfung «andere Person», nicht weitergeben:');
+        $this->table(['Konto', 'Rolle', 'Zustand'], array_map(fn (RoleAssignment $a) => [$a->account_id, $a->function_role, $a->state], $rows));
+
+        return count($rows);
     }
 
     private function requestAssignment(RoleAssignments $assignments, string $order): RoleAssignment

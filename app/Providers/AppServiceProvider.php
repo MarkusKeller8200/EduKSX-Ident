@@ -91,6 +91,9 @@ class AppServiceProvider extends ServiceProvider
             'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],
             // Verluste einer Rolle bzw. des Rechts für den Halt (#102): ohne Konto
             'access_losses' => ['organization_id' => $i, 'module' => $i, 'target' => $i, 'lost_on' => $i],
+            // Meldeaufträge an die Schule (#95, V1): Zuweisung als Bezug zu einer Person, keine Namen oder Adressen
+            'access_notices' => ['id' => $i, 'organization_id' => $i, 'kind' => $i, 'assignment_id' => $i,
+                'function_role' => $i, 'holders' => $i, 'created_at' => $i, 'done_at' => $i, 'dispatch_reference' => $i, 'done_by' => $i],
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             // Zustand (#84): Zähler und Kennungen, keine Personendaten
