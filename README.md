@@ -17,7 +17,8 @@ welche Rollen sie in den Modulen hat:
 | Ereignisse `user.removed` u. a. | `POST /api/v1/zitadel/events` | Konto und Zugehörigkeiten löschen |
 
 Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
-`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Organisationen mit Kürzeln:
+`php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
+geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`.
 
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.

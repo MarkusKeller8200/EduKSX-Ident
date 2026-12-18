@@ -6,6 +6,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Historie der Zugehörigkeiten (#13, DB-Standard A7, B2):** Vorschlag, Bestätigen, Ablehnen und jede Änderung der
+  Modulrollen stehen in `data_changes` (Baustein aus eduksx/core) – wer (Organisations-Admin mit Konto-ID oder
+  Plattform), wann, Werte vorher/nachher. Die Modulrollen erscheinen als ein Eintrag `module_roles` an der
+  Zugehörigkeit. Ausgabe mit `php artisan ident:history <id>`. Wird ein Konto in Zitadel gelöscht, entfällt sein
+  Bezug als handelnde Person in der Historie.
+
 ### Sicherheit
 
 - **Brücke ausfallsicher für zwei Instanzen (#62, B5):** Konto anlegen und Edulog-Konto verknüpfen sind fest gegen

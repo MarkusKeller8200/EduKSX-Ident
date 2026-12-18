@@ -42,7 +42,9 @@ class AppServiceProvider extends ServiceProvider
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
                 'email' => DataClass::Personal, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
-                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i,
+                // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
+                'module_roles' => $i] + $timestamps,
             'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
             // Wiederholschutz (#54): nur Prüfwert, Ziel und Ablauf, keine Inhalte
             'signed_callbacks' => ['fingerprint' => $i, 'target' => $i, 'expires_at' => $i],
