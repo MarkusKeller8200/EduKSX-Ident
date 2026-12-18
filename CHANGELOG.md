@@ -16,6 +16,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Doku
 
+- **DSFA bzw. Vorabkontrolle geklärt (#42):** `docs/DATENSCHUTZ.md` hält fest, dass die DSFA nötig und die
+  Vorabkontrolle voraussichtlich nötig ist (§ 10 IDG, § 24 IDV), mit Begründung, Unterlagen und Zuständigkeit
+  (öffentliches Organ, vor dem Produktivbetrieb).
 - `CLAUDE.md` mit Abschnitt «Arbeitsweise»: Grundsätze (Konzepte, Datenschutz, Bedienbarkeit, Geschwindigkeit,
   Wartbarkeit), Tokenkosten, Fragen und Entscheide als Kachel mit Empfehlung und «Eigener Text»
   (my-github-blueprint #176).
@@ -35,6 +38,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Behoben
 
+- **Warnungen in «Tests mit PostgreSQL» (#55):** Der Schritt ruft PHPUnit direkt auf (`--fail-on-warning`). Unter
+  `artisan test` zeigte Collision bis 8.9.6 jede unterdrückte PHP-Warnung an, hier das `@file_get_contents` von
+  phpdotenv auf die in der CI fehlende `.env`; ein Fehler im Code von Ident war es nicht.
 - **Personendaten im Protokoll (#28):** Alle Dateikanäle, `stderr`, `syslog` und `errorlog` schreiben über
   `UseEduksxFormat` JSON und maskieren E-Mail, Telefonnummer und IBAN.
 - **Leerer oder ungültiger Body beim Edulog-Intent (#25):** antwortet mit 400 `invalid_body` statt mit einem

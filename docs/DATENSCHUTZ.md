@@ -13,7 +13,8 @@ Quelle bzw. Entscheid).
 
 Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
-> **DSFA bzw. Vorabkontrolle:** Wegen der Bearbeitung durch ein öffentliches Organ ist zu klären, ob eine Datenschutz-Folgenabschätzung bzw. Vorabkontrolle nötig ist – dazu gibt es das Issue «Datenschutz: DSFA bzw. Vorabkontrolle klären».
+> **DSFA bzw. Vorabkontrolle (#42):** DSFA nötig, Vorabkontrolle voraussichtlich nötig; eingereicht wird sie vom
+> öffentlichen Organ vor dem Produktivbetrieb. Begründung unter [Entscheide](#entscheide).
 
 ## 1. Datenfluss
 
@@ -64,6 +65,30 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 ## Entscheide
 
-| Datum | Punkt | Entscheid | Quelle |
-| ----- | ----- | --------- | ------ |
-|       |       |           |        |
+| Datum | Punkt | Entscheid | Quelle | Status |
+| ----- | ----- | --------- | ------ | ------ |
+| 2026-12-18 | DSFA bzw. Vorabkontrolle (#42) | **DSFA nötig**, **Vorabkontrolle voraussichtlich nötig** (siehe unten). Einreichen und Ausfüllen der DSFA laufen als Folge-Issue vor dem Produktivbetrieb. | IDG ZH § 10, IDV § 24; Merkblatt «Vorabkontrolle» der Datenschutzbeauftragten des Kantons Zürich, Version 3.1 (Oktober 2025); DB-Standard B10 | Im Test |
+
+### DSFA bzw. Vorabkontrolle (#42)
+
+Einschätzung als Arbeitshilfe, keine Rechtsberatung. Ob die Vorabkontrolle tatsächlich nötig ist, entscheidet die bzw.
+der Datenschutzbeauftragte auf Grundlage der DSFA.
+
+- **Rechtsgrundlage:** Birgt eine Bearbeitung besondere Risiken für die Grundrechte der Betroffenen, legt das
+  öffentliche Organ sie vorab der bzw. dem Datenschutzbeauftragten zur Vorabkontrolle vor (§ 10 IDG, § 24 IDV). Ob
+  besondere Risiken bestehen, zeigt die DSFA.
+- **Merkmale nach § 24 IDV bzw. Merkblatt, die bei Ident zutreffen:**
+  - *Abrufverfahren:* Die Module beziehen Organisationen und Modulrollen über das Token (`appendClaims`).
+  - *Grosse Zahl Betroffener:* alle Lehrpersonen und Verwaltungsangestellten der angeschlossenen Schulen.
+  - *Gemeinsame Bearbeitung durch mehrere öffentliche Organe:* Ident ist mandantenfähig; ab drei Schulen bzw.
+    Schulgemeinden trifft das Merkmal zu.
+  - *Zusammenführen aus verschiedenen Quellen:* Angaben aus Zitadel und Edulog.
+- **Merkmale, die nicht zutreffen:** keine besonderen Personendaten (höchste Datenklasse «personenbezogen»), keine
+  Daten von Lernenden (werden abgewiesen), keine automatisierten Einzelentscheide, kein Profiling, keine Überwachung.
+- **Folgerung:** Die DSFA ist nötig (auch nach DB-Standard B10, weil Ident Personendaten online für viele Personen
+  bereitstellt). Die Vorabkontrolle ist wegen der zutreffenden Merkmale voraussichtlich nötig.
+- **Wer und wann:** Einreichen muss das öffentliche Organ, das Ident einsetzt (Schule bzw. Schulgemeinde), nicht das
+  Projekt. Unterlagen: ISDS-Konzept, DSFA nach Formular der Datenschutzbeauftragten, Rechtsgrundlagenanalyse, bei
+  Auslagerung Nachweis der Geheimhaltung und Vertragsentwurf. Zeitpunkt: frühzeitig, spätestens vor dem
+  Produktivbetrieb. Die Vorlage [`DATENSCHUTZ-FOLGENABSCHAETZUNG.md`](DATENSCHUTZ-FOLGENABSCHAETZUNG.md) bereitet die
+  DSFA vor; geprüft durch eine Fachperson ist sie noch nicht.
