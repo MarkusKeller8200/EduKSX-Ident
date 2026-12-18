@@ -28,6 +28,7 @@ Hand gepflegt.
 |---|---|---|---|---|---|---|---|
 | Anmeldung über Zitadel/Edulog: Konto anlegen, Zugehörigkeit vorschlagen | **OFFEN** | Lehrpersonen, Verwaltung (Lernende werden abgewiesen) | Kennung (`subject`, `edulog_tech_id`), Name, E-Mail (personenbezogen) | `accounts`, `memberships` | `mapEdulogIntent` | Zitadel (Profil, E-Mail, Metadaten) | **OFFEN** |
 | Plattform-Claims für die Module | **OFFEN** | Lehrpersonen, Verwaltung | Organisationen und Modulrollen (intern) | `memberships`, `module_roles`, `organizations` | `appendClaims` | Module über das Token (Claims `eduksx_orgs`, `eduksx_roles`) | – |
+| Modulliste der angemeldeten Person (S7, #64) | **OFFEN** | Lehrpersonen, Verwaltung | Kennung `sub` aus dem Token (nur zum Nachschlagen, nicht gespeichert), Organisation, Modulschlüssel (intern) | `accounts`, `memberships`, `module_roles`, `modules` | `listMyModules` | das anfragende Modul (nur Module der Person, keine Rollen; Zwischenspeicher nur im Modul, höchstens 5 Minuten) | – (nicht gespeichert) |
 | Löschung bei gelöschtem Konto in Zitadel | **OFFEN** | alle Konten | Kennung (nur als Hash im Protokoll) | `accounts`, `memberships`, `module_roles` | `receiveZitadelEvent` | – | sofort |
 | Wiederholschutz für signierte Aufrufe aus Zitadel (#54) | – (kein Personenbezug) | – | technischer Prüfwert, Ziel, Ablaufzeit (intern) | `signed_callbacks` | `mapEdulogIntent`, `appendClaims`, `receiveZitadelEvent` | – | rund 11 Minuten, automatisch; Sicherungen können Einträge länger enthalten |
 

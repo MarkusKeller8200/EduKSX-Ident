@@ -26,6 +26,11 @@ Weitere Aktionen: `list`, `show`, `refresh` (täglich geplant), `rotate-key` und
 zwei gültigen Schlüsseln), `deactivate`, `activate`. Abrufe nur über HTTPS an öffentliche Adressen
 (`IDENT_MODULES_ALLOW_PRIVATE=true` nur in dev).
 
+**Modulliste (#64, S7):** `GET /api/v1/me/modules?organization=<UUID>` mit dem Access-Token der Person
+(`Authorization: Bearer …`) liefert die Module für die gemeinsame Kopfzeile (Antwort nach EduKSX-Architektur
+`spec/v1/me-modules.schema.json`). Dafür `IDENT_API_AUDIENCE` auf die Projekt-ID in Zitadel setzen; ohne sie antwortet
+der Endpunkt mit 503.
+
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
 ## Entwicklung
