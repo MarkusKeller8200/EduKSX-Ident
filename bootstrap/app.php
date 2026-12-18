@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateInstance;
 use App\Http\Middleware\VerifyZitadelSignature;
 use EduKSX\Core\Http\Problem;
 use Illuminate\Database\QueryException;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Hinter Traefik: HTTPS und Client-IP aus den Proxy-Headern
         $middleware->trustProxies(at: '*');
-        $middleware->alias(['zitadel.signature' => VerifyZitadelSignature::class]);
+        $middleware->alias(['zitadel.signature' => VerifyZitadelSignature::class, 'ident.instance' => AuthenticateInstance::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Fehler der API als application/problem+json aus eduksx/core (API-Standard A6)

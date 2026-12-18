@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\AuthenticateInstance;
+use App\Instances\ModuleInstances;
+use App\Instances\OperatorActor;
+use App\Models\Account;
+use App\Models\ModuleInstance;
+use App\Models\Organization;
+use EduKSX\Core\Service\ServiceAccountAudit;
+use EduKSX\Core\Service\ServiceAccountToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * Dienst-Tokens je Instanz und Zuordnung Instanz zu Organisation (#91, Bestandsabgleich BA5, BA9). Nur erfundene Werte.
+ */
+final class ModuleInstancesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Organization $schuleA;
+
+    private Organization $schuleB;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Prüfpfad nur für den Test: zeigt Instanz und Organisationen aus dem Token
+        Route::middleware(['eduksx.service-token:ident:accounts.status', 'ident.instance'])
+            ->get('api/v1/__instanz_test', function (Request $request) {
+                $instance = AuthenticateInstance::of($request);
+
+                return ['instance' => $instance->name, 'module' => $instance->module->module_key,
+                    'organizations' => $instance->organizationIds()];
+            });
+        $this->connectModule('core');
+        $this->schuleA = Organization::query()->create(['name' => 'Schule Instanz A']);
+        $this->schuleB = Organization::query()->create(['name' => 'Schule Instanz B']);
+    }
+
+    /** Instanz anlegen und ein Token ausstellen, wie es die Betreiberperson tut. */
+    private function instanceWithToken(string $name = 'core-a', string $org = 'Schule Instanz A'): string
+    {
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => $name, '--module' => 'core',
+            '--scope' => ['ident:accounts.status'], '--organization' => [$org]])->assertSuccessful();
+
+        return $this->issue($name);
+    }
+
+    private function issue(string $name): string
+    {
+        $instance = ModuleInstance::query()->where('name', $name)->sole();
+
+        return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), $instance, 'test')['plain'];
+    }
+
+    private function call(?string $token): TestResponse
+    {
+        return $this->getJson('api/v1/__instanz_test', $token === null ? [] : ['Authorization' => "Bearer {$token}"]);
+    }
+
+    public function test_token_sees_only_organizations_of_its_instance(): void
+    {
+        $a = $this->instanceWithToken('core-a', 'Schule Instanz A');
+        $b = $this->instanceWithToken('core-b', 'Schule Instanz B');
+        $this->assertStringStartsWith('ident_sa_', $a);
+
+        $this->call($a)->assertOk()->assertExactJson(['instance' => 'core-a', 'module' => 'core', 'organizations' => [$this->schuleA->id]]);
+        $this->call($b)->assertOk()->assertJsonPath('organizations', [$this->schuleB->id]);
+
+        // Parameter der Anfrage ändern nichts (D4)
+        $this->getJson('api/v1/__instanz_test?instance=core-b&organization='.$this->schuleB->id, ['Authorization' => "Bearer {$a}"])
+            ->assertJsonPath('organizations', [$this->schuleA->id]);
+    }
+
+    public function test_rejects_missing_unknown_revoked_and_disabled_tokens(): void
+    {
+        $token = $this->instanceWithToken();
+        $this->assertStringContainsString('no-store', (string) $this->call(null)->assertStatus(401)->headers->get('Cache-Control'));
+        $this->call('ident_sa_'.str_repeat('x', 40))->assertStatus(401);
+
+        $this->artisan('ident:instance', ['action' => 'disable', 'instance' => 'core-a'])->assertSuccessful();
+        $this->call($token)->assertStatus(401);
+        $this->artisan('ident:instance', ['action' => 'enable', 'instance' => 'core-a'])->assertSuccessful();
+        $this->call($token)->assertOk();
+
+        $id = ServiceAccountToken::query()->sole()->id;
+        $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => $id])->assertSuccessful();
+        $this->call($token)->assertStatus(401);
+    }
+
+    public function test_expired_token_and_inactive_module_are_rejected(): void
+    {
+        $token = $this->instanceWithToken();
+        $this->travel(91)->days();
+        $this->call($token)->assertStatus(401);
+        $this->travelBack();
+
+        $fresh = $this->issue('core-a');
+        ModuleInstance::query()->sole()->module->update(['active' => false]);
+        $this->call($fresh)->assertStatus(401)->assertDontSee('inaktiv');
+        $this->assertSame('denied', ServiceAccountAudit::query()->where('action', 'instance.used')->sole()->result);
+    }
+
+    public function test_missing_scope_gives_403(): void
+    {
+        config(['eduksx.service_accounts.scopes' => ['ident:accounts.status' => 'x', 'ident:other.read' => 'y'],
+            'eduksx.service_accounts.scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:other.read' => ['ident.operate']]]);
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'core-x', '--module' => 'core',
+            '--scope' => ['ident:other.read']])->assertSuccessful();
+
+        $this->call($this->issue('core-x'))->assertStatus(403);
+    }
+
+    public function test_rotation_with_overlap(): void
+    {
+        $old = $this->instanceWithToken();
+        $new = $this->issue('core-a');
+        $this->call($old)->assertOk();
+        $this->call($new)->assertOk();
+
+        $oldId = ServiceAccountToken::query()->where('token_hash', hash('sha256', $old))->sole()->id;
+        $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => $oldId])->assertSuccessful();
+        $this->call($old)->assertStatus(401);
+        $this->call($new)->assertOk();
+    }
+
+    public function test_assignment_and_deleted_organization(): void
+    {
+        $token = $this->instanceWithToken();
+        $this->artisan('ident:instance', ['action' => 'assign', 'instance' => 'core-a', 'organization' => 'Schule Instanz B'])->assertSuccessful();
+        $this->assertEqualsCanonicalizing([$this->schuleA->id, $this->schuleB->id], $this->call($token)->json('organizations'));
+
+        $this->artisan('ident:instance', ['action' => 'unassign', 'instance' => 'core-a', 'organization' => $this->schuleA->id])->assertSuccessful();
+        Organization::query()->whereKey($this->schuleB->id)->delete();
+        $this->call($token)->assertOk()->assertJsonPath('organizations', []);
+    }
+
+    public function test_operator_is_actor_and_only_operator_may_manage(): void
+    {
+        $this->instanceWithToken();
+        $audit = ServiceAccountAudit::query()->where('action', 'service.created')->sole();
+        $this->assertSame('operator:test-op', $audit->actor_id);
+        $this->assertSame('ok', $audit->result);
+
+        // das Recht gilt nie für Konten aus der Anmeldung oder ohne Person
+        $this->assertTrue(Gate::forUser(new OperatorActor('mk'))->allows('ident.operate'));
+        $this->assertFalse(Gate::forUser(new Account)->allows('ident.operate'));
+        $this->assertFalse(Gate::allows('ident.operate'));
+
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'core-b', '--module' => 'core',
+            '--scope' => ['ident:accounts.status'], '--operator' => 'x'])->assertExitCode(2);   // ungültiges Kürzel
+    }
+
+    public function test_token_only_interactive_and_remove(): void
+    {
+        $this->instanceWithToken();
+        $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--no-interaction' => true])
+            ->expectsOutputToContain('nur interaktiv')->assertFailed();
+        $this->artisan('ident:instance', ['action' => 'token', 'instance' => 'core-a', '--days' => 30])
+            ->expectsOutputToContain('Geheimnis')->assertSuccessful();
+        $this->assertSame(2, ServiceAccountToken::query()->whereNull('revoked_at')->count());
+
+        $this->artisan('ident:instance', ['action' => 'remove', 'instance' => 'core-a'])
+            ->expectsConfirmation('Instanz «core-a» entfernen und alle Tokens widerrufen?', 'yes')->assertSuccessful();
+        $this->assertSame(0, ModuleInstance::query()->count());
+        $this->assertSame(0, ServiceAccountToken::query()->whereNull('revoked_at')->count());
+    }
+
+    public function test_prune_audit_after_retention(): void
+    {
+        $this->instanceWithToken();
+        $this->travel(366)->days();
+        $this->artisan('ident:instance', ['action' => 'prune-audit'])->assertSuccessful();
+        $this->assertSame(0, ServiceAccountAudit::query()->count());
+    }
+}

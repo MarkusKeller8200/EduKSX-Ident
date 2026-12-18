@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Instances\ModuleInstances;
+use App\Instances\OperatorActor;
+use App\Models\ConnectedModule;
+use App\Models\ModuleInstance;
+use App\Models\Organization;
+use EduKSX\Core\Service\ServiceAccountDenied;
+use EduKSX\Core\Service\ServiceAccountToken;
+use Illuminate\Console\Command;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * Instanzen der Module mit Dienst-Token (#91, Bestandsabgleich BA5, BA9):
+ *
+ *     php artisan ident:instance add <name> --module=core --scope=ident:accounts.status --organization=<ID oder Name>
+ *     php artisan ident:instance list | show <name>
+ *     php artisan ident:instance assign|unassign <name> <organisation>
+ *     php artisan ident:instance token <name> [--days=90] [--label=…]   (Klartext nur einmal, nur interaktiv)
+ *     php artisan ident:instance revoke-token <token-id>
+ *     php artisan ident:instance disable|enable|remove <name>
+ *     php artisan ident:instance prune-audit                            (täglich: Audit nach 365 Tagen löschen)
+ *
+ * Ändernde Aktionen verlangen das Kürzel der Betreiberperson (#77) und stehen im Sicherheitsprotokoll und im Audit
+ * der Servicekonten. Namen und Bezeichnungen nur technisch, keine Namen von Personen.
+ */
+final class ManageInstances extends Command
+{
+    use RequiresOperator;
+
+    protected $signature = 'ident:instance {action : add, list, show, assign, unassign, token, revoke-token, disable, enable, remove, prune-audit}
+        {instance? : Name der Instanz bzw. ID des Tokens (revoke-token)}
+        {organization? : ID oder Name der Organisation (assign, unassign)}
+        {--module= : Modulschlüssel (add)}
+        {--scope=* : Scope des Dienst-Tokens (add), z. B. ident:accounts.status}
+        {--organization=* : Organisation der Instanz (add), ID oder Name}
+        {--days=90 : Gültigkeit des Tokens in Tagen (token, höchstens 365)}
+        {--label= : technische Bezeichnung des Tokens (token), z. B. «2027-01»; keine Namen von Personen}
+        {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
+
+    protected $description = 'Instanzen der Module: Dienst-Tokens und zugeordnete Organisationen verwalten';
+
+    public function handle(ModuleInstances $instances): int
+    {
+        $action = (string) $this->argument('action');
+        if (in_array($action, ['list', 'show'], true)) {
+            return $action === 'list' ? $this->listInstances() : $this->show();
+        }
+        if ($action === 'prune-audit') {
+            $this->line($instances->pruneAudit((int) config('ident.instances.audit_retention_days', 365)).' Eintrag/Einträge im Audit gelöscht.');
+
+            return self::SUCCESS;
+        }
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
+        $actor = new OperatorActor((string) $this->operatorId);
+        try {
+            return match ($action) {
+                'add' => $this->add($instances, $actor),
+                'assign', 'unassign' => $this->assignment($instances, $action === 'assign'),
+                'token' => $this->token($instances, $actor),
+                'revoke-token' => $this->revoke($instances, $actor),
+                'disable', 'enable' => $this->status($instances, $actor, $action === 'enable'),
+                'remove' => $this->remove($instances, $actor),
+                default => $this->reject('Unbekannte Aktion «'.$action.'».'),
+            };
+        } catch (ServiceAccountDenied|InvalidArgumentException $e) {
+            return $this->reject($e->getMessage());
+        }
+    }
+
+    private function add(ModuleInstances $instances, OperatorActor $actor): int
+    {
+        $name = (string) $this->argument('instance');
+        $module = ConnectedModule::query()->where('module_key', (string) $this->option('module'))->first();
+        if ($module === null) {
+            return $this->reject('Modul fehlt oder ist nicht im Modulverzeichnis: --module=<schlüssel>.');
+        }
+        $scopes = array_values(array_filter((array) $this->option('scope'), 'is_string'));
+        if ($scopes === []) {
+            return $this->reject('Mindestens ein Scope nötig: --scope=ident:accounts.status.');
+        }
+        $organizations = [];
+        foreach ((array) $this->option('organization') as $ref) {
+            $org = $this->organization((string) $ref);
+            if ($org === null) {
+                return $this->reject("Organisation «{$ref}» nicht gefunden.");
+            }
+            $organizations[] = $org;
+        }
+        if (ModuleInstance::query()->where('name', $name)->exists()) {
+            return $this->reject("Instanz «{$name}» gibt es schon.");
+        }
+        $instance = $instances->add($actor, $module, $name, $scopes, $organizations);
+        $this->audit('instance.added', null, ['instance_id' => $instance->id, 'module' => $module->module_key,
+            'scopes' => $scopes, 'organizations' => array_map(fn (Organization $o) => $o->id, $organizations)]);
+        $this->info("Instanz «{$name}» angelegt. Token: php artisan ident:instance token {$name}");
+
+        return self::SUCCESS;
+    }
+
+    private function assignment(ModuleInstances $instances, bool $assign): int
+    {
+        $instance = $this->instance();
+        $org = $this->organization((string) $this->argument('organization'));
+        if ($instance === null || $org === null) {
+            return $this->reject('Instanz oder Organisation nicht gefunden.');
+        }
+        $changed = $assign ? $instances->assign($instance, $org) : $instances->unassign($instance, $org);
+        if ($changed) {
+            $this->audit($assign ? 'instance.assigned' : 'instance.unassigned', $org->id, ['instance_id' => $instance->id]);
+        }
+        $this->info($changed ? 'Zuordnung geändert.' : 'Nichts zu ändern.');
+
+        return self::SUCCESS;
+    }
+
+    private function token(ModuleInstances $instances, OperatorActor $actor): int
+    {
+        // Klartext nur am Terminal, nie in Protokollen, Zeitplan oder CI (Auflage Datenschutz 5)
+        if (! $this->input->isInteractive()) {
+            return $this->reject('Ein Token wird nur interaktiv ausgegeben (ohne --no-interaction).');
+        }
+        $instance = $this->instance();
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        $label = (string) ($this->option('label') ?: now()->format('Y-m-d'));
+        ['token' => $token, 'plain' => $plain] = $instances->issueToken($actor, $instance, Str::limit($label, 80, ''), (int) $this->option('days'));
+        $this->audit('instance.token_issued', null, ['instance_id' => $instance->id, 'token_id' => $token->id,
+            'expires_at' => $token->expires_at->toIso8601String()]);
+        $this->warn('Token sofort als Geheimnis beim Modul ablegen; es wird nicht noch einmal angezeigt. Keine Kopie aufbewahren.');
+        $this->line($plain);
+
+        return self::SUCCESS;
+    }
+
+    private function revoke(ModuleInstances $instances, OperatorActor $actor): int
+    {
+        $token = ServiceAccountToken::query()->find((string) $this->argument('instance'));
+        $instance = $token === null ? null : ModuleInstance::query()->where('service_account_id', $token->service_account_id)->first();
+        if ($token === null || $instance === null) {
+            return $this->reject('Token einer Instanz nicht gefunden.');
+        }
+        $instances->revokeToken($actor, $token);
+        $this->audit('instance.token_revoked', null, ['instance_id' => $instance->id, 'token_id' => $token->id]);
+        $this->info('Token widerrufen.');
+
+        return self::SUCCESS;
+    }
+
+    private function status(ModuleInstances $instances, OperatorActor $actor, bool $active): int
+    {
+        $instance = $this->instance();
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        $instances->setActive($actor, $instance, $active);
+        $this->audit($active ? 'instance.enabled' : 'instance.disabled', null, ['instance_id' => $instance->id]);
+        $this->info($active ? 'Instanz freigegeben.' : 'Instanz gesperrt; alle Tokens sind ab sofort ungültig.');
+
+        return self::SUCCESS;
+    }
+
+    private function remove(ModuleInstances $instances, OperatorActor $actor): int
+    {
+        $instance = $this->instance();
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        if (! $this->confirm("Instanz «{$instance->name}» entfernen und alle Tokens widerrufen?")) {
+            return self::FAILURE;
+        }
+        $id = $instance->id;
+        $instances->remove($actor, $instance);
+        $this->audit('instance.removed', null, ['instance_id' => $id]);
+        $this->info('Instanz entfernt.');
+
+        return self::SUCCESS;
+    }
+
+    private function listInstances(): int
+    {
+        $rows = ModuleInstance::query()->with(['module', 'serviceAccount'])->withCount('organizations')->orderBy('name')->get()
+            ->map(fn (ModuleInstance $i) => [$i->name, $i->module->module_key, $i->serviceAccount->status,
+                implode(', ', $i->serviceAccount->scopes), (int) $i->getAttribute('organizations_count')])->all();
+        $this->table(['Instanz', 'Modul', 'Status', 'Scopes', 'Organisationen'], $rows);
+
+        return self::SUCCESS;
+    }
+
+    private function show(): int
+    {
+        $instance = $this->instance();
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        $this->table(['Organisation', 'Name'], $instance->organizations()->orderBy('name')->get()
+            ->map(fn (Organization $o) => [$o->id, $o->name])->all());
+        $this->table(['Token', 'Bezeichnung', 'Läuft ab', 'Zuletzt genutzt', 'Widerrufen'], $instance->serviceAccount->tokens()
+            ->orderBy('created_at')->get()->map(fn (ServiceAccountToken $t) => [$t->id, $t->name, $t->expires_at->toIso8601String(),
+                $t->last_used_at?->toIso8601String() ?? '–', $t->revoked_at?->toIso8601String() ?? '–'])->all());
+
+        return self::SUCCESS;
+    }
+
+    private function instance(): ?ModuleInstance
+    {
+        return ModuleInstance::query()->with('serviceAccount')->where('name', (string) $this->argument('instance'))->first();
+    }
+
+    private function organization(string $ref): ?Organization
+    {
+        return Str::isUuid($ref)
+            ? Organization::query()->find($ref)
+            : Organization::query()->where('name', $ref)->first();
+    }
+
+    private function reject(string $message): int
+    {
+        $this->error($message);
+
+        return self::FAILURE;
+    }
+}

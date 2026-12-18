@@ -148,3 +148,26 @@ Morgenbericht des Betriebs (MarKusSX-Operation), Aufbewahrung dort 14 Tage (Folg
    Sicherheitsprotokoll). Der Versuch beginnt von vorn, die Signatur trägt die aktuelle Zeit; das Modul verarbeitet
    das Ereignis über die Ereignis-ID nur einmal.
 4. Am nächsten Morgen prüfen, dass `ident:events report` nichts mehr meldet. Status: Offen.
+
+## 9. Instanzen der Module und Dienst-Tokens (#91, Bestandsabgleich BA5, BA9)
+
+Jede Instanz eines Moduls, die Ident aufruft (zuerst der Bestandsabgleich, #92), hat ein eigenes Dienst-Token und
+sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und Audit kommen aus eduksx/core
+(Servicekonten, Plattform S2); gespeichert wird nur der Hash.
+
+| Schritt | Befehl | Status |
+| --- | --- | --- |
+| Instanz anlegen | `php artisan ident:instance add core-ksx --module=core --scope=ident:accounts.status --organization="<Schule>"` | Im Test |
+| Organisation zuordnen bzw. lösen | `ident:instance assign|unassign core-ksx "<Schule>"` | Im Test |
+| Token ausstellen (Vorgabe 90 Tage, höchstens 365) | `ident:instance token core-ksx --label=2027-01` – nur interaktiv | Im Test |
+| Wechsel mit Überlappung | neues Token ausstellen, beim Modul ablegen, altes mit `revoke-token <id>` widerrufen | Im Test |
+| Sperren bzw. freigeben | `ident:instance disable|enable core-ksx` (alle Tokens sofort ungültig) | Im Test |
+| Entfernen | `ident:instance remove core-ksx` (Tokens widerrufen, Servicekonto gesperrt, Zuordnungen weg) | Im Test |
+| Übersicht | `ident:instance list`, `show core-ksx` | Im Test |
+
+- Das Token sofort als Geheimnis beim Modul ablegen (Geheimnis-Verwaltung von MarKusSX-Operation); keine Kopie, nicht in
+  Tickets, Chats oder Protokollen. Status: Offen.
+- Namen, Bezeichnungen und Zweck nur technisch, keine Namen von Personen. Status: Im Test.
+- Jeder Schritt steht im Sicherheitsprotokoll (Kürzel der Betreiberperson) und im Audit der Servicekonten
+  (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht (`prune-audit`, täglich 03:50 UTC;
+  Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.
