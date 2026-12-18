@@ -66,7 +66,20 @@ class AppServiceProvider extends ServiceProvider
             // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
             'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
-                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'lock_version' => $i] + $timestamps,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'lock_version' => $i] + $timestamps,
+            // Register der Rechte (#36, E24): Manifest wie im öffentlichen Steckbrief, Freigabe mit Betreiberkürzel
+            'module_access_manifests' => ['id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
+                'approved_at' => $i, 'approved_by' => $i] + $timestamps,
+            // Zuweisungen (#36): Bezug zur Person nur über die Konto-ID wie bei den Zugehörigkeiten; Grundlage und Auftrag
+            // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
+            'role_assignments' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
+                'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
+                'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
+                'lock_version' => $i] + $timestamps,
+            // Sperrstand (#36, E52): Versionen und Verlauf; `ref` ist bei Konten das `sub` (pseudonyme Kennung)
+            'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
+            'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
+                'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             // Zustand (#84): Zähler und Kennungen, keine Personendaten

@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Access;
+
+use App\Models\ConnectedModule;
+use App\Models\ModuleAccessManifest;
+use EduKSX\Core\Access\AccessManifest;
+use Illuminate\Support\Carbon;
+
+/**
+ * Register der Rechte (E24, #36; Architektur KONZEPT-IDENT IA7): Ident liest das Berechtigungsmanifest (Schema 2) aus
+ * dem Abschnitt `access` des Steckbriefs, prüft es mit dem Baustein des Core und speichert jede neue Fassung mit ihrem
+ * Fingerabdruck (F7). Wirksam ist nur die zuletzt freigegebene Fassung: Eine geänderte Fassung im Steckbrief gibt nie
+ * von selbst frei (E74); der Plattformbetrieb gibt sie mit `ident:module approve-access` frei.
+ *
+ * Ein Modul ohne freigegebene Fassung erhält keine Funktionsrollen und weiterhin den Claim Version 1 (E32, Auflage A9).
+ */
+final class AccessRegister
+{
+    /**
+     * Fassung aus dem Steckbrief im Register festhalten. Ungültige Manifeste werden nicht übernommen.
+     *
+     * @return list<string> Verstösse; leer = gespeichert oder schon bekannt bzw. kein Abschnitt `access`
+     */
+    public function record(ConnectedModule $module): array
+    {
+        $access = $module->manifest['access'] ?? null;
+        if (! is_array($access)) {
+            return [];
+        }
+        $problems = AccessManifest::problems($access);
+        if ($problems !== []) {
+            return $problems;
+        }
+        ModuleAccessManifest::query()->firstOrCreate(
+            ['module_id' => $module->id, 'fingerprint' => AccessManifest::fingerprint($access)],
+            ['access' => $access],
+        );
+
+        return [];
+    }
+
+    /** Fassung freigeben; danach gilt sie für Vergabe und Claim. false, wenn es die Fassung nicht gibt. */
+    public function approve(ConnectedModule $module, string $fingerprint, string $operator): bool
+    {
+        $release = ModuleAccessManifest::query()->where('module_id', $module->id)->where('fingerprint', $fingerprint)->first();
+        if ($release === null) {
+            return false;
+        }
+        if ($release->approved_at === null) {
+            $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
+        }
+
+        return true;
+    }
+
+    /** Zuletzt freigegebene Fassung oder null. */
+    public function current(ConnectedModule $module): ?ModuleAccessManifest
+    {
+        return ModuleAccessManifest::query()->where('module_id', $module->id)->whereNotNull('approved_at')
+            ->orderByDesc('approved_at')->orderByDesc('created_at')->first();
+    }
+
+    /** Fassungen, die noch auf die Freigabe warten. @return list<ModuleAccessManifest> */
+    public function pending(ConnectedModule $module): array
+    {
+        return array_values(ModuleAccessManifest::query()->where('module_id', $module->id)->whereNull('approved_at')
+            ->orderBy('created_at')->get()->all());
+    }
+
+    /**
+     * Aktive Module mit freigegebenem Manifest: Modulschlüssel → Manifest.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function all(): array
+    {
+        $out = [];
+        foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
+            $current = $this->current($module);
+            if ($current !== null) {
+                $out[$module->module_key] = $current->access;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Version der Berechtigungskonfiguration des Moduls (R30): heute der Fingerabdruck der freigegebenen Fassung. */
+    public function configurationVersion(ConnectedModule $module): ?string
+    {
+        return $this->current($module)?->fingerprint;
+    }
+}

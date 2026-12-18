@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
 use App\Http\Controllers\Zitadel\ClaimsController;
@@ -20,3 +21,7 @@ Route::get('v1/me/modules', MeModulesController::class)->middleware('throttle:ap
 // Bestandsabgleich (#92, KONZEPT-BESTANDSABGLEICH §4.1): Dienst-Token einer Instanz (#91); eigene Begrenzung je Instanz
 Route::post('v1/accounts/status', AccountStatusController::class)
     ->middleware(['eduksx.service-token:ident:accounts.status', 'ident.instance']);
+
+// Sperr- und Sicherheitsversionsstand (#36, E52, Architektur KONZEPT-IDENT IA1–IA6): Dienst-Token einer Instanz
+Route::get('v1/access/state', AccessStateController::class)
+    ->middleware(['eduksx.service-token:ident:access.state', 'ident.instance']);

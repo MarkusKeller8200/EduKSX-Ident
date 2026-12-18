@@ -28,6 +28,13 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 **Status: OFFEN**
 
+| Punkt | Inhalt | Status |
+|---|---|---|
+| Zuweisungen (#36) | Je Zuweisung Konto, Funktionsrolle, Geltungsbereiche (nur technische IDs), Gültigkeit, Grundlage und Auftrag nur als Referenz, Zustand, handelnde Konten. Beendete und abgelehnte Zuweisungen 5 Jahre nach dem Ende (Vorgabe nach Core F38, `IDENT_ASSIGNMENT_RETENTION_YEARS`), bei Löschung des Kontos sofort; Bezüge auf Handelnde werden geleert. `pupil` und `relation` erst ab der Herkunftsabfrage (T5) nach nachgeführter Folgenabschätzung | Offen |
+| Claim Version 2 und Sperrstand (#36) | Ein Modul und eine Organisation je Token, nur mit eingetragener Instanz; Sperrstand und `ident.access.changed` nur mit technischen IDs (`sub`, Zuweisungs-ID), nur an betroffene Module; aufgehobene Sperren und Entzüge fallen nach Ablauf aller Tokens (6 Minuten) aus dem Verlauf | Offen |
+| Ende Claim Version 1 (A9) | Version 1 führt die Rollen aller Module zusammen. Sie endet, sobald alle angeschlossenen Module `access` ausgeben; Vorschlag: spätestens mit Meilenstein 0.6.0 «Rollenverwaltung». Rollen aus Zuweisungen fliessen nie in Version 1 | Offen |
+| Frist der Rechtevergabe | Die Schritte der Vergabe stehen im Sicherheitsprotokoll von Ident (1 Jahr); der Core sieht für «Rollenverwaltung und Zuordnungen» 5 Jahre vor (E40). **ZU PRÜFEN** durch die Fachperson Datenschutz | Offen |
+
 - Aufbewahrungsfrist je Datenart (gesetzliche Grundlage bzw. Archivpflicht).
 - Wer löscht wann und wie (automatisch, von Hand)? Wie werden Löschungen nachgewiesen?
 - Umgang mit Daten ausgetretener Personen und mit Testdaten.

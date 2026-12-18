@@ -228,3 +228,15 @@ verweigern, und Ereignisse an die Module warten.
 | Protokoll | `ident.accounts_status` (Instanz, Anzahl Paare, Anzahl je Status), `ident.accounts_status.rejected` (Instanz, HTTP-Status), Warnungen `ident.accounts_status.unknown_high` und `…unknown_high_24h`; keine Kennungen. Aufbewahrung 14 Tage wie das Anwendungsprotokoll (VictoriaLogs) | Im Test |
 | Neue `state_id` von Hand | `php artisan ident:deletion-register renew-state --operator=<Kürzel>`, wenn Daten von Ident zurückgespielt wurden, die nicht über §10 erkannt werden; nach dem Anwenden des Löschregisters geschieht es selbst | Im Test |
 
+## 12. Zuweisungen, Claim Version 2 und Sperrstand (#36, T1–T4)
+
+| Schritt | Inhalt | Status |
+|---|---|---|
+| Manifest freigeben | Nach `ident:module add` bzw. `refresh` wartet eine neue Fassung des Abschnitts `access`: `php artisan ident:module approve-access <modul>` zeigt sie, `--fingerprint=<…> --operator=<Kürzel>` gibt sie frei (E74). Braucht ein Modul, das `access` im Steckbrief ausgibt (Core #344) | Offen |
+| Client-ID | `php artisan ident:module set-client <modul> --client-id=<Client-ID in Zitadel> --operator=<Kürzel>`; ohne sie erhält das Modul Version 1 | Offen |
+| Organisation anfordern | Das Modul fordert die Organisation mit dem Scope `urn:eduksx:org:<ID>` an. **Auf test prüfen:** ob Zitadel die angeforderten Scopes an die Action `preaccesstoken` gibt (Feld `scopes`); sonst gilt nur der Fall «genau eine Organisation» | Offen |
+| Tokenlaufzeit | Access- und ID-Token in Zitadel höchstens 5 Minuten (R18) | Offen |
+| Vergeben | `php artisan ident:assign request --org=<ID> --account=<Konto> --role=<Funktionsrolle> --scope=organization:<ID> --requested-by=<Konto> --order=<Auftrag> --operator=<Kürzel>`; Antrag mit `approve <Zuweisung> --approved-by=<anderes Konto>` genehmigen; `suspend`, `resume`, `revoke`, `reject`, `list` | Im Test |
+| Sperrstand | Instanz mit Scope `ident:access.state` (`ident:instance add … --scope=ident:access.state`); Abruf `GET /api/v1/access/state?organization_id=…&since=…`; Protokoll `ident.access_state` ohne Kennungen; Begrenzung `IDENT_ACCESS_STATE_PER_MINUTE` (600) | Im Test |
+| Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
+

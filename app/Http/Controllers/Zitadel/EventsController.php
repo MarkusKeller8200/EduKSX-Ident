@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Zitadel;
 
+use App\Access\AccountAccess;
 use App\Accounts\AccountErasure;
 use App\Accounts\DeletionRegister;
 use App\Models\Account;
@@ -18,7 +19,10 @@ use Illuminate\Support\Facades\Log;
  */
 final class EventsController
 {
-    public function __invoke(Request $request, IdentEvents $events, AccountErasure $erasure): Response
+    /** Zitadel-Arten, die ein gesperrtes Konto wieder freigeben (Sperrstand, #36). */
+    public const UNLOCKING = ['user.reactivated', 'user.unlocked'];
+
+    public function __invoke(Request $request, IdentEvents $events, AccountErasure $erasure, AccountAccess $access): Response
     {
         $type = (string) $request->input('event_type');
         $userId = (string) $request->input('aggregateID');
@@ -27,11 +31,15 @@ final class EventsController
             return response()->noContent();
         }
         $accounts = Account::query()->where('issuer', config('ident.issuer'))->where('subject', $userId)->get();
-        DB::transaction(function () use ($accounts, $events, $verb, $erasure) {
+        DB::transaction(function () use ($accounts, $events, $verb, $erasure, $access, $type) {
             foreach ($accounts as $account) {
                 $events->user($verb, $account);
                 if ($verb === 'deleted') {
                     $erasure->erase($account, DeletionRegister::REASON_ZITADEL_REMOVED);
+                } elseif ($verb === 'disabled') {
+                    $access->changed($account, 'locked');   // Sperre sofort an die Module (R37, E52)
+                } elseif (in_array($type, self::UNLOCKING, true)) {
+                    $access->changed($account, 'unlocked');
                 }
             }
         });

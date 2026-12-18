@@ -8,6 +8,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 
+- **Zuweisungen von Funktionsrollen, Claim Version 2 und Sperrstand (#36, Etappe 3, Teil T1–T4):** Register der Rechte
+  aus dem Abschnitt `access` des Steckbriefs (E24, Architektur IA7), neue Fassungen erst nach
+  `ident:module approve-access` (E74). Zuweisungen mit Geltungsbereich und Gültigkeit über `ident:assign` (nur mit
+  Auftragsreferenz und Betreiberkürzel), Regeln aus `eduksx/core` (R44): zweite Person bei eigener oder sensibler
+  Zuweisung und immer beim Recht `access.audit.hold` bzw. `*.restrict_processing`, Funktionstrennung, letzter
+  Organisations-Admin nur sperrbar. Claim `eduksx_roles` Version 2 für Module mit freigegebenem Manifest: ein Modul aus
+  der Client-ID (`ident:module set-client`), eine Organisation (Scope `urn:eduksx:org:<ID>`), Selbstprüfung mit
+  `RoleClaim::read`; alle anderen Module behalten Version 1. Sperr- und Versionsdienst: `ident.access.changed` an das
+  betroffene Modul und `GET /api/v1/access/state` (Scope `ident:access.state`). Bestehende Organisations-Admins erhalten
+  eine Zuweisung `org_admin`. Neue Einstellungen `IDENT_ASSIGNMENT_RETENTION_YEARS`, `IDENT_ACCESS_STATE_PER_MINUTE`.
+  Braucht eduksx/core 0.9 (bis dahin `dev-main as 0.9.0`).
+
 - **Bestandsabgleich `POST /api/v1/accounts/status` (#92, KONZEPT-BESTANDSABGLEICH §4.1):** Ein Modul fragt mit dem
   Dienst-Token seiner Instanz (#91) nach dem Stand von höchstens 500 Paaren aus `subject` und Organisation. Antwort je
   Paar `active`, `unassigned`, `removed` oder `unknown`, dazu `state_id`. Organisationen ausserhalb der Instanz sind

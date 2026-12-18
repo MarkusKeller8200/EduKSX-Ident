@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Access\AccessChanges;
+use App\Http\Middleware\AuthenticateInstance;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+
+/**
+ * Sperr- und Sicherheitsversionsstand (#36, E52, R18; Architektur KONZEPT-IDENT IA1–IA6, `spec/v2/access-state`):
+ * `GET /api/v1/access/state?organization_id=…&since=…`. Abruf mit dem Dienst-Token einer Instanz (Scope
+ * `ident:access.state`). Das Modul kommt nur aus dem Token (IA2); eine Organisation, der die Instanz nicht zugeordnet
+ * ist, und eine unbekannte erhalten dieselbe Antwort 404 (A10). Ohne `since`, mit einem zu alten oder einem
+ * unbekannten `since` liefert Ident den vollständigen Stand.
+ *
+ * Protokoll je Abruf nur mit Instanz, Organisation, `since`, Anzahl und Ergebnis, ohne Kennungen (IA3, A12). Der
+ * Plattformstand (`context=platform`, E62) folgt mit den Plattformrollen.
+ */
+final class AccessStateController
+{
+    public function __invoke(Request $request, AccessChanges $changes): JsonResponse
+    {
+        $instance = AuthenticateInstance::of($request);
+        $key = "ident-access-state:{$instance->id}";
+        if (RateLimiter::tooManyAttempts($key, (int) config('ident.access_state.per_minute', 600))) {
+            throw ProblemException::common(429, 'too_many_requests', 'Zu viele Abfragen; später erneut versuchen.',
+                ['Retry-After' => (string) max(1, RateLimiter::availableIn($key))]);
+        }
+        RateLimiter::hit($key, 60);
+
+        $context = $request->query('context', 'organization');
+        $organizationId = $request->query('organization_id');
+        $since = $request->query('since');
+        if ($context !== 'organization' || ! is_string($organizationId)
+            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $organizationId) !== 1
+            || ($since !== null && (! is_string($since) || preg_match('/^(0|[1-9][0-9]{0,17})$/', $since) !== 1))) {
+            Log::info('ident.access_state', ['instance' => $instance->id, 'result' => 'invalid']);
+
+            throw new ProblemException(422, 'invalid_request', 'Organisation (UUID) nötig; since nur als ganze Zahl; Kontext «platform» noch nicht angeboten.');
+        }
+        $organizationId = strtolower($organizationId);
+        if (! in_array($organizationId, array_map('strtolower', $instance->organizationIds()), true)) {
+            Log::info('ident.access_state', ['instance' => $instance->id, 'result' => 'not_found']);
+
+            throw ProblemException::common(404, 'not_found', 'Nicht gefunden.');
+        }
+
+        $state = $changes->state($organizationId, $instance->module->module_key, $since === null ? null : (int) $since);
+        Log::info('ident.access_state', ['instance' => $instance->id, 'organization_id' => $organizationId,
+            'since' => $since === null ? null : (int) $since, 'entries' => count($state['entries']),
+            'complete' => $state['complete'], 'result' => 'ok']);
+
+        return new JsonResponse($state, 200, ['Cache-Control' => 'no-store'], JSON_UNESCAPED_SLASHES);
+    }
+}

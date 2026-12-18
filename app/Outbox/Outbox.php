@@ -7,6 +7,7 @@ use App\Models\EventDelivery;
 use App\Models\OutboxEvent;
 use EduKSX\Core\Events\CloudEvent;
 use EduKSX\Core\Logging\TraceContext;
+use EduKSX\Core\Spec\Schemas;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Outbox
 {
+    /** Arten aus `spec/v2/event` (#36): geprüft gegen Version 2, wie sie der Empfang im Core prüft. */
+    public const V2_TYPES = ['ident.access.changed'];
+
     /**
      * @param  array<string, mixed>  $data  nur IDs und Rollen (SP7), keine Namen oder E-Mail-Adressen
      * @param  ?string  $onlyModule  nur an dieses Modul (z. B. ident.role.changed an das betroffene Modul)
@@ -26,7 +30,9 @@ final class Outbox
     {
         $event = CloudEvent::make((string) config('ident.events.source'), $type, $data, $subject);
         $event['traceparent'] = TraceContext::child();
-        $payload = CloudEvent::encode($event);   // prüft gegen das Schema, auch ohne Abnehmer
+        $payload = in_array($type, self::V2_TYPES, true)
+            ? self::encodeV2($event)
+            : CloudEvent::encode($event);   // prüft gegen das Schema, auch ohne Abnehmer
 
         $modules = ConnectedModule::query()->active()->whereNotNull('webhook_url')->orderBy('module_key')->get()
             ->filter(fn (ConnectedModule $m) => $m->consumes($type) && ($onlyModule === null || $m->module_key === $onlyModule));
@@ -49,5 +55,13 @@ final class Outbox
 
             return $outbox;
         });
+    }
+
+    /** @param  array<string, mixed>  $event */
+    private static function encodeV2(array $event): string
+    {
+        Schemas::assertValid('event', $event, 'v2');
+
+        return (string) json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 }

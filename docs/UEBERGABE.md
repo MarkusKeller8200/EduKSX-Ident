@@ -42,6 +42,16 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 18.12.2026 (14:40–) – Etappe 3 Teil T1–T4 (#36)
+
+- Kachel Markus: erster PR mit T1–T4, T5–T8 folgen je als eigener PR unter #36. Kachel: Manifest der Rechte als
+  Abschnitt `access` im Steckbrief (Architektur PR 268 IA7, Core #344).
+- Gebaut gegen eduksx/core `dev-main as 0.9.0`; Merge erst nach Core 0.9 und `^0.9`.
+- Lokal testen: `composer install` scheitert an phpstan (nur dist); Abhängigkeiten ohne larastan in einem Hilfsordner
+  installieren (`COMPOSER_PREFER_SOURCE=1 composer remove --dev larastan/larastan`), `vendor/` herüberholen, Tests mit
+  Docker `php:8.5-cli`. PHPStan nur in der CI.
+- Offen: Prüfung auf test, ob Zitadel die Scopes an `preaccesstoken` gibt (BETRIEB §12).
+
 ### Sitzung 18.12.2026 (01:30–) – Brücke ausfallsicher (#62, Variante V1)
 
 - Grundlage EduKSX-Architektur PR 220 (gemergt): zwei Instanzen ohne Zwischenspeicher. Umgesetzt B2, B4, B5, B6 (Doku),

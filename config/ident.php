@@ -130,4 +130,19 @@ return [
             'user.username.changed' => 'updated',
         ],
     ],
+
+    /*
+    | Zuweisungen von Funktionsrollen (#36): beendete und abgelehnte Zuweisungen werden so viele Jahre nach dem Ende
+    | gelöscht (Auflage A4, Vorgabe nach Core F38; Frist ZU PRÜFEN, A5).
+    */
+    'assignments' => [
+        'retention_years' => (int) env('IDENT_ASSIGNMENT_RETENTION_YEARS', 5),
+    ],
+
+    /*
+    | Sperrstand `GET /api/v1/access/state` (#36, IA5): höchstens so viele Abrufe je Instanz und Minute.
+    */
+    'access_state' => [
+        'per_minute' => (int) env('IDENT_ACCESS_STATE_PER_MINUTE', 600),
+    ],
 ];
