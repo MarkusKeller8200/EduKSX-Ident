@@ -37,6 +37,14 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
   Eigener Anlass: Schule schriftlich benachrichtigen und das im Geschäftsfall festhalten. Überfällige Halte werden
   dem Betrieb gemeldet. Ein Halt wirkt nicht auf Sicherungen. Status: Offen (Grundlage der längeren Aufbewahrung bei
   der Fachperson).
+  - Mögliche Gründe (Recherche 18.12.2026, keine Rechtsauskunft): § 5 IDG (aufbewahren, solange benötigt, höchstens
+    10 Jahre, § 8 Abs. 1 Archivgesetz); § 8 IDG (Erforderlichkeit im Einzelfall: Geschäftsnummer, Anlass, jährliche
+    Überprüfung); § 7 IDG und § 13 lit. e IVSV (Zurechenbarkeit, Protokollierung); § 9 IDG (Zweckbindung, keine
+    andere Verwendung); § 20 f. IDG (laufendes Gesuch um Zugang, Art `request`); Verfahrensrecht (Art `proceeding`,
+    Vorbild Stadt Zürich AS 236.100 Art. 9quater Abs. 3; StPO zu prüfen). Ein Halt ist in IDG, IDV und IVSV nicht
+    ausdrücklich geregelt. Status: Offen.
+  - Grundlage im Vertrag über das Bearbeiten im Auftrag (Anlässe, Fristen, Benachrichtigung): Architektur #265
+    (triage). Status: Offen.
 
 ## 3. Zugriffskonzept
 
