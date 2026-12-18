@@ -12,7 +12,7 @@ Stand: 2026-12-17 · Modulversion: 0.1.0 · Erstellt von: Claude (Entwurf) · Ge
 
 - EduKSX-Ident ist die Brücke zwischen der Anmeldung (Zitadel, Edulog) und den Modulen der Plattform. Es führt Konten, Organisationen und bestätigte Zugehörigkeiten und liefert den Modulen Organisationen und Modulrollen im Token. Lernende werden heute abgewiesen; Ident macht keine eigene Anmeldung und speichert keine Passwörter.
 - Verweis auf das [Verzeichnis der Bearbeitungen](DATENSCHUTZ-VERZEICHNIS.md) (Zwecke, Daten, Empfänger)
-- Neu gegenüber der letzten Fassung: …
+- Neu gegenüber der letzten Fassung: Betrieb mit zwei Instanzen der Brücke (#62), Risiken Verfügbarkeit und Kontoübernahme.
 
 ## 2. Notwendigkeit und Verhältnismässigkeit
 
@@ -34,6 +34,8 @@ Eintrittswahrscheinlichkeit und Schwere je Risiko: tief / mittel / hoch.
 | Datenabfluss über Protokolle oder Exporte | | | | Maskierung (API C7), Export nur mit Recht (DB B8) | |
 | Verlust oder Verfälschung | | | | Sicherung, Wiederherstellungstest (DB C2), Historie (DB A7) | |
 | Bekanntgabe an Dritte ohne Grundlage | | | | Positivlisten (API C4), keine Personendaten in Ereignissen (API B7) | |
+| Ausfall der Brücke: Anmeldung und Erneuern der Tokens unmöglich (Verfügbarkeit) | alle Nutzenden | mittel | mittel | Zwei Instanzen ohne Zwischenspeicher, Proxy prüft `/health`, Einspielen nacheinander; bei Totalausfall keine Anmeldung, Sperren wirken spätestens mit dem Tokenablauf (R18, R38); [BETRIEB.md](BETRIEB.md) (#62) | tief (Datenbank oder Host bleiben Einzelpunkte, Betrieb Z3) |
+| Kontoübernahme über die Metadaten `edulog_techid` | Lehrpersonen, Schulleitungen | tief | hoch | Ein gesetztes `subject` wird nie überschrieben, Konflikt wird abgewiesen und von der Administration geklärt (#62). ZU PRÜFEN (Status: Offen): wer die Metadaten in Zitadel setzen darf | tief |
 
 ## 4. Massnahmen und Nachweise
 
@@ -50,4 +52,5 @@ Eintrittswahrscheinlichkeit und Schwere je Risiko: tief / mittel / hoch.
 
 ## 6. Verlauf
 
+- 2026-12-18: Risiken «Ausfall der Brücke» und «Kontoübernahme über Metadaten» ergänzt (#62, Datenschutzprüfung B8).
 - JJJJ-MM-TT: angelegt.

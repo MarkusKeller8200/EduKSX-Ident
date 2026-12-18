@@ -38,7 +38,7 @@
           "zitadel"
         ],
         "summary": "Plattform-Claims ergänzen",
-        "description": "Function `preuserinfo` bzw. `preaccesstoken`: liefert `eduksx_orgs` und `eduksx_roles` für das Konto (nur bestätigte Zugehörigkeiten). Verknüpft ein Edulog-Konto über die Metadaten `edulog_techid` mit der Zitadel-Kennung. Unbekannte Konten werden angelegt, haben aber keine Claims.",
+        "description": "Function `preuserinfo` bzw. `preaccesstoken`: liefert `eduksx_orgs` und `eduksx_roles` für das Konto (nur bestätigte Zugehörigkeiten). Verknüpft ein Edulog-Konto über die Metadaten `edulog_techid` mit der Zitadel-Kennung. Unbekannte Konten werden angelegt, haben aber keine Claims. Eine bereits gesetzte, andere Zitadel-Kennung wird nie überschrieben (#62).",
         "security": [
           {
             "zitadelSignature": []
@@ -99,6 +99,16 @@
               }
             }
           },
+          "400": {
+            "description": "Der Aufruf enthält keine Kennung der Person (`missing_subject`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Signatur fehlt, ist falsch oder älter als 5 Minuten (`invalid_signature`).",
             "content": {
@@ -110,7 +120,7 @@
             }
           },
           "409": {
-            "description": "Dieser signierte Aufruf wurde bereits angenommen (`replayed_request`).",
+            "description": "Dieser signierte Aufruf wurde bereits angenommen (`replayed_request`), oder das Edulog-Konto ist bereits mit einer anderen Zitadel-Kennung verknüpft (`account_link_conflict`, #62).",
             "content": {
               "application/problem+json": {
                 "schema": {

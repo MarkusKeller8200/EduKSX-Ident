@@ -45,6 +45,9 @@ Hand gepflegt.
 - Protokolle: Änderungen (DB A7), Lesezugriffe auf «besonders schützenswert» (DB B11), Aufbewahrung …
 - Sicherung und Wiederherstellung mit RPO … / RTO … (DB C2)
 - Kopien für Entwicklung und Test nur anonymisiert (DB B12)
+- Kontoverknüpfung: Ein gesetztes `subject` wird nie überschrieben; Konflikte werden abgewiesen, keine Dubletten (#62)
+- Zustandsabfrage `/health` ohne Personendaten, nur intern bzw. für den Proxy erreichbar (#62, Operation #186)
+- Verfügbarkeit: zwei Instanzen der Brücke ohne Zwischenspeicher von Rollen ([BETRIEB.md](BETRIEB.md))
 
 ## 5. Rechte der Betroffenen
 
@@ -57,4 +60,5 @@ Hand gepflegt.
 
 ## 6. Verlauf
 
+- 2026-12-18: Massnahmen zu Kontoverknüpfung, `/health` und Verfügbarkeit ergänzt (#62).
 - JJJJ-MM-TT: angelegt.
