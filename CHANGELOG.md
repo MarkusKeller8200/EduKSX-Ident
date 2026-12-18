@@ -6,6 +6,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **eduksx/core auf `^0.9`** (v0.9.0): Die Ereignisse werden gegen die Schemas aus Core 0.9 geprüft, mit `subject` in den Ereignissen zu Zugehörigkeiten und Rollen (#87).
+
 ### Neu
 - **Pläne abgelegt (`docs/plan/`):** Drei abgeschlossene Arbeitspläne (#84, #91, #92) mit der Prüfung gegen den Stand vom 18.12.2026 für die spätere Dokumentation.
 
