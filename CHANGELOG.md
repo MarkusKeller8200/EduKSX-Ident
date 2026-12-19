@@ -11,6 +11,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
 
 ### Neu
+- **Image für den Betrieb (#108, Operation #186):** `Dockerfile` (PHP 8.5 mit Apache, PostgreSQL), Startskript
+  `docker/entrypoint.sh` mit den Rollen `web`, `worker` und `scheduler` (`IDENT_ROLE`). Nur die Instanz mit
+  `IDENT_MIGRATE=true` migriert und gleicht danach das Löschregister ab, die zweite wartet auf die Migration.
+  Workflows `image.yml` (GHCR, signiert, mit Herkunftsnachweis) und `test-freigeben.yml` (Tag `:test`). BETRIEB §15.
 - **Besetzung als Stufe (#102, Architektur KONZEPT-IDENT IA8):** `POST /api/v1/access/staffing` (Scope
   `ident:access.staffing`) nennt einem Modul nur die Stufe (none, one, many) der Personen mit dem Recht der
   eingeschränkten Bearbeitung bzw. für den Halt und ob in den letzten 30 Tagen ein Entzug lag; Entzüge ohne Konto in

@@ -1,0 +1,59 @@
+name: test-freigeben
+
+# Setzt das Image-Tag «:test» auf ein bestehendes Image (Standard: das aktuelle «main», #108). Die Brücke auf test
+# läuft in MarKusSX-Operation (Stack eduksx-test/ident, Operation #186); Komodo holt «:test» dort selbst ab und spielt
+# die zwei Instanzen nacheinander ein. Nichts wird neu gebaut: das Tag zeigt danach auf dasselbe Manifest.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Bestehendes Image-Tag, das als «test» gelten soll (z. B. main oder main-1a2b3c4)'
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-freigeben
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Tag prüfen
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^[a-z0-9][a-z0-9._-]{0,127}$'; then
+            echo "::error::Ungültiges Tag: $TAG"
+            exit 1
+          fi
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Anmelden bei ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag «test» setzen
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/eduksx-ident"
+          docker buildx imagetools create -t "$image:test" "$image:$TAG"
+          digest="$(docker buildx imagetools inspect "$image:test" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          {
+            echo "### ident-test: $image:test"
+            echo ""
+            echo "Quelle: \`$image:$TAG\`, Digest \`$digest\`. Komodo auf eduksx-test-01 holt das Image beim nächsten Abgleich."
+          } >> "$GITHUB_STEP_SUMMARY"
