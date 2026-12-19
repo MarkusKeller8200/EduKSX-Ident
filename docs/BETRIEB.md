@@ -308,3 +308,19 @@ einen Auftrag. Ablauf:
 Der Morgenbericht `ident:notice report` (06:30) nennt offene Aufträge je Art (Stufe error). `ident:notice check`
 (03:55) prüft die Mindestbesetzung und löscht erledigte Aufträge nach 30 Tagen.
 
+
+## 15. Image und Container (#108)
+
+Das Image `ghcr.io/markuskeller8200/eduksx-ident` entsteht mit dem Workflow `image` nach bestandenen Tests auf `main`
+(`:main`, `:main-<sha>`), signiert und mit Herkunftsnachweis. `test-freigeben` setzt `:test`; den Stack auf test
+betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
+
+| Punkt | Vorgehen | Status |
+|---|---|---|
+| Rollen | `IDENT_ROLE=web` (Vorgabe, Apache), `worker` (`php artisan queue:work`), `scheduler` (`php artisan schedule:work`); worker und scheduler laufen als `www-data` | Im Test |
+| Zwei Instanzen (B1) | Beide mit `IDENT_ROLE=web`; nur eine mit `IDENT_MIGRATE=true`. Sie migriert und ruft danach einmal `ident:deletion-register tick` auf. Die andere wartet bis zu 5 Minuten, bis keine Migration mehr aussteht | Im Test |
+| Schlüssel | `APP_KEY` und alle `IDENT_*_KEY` nur aus der Umgebung oder als `NAME_FILE`; ohne `APP_KEY` startet der Container nicht. Alle Instanzen nutzen dieselben Werte | Im Test |
+| Löschregister | `IDENT_DELETION_REGISTER=/var/lib/eduksx/loeschregister/ident/register.jsonl` auf einem gemeinsamen Volume in allen Containern; der Ordner gehört `www-data` (0700) | Im Test |
+| Zustand | Der Container prüft `/up`. Der Proxy prüft je Instanz `/health` und sperrt den Pfad nach aussen (§2) | Im Test |
+| Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
+| Frontend | Ohne `package-lock.json` installiert der Build die neuesten passenden Pakete; ein Lockfile folgt mit dem nächsten Renovate-Lauf | Offen |
