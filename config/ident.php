@@ -7,6 +7,15 @@ return [
     'issuer' => env('IDENT_ISSUER', 'http://localhost:8090'),
 
     /*
+    | Startseite (#112): reine Informationsseite ohne Funktion, ohne Cookies und ohne Skripte (E55).
+    | Linkziel und -text je Umgebung (test: Testumgebung, prod: EduKSX-Homepage).
+    */
+    'home' => [
+        'url' => env('IDENT_HOME_URL', 'https://eduksx.ch'),
+        'label' => env('IDENT_HOME_LABEL', 'Zu EduKSX'),
+    ],
+
+    /*
     | Signaturschlüssel der Actions-v2-Ziele in Zitadel (je Ziel ein eigener Schlüssel, nie im Repository).
     */
     'signing_keys' => [

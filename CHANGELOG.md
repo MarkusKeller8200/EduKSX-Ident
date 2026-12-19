@@ -7,6 +7,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Startseite:** `/` zeigt statt der Laravel-Willkommensseite eine schlichte Informationsseite mit einem Link (`IDENT_HOME_URL`, `IDENT_HOME_LABEL`; Standard EduKSX-Homepage), ohne Sitzung, Cookies und Skripte (#110, #112).
 - **eduksx/core auf `^0.9`** (v0.9.0): Die Ereignisse werden gegen die Schemas aus Core 0.9 geprüft, mit `subject` in den Ereignissen zu Zugehörigkeiten und Rollen (#87).
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
 
