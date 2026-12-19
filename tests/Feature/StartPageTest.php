@@ -32,4 +32,25 @@ class StartPageTest extends TestCase
 
         $this->get('/')->assertDontSee('<b>x</b>', false);
     }
+
+    public function test_tiles_are_listed_and_invalid_entries_are_skipped(): void
+    {
+        config(['ident.home.tiles' => 'glossary|Glossary (Test)|https://glossary-test.example;'
+            .'registry|Registry (Test)|https://registry-test.example;'
+            .'unbekannt|X|https://x.example;registry|Ohne TLS|http://y.example;kaputt']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSeeInOrder(['Glossary (Test)', 'Registry (Test)'])
+            ->assertSee('href="https://glossary-test.example"', false)
+            ->assertDontSee('https://x.example', false)
+            ->assertDontSee('http://y.example', false);
+    }
+
+    public function test_without_tiles_there_is_no_list(): void
+    {
+        config(['ident.home.tiles' => '']);
+
+        $this->get('/')->assertOk()->assertDontSee('aria-label="Anwendungen"', false);
+    }
 }

@@ -13,6 +13,9 @@ return [
     'home' => [
         'url' => env('IDENT_HOME_URL', 'https://eduksx.ch'),
         'label' => env('IDENT_HOME_LABEL', 'Zu EduKSX'),
+        // Kacheln unter dem Link: «icon|Titel|Adresse», mehrere mit «;» getrennt. Icons nur aus dem freigegebenen
+        // Set (EduKSX-UI): eduksx, glossary, registry. Leer = keine Kacheln.
+        'tiles' => env('IDENT_HOME_TILES', ''),
     ],
 
     /*
