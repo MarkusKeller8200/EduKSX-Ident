@@ -72,7 +72,8 @@ else
     # Fehlt die Tabelle der Migrationen noch (leere Datenbank), gilt das als «steht aus».
     aussteht() {
         status="$(php artisan migrate:status --no-ansi 2>/dev/null)" || return 0
-        printf '%s\n' "$status" | grep -qi 'pending'
+        # nur die Statusspalte am Zeilenende (Laravel: «… Pending»), nicht Namen von Migrationen
+        printf '%s\n' "$status" | grep -Eq '[[:space:]]Pending[[:space:]]*$'
     }
     i=0
     while aussteht; do

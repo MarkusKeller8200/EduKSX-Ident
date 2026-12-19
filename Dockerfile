@@ -21,9 +21,9 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader --prefer-dist
 
-# Frontend-Abhängigkeiten (Startseite mit Vite)
-COPY package.json package-lock.json* .npmrc ./
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+# Frontend-Abhängigkeiten (Startseite mit Vite), fest nach package-lock.json
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --no-audit --no-fund
 
 COPY . .
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative \
@@ -86,12 +86,15 @@ ARG IDENT_BUILD_DATE=""
 ENV IDENT_BUILD=$IDENT_BUILD \
     IDENT_BUILD_DATE=$IDENT_BUILD_DATE
 
+# Die Brücke führt keine Sitzungen (nur API und eine statische Startseite) und versendet keine Mails: «array» speichert
+# nichts, auch keine IP-Adressen oder Mailinhalte (Datenminimierung).
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     LOG_FORMAT=json \
-    SESSION_DRIVER=database \
+    SESSION_DRIVER=array \
     SESSION_SECURE_COOKIE=true \
+    MAIL_MAILER=array \
     CACHE_STORE=database \
     QUEUE_CONNECTION=database \
     DB_CONNECTION=pgsql

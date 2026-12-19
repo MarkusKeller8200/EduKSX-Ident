@@ -323,4 +323,5 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | Löschregister | `IDENT_DELETION_REGISTER=/var/lib/eduksx/loeschregister/ident/register.jsonl` auf einem gemeinsamen Volume in allen Containern; der Ordner gehört `www-data` (0700) | Im Test |
 | Zustand | Der Container prüft `/up`. Der Proxy prüft je Instanz `/health` und sperrt den Pfad nach aussen (§2) | Im Test |
 | Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
-| Frontend | Ohne `package-lock.json` installiert der Build die neuesten passenden Pakete; ein Lockfile folgt mit dem nächsten Renovate-Lauf | Offen |
+| Frontend | Build fest nach `package-lock.json` (`npm ci`) | Im Test |
+| Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails | Im Test |

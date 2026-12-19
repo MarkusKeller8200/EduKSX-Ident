@@ -20,6 +20,10 @@ on:
       - 'docker/**'
       - 'composer.lock'
       - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'vite.config.js'
+      - 'resources/**'
       - '.github/workflows/image.yml'
   workflow_dispatch:
 
