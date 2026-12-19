@@ -2,6 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Die Brücke hat keine Oberfläche (E55). Wer die Adresse im Browser aufruft, landet bei der Anmeldung bzw. Konsole
-// von Zitadel statt auf einer Framework-Seite (#110).
-Route::get('/', fn () => redirect()->away(rtrim((string) config('ident.issuer'), '/').'/ui/console'));
+// Reine Informationsseite mit einem Link (#112). Die Brücke hat sonst keine Oberfläche (E55): keine Sitzung, keine
+// Cookies, keine Skripte – darum ohne die Middleware-Gruppe «web».
+Route::get('/', fn () => response()
+    ->view('start', ['url' => config('ident.home.url'), 'label' => config('ident.home.label')])
+    ->header('Cache-Control', 'public, max-age=300'))
+    ->withoutMiddleware('web');
