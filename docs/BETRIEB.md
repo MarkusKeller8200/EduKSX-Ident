@@ -325,3 +325,8 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
 | Frontend | Build fest nach `package-lock.json` (`npm ci`) | Im Test |
 | Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails | Im Test |
+
+## 15. Prüfungen auf test
+
+Prüfungstestlisten für Schritte, die nur auf test prüfbar sind, liegen unter [`docs/pruefung/`](pruefung/), zum
+Beispiel [Ausfall der Brücke und Wiederholschutz (#62, #66)](pruefung/PRUEFUNG-62-66-test-2026-12.md).
