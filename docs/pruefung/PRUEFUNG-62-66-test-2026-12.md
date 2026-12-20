@@ -13,9 +13,9 @@ Stand 19.12.2026. Ausführung: Betrieb (Serverschritte auf test, MarKusSX-Operat
 | A3 (#62) | Testkonto in der Konsole sperren, Anmeldung erneut versuchen | Betrieb, Projektleitung | Anmeldung scheitert, kein Token; Brücke protokolliert Sperre (Kontostatus) | Erledigt |
 | B1 (#66) | Während A1–A3 und einer normalen Anmeldung: Wiederholungen von claims je Anmeldung zählen (gleicher Zeitpunkt, gleiche Instanz oder beide) | Betrieb | Ergebnis festhalten: Anzahl Aufrufe je Anmeldung, ob 409 vorkam | Erledigt |
 | B2 (#66) | Falls 409 vorkam: Ergebnis der Anmeldung (abgebrochen oder Token erhalten) | Projektleitung | festhalten; bei Abbruch Folgemassnahme entscheiden (Kachel) | Erledigt (entfällt, kein 409) |
-| B3 (#66) | Falls keine Wiederholung auftritt: kurze Zeitüberschreitung provozieren (ident-a während der Anmeldung stoppen) und erneut beobachten | Betrieb, Projektleitung | Verhalten von Zitadel bei Wiederholung festhalten | Offen (Entscheid: nötig?) |
+| B3 (#66) | Falls keine Wiederholung auftritt: kurze Zeitüberschreitung provozieren (ident-a während der Anmeldung stoppen) und erneut beobachten | Betrieb, Projektleitung | Verhalten von Zitadel bei Wiederholung festhalten | Erledigt (nicht nötig, Entscheid 20.12.2026) |
 | Z1 | Testkonto löschen; Löschereignis an die Brücke kommt an (Nebenprüfung events) | Betrieb | Konto in Ident gelöscht, Eintrag im Löschregister | Erledigt (kein Eintrag erwartet) |
-| Z2 | Ergebnis in #62 und #66 eintragen, Testpunkte abhaken | Ident | Issues abgehakt oder Folgemassnahme entschieden | In Arbeit |
+| Z2 | Ergebnis in #62 und #66 eintragen, Testpunkte abhaken | Ident | Issues abgehakt oder Folgemassnahme entschieden | Erledigt |
 
 Hinweis: Bis eine Modul-App existiert, ist die Konsolenanmeldung der Prüfweg (sie löst preaccesstoken/claims aus).
 
