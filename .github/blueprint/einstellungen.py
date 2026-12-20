@@ -60,9 +60,10 @@ def main() -> int:
         return 0
     cfg = load_config()
     if not os.environ.get("GH_TOKEN"):
-        msg = (f"Secret {ZUGANG_NAME} fehlt – Einstellungen nicht gesetzt. Fine-grained PAT nur für dieses Repository mit "
-               "«Administration: Read and write» und «Issues: Read and write» erzeugen und unter Settings → Secrets and "
-               f"variables → Actions als {ZUGANG_NAME} eintragen; danach den Workflow von Hand starten.")
+        msg = (f"Secret {ZUGANG_NAME} fehlt – Einstellungen nicht gesetzt. Das bestehende Token (gilt für mehrere "
+               f"Repositorys) unter Settings → Secrets and variables → Actions als {ZUGANG_NAME} eintragen – kein neues "
+               "erzeugen; neu nur, wenn keins existiert oder es abgelaufen ist (Fine-grained PAT, «Administration» und "
+               "«Issues»: Read and write, ANLEITUNG-EINSTELLUNGEN.md). Danach den Workflow von Hand starten.")
         print(f"::warning title=Einstellungen anwenden::{msg}")
         summary(f"### Einstellungen anwenden\n\n⚠ {msg}")
         return 0

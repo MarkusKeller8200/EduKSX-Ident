@@ -18,10 +18,14 @@
     python3 .github/blueprint/release.py check                Version, CHANGELOG, Plugin-Versionen prüfen
     python3 .github/blueprint/release.py regel-pruefen [X.Y.Z]
                                                               Release-Regel für einen eigenen Release-Workflow
-                                                              (Exit 1 mit Gründen, wenn kein Release entstehen darf)
+                                                              (Exit 1 mit Gründen, wenn kein Release entstehen darf);
+                                                              dazu Hinweise zu offenen PRs und Branches (#211)
+    python3 .github/blueprint/release.py aufraeumen-pruefen [X.Y.Z]
+                                                              nur die Hinweise: offene PRs ohne Nachfolge-Meilenstein,
+                                                              nicht gemergte Branches ohne PR (M8, M9; nie Exit 1)
     python3 .github/blueprint/release.py meilenstein-abschliessen [X.Y.Z]
                                                               nach dem eigenen finalen Release: Meilenstein schliessen,
-                                                              nächsten anlegen
+                                                              nächsten anlegen, GitHub Pages neu bauen (#211)
     python3 .github/blueprint/release.py notes [X.Y.Z]        Abschnitt aus dem CHANGELOG (Text für das Release)
     python3 .github/blueprint/release.py set X.Y.Z [--commit] Version setzen, «Unveröffentlicht» → [X.Y.Z] – Datum
                                                               (erstes Release: X.Y.Z = Startversion ohne Tag geht)
@@ -43,6 +47,12 @@ keine offenen Issues mehr hat und keines mehr auf «_3 Beta-Test» steht. Danach
 Meilenstein und legt den nächsten an. Vorabversionen X.Y.Z-beta.N (TEST bzw. Kanal Beta) brauchen nur den Meilenstein.
 DEV-Versionen (X.Y.Z-dev.N) bekommen nie Tag oder Release. Ausschalten: versionierung.meilenstein_pflicht = false.
 
+Abschlussregeln (#211, docs/GITHUB-ABLAUF.md §7): Vor einer finalen Version meldet «github-release» bzw.
+«regel-pruefen» offene Pull Requests ohne Nachfolge-Meilenstein (M8) und nicht gemergte Branches ohne Pull Request
+(M9) als Hinweis, ohne das Release aufzuhalten. Nach der finalen Version startet es «pages.yml» ([pages] aktiv, M10),
+weil die Seite sonst erst beim nächsten Monatslauf nachzieht. Der Nachfolge-Meilenstein braucht einen Kurztext (M2,
+M7); «Konformität prüfen» meldet ihn, bis er gesetzt ist.
+
 Eigener Release-Workflow (#124): Mit versionierung.release_workflow = "installer.yml" (o. ä.) legt das Projekt Tag und
 Release selbst an; «github-release» tut dann nichts. Der eigene Workflow ruft «regel-pruefen» vor und
 «meilenstein-abschliessen» nach dem Release auf (GH_TOKEN mit issues: read bzw. write, GH_REPO).
@@ -58,6 +68,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import time
 import tomllib
 from pathlib import Path
@@ -136,6 +147,35 @@ def write_version(cfg: dict, version: str) -> None:
     if _patterns(path.name):
         raise ValueError(f"{path.name}: keine Versionszeile gefunden.")
     path.write_text(version + "\n", encoding="utf-8")
+
+
+def lockfile(cfg: dict, root: Path = ROOT) -> Path | None:
+    """package-lock.json neben einer package.json als Versionsdatei (#191); sonst None."""
+    path = version_file(cfg, root)
+    lock = path.with_name("package-lock.json")
+    return lock if path.name == "package.json" and lock.exists() else None
+
+
+def lockfile_versionen(lock: Path) -> tuple[str, str]:
+    """(oberste «version», packages[""].version) aus package-lock.json."""
+    daten = json.loads(lock.read_text(encoding="utf-8"))
+    return str(daten.get("version", "")), str((daten.get("packages") or {}).get("", {}).get("version", ""))
+
+
+def lockfile_setzen(lock: Path, version: str) -> bool:
+    """Version in package-lock.json nachführen (#191), Format wie npm (2 Leerzeichen, Zeilenende); True = geändert."""
+    text = lock.read_text(encoding="utf-8")
+    daten = json.loads(text)
+    vorher = json.dumps(daten)
+    if "version" in daten:
+        daten["version"] = version
+    wurzel = (daten.get("packages") or {}).get("")
+    if isinstance(wurzel, dict) and "version" in wurzel:
+        wurzel["version"] = version
+    if json.dumps(daten) == vorher:
+        return False
+    lock.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
 
 
 # --- SemVer und CHANGELOG ------------------------------------------------------------------------------------
@@ -245,19 +285,22 @@ def meilenstein_zu(version: str, meilensteine: list[dict]) -> dict | None:
     return sorted(treffer, key=lambda m: m.get("state") != "open")[0] if treffer else None
 
 
-def meilenstein_regel(version: str, meilenstein: dict | None, beta_issues: list[int]) -> list[str]:
+def meilenstein_regel(version: str, meilenstein: dict | None, beta_issues: list[int],
+                      offene: list[int] | None = None) -> list[str]:
     """Release-Regel (#120) → Gründe, warum (noch) kein Release entsteht; leer = in Ordnung.
-    Final: Meilenstein vorhanden, keine offenen Issues, keines mehr auf «_3 Beta-Test». Vorabversion: Meilenstein."""
+    Final: Meilenstein vorhanden, keine offenen Issues, keines mehr auf «_3 Beta-Test». Vorabversion: Meilenstein.
+    offene: selbst gezählte offene Issues (#190); None = Zähler des Meilensteins (kann bei GitHub veralten)."""
     b = basis(version)
     if meilenstein is None:
         return [f"Release-Meilenstein «{b} – …» fehlt – anlegen und die Issues dieser Version zuordnen"]
     if "-" in version.split("+", 1)[0]:
         return []
     gruende = []
-    offen = int(meilenstein.get("open_issues", 0) or 0)
+    offen = len(offene) if offene is not None else int(meilenstein.get("open_issues", 0) or 0)
     if offen:
-        gruende.append(f"Meilenstein «{meilenstein.get('title')}» hat noch {offen} offene(s) Issue(s) – erst testen und "
-                       "schliessen (oder in den nächsten Meilenstein verschieben)")
+        nummern = f" ({', '.join(f'#{n}' for n in offene[:10])})" if offene else ""
+        gruende.append(f"Meilenstein «{meilenstein.get('title')}» hat noch {offen} offene(s) Issue(s){nummern} – erst "
+                       "testen und schliessen (oder in den nächsten Meilenstein verschieben)")
     if beta_issues:
         gruende.append(f"noch auf «{BETA_LABEL}»: " + ", ".join(f"#{n}" for n in beta_issues[:10]))
     return gruende
@@ -364,14 +407,34 @@ def meilensteine_lesen(repo: str) -> list[dict] | None:
 
 
 def beta_issues(repo: str, meilenstein: dict) -> list[int]:
-    """Issues im Meilenstein, die (offen oder geschlossen) noch «_3 Beta-Test» tragen."""
-    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=all&per_page=100",
+    """Offene Issues im Meilenstein auf «_3 Beta-Test». Ein geschlossenes Issue gilt nie als im Beta-Test, auch wenn
+    das Label (noch) dran ist (#207)."""
+    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=open&per_page=100",
            "--jq", f'[.[] | select(.pull_request == null) | select(any(.labels[]; .name == "{BETA_LABEL}")) | .number]',
            check_ok=False)
     try:
         return json.loads(r.stdout or "[]") if r.returncode == 0 else []
     except ValueError:
         return []
+
+
+def offene_issues(repo: str, meilenstein: dict) -> list[int] | None:
+    """Offene Issues im Meilenstein, selbst gezählt (ohne Pull Requests); None = nicht lesbar (#190)."""
+    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=open&per_page=100",
+           "--jq", "[.[] | select(.pull_request == null) | .number]", check_ok=False)
+    try:
+        return json.loads(r.stdout or "[]") if r.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def zaehler_hinweis(meilenstein: dict, offene: list[int] | None) -> str:
+    """Hinweis, wenn der Zähler offener Issues von GitHub von der eigenen Zählung abweicht (#190); sonst leer."""
+    zaehler = int(meilenstein.get("open_issues", 0) or 0)
+    if offene is None or zaehler == len(offene):
+        return ""
+    return (f"::notice title=Meilenstein::GitHub zählt im Meilenstein «{meilenstein.get('title')}» {zaehler} offene(s) "
+            f"Issue(s), tatsächlich offen sind {len(offene)} – es gilt die eigene Zählung")
 
 
 def meilenstein_pruefen(cfg: dict, repo: str, version: str) -> tuple[list[str], dict | None, list[dict]]:
@@ -382,7 +445,12 @@ def meilenstein_pruefen(cfg: dict, repo: str, version: str) -> tuple[list[str], 
     if ms is None:
         return ["Meilensteine nicht lesbar (Workflow braucht «issues: read»)"], None, []
     m = meilenstein_zu(version, ms)
-    return meilenstein_regel(version, m, beta_issues(repo, m) if m and "-" not in version else []), m, ms
+    if not m or "-" in version:
+        return meilenstein_regel(version, m, []), m, ms
+    offene = offene_issues(repo, m)
+    if hinweis := zaehler_hinweis(m, offene):
+        print(hinweis)
+    return meilenstein_regel(version, m, beta_issues(repo, m), offene), m, ms
 
 
 def meilenstein_abschliessen(repo: str, version: str, m: dict | None, ms: list[dict]) -> None:
@@ -394,10 +462,89 @@ def meilenstein_abschliessen(repo: str, version: str, m: dict | None, ms: list[d
     neu = naechster_meilenstein(version, ms)
     if neu:
         r = gh("api", "-X", "POST", f"repos/{repo}/milestones", "-f", f"title={neu}", "-f",
-               f"description=Nächste Version nach {version} – Titel bei Bedarf um das Thema ergänzen («{neu} – Thema»)",
+               f"description=Nächste Version nach {version} – Titel um den Kurztext zum Hauptfokus ergänzen "
+               f"(«{neu} – Thema», Pflicht nach docs/GITHUB-ABLAUF.md §7, M2)",
                "--silent", check_ok=False)
-        print(f"✓ Meilenstein «{neu}» angelegt" if r.returncode == 0
-              else f"::warning title=Meilenstein::«{neu}» nicht angelegt ({r.stderr.strip()[:200]})")
+        print(f"::warning title=Meilenstein::«{neu}» angelegt – Kurztext zum Hauptfokus ergänzen («{neu} – Thema», M2)"
+              if r.returncode == 0 else f"::warning title=Meilenstein::«{neu}» nicht angelegt ({r.stderr.strip()[:200]})")
+
+
+def nachfolger(version: str, meilensteine: list[dict]) -> list[dict]:
+    """Offene Release-Meilensteine mit höherer Version als «version» (Nachfolger nach M7/M8)."""
+    b = basis(version)
+    return [m for m in meilensteine if m.get("state") == "open"
+            and (mm := re.match(r"^(\d+\.\d+\.\d+)(?: |$)", str(m.get("title", "")))) and key(mm.group(1)) > key(b)]
+
+
+def prs_ohne_nachfolger(version: str, prs: list[dict], meilensteine: list[dict]) -> list[int]:
+    """Offene Pull Requests ohne Nachfolge-Meilenstein (M8): gemergt, geschlossen oder verschoben sein muss jeder."""
+    ziele = {m.get("number") for m in nachfolger(version, meilensteine)}
+    return [p["number"] for p in prs if (p.get("milestone") or {}).get("number") not in ziele]
+
+
+def branches_offen(branches: list[str], standard: str, mit_pr: set[str], vorsprung) -> list[str]:
+    """Branches mit eigenen, nicht gemergten Commits und ohne offenen Pull Request (M9). vorsprung(name) → Anzahl
+    Commits vor dem Standard-Branch (None = nicht lesbar, zählt nicht)."""
+    return [b for b in branches if b != standard and b not in mit_pr and (vorsprung(b) or 0) > 0]
+
+
+def aufraeumen_hinweise(repo: str, version: str, meilensteine: list[dict], standard: str = "main",
+                        hoechstens: int = 30) -> list[str]:
+    """Hinweise vor einer finalen Version (#211, M8, M9) – nie ein Grund gegen das Release."""
+    if "-" in version.split("+", 1)[0]:
+        return []
+    out: list[str] = []
+    r = gh("api", f"repos/{repo}/pulls?state=open&per_page=100", check_ok=False)
+    try:
+        prs = json.loads(r.stdout or "[]") if r.returncode == 0 else None
+    except ValueError:
+        prs = None
+    if prs is None:
+        out.append("Offene Pull Requests nicht lesbar – Aufräumen von Hand prüfen (M8)")
+        prs = []
+    ohne = prs_ohne_nachfolger(version, prs, meilensteine)
+    if ohne:
+        out.append(f"{len(ohne)} offene(r) Pull Request(s) ohne Nachfolge-Meilenstein: "
+                   + ", ".join(f"#{n}" for n in ohne[:10]) + " – mergen, schliessen oder in die nächste Version (M8)")
+    r = gh("api", f"repos/{repo}/branches?per_page=100", "--jq", "[.[].name]", check_ok=False)
+    try:
+        branches = json.loads(r.stdout or "[]") if r.returncode == 0 else None
+    except ValueError:
+        branches = None
+    if branches is None:
+        out.append("Branches nicht lesbar – Aufräumen von Hand prüfen (M9)")
+        return out
+    mit_pr = {(p.get("head") or {}).get("ref") for p in prs}
+
+    def vorsprung(name: str) -> int | None:
+        rr = gh("api", f"repos/{repo}/compare/{standard}...{urllib.parse.quote(name, safe='')}", "--jq", ".ahead_by",
+                check_ok=False)
+        return int(rr.stdout.strip()) if rr.returncode == 0 and rr.stdout.strip().isdigit() else None
+
+    kandidaten = [b for b in branches if b != standard and b not in mit_pr]
+    offen = branches_offen(kandidaten[:hoechstens], standard, mit_pr, vorsprung)
+    if offen:
+        mehr = f" (nur die ersten {hoechstens} geprüft)" if len(kandidaten) > hoechstens else ""
+        out.append(f"{len(offen)} Branch(es) mit nicht gemergten Commits und ohne Pull Request{mehr}: "
+                   + ", ".join(offen[:10]) + " – nur nach Rückfrage löschen (M9)")
+    return out
+
+
+def pages_starten(cfg: dict, version: str) -> bool:
+    """Nach einer finalen Version GitHub Pages neu bauen (#211, M10): «pages.yml» per workflow_dispatch, wenn
+    [pages] aktiv ist und der Workflow im Projekt liegt. Fehler nur als Warnung."""
+    if "-" in version.split("+", 1)[0] or not cfg.get("pages", {}).get("aktiv"):
+        return False
+    if not (ROOT / ".github" / "workflows" / "pages.yml").is_file():
+        return False
+    ref = cfg.get("repository", {}).get("standard_branch", "main") or "main"
+    r = gh("workflow", "run", "pages.yml", "--ref", ref, check_ok=False)
+    if r.returncode == 0:
+        print(f"✓ GitHub Pages wird für {version} neu gebaut (pages.yml)")
+        return True
+    print(f"::warning title=GitHub Pages::pages.yml nicht gestartet ({(r.stderr or '').strip()[:200]}) – von Hand "
+          "starten (M10)")
+    return False
 
 
 # --- Git -----------------------------------------------------------------------------------------------------
@@ -419,6 +566,10 @@ def check(cfg: dict) -> list[str]:
     text = changelog()
     if not SEMVER.match(version):
         errors.append(f"{version_file(cfg).name}: «{version}» ist keine gültige Version.")
+    if (lock := lockfile(cfg)) is not None:
+        for wert in sorted({v for v in lockfile_versionen(lock) if v and v != version}):
+            errors.append(f"package-lock.json: Version {wert} statt {version} wie in package.json – "
+                          "«release.py set» bzw. «npm install --package-lock-only» nachführen (#191).")
     if UNRELEASED not in text:
         errors.append("CHANGELOG.md: Abschnitt «## [Unveröffentlicht]» fehlt.")
     elif SEMVER.match(version) and "-" not in version and f"## [{version}]" not in text and git("tag", "-l", "v[0-9]*"):
@@ -496,6 +647,9 @@ def set_version(cfg: dict, version: str, commit: bool) -> None:
         write_version(cfg, version)
         print(f"✓ {version_file(cfg).name}: {current} → {version}")
     files = [str(version_file(cfg).relative_to(ROOT)), "CHANGELOG.md"]
+    if (lock := lockfile(cfg)) is not None and lockfile_setzen(lock, version):
+        files.append(str(lock.relative_to(ROOT)))
+        print(f"✓ {lock.name}: {version}")
     if update_security(version):
         files.append("SECURITY.md")
         print(f"✓ SECURITY.md: unterstützte Versionen ab {version.rsplit('.', 1)[0]}.x")
@@ -721,6 +875,10 @@ def github_release(cfg: dict, sha: str, backfill: bool) -> None:
         print(f"Version {version} ist noch nicht freigegeben – das Release entsteht beim nächsten Push, sobald die "
               "Release-Regel erfüllt ist (oder von Hand: Run workflow).")
         return
+    if "-" not in version:
+        standard = cfg.get("repository", {}).get("standard_branch", "main") or "main"
+        for h in aufraeumen_hinweise(repo, version, alle_meilensteine, standard):
+            print(f"::notice title=Aufräumen vor der Version::{h}")
     state, message = release_gate(cfg)
     print({"ok": "✓ ", "ausnahme": "::notice title=Release-Gate::", "warnung": "::warning title=Release-Gate::"}[state] + message)
     run_ids = wait_for(repo, sha, list(cfg.get("versionierung", {}).get("release_nach", [])))
@@ -752,6 +910,7 @@ def github_release(cfg: dict, sha: str, backfill: bool) -> None:
     start_after_release(cfg, f"v{version}")
     if "-" not in version and meilenstein is not None:
         meilenstein_abschliessen(repo, version, meilenstein, alle_meilensteine)
+    pages_starten(cfg, version)
     if "-" not in version and cfg.get("versionierung", {}).get("vorabversionen_aufraeumen", False):
         import cleanup  # noqa: E402  (liegt neben diesem Skript)
         try:
@@ -807,7 +966,7 @@ def main(argv: list[str]) -> int:
             print(f"✓ Version {read_version(cfg)} – CHANGELOG und Manifeste passen.")
         elif cmd == "set" and len(argv) > 1:
             set_version(cfg, argv[1], "--commit" in argv)
-        elif cmd in ("regel-pruefen", "meilenstein-abschliessen"):
+        elif cmd in ("regel-pruefen", "meilenstein-abschliessen", "aufraeumen-pruefen"):
             version = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else read_version(cfg)
             if not SEMVER.match(version or ""):
                 raise ValueError(f"«{version}» ist keine gültige Version (z. B. 0.2.0).")
@@ -818,12 +977,22 @@ def main(argv: list[str]) -> int:
                 if ist_dev(version):
                     print(f"::error title=Kein Release::{version} ist eine DEV-Version – nie Tag oder Release.")
                     return 1
-                gruende, _, _ = meilenstein_pruefen(cfg, repo, version)
+                gruende, _, ms = meilenstein_pruefen(cfg, repo, version)
+                standard = cfg.get("repository", {}).get("standard_branch", "main") or "main"
+                for h in aufraeumen_hinweise(repo, version, ms or meilensteine_lesen(repo) or [], standard):
+                    print(f"::notice title=Aufräumen vor der Version::{h}")
                 for g in gruende:
                     print(f"::error title=Kein Release (Release-Regel)::{g}")
                 if gruende:
                     return 1
                 print(f"✓ Release-Regel für {version} erfüllt")
+            elif cmd == "aufraeumen-pruefen":
+                standard = cfg.get("repository", {}).get("standard_branch", "main") or "main"
+                hinweise = aufraeumen_hinweise(repo, basis(version), meilensteine_lesen(repo) or [], standard)
+                for h in hinweise:
+                    print(f"::notice title=Aufräumen vor der Version::{h}")
+                if not hinweise:
+                    print(f"✓ Keine offenen Pull Requests oder Branches vor {version}")
             elif "-" in version.split("+", 1)[0]:
                 print(f"{version} ist eine Vorabversion – Meilenstein bleibt offen.")
             else:
@@ -831,6 +1000,7 @@ def main(argv: list[str]) -> int:
                 if ms is None:
                     raise RuntimeError("Meilensteine nicht lesbar (braucht «issues: write»).")
                 meilenstein_abschliessen(repo, version, meilenstein_zu(version, ms), ms)
+                pages_starten(cfg, version)
         elif cmd == "github-release":
             sha = argv[argv.index("--sha") + 1] if "--sha" in argv else (git("rev-parse", "HEAD") or "")
             github_release(cfg, sha, "--nachtragen" in argv)
