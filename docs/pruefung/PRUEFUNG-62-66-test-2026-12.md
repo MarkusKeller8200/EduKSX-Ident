@@ -12,9 +12,9 @@ Stand 19.12.2026. Ausführung: Betrieb (Serverschritte auf test, MarKusSX-Operat
 | A2 (#62) | `docker compose start ident-a`, `/health` beider Instanzen 200 | Betrieb | beide Instanzen gesund | Erledigt |
 | A3 (#62) | Testkonto in der Konsole sperren, Anmeldung erneut versuchen | Betrieb, Projektleitung | Anmeldung scheitert, kein Token; Brücke protokolliert Sperre (Kontostatus) | Erledigt |
 | B1 (#66) | Während A1–A3 und einer normalen Anmeldung: Wiederholungen von claims je Anmeldung zählen (gleicher Zeitpunkt, gleiche Instanz oder beide) | Betrieb | Ergebnis festhalten: Anzahl Aufrufe je Anmeldung, ob 409 vorkam | Erledigt |
-| B2 (#66) | Falls 409 vorkam: Ergebnis der Anmeldung (abgebrochen oder Token erhalten) | Projektleitung | festhalten; bei Abbruch Folgemassnahme entscheiden (Kachel) | Erledigt (entfällt, kein 409) |
-| B3 (#66) | Falls keine Wiederholung auftritt: kurze Zeitüberschreitung provozieren (ident-a während der Anmeldung stoppen) und erneut beobachten | Betrieb, Projektleitung | Verhalten von Zitadel bei Wiederholung festhalten | Erledigt (nicht nötig, Entscheid 20.12.2026) |
-| Z1 | Testkonto löschen; Löschereignis an die Brücke kommt an (Nebenprüfung events) | Betrieb | Konto in Ident gelöscht, Eintrag im Löschregister | Erledigt (kein Eintrag erwartet) |
+| B2 (#66) | Falls 409 vorkam: Ergebnis der Anmeldung (abgebrochen oder Token erhalten) | Projektleitung | festhalten; bei Abbruch Folgemassnahme entscheiden (Kachel) | Offen |
+| B3 (#66) | Falls keine Wiederholung auftritt: kurze Zeitüberschreitung provozieren (ident-a während der Anmeldung stoppen) und erneut beobachten | Betrieb, Projektleitung | Verhalten von Zitadel bei Wiederholung festhalten | Offen |
+| Z1 | Testkonto löschen; Löschereignis an die Brücke kommt an (Nebenprüfung events) | Betrieb | Konto in Ident gelöscht, Eintrag im Löschregister | Erledigt |
 | Z2 | Ergebnis in #62 und #66 eintragen, Testpunkte abhaken | Ident | Issues abgehakt oder Folgemassnahme entschieden | Erledigt |
 
 Hinweis: Bis eine Modul-App existiert, ist die Konsolenanmeldung der Prüfweg (sie löst preaccesstoken/claims aus).
@@ -32,5 +32,7 @@ Durchführung 19. und 20.12.2026 (UTC), erfundenes Testkonto, nur Zeiten und Sta
 | A3 | Konto 20.12. 02:20:50 gesperrt → `events` 204 (`user.locked`); Anmeldeversuche 02:21:45 und 02:22:04 von Zitadel abgelehnt (`Errors.User.NotActive`), kein Aufruf `claims`, kein Token. **Bestanden** |
 | B1–B3 | In allen Anmeldungen je ein Aufruf `claims`, nie 409, 401 oder 5xx. B3 nicht provoziert: Der Stopp einer Instanz führt nur zum Umleiten auf die andere, nicht zu einer Zeitüberschreitung bei Zitadel |
 | Z1 | Löschung 02:22:25 → `events` 204 (`user.removed`), kein Eintrag im Löschregister. Erwartet: Das Testkonto hatte nie ein Konto in Ident (Konto entsteht erst mit einem Vorschlag, #82), also gibt es nichts zu löschen |
+
+Nicht ausgeführt: B2 (kein 409 aufgetreten, Bedingung nicht erfüllt) und B3 (Zeitüberschreitung liess sich nicht auslösen; laut Entscheid vom 20.12.2026 für den Abschluss von #66 nicht nötig).
 
 Nebenbefund: Zitadel zeigt für `Errors.User.NotActive` keinen deutschen Text (nur «Authentifizierung fehlgeschlagen»).
