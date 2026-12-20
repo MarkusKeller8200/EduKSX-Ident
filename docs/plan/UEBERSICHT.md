@@ -1,4 +1,4 @@
-# Übersicht der Arbeitspläne in Ident (Stand 18.12.2026)
+# Übersicht der Arbeitspläne in Ident (Stand 20.12.2026)
 
 Die Dateien in diesem Ordner sind Arbeitspläne der Threads. Verbindlich sind die Konzepte im Architektur-Repository
 (`KONZEPT-IDENT`, `KONZEPT-BESTANDSABGLEICH`). Jede Plandatei enthält den Originalplan und danach die Prüfung gegen
@@ -11,6 +11,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 | [PLAN-84 Löschregister](PLAN-84-loeschregister-2026-12.md) | 17 | 0 | 2 | 2 | L7 und M8 warten auf Operation #214, M6, M10 |
 | [PLAN-91 Dienst-Tokens](PLAN-91-dienst-tokens-2026-12.md) | 11 | 0 | 0 | 0 | Frage Datenschutz zum Akteur «Betreiber» im Audit |
 | [PLAN-92 Bestandsabgleich](PLAN-92-bestandsabgleich-2026-12.md) | 20 | 0 | 0 | 0 | Issue #92 noch offen, Schalter ab Werk aus bis Operation #214 und #212 |
+| [PLAN-95-102 Halt-Recht und Besetzung](PLAN-95-102-halt-besetzung-2026-12.md) | 13 | 0 | 0 | 3 | Aufruf über den Core-Client auf test, `--confirmation` in den Dienst, Mindestbesetzung feiner |
 
 ## Laufende Pläne (noch nicht abgelegt)
 
