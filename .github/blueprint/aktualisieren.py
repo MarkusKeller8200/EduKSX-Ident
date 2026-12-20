@@ -141,6 +141,8 @@ def main() -> int:
     vfile = ROOT / ".github" / "blueprint" / "VERSION"
     alt = (vfile.read_text(encoding="utf-8").split() or [""])[0] if vfile.exists() else ""
     env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}       # Blueprint ist öffentlich: ohne Token
+    if str(cfg.get("agenten", {}).get("skills_quelle", "") or "").strip() and token:
+        env["BLUEPRINT_SKILLS_TOKEN"] = token     # nur für gemeinsame Skills aus einer Quelle (#167), evtl. privat
     tags = release_tags(source)
     if tags is None:                    # API nicht erreichbar: Tags als Rückfall (#143)
         print("::warning title=Blueprint aktualisieren::Releases des Blueprints nicht lesbar – Auswahl über die Tags.")

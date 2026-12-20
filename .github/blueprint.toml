@@ -201,6 +201,10 @@ timeout_minuten = 30
 nur_doku_ueberspringen = true     # reine Doku-Änderungen ohne Tests (Job «pruefungen» bleibt grün)
 doku_muster = []                  # leer = *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**
 umgebung = {}                     # Umgebungsvariablen für Vorbereiten und Prüfen, z. B. { TAGSTUDIO_SECRETS = "file" } (#92)
+entwurf_schnell = true            # Entwurfs-PR: nur erstes System bzw. befehl_entwurf; alles bei «Bereit zur Prüfung» (#201)
+betriebssysteme_pr = []           # im Pull Request nur diese, z. B. ["ubuntu-latest"]; alle auf main (#203); leer = alle
+alle_systeme_bei = []             # … ausser diese Dateien sind geändert, z. B. ["scripts/**", "*.ps1"]
+befehl_entwurf = ""               # schneller Prüfbefehl für Entwürfe, z. B. "composer test -- --exclude-group=langsam"; leer = befehl
 
 [codeql]
 # Workflow «CodeQL erweitert»: Funde zusätzlich als Issues. auto: an, wenn Code Scanning verfügbar ist
@@ -214,6 +218,8 @@ bau_befehl = ""                   # nur für build_modus «manual»
 runner = {}                       # z. B. { "csharp" = "windows-latest" } (Swift läuft immer auf macOS)
 nur_doku_ueberspringen = true     # PRs/Pushes nur mit Doku: keine Analyse (Job «plan» bleibt grün); Zeitplan prüft weiter alles
 doku_muster = []                  # leer = ci.doku_muster bzw. *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**, Pages-Ordner
+nur_bei_code = true               # PR/Push ohne Code- oder Workflow-Datei: keine Analyse (#201); main und wöchentlich prüfen
+entwurf_ueberspringen = true      # Entwurfs-PR: CodeQL erst bei «Bereit zur Prüfung» (#201)
 
 [fremdkomponenten]
 # Monatliche Prüfung der verwendeten Bibliotheken, Werkzeuge und Dienste (neue Version, Lizenzwechsel, archiviert).
@@ -255,6 +261,10 @@ architektur_repo = "MarkusKeller8200/EduKSX-Architektur"
 # Abläufen aus AGENTS.md kommt immer.
 skills_quelle = "MarkusKeller8200/EduKSX-Registry"
 skills_gemeinsam = []
+# Abschnitt «Arbeitsweise» in CLAUDE.md: Grundsätze (Konzepte, Datenschutz, Bedienbarkeit, Geschwindigkeit,
+# Wartbarkeit), Tokenkosten, Rückfragen als Kachel mit Empfehlung und «Eigener Text», Issues erst nach Freigabe.
+# apply.py bzw. der Update-PR führt ihn zwischen den Marken «blueprint:arbeitsweise» nach.
+arbeitsweise = true
 
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
@@ -277,12 +287,21 @@ oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "con
 [pages]
 aktiv = false                     # GitHub Pages über Workflow pages.yml (Ordner «site» bzw. «docs»)
 ordner = "docs"
+# Unterseite «Repository-Einstellungen» (einstellungen.html, #169): Einstellungen nach den Blueprint-Vorgaben, bewusste
+# Ausnahmen und offene Abweichungen; pages.yml erzeugt sie bei jedem Deploy, nach Änderungen an dieser Datei bzw. einem
+# Update und monatlich. Die Seite ist öffentlich, auch bei privaten Repositorys. false = keine Seite.
+einstellungen = true
 
 [sicherheit]
 dependabot_warnungen = true
 dependabot_sicherheitsupdates = true
 code_scanning = "auto"            # CodeQL Standard-Setup; auto: öffentlich an (privat nur mit Advanced Security)
 private_meldungen = true          # öffentlich: «Report a vulnerability» einschalten
+# Täglich bekannte Lücken in Abhängigkeiten prüfen (#208): composer.lock, package-lock.json, requirements*.txt.
+# Workflow abhaengigkeiten-pruefen.yml wird ab der Schwelle rot (GitHub meldet es per Mail); das Protokoll nennt nur
+# Zahlen. Regel: kritisch und erreichbar → innert 24 Stunden ausgerollt oder vom Netz (docs/GITHUB-ABLAUF.md).
+audit = true
+audit_schwelle = "high"           # low, moderate, high oder critical
 
 [dependabot]
 oekosysteme = ["github-actions", "composer"] # z. B. ["github-actions", "composer", "npm", "pip", "docker"]
@@ -399,6 +418,10 @@ daten = "Personendaten"                        # "keine Personendaten", "Persone
 schutzbedarf = "vertraulich"                 # "öffentlich", "intern", "vertraulich", "geheim"
 recht = ["IDG (Kanton Zürich)"]                        # anwendbares Recht, z. B. ["IDG (Kanton Zürich)"] oder ["DSG"]
 oeffentliches_organ = true        # Anwendung für ein öffentliches Organ (Schule, Gemeinde, Kanton, Bund)
+# Register der Datenschutz-Auflagen ab Personendaten (#199): Auflagen des privacy-reviewer mit Nummer, Schwere und
+# Status. «auto»: docs/DATENSCHUTZ-AUFLAGEN.md, ausser docs/DATENSCHUTZ.md führt schon einen Abschnitt «Register der
+# Datenschutz-Auflagen». Ab «besonders schützenswert» mit Beta-Regel (Einwände vor dem Echtbetrieb erneut aufnehmen).
+register = "auto"                 # oder Pfad, z. B. "docs/DATENSCHUTZ.md"
 
 [betrieb]
 # Web: GitHub-Umgebungen – «test» (nur main), «produktion» (Freigabe, main und Tags v*); Details in [[umgebungen]].
@@ -433,6 +456,15 @@ startseite_geprueft = true
 # Erledigte Einstellungen «von Hand» (Kennungen aus .github/blueprint/von_hand.py, z. B. ["release_immutability",
 # "push_limit"]). Auch durch einen KI-Agenten im eingebauten Browser – nur mit Zustimmung der verantwortlichen Person.
 von_hand_erledigt = ["release_immutability", "push_limit", "auto_close_issues", "code_review_limits", "sponsorships", "archive_program"]
+# Bewusste Abweichungen mit Begründung (#169): Kennung aus von_hand.py oder Einstellung «abschnitt.schluessel» →
+# Begründung. Erscheinen auf der Seite «Repository-Einstellungen» als bewusste Ausnahme; ein Schalter «von Hand» gilt
+# dann nicht mehr als offen. Z. B. { release_immutability = "Beta-Installer werden ersetzt", "actions.sha_pinning" = "…" }
+abweichungen = {}
+# Prüfprofil (#198): «eduksx-modul» prüft zusätzlich «Sitemap vorhanden» (Seite /sitemap und Vollständigkeitstest,
+# EduKSX-Architektur KONZEPT-MODULVORLAGE §4.5); Module ohne routes/web.php (z. B. Core) sind ausgenommen, sonst
+# Ausnahme mit Begründung in abweichungen { sitemap = "…" }. «auto»: eduksx-modul, wenn [agenten] architektur_repo
+# auf EduKSX-Architektur zeigt; "" = kein Profil.
+profil = "auto"
 
 [einstellungen]
 # Workflow «Einstellungen anwenden»: setzt die Repository-Einstellungen dieser Datei auf GitHub, sobald sie auf main
@@ -453,6 +485,11 @@ kanal = "stabil"
 # Eigene Dateien (#139): Blueprint-Dateien, die das Projekt bewusst selbst pflegt (z. B. nach einem Konflikt von Hand
 # zusammengeführt). Updates ersetzen sie nicht und melden sie nicht als offen, nur als Hinweis im Update-PR.
 eigene_dateien = []               # z. B. [".github/workflows/pruefungen.yml"]
+# Workflows als Referenz statt Kopie (#165): «kopie» (Standard) legt die Workflows des Blueprints ins Projekt;
+# «referenz» legt je Workflow nur einen kurzen Aufruf an (uses: …/my-github-blueprint/.github/workflows/x.yml@Commit),
+# der die Skripte aus demselben Blueprint-Commit holt. Der Update-PR setzt nur noch den Commit. Ausgenommen sind
+# pruefungen.yml und blueprint-aktualisieren.yml (bleiben Kopien). Zuerst in einem Projekt ausprobieren.
+workflows_als = "kopie"
 
 [paket_releases]
 # Pakete, die das Projekt als Datei aus einem GitHub-Release bezieht (Adresse …/releases/download/vX.Y.Z/…tgz in
@@ -471,3 +508,16 @@ pakete = []
 # braucht der vcs-Eintrag in composer.json den Paketnamen («"name": "eduksx/core"»).
 pakete = ["eduksx/core"]          # z. B. ["eduksx/core"] oder ["@eduksx/ui"]
 intervall = "weekly"              # "daily", "weekly" oder "monthly"
+
+[container]
+# Container-Images (#166): Workflow container.yml baut je Modul ein Image, pusht es nach ghcr.io, signiert es mit cosign
+# (ohne Schlüssel, über OIDC) und hängt einen Herkunftsnachweis an; Pull Requests bauen nur und prüfen, dass das Image
+# nicht als root läuft. Ein Image je Modul bleibt das Konzept; gemeinsam ist das Basis-Image.
+aktiv = false
+# Dieses Repository baut das gemeinsame Basis-Image: apply.py legt docker/basis/ an (Dockerfile mit eigenem Benutzer
+# «app», Healthcheck, Entrypoint für web, worker, scheduler) → ghcr.io/<owner>/<repo>-basis. Andere Projekte bauen mit
+# «FROM ghcr.io/<owner>/<repo>-basis@sha256:…» darauf auf und setzen nur WEB_BEFEHL, WORKER_BEFEHL, SCHEDULER_BEFEHL.
+basis = false
+# Module, z. B. [{ name = "web", dockerfile = "Dockerfile", kontext = "." }] → ghcr.io/<owner>/<repo>-web
+images = []
+signieren = true                  # cosign-Signatur und Herkunftsnachweis bei jedem Push (nicht bei Pull Requests)

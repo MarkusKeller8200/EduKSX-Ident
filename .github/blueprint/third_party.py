@@ -73,15 +73,18 @@ def overview_path() -> Path:
     return ROOT / settings().get("lizenzuebersicht", "docs/LIZENZEN.md")
 
 
-VERMARKTEN = {"ja": "✅ ja", "bedingungen": "🔶 mit Bedingungen", "nein": "❌ nein", "prüfen": "❔ prüfen", "": "❔ offen"}
-STUFEN = {"frei": "ja", "ja": "ja", "bedingungen": "bedingungen", "nein": "nein", "klaeren": "prüfen", "klären": "prüfen",
-          "prüfen": "prüfen", "pruefen": "prüfen", "": ""}
+# Wertliste «vermarkten» (#199, EduKSX-Architektur #139): frei, bedingungen, klaeren; «nein» für ausgeschlossene
+# Nutzung. Frühere Werte (ja, prüfen) werden weiter gelesen und als frei bzw. klaeren geführt.
+VERMARKTEN = {"frei": "✅ frei", "bedingungen": "🔶 mit Bedingungen", "klaeren": "❔ klären", "nein": "❌ nein",
+              "": "❔ offen"}
+STUFEN = {"frei": "frei", "ja": "frei", "bedingungen": "bedingungen", "nein": "nein", "klaeren": "klaeren",
+          "klären": "klaeren", "prüfen": "klaeren", "pruefen": "klaeren", "": ""}
 LISTE_ANFANG, LISTE_ENDE = "<!-- third-party:liste -->", "<!-- /third-party:liste -->"
 
 
 def vermarkten(it: dict) -> tuple[str, str]:
-    """(Stufe, Hinweis) aus «vermarkten»: Text (ja, nein, prüfen) oder Objekt {stufe, hinweis} (#93).
-    Stufen: ja (frei), bedingungen, prüfen (klaeren), nein; unbekannte Werte bleiben als Text stehen."""
+    """(Stufe, Hinweis) aus «vermarkten»: Text (frei, bedingungen, klaeren, nein) oder Objekt {stufe, hinweis} (#93).
+    Frühere Werte: ja → frei, prüfen → klaeren (#199); unbekannte Werte bleiben als Text stehen."""
     v = it.get("vermarkten", "")
     if isinstance(v, dict):
         stufe, hinweis = str(v.get("stufe", "") or "").strip().lower(), str(v.get("hinweis", "") or "").strip()
@@ -112,7 +115,7 @@ def lizenzen_liste(data: dict, rel: str = "docs/third-party.json") -> str:
             lines.append(f"| {name} | {_zelle(it.get('use') or '–')} | {_zelle(it.get('license') or '–')} | {_zelle(zelle)} |")
         lines.append("")
     offen = [it.get("name", it.get("id")) for it in items if it.get("group") != "app"
-             and vermarkten(it)[0] not in ("ja", "nein", "bedingungen")]
+             and vermarkten(it)[0] not in ("frei", "nein", "bedingungen")]
     if offen:
         lines += [f"**Noch zu klären (Vermarkten):** {', '.join(offen)}", ""]
     lines.append(LISTE_ENDE)
@@ -271,8 +274,8 @@ def compare(items: list, fetch=current) -> list:
                 what.append(f"Version {old.get('version') or '–'} → {new.get('version') or '–'}")
             if (old.get("license") or "") != (new.get("license") or ""):
                 what.append(f"Lizenzangabe «{old.get('license') or '–'}» → «{new.get('license') or '–'}»")
-        if what and any(w.startswith("Lizenzangabe") for w in what) and vermarkten(it)[0] in ("ja", "bedingungen"):
-            what.append(f"⚠ Vermarkten neu prüfen (bisher «{'ja' if vermarkten(it)[0] == 'ja' else 'mit Bedingungen'}»)")
+        if what and any(w.startswith("Lizenzangabe") for w in what) and vermarkten(it)[0] in ("frei", "bedingungen"):
+            what.append(f"⚠ Vermarkten neu prüfen (bisher «{'frei' if vermarkten(it)[0] == 'frei' else 'mit Bedingungen'}»)")
         if what:
             out.append({"id": it["id"], "name": it["name"], "old": old, "new": new, "what": what,
                         "license": it.get("license", ""), "url": it.get("url", "")})
