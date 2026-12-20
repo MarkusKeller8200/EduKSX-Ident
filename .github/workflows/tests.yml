@@ -2,13 +2,20 @@ name: tests
 
 # Prüfungen von EduKSX-Ident: PHP 8.5 × SQLite und PostgreSQL.
 # Pflichtprüfung für Pull Requests (repository.pflicht_pruefungen) und Voraussetzung für Releases (release_nach).
+# CI sparsam (Blueprint #201, my-github-blueprint#203): Push nur auf main, Feature-Branches prüft der Pull Request
+# (sonst lief derselbe Stand zweimal). Ein neuer Push bricht den laufenden PR-Lauf ab, auf main nie.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
