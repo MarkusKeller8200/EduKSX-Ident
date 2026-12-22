@@ -67,8 +67,13 @@ final class AccessRegister
             ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get();
             // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt); je
             // Organisation bleibt der bisherige Stand der Vorlage, bis die Schule freigibt (E74), Entzüge gelten sofort (C3)
-            app(AccessConfigurations::class)->switchManifest($module, $this->current($module),
+            $previous = $this->current($module);
+            app(AccessConfigurations::class)->switchManifest($module, $previous,
                 fn () => $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save());
+            $platform = [...PlatformManifest::roles($previous->access ?? []), ...PlatformManifest::roles($release->access)];
+            if ($previous !== null && $previous->fingerprint !== $release->fingerprint && $platform !== []) {
+                app(AccessChanges::class)->record(null, 'configuration', 'replaced', $release->fingerprint, [$module->module_key]);   // E62
+            }
         });
 
         return true;

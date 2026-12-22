@@ -520,8 +520,8 @@
         "tags": [
           "access"
         ],
-        "summary": "Sperr- und Sicherheitsversionsstand einer Organisation für das eigene Modul",
-        "description": "#36 (Rollenkonzept E52, R18; EduKSX-Architektur KONZEPT-IDENT IA1–IA6, Schema `spec/v2/access-state`): Sperren und Entzüge seit `since` oder der vollständige Stand. Das Modul kommt aus dem Dienst-Token der Instanz; fremde und unbekannte Organisationen erhalten dieselbe Antwort 404. Nur technische IDs. Antwort mit `Cache-Control: no-store`. `context=platform` folgt mit den Plattformrollen.",
+        "summary": "Sperr- und Sicherheitsversionsstand einer Organisation oder der Plattform für das eigene Modul",
+        "description": "#36 (Rollenkonzept E52, R18; EduKSX-Architektur KONZEPT-IDENT IA1–IA6, Schema `spec/v2/access-state`): Sperren und Entzüge seit `since` oder der vollständige Stand. Das Modul kommt aus dem Dienst-Token der Instanz; fremde und unbekannte Organisationen erhalten dieselbe Antwort 404. Nur technische IDs. Antwort mit `Cache-Control: no-store`. Mit `context=platform` und ohne `organization_id` der Stand der Plattform (E62); 404, wenn das Modul keine Plattformrollen kennt.",
         "security": [
           {
             "serviceToken": []
@@ -531,11 +531,12 @@
           {
             "name": "organization_id",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
+            },
+            "description": "Pflicht im Kontext `organization`; im Kontext `platform` nicht zulässig."
           },
           {
             "name": "since",
@@ -553,9 +554,11 @@
             "required": false,
             "schema": {
               "enum": [
-                "organization"
+                "organization",
+                "platform"
               ]
-            }
+            },
+            "description": "Ohne Angabe `organization`."
           }
         ],
         "responses": {

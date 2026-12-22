@@ -94,6 +94,14 @@ class AppServiceProvider extends ServiceProvider
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
+            // Plattformrollen (#36 T8, E41, E88) und Sperrstand der Plattform (E62), wie oben ohne Organisation
+            'platform_assignments' => ['id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'tier' => $i, 'state' => $i,
+                'valid_from' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i,
+                'decided_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
+                'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            'platform_access_versions' => ['module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
+            'platform_access_changes' => ['id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
+                'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
             // Ursachen einer Kontosperre aus Zitadel (#36): nur Konto-ID und Art
             'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],
             // Verluste einer Rolle bzw. des Rechts für den Halt (#102): ohne Konto
