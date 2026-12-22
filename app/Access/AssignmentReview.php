@@ -93,7 +93,7 @@ final class AssignmentReview
         $assignment = RoleAssignment::query()->where('organization_id', $organizationId)
             ->where(fn (Builder $q) => $q->whereKey($id)->when($stage !== ReviewCycle::DUE,
                 fn (Builder $q) => $q->orWhereIn('function_role', ReviewCycle::APPROVING_ROLES)))
-            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('id')->lockForUpdate()->get()->find($id);
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('id')->lockForUpdate()->get()->first(fn (RoleAssignment $a) => $a->id === $id);
         if ($assignment === null || $assignment->state !== RoleAssignment::ACTIVE || $assignment->valid_until !== null || self::confirmed($cycle, $assignment)) {
             return null;
         }
