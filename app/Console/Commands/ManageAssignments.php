@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Access\AccessChanges;
+use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Access\Staffing;
 use App\Models\Account;
@@ -25,6 +26,9 @@ use Illuminate\Support\Str;
  *     php artisan ident:assign approve <Zuweisung> --approved-by=<Konto-ID> --order=SCH-2026-17
  *         [--confirmation=SCH-2026-18]   (Pflicht bei Halt-, Einschränkungsrecht und Schulpräsidium, #95, C6)
  *     php artisan ident:assign reject|suspend|resume|revoke <Zuweisung> --order=…
+ *     php artisan ident:assign review <Zuweisung> --reviewed-by=<Konto-ID> --order=…   (Schuljahreswechsel, E28)
+ *     php artisan ident:assign due --org=<ID>             (noch zu bestätigen; protokolliert)
+ *     php artisan ident:assign review-run                 (täglich: erinnern, Versäumtes sperren oder melden)
  *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]   (mit Kürzel, wird protokolliert)
  *     php artisan ident:assign prune      (Verlauf des Sperrstands und abgelaufene Zuweisungen bereinigen)
  */
@@ -32,12 +36,12 @@ final class ManageAssignments extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, list, prune}
-        {assignment? : ID der Zuweisung (approve, reject, suspend, resume, revoke)}
+    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, review, due, review-run, list, prune}
+        {assignment? : ID der Zuweisung (approve, reject, suspend, resume, revoke, review)}
         {--org= : Organisation} {--account= : Konto, das die Rolle erhält} {--role= : Funktionsrolle}
         {--scope=* : Geltungsbereich typ:id (je Typ einer)} {--from= : Beginn (UTC, ISO 8601; sonst jetzt)}
         {--until= : Ende, exklusiv (UTC, ISO 8601)} {--basis= : Grundlage als Referenz (E49)}
-        {--requested-by= : antragstellendes Konto} {--approved-by= : genehmigendes Konto}
+        {--requested-by= : antragstellendes Konto} {--approved-by= : genehmigendes Konto} {--reviewed-by= : bestätigendes Konto (review)}
         {--confirmation= : Referenz der schriftlichen Bestätigung der Schule «andere Person» (approve, #95)}
         {--order= : Referenz des schriftlichen Auftrags der Schule} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
@@ -46,8 +50,8 @@ final class ManageAssignments extends Command
     public function handle(RoleAssignments $assignments, AccessChanges $changes): int
     {
         $action = (string) $this->argument('action');
-        if ($action === 'list') {
-            return $this->list();
+        if (in_array($action, ['list', 'due'], true)) {
+            return $this->list($action === 'due');
         }
         if ($this->operator() === null) {
             return self::INVALID;
@@ -55,6 +59,12 @@ final class ManageAssignments extends Command
         if ($action === 'prune') {
             $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
                 .app(Staffing::class)->prune().' bereinigt.');
+
+            return self::SUCCESS;
+        }
+        if ($action === 'review-run') {
+            $r = app(AssignmentReview::class)->run((string) $this->operatorId);
+            $this->info("Überprüfung: {$r['due']} offen, {$r['suspended']} gesperrt, {$r['reported']} gemeldet.");
 
             return self::SUCCESS;
         }
@@ -77,6 +87,7 @@ final class ManageAssignments extends Command
                 'suspend' => $assignments->suspend($this->assignment(), $order, (string) $this->operatorId),
                 'resume' => $assignments->resume($this->assignment(), $order, (string) $this->operatorId),
                 'revoke' => $assignments->revoke($this->assignment(), $order, (string) $this->operatorId),
+                'review' => $assignments->review($this->assignment(), $this->account('reviewed-by'), $order, (string) $this->operatorId),
                 default => null,
             };
         } catch (ProblemException $e) {
@@ -92,7 +103,7 @@ final class ManageAssignments extends Command
         $this->audit("assignment.{$action}", (string) $result->organization_id, [
             'assignment_id' => $result->id, 'account_id' => $result->account_id, 'function_role' => $result->function_role,
             'state' => $result->state, 'requested_by' => $result->requested_by, 'approved_by' => $result->approved_by,
-            'order' => $order,
+            'order' => $order, ...($action === 'review' ? ['reviewed_by' => $result->reviewed_by] : []),
             ...($action === 'approve' && $assignments->notifiable((string) $result->function_role)
                 ? ['confirmation' => $this->option('confirmation'), 'holders_shown' => $holders] : []),   // nur Referenz und Anzahl (C6)
         ]);
@@ -150,7 +161,7 @@ final class ManageAssignments extends Command
             $this->account('requested-by'), $order, (string) $this->operatorId);
     }
 
-    private function list(): int
+    private function list(bool $due): int
     {
         $org = (string) $this->option('org');
         $account = is_string($this->option('account')) ? $this->option('account') : '';
@@ -164,11 +175,16 @@ final class ManageAssignments extends Command
         if ($account !== '') {
             $query->where('account_id', strtolower($account));
         }
-        $this->table(['Zuweisung', 'Konto', 'Rolle', 'Geltungsbereiche', 'Von', 'Bis', 'Zustand'], $query->get()->map(fn (RoleAssignment $a) => [
+        $rows = $query->get();
+        if ($due) {
+            $ids = array_map(fn (RoleAssignment $a) => $a->id, app(AssignmentReview::class)->due($org));
+            $rows = $rows->whereIn('id', $ids)->values();
+        }
+        $this->table(['Zuweisung', 'Konto', 'Rolle', 'Geltungsbereiche', 'Von', 'Bis', 'Zustand'], $rows->map(fn (RoleAssignment $a) => [
             $a->id, $a->account_id, $a->function_role, json_encode($a->scopes), $a->valid_from->format('Y-m-d\TH:i\Z'),
             $a->valid_until?->format('Y-m-d\TH:i\Z') ?? '–', $a->state,
         ])->all());
-        $this->audit('assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs
+        $this->audit($due ? 'assignment.due' : 'assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs
 
         return self::SUCCESS;
     }

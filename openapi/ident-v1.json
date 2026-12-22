@@ -641,6 +641,128 @@
         }
       }
     },
+    "/api/v1/access/assignments/{assignment}": {
+      "get": {
+        "operationId": "accessAssignment",
+        "tags": [
+          "access"
+        ],
+        "summary": "Herkunft einer Zuweisung für das eigene Modul",
+        "description": "#36 (Rollenkonzept E53, R27; EduKSX-Architektur KONZEPT-IDENT IA1, IA2, IA4, Schema `spec/v2/access-assignment`): Funktionsrolle, Geltungsbereiche, Gültigkeit, Zustand und die Modulrollen, die das anfragende Modul aus der Zuweisung erhält. Das Modul kommt nur aus dem Dienst-Token der Instanz. Unbekannte Zuweisungen, fremde Organisationen, offene Anträge und Zuweisungen ohne Bezug zum Modul erhalten dieselbe Antwort 404. Ohne Namen, Grundlage und Auftragsreferenz. Jeder Abruf steht im Sicherheitsprotokoll. Antwort mit `Cache-Control: no-store`.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Zuweisungs-ID aus dem Claim Version 2, Kleinbuchstaben."
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Herkunft nach `spec/v2/access-assignment`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                  "module": "glossary",
+                  "assignment": "0193a1b2-0000-7000-8000-0000000000a1",
+                  "actor": {
+                    "type": "person",
+                    "subject": "300000000000000001"
+                  },
+                  "function_role": "pedagogy.teacher",
+                  "scopes": {
+                    "organization": "0193a1b2-0000-7000-8000-00000000a001"
+                  },
+                  "valid_from": "2026-08-01T00:00:00Z",
+                  "state": "active",
+                  "configuration_version": "9f2c…",
+                  "security_version": 2,
+                  "entries": [
+                    {
+                      "role": "reader",
+                      "inherited": false,
+                      "source_role": "pedagogy.teacher"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:access.assignments` fehlt (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Zuweisung unbekannt, in einer anderen Organisation oder ohne Bezug zum Modul (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Zuweisung oder Organisation keine UUID in Kleinbuchstaben (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Begrenzung je Instanz und Minute überschritten (`too_many_requests`, `Retry-After`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access/staffing": {
       "post": {
         "operationId": "accessStaffing",

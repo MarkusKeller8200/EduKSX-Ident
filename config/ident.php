@@ -159,6 +159,13 @@ return [
     ],
 
     /*
+    | Herkunft einer Zuweisung `GET /api/v1/access/assignments/{id}` (#36, E53): höchstens so viele Abrufe je Instanz und Minute.
+    */
+    'access_assignments' => [
+        'per_minute' => (int) env('IDENT_ACCESS_ASSIGNMENTS_PER_MINUTE', 600),
+    ],
+
+    /*
     | Besetzung `POST /api/v1/access/staffing` (#102, IA8): höchstens so viele Abfragen je Instanz und Minute und je
     | Organisation und Stunde (über alle Module).
     */
