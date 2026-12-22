@@ -70,7 +70,7 @@ final class FirstAdminController
     private function decision(FirstAdminRequest $open, string $ticket, ?string $error = null, int $status = 200): Response
     {
         return $this->page(['step' => 'decide', 'ticket' => $ticket, 'organization' => $open->organization->name, 'order' => $open->order_reference,
-            'function' => $open->confirming_function, 'error' => $error], $status);
+            'function' => $open->confirming_function, 'person' => FirstAdmin::personOf($open->account) ?? 'nicht mehr bekannt, bitte ablehnen', 'error' => $error], $status);
     }
 
     /** @param  array<string, mixed>  $data */

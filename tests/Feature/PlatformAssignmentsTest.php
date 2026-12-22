@@ -104,7 +104,10 @@ final class PlatformAssignmentsTest extends TestCase
         $this->refused(fn () => $service->request($this->glossary, $a, 'platform_admin', $this->until(), $b, self::ORDER, 'op-1'), 'bereits');
         $this->refused(fn () => $service->approve($request, $b, self::ORDER, 'op-2'), 'zweite Person');
         $this->refused(fn () => $service->approve($request, $a, self::ORDER, 'op-2'), 'zweite Person');
-        $this->refused(fn () => $service->approve($request, $c, self::ORDER, 'op-1'), 'andere Betreiberperson');
+        $this->refused(fn () => $service->approve($request, $c, self::ORDER, 'OP-1'), 'andere Betreiberperson');
+        app(AccountAccess::class)->lock($c, 'locked');
+        $this->refused(fn () => $service->approve($request, $c, self::ORDER, 'op-2'), 'handelnde Konto');
+        app(AccountAccess::class)->unlock($c, 'locked');
         $service->approve($request, $c, self::ORDER, 'op-2');
 
         $claims = $this->tokenOf('700');
@@ -198,6 +201,28 @@ final class PlatformAssignmentsTest extends TestCase
         $this->assertSame(0, $service->run('planer')['last']);
     }
 
+    public function test_lock_cannot_be_bypassed_and_stale_requests_end(): void
+    {
+        $this->hybrid();
+        [$a, $b, $c] = [$this->person('760'), $this->person('761'), $this->person('762')];
+        $service = app(PlatformAssignments::class);
+        $assignment = $this->active($a, 'moderation', $b, $c, '+20 days');
+        $service->suspend($assignment, self::ORDER, 'op-1');
+        $this->refused(fn () => $service->request($this->glossary, $a, 'moderation', $this->until(), $b, self::ORDER, 'op-1'), 'gesperrt');
+
+        // Antrag mit abgelaufener Gültigkeit hält keinen neuen auf und verfällt
+        $service->request($this->glossary, $c, 'moderation', $this->until('+5 days'), $b, self::ORDER, 'op-1');
+        $this->travel(6)->days();
+        $service->request($this->glossary, $c, 'moderation', $this->until(), $b, self::ORDER, 'op-1');
+        $this->assertSame([1, 1], [$service->run('planer')['expired'], $service->run('planer')['requests']]);
+
+        // Freigabe des Kontos hebt die Sperre auch auf, wenn die Rolle inzwischen entzogen ist
+        app(AccountAccess::class)->lock($a, 'locked');
+        $service->revoke($assignment->refresh(), self::ORDER, 'op-1');
+        app(AccountAccess::class)->unlock($a, 'locked');
+        $this->assertSame('unlocked', DB::table('platform_access_changes')->where('kind', 'account')->where('ref', '760')->orderByDesc('id')->value('effect'));
+    }
+
     public function test_a_new_manifest_without_the_role_ends_it_and_raises_the_version(): void
     {
         $this->hybrid();
@@ -227,8 +252,10 @@ final class PlatformAssignmentsTest extends TestCase
         $this->artisan('ident:platform', ['action' => 'list', '--module' => 'glossary', '--operator' => 'op-2'])->expectsOutputToContain($id)->assertSuccessful();
         $this->artisan('ident:platform', ['action' => 'maintain', '--operator' => 'planer'])->assertSuccessful();
         $this->artisan('ident:platform', ['action' => 'revoke', 'assignment' => $id, '--order' => self::ORDER, '--operator' => 'op-1'])->assertSuccessful();
-        $this->artisan('ident:platform', ['action' => 'revoke', 'assignment' => 'kein-uuid', '--order' => self::ORDER, '--operator' => 'op-1'])->assertFailed();
+        $this->artisan('ident:platform', ['action' => 'revoke', 'assignment' => 'frei-er-text', '--order' => self::ORDER, '--operator' => 'op-1'])->assertFailed();
         $this->assertDatabaseHas('security_events', ['action' => 'ident.platform_role.approve']);
+        $this->artisan('ident:platform', ['action' => 'request', ...$args, '--until' => '2027-13-01T00:00Z', '--operator' => 'op-1'])->expectsOutputToContain('gültiges Datum')->assertFailed();
+        $this->artisan('ident:platform', ['action' => 'request', ...$args, '--operator' => 'Bestaetigende-Stelle'])->expectsOutputToContain('Betreiberkennung')->assertFailed();
         $this->assertNotNull(ConnectedModule::findByKey('glossary'));
 
         // offener Antrag verfällt nach 30 Tagen

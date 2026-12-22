@@ -18,7 +18,7 @@ trait RequiresOperator
     {
         $value = $this->option('operator');
         $value = is_string($value) && $value !== '' ? $value : config('ident.operator');
-        if (! is_string($value) || preg_match(OperatorLog::PATTERN, $value) !== 1) {
+        if (! is_string($value) || preg_match(OperatorLog::PATTERN, $value) !== 1 || OperatorLog::same($value, OperatorLog::CONFIRMING)) {
             $this->error('Betreiberkennung fehlt oder ist ungültig: --operator=<Kürzel> oder IDENT_OPERATOR (2–40 Zeichen, A–Z, 0–9, . _ -).');
 
             return null;

@@ -49,6 +49,10 @@ final class ManageFirstAdmin extends Command
                 default => $this->reject('Unbekannte Aktion «'.$this->argument('action').'».'),
             };
         } catch (ProblemException $e) {
+            $id = fn (mixed $value): ?string => is_string($value) && Str::isUuid($value) ? strtolower($value) : null;   // nie freier Text
+            $this->audit('first_admin.'.$this->argument('action'), null, ['request_id' => $id($this->argument('request')),
+                'organization' => $id($this->option('org')), 'account_id' => $id($this->option('account')), 'result' => 'denied']);
+
             return $this->reject($e->getMessage());
         } catch (ModelNotFoundException) {
             return $this->reject('Organisation, Konto oder Antrag nicht gefunden.');

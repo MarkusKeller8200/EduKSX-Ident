@@ -73,7 +73,7 @@ final class PlatformAssignments
             if ($by->id === $a->requested_by || $by->id === $a->account_id) {
                 $this->refuse('Bestätigen muss eine zweite Person: nicht die antragstellende und nicht die begünstigte (E41).');
             }
-            if ($operator === $a->requested_operator) {
+            if (OperatorLog::same($operator, $a->requested_operator)) {
                 $this->refuse('Den Antrag bestätigt eine andere Betreiberperson als die, die ihn erfasst hat (E41).');
             }
             if ($a->valid_until <= Carbon::now()) {
@@ -186,10 +186,11 @@ final class PlatformAssignments
     {
         $now = Carbon::now();
         $result = ['expired' => 0, 'suspended' => 0, 'last' => 0, 'requests' => 0, 'unsighted' => 0, 'reviews' => 0];
-        $rows = PlatformAssignment::query()->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE])->where('valid_until', '>', $now)->orderBy('id')->get();
+        $rows = PlatformAssignment::query()->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->where(fn ($q) => $q->where('state', RoleAssignment::REQUESTED)->orWhere('valid_until', '>', $now))->orderBy('id')->get();
         foreach ($rows as $row) {
             if ($row->state === RoleAssignment::REQUESTED) {
-                $expired = $row->created_at !== null && $row->created_at < $now->copy()->subDays(self::REQUEST_DAYS)
+                $expired = ($row->valid_until <= $now || ($row->created_at !== null && $row->created_at < $now->copy()->subDays(self::REQUEST_DAYS)))
                     && $this->automatic($row, RoleAssignment::REQUESTED, 'request-expired', $operator, fn (): string => 'expired') === 'expired';
                 $expired ? $result['expired']++ : $result['requests']++;
 
@@ -243,6 +244,7 @@ final class PlatformAssignments
     private function create(ConnectedModule $module, Account $account, string $role, DateTimeImmutable $until, Account $by, string $order, string $operator, array $access, string $tier): PlatformAssignment
     {
         $now = Carbon::now();
+        $this->assertActing($by);
         $this->assertRole($access, $role);
         if ($by->id === $account->id) {
             $this->refuse('Niemand beantragt oder vergibt eine Plattformrolle für sich selbst (R6).');
@@ -255,10 +257,11 @@ final class PlatformAssignments
             $this->refuse('Plattformrollen enden in der Zukunft und gelten höchstens 12 Monate (E41, E88).');
         }
         $taken = PlatformAssignment::query()->where('module_id', $module->id)->where('account_id', $account->id)->where('role', $role)
-            ->where(fn ($q) => $q->where('state', RoleAssignment::REQUESTED)->orWhere(fn ($q) => $q->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
-                ->where('valid_until', '>', $now->copy()->addDays(self::RENEW_DAYS))))->exists();
+            // eine gesperrte Rolle bekommt keine Nachfolge: sonst liesse sich die Sperre umgehen
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::SUSPENDED])->where('valid_until', '>', $now))
+                ->orWhere(fn ($q) => $q->where('state', RoleAssignment::ACTIVE)->where('valid_until', '>', $now->copy()->addDays(self::RENEW_DAYS))))->exists();
         if ($taken) {
-            $this->refuse('Dieses Konto hat die Rolle bereits, oder ein Antrag dafür ist offen. Die Nachfolge geht ab '.self::RENEW_DAYS.' Tagen vor dem Ende.');
+            $this->refuse('Dieses Konto hat die Rolle bereits, ein Antrag dafür ist offen, oder die Rolle ist gesperrt (resume). Die Nachfolge geht ab '.self::RENEW_DAYS.' Tagen vor dem Ende.');
         }
         $light = $tier === PlatformAssignment::LIGHT;
 
@@ -303,7 +306,10 @@ final class PlatformAssignments
     {
         $accounts = $by === null ? [$assignment->account_id] : [$assignment->account_id, $by->id];
 
-        return $this->within($assignment->module, $accounts, function (array $access) use ($assignment, $states, $step): PlatformAssignment {
+        return $this->within($assignment->module, $accounts, function (array $access) use ($assignment, $states, $by, $step): PlatformAssignment {
+            if ($by !== null) {
+                $this->assertActing($by);
+            }
             $a = PlatformAssignment::query()->findOrFail($assignment->id);
             if (! in_array($a->state, $states, true)) {
                 $this->refuse("Im Zustand «{$a->state}» geht das nicht.");
@@ -357,7 +363,7 @@ final class PlatformAssignments
     /** Leichte Stufe: weder die begünstigte noch die vergebende Person, weder mit ihrem Konto noch mit ihrem Kürzel (FP5, FP6). */
     private function assertIndependent(PlatformAssignment $a, Account $by, string $operator): void
     {
-        if ($by->id === $a->account_id || $by->id === $a->requested_by || $operator === $a->requested_operator) {
+        if ($by->id === $a->account_id || $by->id === $a->requested_by || OperatorLog::same($operator, $a->requested_operator)) {
             $this->refuse('Das muss jemand anderes tun als die begünstigte und die Person, die vergeben hat (E88, FP5, FP6).');
         }
     }
@@ -402,6 +408,14 @@ final class PlatformAssignments
     {
         if ($this->locked($accountId)) {
             $this->refuse('Das Konto ist gesperrt und erhält keine Plattformrolle.');
+        }
+    }
+
+    /** Wer handelt, braucht ein mit der Anmeldung verknüpftes, nicht gesperrtes Konto; die Befugnis belegt der Auftrag. */
+    private function assertActing(Account $by): void
+    {
+        if ($by->subject === null || $by->subject === '' || $this->locked($by->id)) {
+            $this->refuse('Das handelnde Konto (--by) ist gesperrt oder noch nicht mit der Anmeldung verknüpft.');
         }
     }
 

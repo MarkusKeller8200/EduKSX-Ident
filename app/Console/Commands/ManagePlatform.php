@@ -11,6 +11,7 @@ use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
 use EduKSX\Core\Problem\ProblemException;
+use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -73,7 +74,8 @@ final class ManagePlatform extends Command
                 default => null,
             };
         } catch (ProblemException $e) {
-            $this->audit("platform_role.{$action}", null, ['assignment_id' => $this->argument('assignment'), 'result' => 'denied', 'order' => $order]);
+            $this->audit("platform_role.{$action}", null, ['assignment_id' => $this->id($this->argument('assignment')),
+                'account_id' => $this->id($this->option('account')), 'by' => $this->id($this->option('by')), 'result' => 'denied', 'order' => $order]);
 
             return $this->reject($e->getMessage());
         } catch (ModelNotFoundException) {
@@ -140,6 +142,12 @@ final class ManagePlatform extends Command
         return Account::query()->findOrFail($this->uuid($this->option($option)));
     }
 
+    /** Nur eine UUID gelangt ins Protokoll, nie freier Text. */
+    private function id(mixed $value): ?string
+    {
+        return is_string($value) && Str::isUuid($value) ? strtolower($value) : null;
+    }
+
     /** Nur UUIDs an die Datenbank (PostgreSQL weist anderes mit einem Fehler ab). */
     private function uuid(mixed $value): string
     {
@@ -153,7 +161,11 @@ final class ManagePlatform extends Command
             throw new ProblemException(422, 'invalid_assignment', '--until in UTC angeben, z. B. 2027-06-30T00:00:00Z (Plattformrollen sind immer befristet).');
         }
 
-        return new DateTimeImmutable($value, new DateTimeZone('UTC'));
+        try {
+            return new DateTimeImmutable($value, new DateTimeZone('UTC'));
+        } catch (Exception) {
+            throw new ProblemException(422, 'invalid_assignment', '--until ist kein gültiges Datum.');
+        }
     }
 
     private function reject(string $message): int

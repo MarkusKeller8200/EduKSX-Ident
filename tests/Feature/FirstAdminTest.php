@@ -66,8 +66,8 @@ final class FirstAdminTest extends TestCase
         $page = $this->get('/bestaetigung')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', (string) $page->headers->get('Cache-Control'));
         $this->assertSame([], $page->headers->getCookies());
-        $this->redeem($token, 'FALSCH00')->assertStatus(422)->assertSee('stimmt nicht')->assertDontSee('Schule Rollen A');
-        $details = $this->redeem($token, strtolower($code))->assertOk()->assertSee('Schule Rollen A')->assertSee('SCH-2026-17')->assertSee(self::FUNCTION);
+        $this->redeem($token, 'FALSCH00')->assertStatus(422)->assertSee('stimmt nicht')->assertDontSee('Schule Rollen A')->assertDontSee('Erika Muster');
+        $details = $this->redeem($token, strtolower($code))->assertOk()->assertSee('Schule Rollen A')->assertSee('Erika Muster')->assertSee('SCH-2026-17')->assertSee(self::FUNCTION);
         $ticket = $this->ticket($details);
         $this->redeem($token, $code)->assertStatus(422);   // einmal verwendbar
 
@@ -78,7 +78,7 @@ final class FirstAdminTest extends TestCase
         $this->assertSame(['org_admin', RoleAssignment::ACTIVE, $account->id], [$assignment->function_role, $assignment->state, $assignment->account_id]);
         $this->assertSame(FirstAdminRequest::CONFIRMED, $request->refresh()->state);
         $this->post('/bestaetigung/entscheid', ['ticket' => $ticket, 'decision' => 'reject'])->assertStatus(422);
-        $this->assertDatabaseHas('security_events', ['action' => 'ident.first_admin.confirmed']);
+        $this->assertDatabaseHas('security_events', ['action' => 'ident.first_admin.confirmed', 'actor_type' => 'guest']);
         $this->assertDatabaseMissing('guest_accesses', ['token_hash' => $token]);
 
         $this->refused(fn () => $this->requested($this->person('801', $this->schuleA)), 'wirksamen Organisations-Admin');

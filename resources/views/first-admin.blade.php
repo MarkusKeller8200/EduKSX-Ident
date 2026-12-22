@@ -49,9 +49,10 @@
             </form>
             <script src="{{ asset('js/first-admin.js') }}" defer></script>
         @elseif ($step === 'decide')
-            <p>Die im schriftlichen Auftrag genannte Person soll die Rechte dieser Schule in EduKSX verwalten. Bitte vergleichen Sie die Angaben mit dem Auftrag.</p>
+            <p>Diese Person soll die Rechte dieser Schule in EduKSX verwalten. Bitte vergleichen Sie die Angaben mit dem schriftlichen Auftrag und lehnen Sie ab, wenn etwas nicht stimmt.</p>
             <dl>
                 <dt>Schule</dt><dd>{{ $organization }}</dd>
+                <dt>Vorgesehene Person</dt><dd>{{ $person }}</dd>
                 <dt>Referenz des Auftrags</dt><dd>{{ $order }}</dd>
                 <dt>Bestätigende Stelle</dt><dd>{{ $function }}</dd>
             </dl>

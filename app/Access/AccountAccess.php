@@ -68,9 +68,9 @@ final class AccountAccess
                 $byOrganization[strtolower((string) $assignment->organization_id)][$module] = true;
             }
         }
-        if ($effect === 'revoked') {
+        if ($effect !== 'locked') {
             // auch dort, wo noch eine Sperre des Kontos steht, aber keine Zuweisung mehr (Auflage B2): sonst bliebe sie
-            // mit dem `sub` dauerhaft im Verlauf
+            // mit dem `sub` dauerhaft im Verlauf, und eine später neu vergebene Rolle wäre im Modul gesperrt
             $locks = DB::table('access_changes')->where('kind', 'account')->where('ref', $subject)
                 ->select('organization_id', 'module')->distinct()->get();
             foreach ($locks as $lock) {
@@ -97,12 +97,14 @@ final class AccountAccess
     private function platformChanged(Account $account, string $effect, string $subject): void
     {
         $modules = $this->platform->modulesOf($account);
-        if ($effect === 'revoked') {
+        if ($effect !== 'locked') {   // auch Module ohne Rolle, in denen die Sperre noch steht
             $modules = [...$modules, ...DB::table('platform_access_changes')->where('kind', 'account')->where('ref', $subject)
                 ->distinct()->pluck('module')->filter(fn ($m) => $this->locked(null, (string) $m, $subject))->all()];
-        } elseif ($effect === 'unlocked') {
+        }
+        if ($effect === 'unlocked') {
             $modules = array_filter($modules, fn (string $m) => $this->locked(null, $m, $subject));
         }
+        $modules = array_unique($modules);
         if ($modules !== []) {
             $this->changes->record(null, 'account', $effect, $subject, array_values($modules));
         }

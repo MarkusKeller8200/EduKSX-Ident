@@ -26,9 +26,6 @@ final class FirstAdmin
 
     public const PURPOSE = 'ident.first_admin';
 
-    /** Protokollkürzel für Schritte der bestätigenden Stelle. */
-    public const CONFIRMING = 'bestaetigende-stelle';
-
     public function __construct(private readonly RoleAssignments $assignments) {}
 
     /**
@@ -47,6 +44,9 @@ final class FirstAdmin
         return DB::transaction(function () use ($organization, $account, $function, $channel, $order, $operator): array {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->first();
             $this->assignments->assertFirstAdmin($organization, $account);
+            if (self::personOf($account) === null) {
+                $this->refuse('Zum Konto ist weder Name noch E-Mail-Adresse bekannt; die Schule könnte die Person nicht erkennen.');
+            }
             if (FirstAdminRequest::query()->where('organization_id', $organization->id)->where('state', FirstAdminRequest::OPEN)->exists()) {
                 $this->refuse('Für diese Organisation ist schon ein Antrag offen; zuerst zurückziehen (withdraw).');
             }
@@ -73,6 +73,18 @@ final class FirstAdmin
         return $code ?? $this->refuse('Kein Code möglich: Antrag nicht mehr offen, Link schon benutzt oder gesperrt, oder der letzte Code ist keine Minute alt.');
     }
 
+    /** Woran die Schule die vorgesehene Person erkennt: Name, sonst E-Mail-Adresse; gezeigt erst nach Link und Code. */
+    public static function personOf(Account $account): ?string
+    {
+        foreach ([$account->display_name, $account->email] as $value) {
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
+    }
+
     /** Offener Antrag zur Sitzung der bestätigenden Stelle; null, wenn er nicht mehr entschieden werden kann. */
     public function forSession(?GuestSession $session): ?FirstAdminRequest
     {
@@ -87,8 +99,8 @@ final class FirstAdmin
         return DB::transaction(function () use ($request, $confirmed): ?RoleAssignment {
             Organization::query()->whereKey($request->organization_id)->lockForUpdate()->first();
             $current = $this->open($request);
-            $assignment = $confirmed ? $this->assignments->installFirstAdmin($current->organization, $current->account, $current->order_reference, self::CONFIRMING) : null;
-            $this->close($current, $confirmed ? FirstAdminRequest::CONFIRMED : FirstAdminRequest::REJECTED, self::CONFIRMING, ['assignment_id' => $assignment?->id]);
+            $assignment = $confirmed ? $this->assignments->installFirstAdmin($current->organization, $current->account, $current->order_reference, OperatorLog::CONFIRMING) : null;
+            $this->close($current, $confirmed ? FirstAdminRequest::CONFIRMED : FirstAdminRequest::REJECTED, OperatorLog::CONFIRMING, ['assignment_id' => $assignment?->id]);
 
             return $assignment;
         });

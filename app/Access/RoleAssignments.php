@@ -498,6 +498,7 @@ final class RoleAssignments
     {
         return DB::transaction(function () use ($organization, $account, $order, $operator): RoleAssignment {
             $this->holdConfiguration();
+            Account::query()->whereKey($account->id)->sharedLock()->first();   // gegen eine gleichzeitige Kontosperre
             Membership::query()->where('organization_id', $organization->id)->where('account_id', $account->id)->lockForUpdate()->get();
             $draft = $this->assertFirstAdmin($organization, $account);
             $draft->forceFill(['state' => RoleAssignment::ACTIVE, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();

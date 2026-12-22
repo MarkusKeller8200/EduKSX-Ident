@@ -33,4 +33,6 @@ Umsetzung in eigenen Pull Requests nacheinander. Wo das Konzept eine Wahl lässt
 | T8: Rolle «Informationssicherheit der Plattform» | gesperrt, bis Aufgabe und Grundlage geklärt sind (RO16, PP12) | Offen (Konzept) |
 | T8: Servicekonten mit Plattformrolle (E64) | folgen mit den Dienst-Tokens für Module (#132); Ident führt heute nur Personenkonten | Offen |
 | T8: Link und Code (E54) | Link 14 Tage und einmal einlösbar; der Code gilt 10 Minuten und wird erst ausgestellt, wenn die Stelle bereit ist (Vorgabe des Core-Bausteins) | Im Test |
-| T8: Angaben für die bestätigende Stelle | Schule, Auftragsreferenz und Funktion, kein Name; die Person steht im Auftrag | Im Test |
+| T8: Angaben für die bestätigende Stelle | Schule, Auftragsreferenz, Funktion und erst nach Link und Code der Name der vorgesehenen Person, damit ein falsch erfasstes Konto auffällt | Im Test |
+| T8: zweiter Faktor (E41, E88) | Befehle kennen keinen frischen zweiten Faktor; Ersatz sind Kürzel, Auftrag und Protokoll bis zu angemeldeten Betreiberkennungen (Etappe 10) | Offen (Abweichung, dem Konzept gemeldet) |
+| T8: gesperrte Plattformrolle | keine Neuvergabe, solange sie läuft; nur entsperren mit `resume` oder entziehen | Im Test |
