@@ -19,7 +19,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 | --- | --- | --- | --- | --- | --- |
 | [PLAN-36 Zuweisungen, T5–T8](PLAN-36-zuweisungen-2026-12.md) | 0 | 4 | 0 | 0 | T1–T4 (PR 104), T5 und T7 (PR 131), T6 (PR 133), T8 (PR 134) |
 | [PLAN-118-130 Passkey-Pflicht](PLAN-118-130-passkey-pflicht-2026-12.md) | 0 | 9 | 0 | 0 | Erprobung T1–T3, T8 auf test; Lernende, Aufforderung in der Frist |
-| [PLAN-132 Zugriffstoken für Dienste](PLAN-132-dienste-zugriffstoken-2026-12.md) | 0 | 9 | 0 | 0 | Aufruf auf test; Zielmodule müssen Scopes nennen; drei Punkte bei Core und Architektur |
+| [PLAN-132 Zugriffstoken für Dienste](PLAN-132-dienste-zugriffstoken-2026-12.md) | 1 | 15 | 0 | 6 | Aufruf auf test; Zielmodule müssen Scopes nennen; drei Punkte beim Core |
 
 ## Fortführung
 

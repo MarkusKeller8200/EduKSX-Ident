@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Access\AccessRegister;
 use App\Access\ServiceGrants;
 use App\Models\Account;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\ServiceGrant;
@@ -31,6 +32,8 @@ final class ServiceTokensTest extends TestCase
 
     private Account $second;
 
+    private Account $responsible;
+
     /** Manifest mit Rechten für Dienste; Modul mit einer Instanz für Schule A. */
     private function prepare(): void
     {
@@ -53,6 +56,7 @@ final class ServiceTokensTest extends TestCase
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $this->first = $this->person('901', $this->schuleA);
         $this->second = $this->person('902', $this->schuleA);
+        $this->responsible = $this->person('903', $this->schuleA);
     }
 
     /** @param  array<string, mixed>  $access */
@@ -77,7 +81,7 @@ final class ServiceTokensTest extends TestCase
     private function apply(array $scopes = ['glossary:entries.read'], ?Organization $organization = null, bool $platform = false, string $until = '+80 days', string $subject = self::SERVICE): ServiceGrant
     {
         return app(ServiceGrants::class)->request($this->glossary, $platform ? null : ($organization ?? $this->schuleA), 'registry-glossary', $subject, $scopes,
-            now()->toDateTimeImmutable()->modify($until), $this->first, self::ORDER, 'op-1');
+            now()->toDateTimeImmutable()->modify($until), $this->first, self::ORDER, 'op-1', 'Einträge abgleichen', $this->responsible);
     }
 
     /** @param  list<string>  $scopes */
@@ -312,7 +316,7 @@ final class ServiceTokensTest extends TestCase
     {
         $this->prepare();
         $request = ['action' => 'request', 'grant' => 'registry-glossary', '--subject' => self::SERVICE, '--module' => 'glossary', '--scope' => ['glossary:entries.read'],
-            '--until' => now()->addDays(20)->format('Y-m-d\TH:i:s\Z'), '--by' => $this->first->id, '--order' => self::ORDER, '--operator' => 'op-1'];
+            '--until' => now()->addDays(20)->format('Y-m-d\TH:i:s\Z'), '--by' => $this->first->id, '--order' => self::ORDER, '--operator' => 'op-1', '--purpose' => 'Einträge abgleichen', '--responsible' => $this->responsible->id];
         $this->artisan('ident:service', $request)->expectsOutputToContain('--org=<ID> oder --platform')->assertFailed();
         $this->artisan('ident:service', [...$request, '--org' => $this->schuleA->id, '--until' => 'morgen'])->assertFailed();
         $this->artisan('ident:service', [...$request, '--org' => $this->schuleA->id])->assertSuccessful();
@@ -335,5 +339,133 @@ final class ServiceTokensTest extends TestCase
         $request = $this->apply();
         $this->first->delete();
         $this->refused(fn () => app(ServiceGrants::class)->approve($request, $this->second, 'ADV-1', self::ORDER, 'op-2'), 'neu gestellt');
+    }
+
+    /** @return array{count: int} */
+    private function logged(string $action): array
+    {
+        return ['count' => DB::table('security_events')->where('action', "ident.{$action}")->count()];
+    }
+
+    private function maintain(): void
+    {
+        $this->artisan('ident:service', ['action' => 'maintain', '--operator' => 'planer'])->assertSuccessful();
+    }
+
+    public function test_purpose_and_responsible_person_are_required(): void
+    {
+        $this->prepare();
+        $grants = app(ServiceGrants::class);
+        $request = fn (string $purpose, Account $responsible) => $grants->request($this->glossary, $this->schuleA, 'registry-glossary', self::SERVICE,
+            ['glossary:entries.read'], now()->addDays(20)->toDateTimeImmutable(), $this->first, self::ORDER, 'op-1', $purpose, $responsible);
+        $this->refused(fn () => $request('  ', $this->responsible), 'Zweck');
+        $this->refused(fn () => $request('Fragen an erika@example.test', $this->responsible), 'Zweck');
+        $this->refused(fn () => $request('Einträge abgleichen', $this->person('904', $this->schuleB)), 'verantwortliche Person');
+        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'deactivated', 'created_at' => now()]);
+        $this->refused(fn () => $request('Einträge abgleichen', $this->responsible), 'verantwortliche Person');
+    }
+
+    public function test_locked_responsible_stops_the_service_at_once(): void
+    {
+        $this->prepare();
+        $grant = $this->active();
+        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'locked', 'created_at' => now()]);
+        $this->assertSame([], $this->tokenOf());
+        DB::table('account_locks')->delete();
+        $this->assertNotSame([], $this->tokenOf());
+
+        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'deactivated', 'created_at' => now()]);
+        app(ServiceGrants::class)->assign($grant, $this->second, $this->first);
+        $this->assertNotSame([], $this->tokenOf());
+    }
+
+    public function test_lost_responsible_suspends_after_the_period(): void
+    {
+        $this->prepare();
+        $grant = $this->active();
+        $this->maintain();
+        $this->assertNull($grant->refresh()->responsible_lost_at);
+        $this->responsible->delete();
+        $this->maintain();
+        $this->maintain();
+        $this->assertNotNull($grant->refresh()->responsible_lost_at);
+        $this->assertSame(1, $this->logged('service_grant.responsible_lost')['count']);
+        $this->travel(29)->days();
+        $this->maintain();
+        $this->assertNotSame([], $this->tokenOf());
+        $this->travel(2)->days();
+        $this->assertSame([], $this->tokenOf());   // auch ohne den täglichen Lauf
+        $this->maintain();
+        $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
+        $this->refused(fn () => app(ServiceGrants::class)->resume($grant, $this->second, self::ORDER, 'op-2'), 'verantwortliche Person');
+
+        $this->artisan('ident:service', ['action' => 'responsible', 'grant' => $grant->id, '--responsible' => $this->first->id, '--by' => $this->second->id,
+            '--order' => self::ORDER, '--operator' => 'op-2'])->assertSuccessful();
+        app(ServiceGrants::class)->resume($grant, $this->second, self::ORDER, 'op-2');
+        $this->assertNotSame([], $this->tokenOf());
+    }
+
+    public function test_privileged_service_is_suspended_after_seven_days(): void
+    {
+        $this->prepare();
+        $grant = $this->active(['glossary:files.read']);
+        Membership::query()->where('account_id', $this->responsible->id)->update(['status' => Membership::REJECTED]);
+        $this->maintain();
+        $this->travel(6)->days();
+        $this->maintain();
+        $this->assertSame(RoleAssignment::ACTIVE, $grant->refresh()->state);
+        $this->travel(2)->days();
+        $this->maintain();
+        $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
+    }
+
+    public function test_a_new_responsible_does_not_bypass_the_rule_for_resuming(): void
+    {
+        $this->prepare();
+        $grants = app(ServiceGrants::class);
+        $grant = $grants->suspend($this->active(), self::ORDER, 'op-1');
+        $this->artisan('ident:service', ['action' => 'responsible', 'grant' => $grant->id, '--responsible' => $this->second->id, '--by' => $this->first->id,
+            '--order' => self::ORDER, '--operator' => 'op-2'])->assertSuccessful();
+        $this->refused(fn () => $grants->resume($grant, $this->second, self::ORDER, 'op-1'), 'andere Betreiberperson');
+    }
+
+    public function test_expiry_is_logged_once(): void
+    {
+        $this->prepare();
+        $grant = $this->active();
+        $this->travel(81)->days();
+        $this->maintain();
+        $this->maintain();
+        $this->assertSame(1, $this->logged('service_grant.ended')['count']);
+        $this->assertTrue($grant->refresh()->valid_until->equalTo((string) $grant->ended_at));
+        $this->assertSame([], $this->tokenOf());
+    }
+
+    public function test_lock_and_withdrawal_reach_the_module(): void
+    {
+        $this->prepare();
+        $grants = app(ServiceGrants::class);
+        $effects = fn (): array => DB::table('access_changes')->where('organization_id', $this->schuleA->id)->where('module', 'glossary')
+            ->where('ref', self::SERVICE)->orderBy('security_version')->pluck('effect')->all();
+        $grant = $this->active();
+        $this->assertSame([], $effects());
+        $grants->suspend($grant, self::ORDER, 'op-1');
+        $grants->resume($grant, $this->second, self::ORDER, 'op-2');
+        $grants->suspend($grant, self::ORDER, 'op-1');
+        $grants->revoke($grant, self::ORDER, 'op-1');   // schon gesperrt: keine zweite Meldung
+        $this->assertSame(['locked', 'unlocked', 'locked'], $effects());
+        $this->active();   // neue Vergabe an dasselbe Dienstkonto
+        $this->assertSame(['locked', 'unlocked', 'locked', 'unlocked'], $effects());
+
+        $this->artisan('ident:service', ['action' => 'rotated', 'grant' => $grant->id, '--order' => self::ORDER, '--operator' => 'op-1'])->assertSuccessful();
+        $this->assertSame(1, $this->logged('service_grant.rotated')['count']);
+    }
+
+    public function test_platform_lock_uses_the_state_of_the_platform(): void
+    {
+        $this->prepare();
+        app(ServiceGrants::class)->suspend($this->active(['glossary:proposals.write'], true), self::ORDER, 'op-1');
+        $this->assertSame('locked', DB::table('platform_access_changes')->where('ref', self::SERVICE)->value('effect'));
+        $this->assertSame(0, DB::table('access_changes')->where('ref', self::SERVICE)->count());
     }
 }

@@ -47,12 +47,21 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 23.12.2026 – Dienste nach KONZEPT-ROLLEN §8i (#132)
+
+| Punkt | Status |
+|---|---|
+| Zweck und verantwortliche Person je Dienst, Folgen beim Ausscheiden, Ablauf im Protokoll, Sperre und Entzug im Sperrstand (DT5, DT7, DT8) | Im Test |
+| Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
+| Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; Entscheid in EduKSX-Architektur #335 | Offen |
+| 0.4.0-beta.1 auf test ausrollen (Freigabe 22.12.2026) | Offen |
+
 ### Sitzung 22.12.2026 (Nacht) – Zugriffstoken für Dienste (#132)
 
 | Punkt | Status |
 |---|---|
 | `ident:service`, Claims `scope` und Art `service`, Auflagen eingearbeitet; nach 0.4.0-beta.1 gebaut, kommt mit der nächsten Vorabversion auf test | Im Test |
-| Gemeldet: Glossary und Registry nennen noch keine `scopes_offered`; Core prüft nicht, ob die Organisation zur Instanz gehört; Form der Claims in `spec/v2` | Offen |
+| Gemeldet: Glossary und Registry nennen noch keine `scopes_offered`; Core prüft nicht, ob die Organisation zur Instanz gehört; Form der Claims in `spec/v2` (diese erledigt) | Offen |
 
 ### Sitzung 22.12.2026 (Abend) – Zuweisungen abgeschlossen, Passkey-Pflicht (#36, #118, #130, #29)
 

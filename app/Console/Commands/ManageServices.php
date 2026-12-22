@@ -24,23 +24,27 @@ use Illuminate\Support\Str;
  * in Zitadel (BETRIEB §14a); Ident kennt nur die Kennung.
  *
  *     php artisan ident:service request <name> --subject=<Benutzer-ID in Zitadel> --module=registry --org=<ID> \
- *         --scope=registry:locations.read --until=2027-06-30T00:00:00Z --by=<Konto-ID> --order=BETR-2026-9
+ *         --scope=registry:locations.read --until=2027-06-30T00:00:00Z --by=<Konto-ID> --order=BETR-2026-9 \
+ *         --purpose="Standorte abgleichen" --responsible=<Konto-ID>
  *     … --platform statt --org=<ID> für den Plattformkontext
  *     php artisan ident:service approve <Eintrag> --by=<Konto-ID> --order=… [--release=<Freigabe der ADV>]
  *     php artisan ident:service resume <Eintrag> --by=<Konto-ID> --order=…
  *     php artisan ident:service reject|suspend|revoke <Eintrag> --order=…
+ *     php artisan ident:service responsible <Eintrag> --responsible=<Konto-ID> --by=<Konto-ID> --order=…   neue verantwortliche Person
+ *     php artisan ident:service rotated <Eintrag> --order=…   Wechsel des Geheimnisses in Zitadel festhalten
  *     php artisan ident:service list | maintain
  */
 final class ManageServices extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:service {action : request, approve, reject, suspend, resume, revoke, list, maintain}
+    protected $signature = 'ident:service {action : request, approve, reject, suspend, resume, revoke, responsible, rotated, list, maintain}
         {grant? : ID des Eintrags; bei request der technische Name des Dienstes}
         {--subject= : Benutzer-ID des Dienstkontos in Zitadel} {--module= : Zielmodul} {--org= : Organisation (ID)}
         {--platform : Plattformkontext statt einer Organisation} {--scope=* : Scope des Zielmoduls}
         {--until= : Ende, exklusiv (UTC, ISO 8601; höchstens 12 Monate, privilegiert 90 Tage)}
-        {--by= : Konto der verantwortlichen Person} {--release= : Referenz der Freigabe durch die ADV des Moduls (Fachrechte)}
+        {--by= : Konto der handelnden Person} {--purpose= : Zweck des Dienstes, ohne Namen von Personen}
+        {--responsible= : Konto der Person, die für den Dienst verantwortlich ist} {--release= : Referenz der Freigabe durch die ADV des Moduls (Fachrechte)}
         {--order= : Referenz des Auftrags} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Rechte der Dienste für Zugriffstoken beantragen, bestätigen, sperren und entziehen';
@@ -69,16 +73,19 @@ final class ManageServices extends Command
         try {
             $result = match ($action) {
                 'request' => $grants->request($this->module(), $this->organization(), (string) $this->argument('grant'), (string) $this->option('subject'),
-                    array_values(array_filter((array) $this->option('scope'), 'is_string')), $this->until(), $this->account(), $order, $operator),
+                    array_values(array_filter((array) $this->option('scope'), 'is_string')), $this->until(), $this->account(), $order, $operator,
+                    (string) $this->option('purpose'), $this->account('responsible')),
                 'approve' => $grants->approve($this->grant(), $this->account(), $release, $order, $operator),
                 'resume' => $grants->resume($this->grant(), $this->account(), $order, $operator),
                 'reject' => $grants->reject($this->grant(), $order, $operator),
                 'suspend' => $grants->suspend($this->grant(), $order, $operator),
                 'revoke' => $grants->revoke($this->grant(), $order, $operator),
+                'responsible' => $grants->assign($this->grant(), $this->account('responsible'), $this->account()),
+                'rotated' => $this->grant(),   // nur festhalten: Das Geheimnis kennt Ident nie
                 default => null,
             };
         } catch (ProblemException $e) {
-            $this->audit("service_grant.{$action}", null, ['grant_id' => $this->id($this->argument('grant')), 'by' => $this->id($this->option('by')), 'result' => 'denied', 'order' => $order]);
+            $this->audit("service_grant.{$action}", null, ['grant_id' => $this->id($this->argument('grant')), 'by' => $this->id($this->option('by')), 'responsible' => $this->id($this->option('responsible')), 'result' => 'denied', 'order' => $order]);
 
             return $this->reject($e->getMessage());
         } catch (ModelNotFoundException) {
@@ -90,7 +97,7 @@ final class ManageServices extends Command
             return $this->reject("Unbekannte Aktion «{$action}».");
         }
         $this->audit("service_grant.{$action}", $result->organization_id, ['grant_id' => $result->id, 'name' => $result->name, 'module' => $result->module->module_key,
-            'scopes' => $result->scopes, 'state' => $result->state, 'valid_until' => $result->valid_until->format('Y-m-d\TH:i:s\Z'), 'by' => $this->id($this->option('by')), 'release' => $result->release_reference, 'order' => $order]);
+            'scopes' => $result->scopes, 'state' => $result->state, 'valid_until' => $result->valid_until->format('Y-m-d\TH:i:s\Z'), 'by' => $this->id($this->option('by')), 'responsible' => $result->responsible_id, 'release' => $result->release_reference, 'order' => $order]);
         $this->info("Dienst {$result->name}, Eintrag {$result->id}: {$result->state}.".match (true) {
             $result->state === RoleAssignment::REQUESTED => ' Wartet auf die zweite Person (approve, anderes Konto und anderes Kürzel).',
             in_array($action, ['suspend', 'revoke'], true) => ' Schon ausgestellte Tokens laufen nach höchstens 5 Minuten ab.',
@@ -104,11 +111,11 @@ final class ManageServices extends Command
     {
         $r = $grants->maintain((string) $this->operatorId);
         // Morgenbericht: nur Anzahlen, keine Kennungen
-        $open = array_filter(['requests' => $r['requests'], 'expiring' => $r['expiring']]);
+        $open = array_filter(['requests' => $r['requests'], 'expiring' => $r['expiring'], 'responsible' => $r['responsible']]);
         if ($open !== []) {
             Log::error('ident.service_grants.open', $open);
         }
-        $this->info("Dienste: {$r['requests']} Anträge offen, {$r['expiring']} enden in ".ServiceGrants::WARN_DAYS." Tagen; {$r['expired']} Anträge verfallen, {$r['deleted']} gelöscht.");
+        $this->info("Dienste: {$r['requests']} Anträge offen, {$r['expiring']} enden in ".ServiceGrants::WARN_DAYS." Tagen; {$r['expired']} Anträge verfallen, {$r['ended']} abgelaufen, {$r['deleted']} gelöscht; {$r['responsible']} ohne wirksame verantwortliche Person, {$r['suspended']} deshalb gesperrt.");
 
         return self::SUCCESS;
     }
@@ -117,8 +124,9 @@ final class ManageServices extends Command
     {
         $rows = ServiceGrant::query()->with('module')->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->orderBy('name')->orderBy('created_at')->get();
-        $this->table(['Eintrag', 'Dienst', 'Dienstkonto', 'Modul', 'Organisation', 'Scopes', 'Zustand', 'Bis', 'Zuletzt ausgestellt'], $rows->map(fn (ServiceGrant $g) => [
-            $g->id, $g->name, $g->subject, $g->module->module_key, $g->organization_id ?? 'Plattform', implode(' ', $g->scopes), $g->state,
+        $this->table(['Eintrag', 'Dienst', 'Dienstkonto', 'Modul', 'Organisation', 'Scopes', 'Zweck', 'Verantwortlich', 'Zustand', 'Bis', 'Zuletzt ausgestellt'], $rows->map(fn (ServiceGrant $g) => [
+            $g->id, $g->name, $g->subject, $g->module->module_key, $g->organization_id ?? 'Plattform', implode(' ', $g->scopes), $g->purpose ?? '–',
+            ($g->responsible_id ?? '–').($g->responsible_lost_at === null ? '' : ' (ohne Zugang seit '.$g->responsible_lost_at->format('Y-m-d').')'), $g->state,
             $g->valid_until->format('Y-m-d\TH:i\Z'), $g->last_issued_on === null ? '–' : substr($g->last_issued_on, 0, 10),
         ])->all());
 
@@ -146,9 +154,9 @@ final class ManageServices extends Command
         return ServiceGrant::query()->findOrFail($this->uuid($this->argument('grant')));
     }
 
-    private function account(): Account
+    private function account(string $option = 'by'): Account
     {
-        return Account::query()->findOrFail($this->uuid($this->option('by')));
+        return Account::query()->findOrFail($this->uuid($this->option($option)));
     }
 
     /** Nur eine UUID gelangt ins Protokoll, nie freier Text. */
