@@ -4,7 +4,7 @@ Abklärungen zu [#118](https://github.com/MarkusKeller8200/EduKSX-Ident/issues/1
 (PL-O5). Grundlage: KONZEPT-ANMELDUNG §3d (AN13) und §3e (AN14) in EduKSX-Architektur.
 
 Stand 22.12.2026. **Art der Prüfung:** Dokumentation der Hersteller und Quelltext von Zitadel **v4.22.1** (die Version
-auf test). Nichts davon ist auf test oder an einem Schulgerät erprobt; was erprobt werden muss, steht in §5. Keine
+auf test). Nichts davon ist auf test oder an einem Schulgerät erprobt; was erprobt werden muss, steht in §6. Keine
 Rechtsauskunft. Keine Personendaten.
 
 ## 1. Ergebnis in Kürze
