@@ -79,7 +79,8 @@ Durchsetzen geht mit Zitadel nicht über eine Einstellung. Es bleiben vier Wege:
 
 **Entscheid vom 22.12.2026 (Kachel): Weg A.** Der Core prüft `amr`, Ident liefert das Merkmal «unter der Pflicht»;
 Zitadel und der Entscheid PP-O3 bleiben unverändert. Weg B ist damit nicht gewählt und kann nach der Erprobung (T4)
-neu vorgelegt werden. Der Nachtrag zu PP8 läuft über EduKSX-Architektur #307.
+neu vorgelegt werden. Der Nachtrag zu PP8 läuft über EduKSX-Architektur #307. Wirksam ist Weg A erst, wenn T8 (§6) bestanden
+ist; Name und Schema des Merkmals, das Verhalten ohne Merkmal und der Übergang sind im Konzept als PP-O6 offen.
 
 **Empfehlung vor dem Entscheid:** A als verbindliche Regel (sie wird für den Beleg ohnehin gebraucht), B zusätzlich für die
 Betriebskonten des Anmeldedienstes (PP14) und, wenn die Erprobung auf test gelingt, später für alle Konten unter der
@@ -128,6 +129,7 @@ FA7) und hier nicht geprüft.
 | T5 | Auf test: Passkey mit einem synchronisierenden Anbieter einrichten; prüfen, ob Zitadel das Merkmal zeigt oder sperren kann | Betrieb mit Projektleitung | Offen |
 | T6 | Testmandant Entra ID: `amr` eintragen, mit Passkey und mit Windows Hello anmelden, Werte lesen | Projektleitung (#63) | Offen |
 | T7 | Schulgerät je Anbieter (iPad persönlich und geteilt, Chromebook, Windows): Passkey des Moduls einrichten, Speicherort und Synchronisation festhalten | Projektleitung mit einer Schule | Offen |
+| T8 | Auf test, **bevor Weg A als wirksam gilt:** Lässt sich in einer Sitzung, die nur mit dem Passwort (oder Passwort und TOTP) entstand, beim Anmeldedienst selbst ein neuer Passkey einrichten? Wenn ja, wäre die erste Einrichtung nicht nach PP10 geschützt; dann braucht Weg A eine zusätzliche Massnahme (z. B. Einrichtung nur über den Registrierungslink von Ident, oder Weg B). Im Quelltext nicht abschliessend geklärt | Betrieb mit Projektleitung | Offen |
 
 ## 7. Quellen
 
