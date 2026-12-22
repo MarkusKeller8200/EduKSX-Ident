@@ -75,7 +75,7 @@ trait RoleFixtures
 
     private function person(string $subject, Organization ...$organizations): Account
     {
-        $account = Account::query()->create(['issuer' => self::ISSUER, 'subject' => $subject]);
+        $account = Account::query()->create(['issuer' => self::ISSUER, 'subject' => $subject, 'display_name' => 'Erika Muster']);
         foreach ($organizations as $organization) {
             Membership::query()->create(['account_id' => $account->id, 'organization_id' => $organization->id,
                 'status' => Membership::CONFIRMED, 'org_role' => 'member', 'source' => 'manual']);

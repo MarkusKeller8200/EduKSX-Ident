@@ -10,9 +10,12 @@ use EduKSX\Core\Data\DataClasses;
 use EduKSX\Core\Platform\Health;
 use EduKSX\Core\Platform\HealthResult;
 use EduKSX\Core\Security\SecurityHoldOverdue;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Bestätigung des ersten Organisations-Admins (#36, E54): je Adresse, zusätzlich zur Sperre nach Fehlversuchen im Core
+        RateLimiter::for('first-admin', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
+
         self::defineDataClasses();
         // Löschregister angewendet und lesbar (#84, L5): sonst «fail» und 503 auf /health; Meldungen nur feste Texte
         Health::register('deletion_register', fn () => match (app(RegisterGuard::class)->status()) {
@@ -94,6 +100,17 @@ class AppServiceProvider extends ServiceProvider
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
+            // Plattformrollen (#36 T8, E41, E88) und Sperrstand der Plattform (E62), wie oben ohne Organisation
+            'platform_assignments' => ['id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'tier' => $i, 'state' => $i,
+                'valid_from' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i,
+                'decided_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
+                'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            'platform_access_versions' => ['module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
+            'platform_access_changes' => ['id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
+                'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
+            // Erster Organisations-Admin (#36 T8, E54): bestätigende Stelle nur als Funktion; Link und Code nur als Hash
+            'first_admin_requests' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'confirming_function' => $i, 'guest_access_id' => $i,
+                'state' => $i, 'expires_at' => $i, 'decided_at' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             // Ursachen einer Kontosperre aus Zitadel (#36): nur Konto-ID und Art
             'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],
             // Verluste einer Rolle bzw. des Rechts für den Halt (#102): ohne Konto

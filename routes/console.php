@@ -39,6 +39,12 @@ Schedule::command('ident:assign', ['review-run', '--operator=planer'])->timezone
 // Zuordnung je Schule (#36, T6): Ausgangsstand der Vorlage je Organisation festhalten, Entwürfe und alte Versionen nach Frist
 Schedule::command('ident:access-config', ['maintain', '--operator=planer'])->dailyAt('03:35')->when($applied)->name('ident-access-config')->withoutOverlapping()->onOneServer();
 
+// Plattformrollen (#36, E41, E88): Anträge verfallen lassen, versäumte Überprüfungen sperren, offene Schritte melden
+Schedule::command('ident:platform', ['maintain', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:20')->when($applied)->name('ident-platform')->withoutOverlapping()->onOneServer();
+
+// Erster Organisations-Admin (#36, E54): nicht bestätigte Anträge verfallen nach 14 Tagen
+Schedule::command('ident:first-admin', ['maintain', '--operator=planer'])->hourly()->when($applied)->name('ident-first-admin')->withoutOverlapping()->onOneServer();
+
 // Meldeaufträge an die Schule (#95, V1): Mindestbesetzung Halt prüfen, erledigte nach 30 Tagen löschen; Morgenbericht
 Schedule::command('ident:notice', ['check'])->dailyAt('03:55')->when($applied)->name('ident-notices-check')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:notice', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-notices-report')->onOneServer();

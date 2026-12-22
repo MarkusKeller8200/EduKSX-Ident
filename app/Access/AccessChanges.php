@@ -21,6 +21,8 @@ use LogicException;
  * Eine neue Berechtigungskonfiguration ({@see AccessConfigurations}) ist ebenfalls eine Änderung (`configuration`,
  * `replaced`); sie hebt keine Sperre auf (R39).
  *
+ * Der Stand der Plattform (E62) ist derselbe Dienst ohne Organisation (`null`) mit eigenen Tabellen (R45).
+ *
  * Nur technische IDs: bei `account` das `sub`, bei `assignment` die Zuweisungs-ID. Keine Gründe, keine Rollen der
  * Person, keine Namen. Aufgehobene Sperren und Entzüge fallen aus dem Verlauf, sobald kein Token sie mehr tragen kann
  * (Tokenlaufzeit plus 1 Minute, IA6, Auflage A11); danach erhält ein älteres `since` den vollständigen Stand.
@@ -41,10 +43,11 @@ final class AccessChanges
     /**
      * Änderung festhalten und melden.
      *
+     * @param  ?string  $organizationId  null = Stand der Plattform
      * @param  list<string>  $modules  betroffene Module (nur diese erfahren davon)
      * @return array<string, int> Modul → neue Sicherheitsversion
      */
-    public function record(string $organizationId, string $kind, string $effect, string $ref, array $modules): array
+    public function record(?string $organizationId, string $kind, string $effect, string $ref, array $modules): array
     {
         if (! in_array($kind, self::KINDS, true) || ! in_array($effect, self::EFFECTS, true) || ($kind === 'configuration') !== ($effect === 'replaced')
             || preg_match('/^[^@\s]{1,255}$/', $ref) !== 1) {
@@ -53,18 +56,18 @@ final class AccessChanges
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Sperrstand nur innerhalb der Transaktion der Änderung ändern.');
         }
-        $organizationId = strtolower($organizationId);
+        $organizationId = $organizationId === null ? null : strtolower($organizationId);
         $modules = array_values(array_unique($modules));
         sort($modules);
         $now = Carbon::now()->utc();
         $out = [];
         foreach ($modules as $module) {
             $version = $this->next($organizationId, $module, $now);
-            DB::table('access_changes')->insert([
-                'organization_id' => $organizationId, 'module' => $module, 'security_version' => $version,
+            DB::table(self::table('changes', $organizationId))->insert([
+                ...self::owner($organizationId), 'module' => $module, 'security_version' => $version,
                 'kind' => $kind, 'effect' => $effect, 'ref' => $ref, 'effective_at' => $now,
             ]);
-            $data = ['module' => $module, 'context' => 'organization', 'organization_id' => $organizationId,
+            $data = ['module' => $module, 'context' => $organizationId === null ? 'platform' : 'organization', ...self::owner($organizationId),
                 'security_version' => $version, 'changes' => [['kind' => $kind, 'effect' => $effect, 'id' => $ref]]];
             $this->assertEvent($data);
             $this->outbox->record('ident.access.changed', $data, null, $module);
@@ -75,25 +78,26 @@ final class AccessChanges
     }
 
     /**
-     * Stand für ein Modul in einer Organisation nach `spec/v2/access-state`.
+     * Stand für ein Modul in einer Organisation bzw. der Plattform (null) nach `spec/v2/access-state`.
      *
      * @return array<string, mixed>
      */
-    public function state(string $organizationId, string $module, ?int $since): array
+    public function state(?string $organizationId, string $module, ?int $since): array
     {
-        $organizationId = strtolower($organizationId);
-        $row = DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)->first();
+        $organizationId = $organizationId === null ? null : strtolower($organizationId);
+        $changes = self::table('changes', $organizationId);
+        $row = DB::table(self::table('versions', $organizationId))->where([...self::owner($organizationId), 'module' => $module])->first();
         $current = (int) ($row->security_version ?? 0);
         $floor = (int) ($row->floor_version ?? 0);
         $complete = $since === null || $since < $floor || $since > $current;
-        $base = DB::table('access_changes')->where('organization_id', $organizationId)->where('module', $module);
+        $base = DB::table($changes)->where([...self::owner($organizationId), 'module' => $module]);
         if ($complete) {
             // je Ziel die letzte Änderung; wirksam sind nur Sperren und Entzüge
             $latest = (clone $base)->selectRaw('max(security_version) as v, kind, ref')->groupBy('kind', 'ref');
-            $rows = (clone $base)->joinSub($latest, 'l', fn ($j) => $j->on('access_changes.kind', '=', 'l.kind')
-                ->on('access_changes.ref', '=', 'l.ref')->on('access_changes.security_version', '=', 'l.v'))
-                ->whereIn('access_changes.effect', ['locked', 'revoked'])->orderBy('access_changes.security_version')
-                ->limit(self::MAX_ENTRIES + 1)->get(['access_changes.*']);
+            $rows = (clone $base)->joinSub($latest, 'l', fn ($j) => $j->on("{$changes}.kind", '=', 'l.kind')
+                ->on("{$changes}.ref", '=', 'l.ref')->on("{$changes}.security_version", '=', 'l.v'))
+                ->whereIn("{$changes}.effect", ['locked', 'revoked'])->orderBy("{$changes}.security_version")
+                ->limit(self::MAX_ENTRIES + 1)->get(["{$changes}.*"]);
             if ($rows->count() > self::MAX_ENTRIES) {
                 // ein abgeschnittener «vollständiger» Stand würde Sperren still verlieren: lieber Fehler, der Core bleibt beim alten Stand
                 Log::error('ident.access_state.too_large', ['module' => $module, 'limit' => self::MAX_ENTRIES]);
@@ -108,8 +112,8 @@ final class AccessChanges
             }
         }
         $state = [
-            'context' => 'organization',
-            'organization_id' => $organizationId,
+            'context' => $organizationId === null ? 'platform' : 'organization',
+            ...self::owner($organizationId),
             'module' => $module,
             'security_version' => $current,
             'configuration_version' => $this->configurationVersion($organizationId, $module),
@@ -136,28 +140,34 @@ final class AccessChanges
      */
     public function prune(?Carbon $now = null): int
     {
+        return $this->pruneTables(['organization_id', 'module'], 'access_changes', 'access_versions', $now)
+            + $this->pruneTables(['module'], 'platform_access_changes', 'platform_access_versions', $now);
+    }
+
+    /** @param  list<string>  $owner  Spalten, die einen Stand bezeichnen */
+    private function pruneTables(array $owner, string $changes, string $versions, ?Carbon $now): int
+    {
         $cutoff = ($now ?? Carbon::now())->copy()->subSeconds(RoleClaim::MAX_LIFETIME + 60);
         $removed = 0;
         // je Block eine Transaktion; wirksame Sperren (letzter Eintrag ihres Ziels ist «locked») gar nicht erst laden
         $lastId = 0;
         do {
-            $batch = DB::transaction(function () use ($cutoff, &$lastId, &$removed): int {
-                $old = DB::table('access_changes as c')->where('c.effective_at', '<', $cutoff)->where('c.id', '>', $lastId)
-                    ->where(fn ($q) => $q->where('c.effect', '!=', 'locked')->orWhereExists(fn ($n) => $n->from('access_changes as n')
-                        ->whereColumn('n.organization_id', 'c.organization_id')->whereColumn('n.module', 'c.module')
+            $batch = DB::transaction(function () use ($owner, $changes, $versions, $cutoff, &$lastId, &$removed): int {
+                $old = DB::table("{$changes} as c")->where('c.effective_at', '<', $cutoff)->where('c.id', '>', $lastId)
+                    ->where(fn ($q) => $q->where('c.effect', '!=', 'locked')->orWhereExists(fn ($n) => $n->from("{$changes} as n")
+                        ->whereColumn(array_map(fn (string $column): array => ["n.{$column}", '=', "c.{$column}"], $owner))
                         ->whereColumn('n.kind', 'c.kind')->whereColumn('n.ref', 'c.ref')->whereColumn('n.security_version', '>', 'c.security_version')))
-                    ->orderBy('c.id')->limit(500)->lockForUpdate()->get(['c.id', 'c.organization_id', 'c.module', 'c.security_version']);
+                    ->orderBy('c.id')->limit(500)->lockForUpdate()->get(['c.id', 'c.security_version', ...array_map(fn (string $column): string => "c.{$column}", $owner)]);
                 $floors = [];
                 foreach ($old as $r) {
                     $lastId = max($lastId, (int) $r->id);
-                    $key = $r->organization_id.'|'.$r->module;
+                    $key = implode('|', array_map(fn (string $column): string => (string) $r->{$column}, $owner));
                     $floors[$key] = max($floors[$key] ?? 0, (int) $r->security_version);
                 }
-                $removed += DB::table('access_changes')->whereIn('id', $old->pluck('id')->all())->delete();
+                $removed += DB::table($changes)->whereIn('id', $old->pluck('id')->all())->delete();
                 ksort($floors);
                 foreach ($floors as $key => $version) {
-                    [$organizationId, $module] = explode('|', $key, 2);
-                    DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)
+                    DB::table($versions)->where(array_combine($owner, explode('|', (string) $key)))
                         ->where('floor_version', '<', $version)->update(['floor_version' => $version]);
                 }
 
@@ -169,30 +179,55 @@ final class AccessChanges
     }
 
     /** Version der Berechtigungskonfiguration für den Sperrstand (R30); ohne Manifest «none». */
-    private function configurationVersion(string $organizationId, string $module): string
+    private function configurationVersion(?string $organizationId, string $module): string
     {
         $connected = ConnectedModule::findByKey($module);
+        if ($connected === null) {
+            return 'none';
+        }
 
-        return ($connected === null ? null : $this->access->version($connected, $organizationId)) ?? 'none';
+        // Plattformrollen stehen nur im Manifest; keine Schule passt sie an (R45)
+        return ($organizationId === null ? app(AccessRegister::class)->current($connected)?->fingerprint : $this->access->version($connected, $organizationId)) ?? 'none';
     }
 
-    private function next(string $organizationId, string $module, Carbon $now): int
+    private function next(?string $organizationId, string $module, Carbon $now): int
     {
-        $row = DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)->lockForUpdate()->first();
+        $version = $this->hold($organizationId, $module) + 1;
+        DB::table(self::table('versions', $organizationId))->where([...self::owner($organizationId), 'module' => $module])
+            ->update(['security_version' => $version, 'updated_at' => $now]);
+
+        return $version;
+    }
+
+    /** Stand bis zum Ende der Transaktion sperren; gibt die aktuelle Sicherheitsversion zurück. */
+    public function hold(?string $organizationId, string $module): int
+    {
+        $table = self::table('versions', $organizationId);
+        $key = [...self::owner($organizationId), 'module' => $module];
+        $row = DB::table($table)->where($key)->lockForUpdate()->first();
         if ($row === null) {
             // eindeutiger Schlüssel entscheidet bei gleichzeitigem Anlegen (zwei Instanzen); danach erneut sperrend lesen
-            DB::table('access_versions')->insertOrIgnore(['organization_id' => $organizationId, 'module' => $module,
-                'security_version' => 0, 'floor_version' => 0, 'created_at' => $now, 'updated_at' => $now]);
-            $row = DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)->lockForUpdate()->first();
+            $now = Carbon::now()->utc();
+            DB::table($table)->insertOrIgnore([...$key, 'security_version' => 0, 'floor_version' => 0, 'created_at' => $now, 'updated_at' => $now]);
+            $row = DB::table($table)->where($key)->lockForUpdate()->first();
             if ($row === null) {
                 throw new LogicException('Sicherheitsversion konnte nicht angelegt werden.');
             }
         }
-        $version = (int) $row->security_version + 1;
-        DB::table('access_versions')->where('organization_id', $organizationId)->where('module', $module)
-            ->update(['security_version' => $version, 'updated_at' => $now]);
 
-        return $version;
+        return (int) $row->security_version;
+    }
+
+    /** @param  'versions'|'changes'  $kind */
+    private static function table(string $kind, ?string $organizationId): string
+    {
+        return ($organizationId === null ? 'platform_access_' : 'access_').$kind;
+    }
+
+    /** @return array{organization_id?: string} */
+    private static function owner(?string $organizationId): array
+    {
+        return $organizationId === null ? [] : ['organization_id' => $organizationId];
     }
 
     /** @param  array<string, mixed>  $data */

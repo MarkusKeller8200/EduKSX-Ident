@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\FirstAdminController;
+use App\Http\Middleware\RequireAppliedRegister;
 use App\Support\StartTiles;
 use Illuminate\Support\Facades\Route;
 
@@ -13,3 +15,11 @@ Route::get('/', fn () => response()
     ])
     ->header('Cache-Control', 'public, max-age=300'))
     ->withoutMiddleware('web');
+
+// Bestätigung des ersten Organisations-Admins durch die Schule (#36, E54): ebenfalls ohne Sitzung und Cookies. Es gibt
+// keine Anmeldung, die eine fremde Seite ausnützen könnte; Schlüssel und Code stehen im Formular. Eigene Begrenzung.
+Route::prefix('bestaetigung')->withoutMiddleware('web')->middleware([RequireAppliedRegister::class, 'throttle:first-admin'])->group(function () {
+    Route::get('/', [FirstAdminController::class, 'show'])->name('first-admin');
+    Route::post('/', [FirstAdminController::class, 'redeem'])->name('first-admin.redeem');
+    Route::post('entscheid', [FirstAdminController::class, 'decide'])->name('first-admin.decide');
+});

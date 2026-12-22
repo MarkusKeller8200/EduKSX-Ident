@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $issuer
  * @property ?string $subject
  * @property ?string $edulog_tech_id
+ * @property ?string $display_name
+ * @property ?string $email
  */
 class Account extends Model
 {

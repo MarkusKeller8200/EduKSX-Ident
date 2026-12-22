@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 final class AccountAccess
 {
     public function __construct(private readonly RoleAssignments $assignments, private readonly AccessChanges $changes, private readonly Staffing $staffing,
-        private readonly AccessNotices $notices) {}
+        private readonly AccessNotices $notices, private readonly PlatformAssignments $platform) {}
 
     /** Ursachen einer Sperre aus Zitadel: deaktiviert bzw. Passwortsperre. */
     public const CAUSES = ['deactivated', 'locked'];
@@ -68,9 +68,9 @@ final class AccountAccess
                 $byOrganization[strtolower((string) $assignment->organization_id)][$module] = true;
             }
         }
-        if ($effect === 'revoked') {
+        if ($effect !== 'locked') {
             // auch dort, wo noch eine Sperre des Kontos steht, aber keine Zuweisung mehr (Auflage B2): sonst bliebe sie
-            // mit dem `sub` dauerhaft im Verlauf
+            // mit dem `sub` dauerhaft im Verlauf, und eine später neu vergebene Rolle wäre im Modul gesperrt
             $locks = DB::table('access_changes')->where('kind', 'account')->where('ref', $subject)
                 ->select('organization_id', 'module')->distinct()->get();
             foreach ($locks as $lock) {
@@ -90,11 +90,30 @@ final class AccountAccess
                 $this->changes->record($organizationId, 'account', $effect, $subject, $modules);
             }
         }
+        $this->platformChanged($account, $effect, $subject);
     }
 
-    private function locked(string $organizationId, string $module, string $subject): bool
+    /** Dasselbe für den Stand der Plattform (E62): nach den Organisationen, je Modul mit einer Plattformrolle des Kontos. */
+    private function platformChanged(Account $account, string $effect, string $subject): void
     {
-        $last = DB::table('access_changes')->where('organization_id', strtolower($organizationId))->where('module', $module)
+        $modules = $this->platform->modulesOf($account);
+        if ($effect !== 'locked') {   // auch Module ohne Rolle, in denen die Sperre noch steht
+            $modules = [...$modules, ...DB::table('platform_access_changes')->where('kind', 'account')->where('ref', $subject)
+                ->distinct()->pluck('module')->filter(fn ($m) => $this->locked(null, (string) $m, $subject))->all()];
+        }
+        if ($effect === 'unlocked') {
+            $modules = array_filter($modules, fn (string $m) => $this->locked(null, $m, $subject));
+        }
+        $modules = array_unique($modules);
+        if ($modules !== []) {
+            $this->changes->record(null, 'account', $effect, $subject, array_values($modules));
+        }
+    }
+
+    private function locked(?string $organizationId, string $module, string $subject): bool
+    {
+        $last = DB::table($organizationId === null ? 'platform_access_changes' : 'access_changes')
+            ->when($organizationId !== null, fn ($q) => $q->where('organization_id', strtolower((string) $organizationId)))->where('module', $module)
             ->where('kind', 'account')->where('ref', $subject)->orderByDesc('security_version')->value('effect');
 
         return $last === 'locked';

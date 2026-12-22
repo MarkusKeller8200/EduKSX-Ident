@@ -14,9 +14,20 @@ final class OperatorLog
 {
     public const PATTERN = '/^[A-Za-z0-9._-]{2,40}$/';
 
+    /** Kürzel der bestätigenden Stelle einer Schule (#36, E54); keine Betreiberperson darf es verwenden. */
+    public const CONFIRMING = 'bestaetigende-stelle';
+
+    /** Dieselbe Betreiberperson? Gross- und Kleinschreibung unterscheidet keine Personen. */
+    public static function same(string $operator, ?string $other): bool
+    {
+        return $other !== null && strcasecmp($operator, $other) === 0;
+    }
+
     /** @param  array<string, mixed>  $details */
     public static function record(string $operator, string $action, ?string $organizationId = null, array $details = []): void
     {
-        SecurityLog::record("ident.{$action}", $organizationId, $details, "Betreiber {$operator}", new Actor('operator'));
+        $school = $operator === self::CONFIRMING;
+        SecurityLog::record("ident.{$action}", $organizationId, $details, $school ? 'Bestätigende Stelle der Schule' : "Betreiber {$operator}",
+            new Actor($school ? 'guest' : 'operator'));
     }
 }

@@ -20,7 +20,8 @@ use Illuminate\Support\Carbon;
  * Claim Version 2 (#36, E22, E23): Gehört die Client-ID der Anmeldung (`application.client_id`) zu einem Modul mit
  * freigegebenem Berechtigungsmanifest, gibt es nur `eduksx_orgs` und `eduksx_roles` Version 2 für genau dieses Modul
  * und eine Organisation ({@see RoleClaimBuilder}); sonst wie bisher Version 1 (Auflage A9). Die Organisation fordert
- * das Modul mit dem Scope `urn:eduksx:org:<ID>` an; ohne Scope gilt sie nur, wenn es genau eine gibt.
+ * das Modul mit dem Scope `urn:eduksx:org:<ID>` an; ohne Scope gilt sie nur, wenn es genau eine gibt. Hat das Konto im
+ * Modul eine Plattformrolle, kommt `eduksx_platform` dazu (E61), unabhängig von der Organisation.
  */
 final class ClaimsController
 {
@@ -48,6 +49,10 @@ final class ClaimsController
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
                 $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];
+            }
+            $platform = $account === null ? null : $v2->platform($account, $module, Carbon::now()->toDateTimeImmutable());
+            if ($platform !== null) {
+                $out[] = ['key' => 'eduksx_platform', 'value' => $platform];
             }
 
             return response()->json(['append_claims' => $out]);

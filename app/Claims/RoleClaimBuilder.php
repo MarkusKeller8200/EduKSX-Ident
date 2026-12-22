@@ -4,6 +4,7 @@ namespace App\Claims;
 
 use App\Access\AccessRegister;
 use App\Access\OrganizationAccess;
+use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
 use App\Models\Account;
 use App\Models\ConnectedModule;
@@ -11,6 +12,7 @@ use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
 use DateTimeImmutable;
 use EduKSX\Core\Access\InvalidRoleClaim;
+use EduKSX\Core\Access\PlatformClaim;
 use EduKSX\Core\Access\RoleClaim;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +34,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class RoleClaimBuilder
 {
-    public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments) {}
+    public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments,
+        private readonly PlatformAssignments $platform) {}
 
     /** Gilt für das Modul der Claim Version 2? */
     public function manifestFor(ConnectedModule $module): ?ModuleAccessManifest
@@ -68,6 +71,31 @@ final class RoleClaimBuilder
         $out['eduksx_roles'] = $roles;
 
         return $out;
+    }
+
+    /**
+     * Claim `eduksx_platform` (E61, R45): eigener Kontext ohne Organisation, nur für das Modul der Anmeldung und nur,
+     * wenn das Konto dort eine wirksame Plattformrolle hat.
+     *
+     * @return ?array<string, mixed>
+     */
+    public function platform(Account $account, ConnectedModule $module, DateTimeImmutable $now): ?array
+    {
+        $manifest = $this->manifestFor($module);
+        $entries = $manifest === null ? [] : $this->platform->entries($account, $module, $manifest->access);
+        if ($manifest === null || $entries === []) {
+            return null;
+        }
+        $claim = ['version' => $manifest->fingerprint, 'actor' => RoleClaim::PERSON, 'modules' => [$module->module_key => $entries]];
+        try {
+            PlatformClaim::read([...self::token($account, $module, $now), 'eduksx_platform' => $claim], $module->module_key, $module->module_key, $now);
+        } catch (InvalidRoleClaim) {
+            Log::error('ident.claims.platform_invalid', ['module' => $module->module_key]);
+
+            return null;
+        }
+
+        return $claim;
     }
 
     /**
@@ -119,9 +147,7 @@ final class RoleClaimBuilder
      */
     private function selfCheck(Account $account, ConnectedModule $module, array $orgs, array $roles, DateTimeImmutable $now): bool
     {
-        $claims = ['iss' => 'https://ident.invalid', 'sub' => (string) ($account->subject ?? $account->id), 'aud' => $module->module_key,
-            'iat' => $now->getTimestamp(), 'exp' => $now->getTimestamp() + RoleClaim::MAX_LIFETIME,
-            'eduksx_orgs' => $orgs, 'eduksx_roles' => $roles];
+        $claims = [...self::token($account, $module, $now), 'eduksx_orgs' => $orgs, 'eduksx_roles' => $roles];
         try {
             RoleClaim::read($claims, $module->module_key, (string) $roles['organization_id'], $module->module_key, $now);
 
@@ -131,5 +157,16 @@ final class RoleClaimBuilder
 
             return false;
         }
+    }
+
+    /**
+     * Rahmen eines Tokens für die Gegenprüfung mit dem Baustein des Core.
+     *
+     * @return array<string, mixed>
+     */
+    private static function token(Account $account, ConnectedModule $module, DateTimeImmutable $now): array
+    {
+        return ['iss' => 'https://ident.invalid', 'sub' => (string) ($account->subject ?? $account->id), 'aud' => $module->module_key,
+            'iat' => $now->getTimestamp(), 'exp' => $now->getTimestamp() + RoleClaim::MAX_LIFETIME];
     }
 }
