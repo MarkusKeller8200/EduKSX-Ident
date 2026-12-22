@@ -17,6 +17,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Startseite:** `/` zeigt statt der Laravel-Willkommensseite eine schlichte Informationsseite mit einem Link (`IDENT_HOME_URL`, `IDENT_HOME_LABEL`; Standard EduKSX-Homepage), ohne Sitzung, Cookies und Skripte (#110, #112). Dazu ein Link über die ganze Breite und Kacheln je Anwendung (`IDENT_HOME_TILES`) mit Farben und Icons aus EduKSX-UI.
 - **eduksx/core auf `^0.9`** (v0.9.0): Die Ereignisse werden gegen die Schemas aus Core 0.9 geprüft, mit `subject` in den Ereignissen zu Zugehörigkeiten und Rollen (#87).
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
+- **Konformitätstest zu Rollen (#29):** Ident führt keine eigenen Rollen und Rechte; ein Test hält das fest, statt die
+  abgelösten Standardrollen zu verlangen.
+- **Modulrollen (#118):** Beim Speichern bleiben unveränderte Rollen einer Zugehörigkeit stehen, statt neu angelegt zu werden.
 
 ### Neu
 - **Herkunft einer Zuweisung (#36, T5, Rollenkonzept E53):** `GET /api/v1/access/assignments/{id}?organization_id=…` (Scope

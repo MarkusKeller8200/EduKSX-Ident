@@ -80,7 +80,8 @@ final class ManagePasskeys extends Command
         $this->line($policy === null || ! $policy->active ? 'Pflicht: aus' : "Pflicht: ein seit {$policy->enabled_at->format('Y-m-d H:i')} UTC, Frist {$policy->grace_days} Tage (privilegierte 7)");
         if ($organization !== null) {
             $exempt = DB::table('passkey_exemptions')->join('memberships', 'memberships.account_id', '=', 'passkey_exemptions.account_id')
-                ->where('memberships.organization_id', $organization->id)->where('memberships.status', 'confirmed')->where('until', '>', now())->count();
+                ->where('memberships.organization_id', $organization->id)->where('memberships.status', 'confirmed')->where('until', '>', now())->pluck('organizations')
+                ->filter(fn (mixed $ids): bool => in_array(strtolower((string) $organization->id), (array) json_decode((string) $ids, true), true))->count();
             $this->line("Laufende Ausnahmen: {$exempt}");   // nur die Zahl (PP7)
             $alerts = DB::table('passkey_alerts')->join('module_instances', 'module_instances.id', '=', 'passkey_alerts.instance_id')
                 ->where('organization_id', $organization->id)->whereNull('done_at')->orderBy('passkey_alerts.created_at')
@@ -147,9 +148,17 @@ final class ManagePasskeys extends Command
     private function exemption(): int
     {
         $account = $this->account('account');
-        $row = DB::table('passkey_exemptions')->where('account_id', $account->id)->first(['until', 'created_at']);
+        $row = DB::table('passkey_exemptions')->where('account_id', $account->id)->first(['until', 'organizations', 'operator', 'granted_by', 'created_at']);
         $this->audit('passkey_exemption.viewed', null, ['account_id' => $account->id]);
-        $this->line($row === null ? 'Keine Ausnahme.' : "Ausnahme seit {$row->created_at} UTC, bis {$row->until} UTC.");
+        if ($row === null) {
+            $this->line('Keine Ausnahme.');
+
+            return self::SUCCESS;
+        }
+        $names = Organization::query()->whereIn('id', (array) json_decode((string) $row->organizations, true))->orderBy('name')->pluck('name')->implode(', ');
+        $this->line("Ausnahme seit {$row->created_at} UTC, bis {$row->until} UTC.");
+        $this->line("Für: {$names}");
+        $this->line('Erteilt durch Konto '.($row->granted_by ?? '(gelöscht)').", ausgeführt vom Betrieb ({$row->operator}).");
 
         return self::SUCCESS;
     }

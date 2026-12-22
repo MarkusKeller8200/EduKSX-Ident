@@ -1,4 +1,4 @@
-# Übersicht der Arbeitspläne in Ident (Stand 20.12.2026)
+# Übersicht der Arbeitspläne in Ident (Stand 22.12.2026)
 
 Die Dateien in diesem Ordner sind Arbeitspläne der Threads. Verbindlich sind die Konzepte im Architektur-Repository
 (`KONZEPT-IDENT`, `KONZEPT-BESTANDSABGLEICH`). Jede Plandatei enthält den Originalplan und danach die Prüfung gegen
@@ -17,7 +17,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 
 | Plan | Erledigt | Im Test | In Arbeit | Offen | Stand |
 | --- | --- | --- | --- | --- | --- |
-| [PLAN-36 Zuweisungen, T5–T8](PLAN-36-zuweisungen-2026-12.md) | 0 | 4 | 0 | 0 | T1–T4 (PR 104), T5 und T7 (PR 131), T6 (PR 133) |
+| [PLAN-36 Zuweisungen, T5–T8](PLAN-36-zuweisungen-2026-12.md) | 0 | 4 | 0 | 0 | T1–T4 (PR 104), T5 und T7 (PR 131), T6 (PR 133), T8 (PR 134) |
 | [PLAN-118-130 Passkey-Pflicht](PLAN-118-130-passkey-pflicht-2026-12.md) | 0 | 9 | 0 | 0 | Erprobung T1–T3, T8 auf test; Lernende, Aufforderung in der Frist |
 
 ## Fortführung

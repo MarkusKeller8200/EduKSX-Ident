@@ -91,9 +91,9 @@ final class ModuleInstances
             throw new InvalidArgumentException('Diesen Client führt schon eine andere Instanz.');
         }
         $baseUrl = $baseUrl === null ? null : rtrim($baseUrl, '/');
-        // neue Adresse: Der alte Stand gilt nicht mehr; bis zu zwei Lesungen ohne Bedarf liefert Ident (PD7)
-        $reset = $baseUrl === $instance->base_url ? [] : ['passkey_state' => null, 'passkey_delivers' => true, 'passkey_read_at' => null,
-            'passkey_tried_at' => null, 'passkey_lowered_at' => null, 'passkey_epoch' => null];
+        // neue Adresse: wieder liefern, bis zwei Lesungen dort keinen Bedarf zeigen (PD7); der letzte Stand bleibt für die Meldung (PD9)
+        $reset = $baseUrl === $instance->base_url ? [] : ['passkey_delivers' => true, 'passkey_tried_at' => null,
+            'passkey_lowered_at' => null, 'passkey_epoch' => null];
         $instance->forceFill(['base_url' => $baseUrl, 'oidc_client_id' => $clientId, ...$reset])->save();
     }
 

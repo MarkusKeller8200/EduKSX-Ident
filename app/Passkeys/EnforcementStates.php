@@ -96,8 +96,13 @@ final class EnforcementStates
         if ($instance->passkey_state === null || $instance->passkey_state === 'on') {
             return;
         }
+        if (DB::table('passkey_alerts')->where('instance_id', $instance->id)->where('kind', 'lowered')->whereNull('done_at')->exists()) {
+            return;   // der Rückfall ist schon gemeldet
+        }
+        // ältere Zuordnungen nicht mehr: Ihre erledigte Meldung kann schon gelöscht sein
         foreach (DB::table('module_instance_organizations')->join('passkey_policies', 'passkey_policies.organization_id', '=', 'module_instance_organizations.organization_id')
             ->where('instance_id', $instance->id)->where('active', true)->whereColumn('module_instance_organizations.created_at', '>', 'passkey_policies.updated_at')
+            ->where('module_instance_organizations.created_at', '>', Carbon::now()->subMonths(self::RETENTION_MONTHS - 1))
             ->get(['module_instance_organizations.organization_id', 'module_instance_organizations.created_at']) as $row) {
             $this->alert($instance, 'not_enforcing', $instance->passkey_state, (string) $row->organization_id, Carbon::parse($row->created_at));
         }

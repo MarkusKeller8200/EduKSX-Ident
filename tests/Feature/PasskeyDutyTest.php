@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Accounts\RegisterGuard;
 use App\Membership\Memberships;
 use App\Models\Account;
+use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
@@ -175,6 +176,50 @@ final class PasskeyDutyTest extends TestCase
         $this->assertTrue($this->required($expired));
         $this->assertTrue($this->required($council));
         $this->assertFalse($this->required($suspended));
+    }
+
+    public function test_a_pupil_role_beside_another_role_does_not_restart_the_deadline(): void
+    {
+        $teacher = $this->person('928', $this->schuleA);
+        $this->role($teacher, 'teaching.teacher', $this->schuleA);
+        $this->travel(1)->days();
+        $this->enable($this->schuleA);
+        $this->travel(31)->days();
+        $this->assertTrue($this->required($teacher));
+        $mistake = $this->role($teacher, 'pupil.student', $this->schuleA);
+        $this->travel(1)->days();
+        $mistake->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => now()])->save();
+        $this->travel(1)->days();
+        $this->assertTrue($this->required($teacher));
+    }
+
+    public function test_a_new_address_keeps_the_last_state_for_the_report(): void
+    {
+        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
+        $this->steckbrief(['passkey_enforcement' => 'on']);
+        $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
+        $instance = ModuleInstance::query()->sole();
+        app(EnforcementStates::class)->read($instance);
+        $this->enable($this->schuleA);
+        $this->steckbrief(['passkey_enforcement' => 'off']);
+        $this->artisan('ident:instance', ['action' => 'configure', 'instance' => 'glossary-a', '--url' => 'https://b.example', '--operator' => 'op-1'])->assertSuccessful();
+        $this->assertDatabaseHas('passkey_alerts', ['kind' => 'lowered', 'state' => 'off']);
+        $this->assertDatabaseMissing('passkey_alerts', ['kind' => 'not_enforcing']);
+        $this->assertTrue($instance->refresh()->passkey_delivers, 'erst nach zwei Lesungen aufhören');
+    }
+
+    public function test_saving_unchanged_roles_keeps_their_start(): void
+    {
+        $membership = Membership::query()->where('account_id', $this->person('938', $this->schuleA)->id)->sole();
+        ConnectedModule::query()->where('module_key', 'glossary')->update(['manifest' => json_encode(['roles' => ['editor', 'reader']])]);
+        $memberships = app(Memberships::class);
+        $memberships->confirm($membership, null, moduleRoles: ['glossary' => ['editor']]);
+        $id = $membership->moduleRoles()->sole()->getKey();
+        $memberships->confirm($membership->refresh(), null, moduleRoles: ['glossary' => ['editor', 'reader']]);
+        $this->assertSame(2, $membership->moduleRoles()->count());
+        $this->assertTrue($membership->moduleRoles()->whereKey($id)->exists());
+        $memberships->confirm($membership->refresh(), null, moduleRoles: ['glossary' => ['reader']]);
+        $this->assertSame(['reader'], $membership->moduleRoles()->pluck('role')->all());
     }
 
     public function test_version_one_roles_and_late_confirmation(): void

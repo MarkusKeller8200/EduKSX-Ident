@@ -150,15 +150,10 @@ final class PasskeyDuty
         return $first;
     }
 
-    /** Lernend: mindestens eine laufende oder gesperrte Rolle im Bereich `pupil` und keine andere laufende Rolle. */
+    /** Lernend: eine laufende oder gesperrte Rolle im Bereich `pupil`, keine andere laufende; privilegiert ist schon ausgeschlossen. */
     private function onlyPupil(Account $account): bool
     {
         $pupil = false;
-        foreach (Membership::query()->where('account_id', $account->id)->where('status', Membership::CONFIRMED)->with('moduleRoles')->get() as $membership) {
-            if ($membership->moduleRoles->isNotEmpty()) {
-                return false;   // Modulrollen der Version 1 gehen an Mitarbeitende
-            }
-        }
         $now = Carbon::now();
         foreach ($this->pastAndPresent($account) as [$assignment, $isPupil]) {
             $running = $assignment->ended_at === null && $assignment->valid_from <= $now && ($assignment->valid_until === null || $assignment->valid_until > $now);
@@ -171,18 +166,48 @@ final class PasskeyDuty
         return $pupil;
     }
 
-    /** Ende der letzten Rolle im Bereich `pupil`: ab dann läuft die Frist (PP1), auch wenn die Rolle nur abgelaufen ist. */
+    /**
+     * Wann das Konto zuletzt aufhörte, ausschliesslich lernend zu sein: Ab dann läuft die Frist (PP1). Endet eine Rolle im
+     * Bereich `pupil` neben einer anderen Rolle, ändert das nichts.
+     */
     private function pupilEnded(Account $account): ?CarbonInterface
     {
-        $last = null;
+        $pupil = $other = $moments = [];
         foreach ($this->pastAndPresent($account) as [$assignment, $isPupil]) {
             $ends = array_filter([$assignment->ended_at, $assignment->valid_until], fn (?CarbonInterface $at): bool => $at !== null);
-            if ($isPupil && $ends !== [] && min($ends) <= Carbon::now() && ($last === null || min($ends) > $last)) {
-                $last = min($ends);
+            $end = $ends === [] ? null : min($ends);
+            if ($end !== null && $end <= $assignment->valid_from) {
+                continue;   // nie wirksam
+            }
+            if ($isPupil) {
+                $pupil[] = [$assignment->valid_from, $end];
+                $moments[] = $end;
+            } else {
+                $other[] = [$assignment->valid_from, $end];
+                $moments[] = $assignment->valid_from;
+            }
+        }
+        $last = null;
+        foreach ($moments as $at) {
+            // unmittelbar vor diesem Zeitpunkt lernend und sonst nichts
+            if ($at !== null && $at <= Carbon::now() && self::covers($pupil, $at) && ! self::covers($other, $at) && ($last === null || $at > $last)) {
+                $last = $at;
             }
         }
 
         return $last;
+    }
+
+    /** @param  list<array{0: CarbonInterface, 1: ?CarbonInterface}>  $periods */
+    private static function covers(array $periods, CarbonInterface $at): bool
+    {
+        foreach ($periods as [$from, $end]) {
+            if ($from < $at && ($end === null || $end >= $at)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
