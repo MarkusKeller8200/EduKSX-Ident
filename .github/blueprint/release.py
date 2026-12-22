@@ -63,6 +63,7 @@ import datetime
 import glob
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -94,6 +95,23 @@ def proprietaer(cfg: dict) -> bool:
 def vertraulich(cfg: dict) -> bool:
     """Schutzbedarf «vertraulich» oder «geheim»: GitHub Pages ist freiwillig, weil die Seite öffentlich ist."""
     return str(cfg.get("datenschutz", {}).get("schutzbedarf", "")).strip().lower() in ("vertraulich", "geheim")
+
+
+def pages_ordner(cfg: dict) -> str:
+    """Ordner für GitHub Pages ([pages] ordner), überall mit derselben Vorgabe «site» (#221)."""
+    roh = str(cfg.get("pages", {}).get("ordner", "") or "").strip().replace("\\", "/")
+    return posixpath.normpath(roh.strip("/") or ".") if roh else "site"
+
+
+def pages_ordner_problem(cfg: dict) -> str:
+    """Grund, warum dieser Ordner nicht veröffentlicht werden darf; leer, wenn er in Ordnung ist (#221)."""
+    ordner = pages_ordner(cfg)
+    if ordner == "." or ordner.split("/")[0] == "..":
+        return f"[pages] ordner = \"{cfg['pages']['ordner']}\" würde das ganze Repository veröffentlichen"
+    if ordner.lower() == "docs":
+        return ("[pages] ordner = \"docs\" würde interne Doku veröffentlichen (Übergabe, Projektstand, Datenschutz); "
+                "die Seite ist auch bei privaten Repositorys öffentlich")
+    return ""
 
 
 def config() -> dict:
@@ -536,6 +554,9 @@ def pages_starten(cfg: dict, version: str) -> bool:
     if "-" in version.split("+", 1)[0] or not cfg.get("pages", {}).get("aktiv"):
         return False
     if not (ROOT / ".github" / "workflows" / "pages.yml").is_file():
+        return False
+    if problem := pages_ordner_problem(cfg):
+        print(f"::warning title=GitHub Pages::Nicht neu gebaut: {problem} – ordner = \"site\" setzen (#221)")
         return False
     ref = cfg.get("repository", {}).get("standard_branch", "main") or "main"
     r = gh("workflow", "run", "pages.yml", "--ref", ref, check_ok=False)

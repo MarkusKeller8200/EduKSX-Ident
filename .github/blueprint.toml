@@ -265,6 +265,9 @@ skills_gemeinsam = []
 # Wartbarkeit), Tokenkosten, Rückfragen als Kachel mit Empfehlung und «Eigener Text», Issues erst nach Freigabe.
 # apply.py bzw. der Update-PR führt ihn zwischen den Marken «blueprint:arbeitsweise» nach.
 arbeitsweise = true
+# Werkzeuge Dritter für Agenten (#219), zusätzlich zur Grundliste .github/blueprint/werkzeuge.toml:
+# [{ name = "playwright", version = "1.2.3", zweck = "Oberfläche testen" }] – Name wie in .mcp.json, feste Version.
+werkzeuge_zusatz = []
 
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
@@ -286,7 +289,7 @@ oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "con
 
 [pages]
 aktiv = false                     # GitHub Pages über Workflow pages.yml (Ordner «site» bzw. «docs»)
-ordner = "docs"
+ordner = "site"
 # Unterseite «Repository-Einstellungen» (einstellungen.html, #169): Einstellungen nach den Blueprint-Vorgaben, bewusste
 # Ausnahmen und offene Abweichungen; pages.yml erzeugt sie bei jedem Deploy, nach Änderungen an dieser Datei bzw. einem
 # Update und monatlich. Die Seite ist öffentlich, auch bei privaten Repositorys. false = keine Seite.
@@ -310,6 +313,9 @@ intervall = "weekly"
 # Paketen); Sicherheits-Updates kommen trotzdem sofort. 0 = aus
 cooldown_tage = 5
 commit_praefix = ""               # Präfix der Commit-Nachrichten, z. B. "CI" oder "deps"; leer = Standard
+# Eigene Pakete aus einem Paketregister (#227): ohne diese Wartezeit und je als eigener Pull Request statt in der Gruppe,
+# z. B. ["eduksx/core"] (Composer) oder ["@eduksx/ui"] (npm). Vor dem Merge die Versionshinweise auf Brüche prüfen
+eigene_pakete = []
 
 [copilot]
 aktiv = false                     # Copilot-Lizenz vorhanden? Dann Code Review und Coding Agent einrichten
@@ -500,15 +506,6 @@ workflows_als = "kopie"
 # Beispiel: pakete = [{ name = "@eduksx/ui", repo = "MarkusKeller8200/EduKSX-UI", kennung = "EDX-UI" }]
 pakete = []
 
-[renovate]
-# Renovate für interne Pakete aus eigenen Repositorys (#129), z. B. eduksx/core als vcs-Eintrag in composer.json, für
-# die Dependabot keine Update-PRs anlegt. Leer = nichts. Mit Einträgen entsteht renovate.json (nur diese Pakete,
-# Label «abhaengigkeiten», kein Automerge), und dependabot.yml nimmt sie per «ignore» aus (keine doppelten PRs).
-# Voraussetzung: Renovate-GitHub-App für das Repository installieren (von Hand, Kennung renovate_app). Bei Composer
-# braucht der vcs-Eintrag in composer.json den Paketnamen («"name": "eduksx/core"»).
-pakete = []                       # leer: eduksx/core kommt von Packagist, Dependabot schlägt es vor (#60); z. B. ["eduksx/core"] oder ["@eduksx/ui"]
-intervall = "weekly"              # "daily", "weekly" oder "monthly"
-
 [container]
 # Container-Images (#166): Workflow container.yml baut je Modul ein Image, pusht es nach ghcr.io, signiert es mit cosign
 # (ohne Schlüssel, über OIDC) und hängt einen Herkunftsnachweis an; Pull Requests bauen nur und prüfen, dass das Image
@@ -521,3 +518,16 @@ basis = false
 # Module, z. B. [{ name = "web", dockerfile = "Dockerfile", kontext = "." }] → ghcr.io/<owner>/<repo>-web
 images = []
 signieren = true                  # cosign-Signatur und Herkunftsnachweis bei jedem Push (nicht bei Pull Requests)
+
+[geschuetzte_pfade]
+# Dateien, die Workflows, KI-Agenten und Werkzeuge steuern (#219): Ein Pull Request, der sie ändert, braucht die
+# Bestätigung «/geprueft <Code>» der verantwortlichen Person auf GitHub. Kommentare über eine App (Agenten) zählen nicht.
+# Liste der Pfade: .github/blueprint/geschuetzte_pfade.py; Ablauf: docs/GITHUB-ABLAUF.md §6.
+# Vorgabe: aus, weil jeder solche Pull Request (auch Updates und Dependabot) einen Schritt von Hand braucht. Einschalten
+# mit aktiv = true; ausgeschaltet kommen Workflow, Skript und Ruleset nicht ins Projekt.
+aktiv = false
+# Wenn aktiv, Prüfung vor dem Merge verlangen: eigenes Ruleset ohne Ausnahme für Admins (private Repositorys im Gratis-Plan: nur
+# sichtbar, hält den Merge nicht auf). Direkte Pushes auf den Standard-Branch lehnt GitHub damit ab.
+pflicht = true
+pfade = []                        # weitere Muster, z. B. ["deploy/*", "docker/*"]
+bestaetigen = []                  # GitHub-Konten, die bestätigen dürfen; leer = Eigentümer:in (Organisation: nötig)

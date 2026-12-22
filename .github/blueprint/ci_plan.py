@@ -145,7 +145,7 @@ def only_docs(files: list[str] | None, patterns: list[str]) -> bool:
 def pages_pattern(cfg: dict) -> list[str]:
     """Der Pages-Ordner (z. B. «site/**») zählt als Doku, wenn GitHub Pages aktiv ist (#157)."""
     p = cfg.get("pages", {})
-    ordner = str(p.get("ordner", "site") or "").strip().strip("/")
+    ordner = str(p.get("ordner", "") or "site").strip().strip("/")
     return [f"{ordner}/**"] if p.get("aktiv", True) and ordner and ordner not in (".", "docs") else []
 
 
