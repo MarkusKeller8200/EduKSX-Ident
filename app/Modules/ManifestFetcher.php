@@ -27,6 +27,7 @@ final class ManifestFetcher
             $response = Http::timeout((int) config('ident.modules.timeout', 5))
                 ->withoutRedirecting()
                 ->accept('application/json')
+                ->withHeaders(['Cache-Control' => 'no-cache'])   // Stand der Durchsetzung frisch lesen (#130, PD2)
                 ->withHeaders(TraceContext::headers())
                 ->withOptions(UrlGuard::httpOptions($target))
                 ->get($target['url']);
@@ -46,8 +47,12 @@ final class ManifestFetcher
         }
         // Berechtigungsmanifest (E24, Architektur IA7) prüft der Baustein des Core streng; die übrigen Felder das Schema
         $access = $manifest['access'] ?? null;
-        unset($manifest['access']);
-        $errors = Schemas::errors('module-manifest', $manifest);
+        // `auth` (Architektur #311, PD1) kennt das Schema des eingebundenen Core noch nicht; hier gleich streng geprüft
+        $auth = $manifest['auth'] ?? null;
+        $authValid = ! array_key_exists('auth', $manifest) || (is_array($auth) && ($auth === [] || ! array_is_list($auth))
+            && array_diff(array_keys($auth), ['passkey_enforcement']) === [] && in_array($auth['passkey_enforcement'] ?? 'off', ['off', 'ready', 'on'], true));
+        unset($manifest['access'], $manifest['auth']);
+        $errors = [...Schemas::errors('module-manifest', $manifest), ...($authValid ? [] : ['auth: nur passkey_enforcement mit off, ready oder on.'])];
         if ($access !== null) {
             $errors = [...$errors, ...array_map(fn (string $p) => "access: {$p}", is_array($access) && ! array_is_list($access)
                 ? AccessManifest::problems($access) : ['Objekt erwartet.'])];
@@ -57,6 +62,9 @@ final class ManifestFetcher
         }
         if ($access !== null) {
             $manifest['access'] = $access;
+        }
+        if ($auth !== null) {
+            $manifest['auth'] = $auth;
         }
         if ($manifest['module'] !== $moduleKey) {
             throw new ModuleRejected("Steckbrief nennt Modul «{$manifest['module']}», erwartet «{$moduleKey}».");

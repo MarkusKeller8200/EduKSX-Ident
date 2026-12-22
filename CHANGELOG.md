@@ -30,6 +30,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Zuordnung der Funktionsrollen (entwerfen, prüfen mit Wirkung, zweite Person, veröffentlichen) und eigene Rollen
   `org.<bereich>.<rolle>`. Erweitert ein Update die Vorlage, wartet das auf die Schule; Entferntes gilt sofort. Jede neue
   Konfiguration erhält eine eigene Version und geht als `ident.access.changed` (`configuration`) an das Modul.
+- **Passkey-Pflicht (#118, KONZEPT-ANMELDUNG PP7, PP10, PM1–PM4):** `ident:passkey` schaltet die Pflicht je Organisation
+  und für Plattformrollen ein (ab Werk aus, erst nach bestandener Erprobung) und führt befristete Ausnahmen. Das
+  ID-Token enthält neu `eduksx_passkey_required` (Wahrheitswert), nie das Access-Token.
+- **Stand der Durchsetzung je Instanz (#130, PD1–PD9):** Ident liest `auth.passkey_enforcement` alle 15 Minuten, zeigt den
+  Stand und meldet Rückfälle; Instanzen erhalten mit `ident:instance configure` eine eigene Adresse und einen eigenen
+  Client. Steckbriefe mit dem Feld `auth` werden angenommen.
 - **Plattformrollen (#36, T8, R45, E41, E61, E62, E87, E88):** `ident:platform` führt je Modul die Rollen des
   Plattformbetriebs: Antrag mit zweiter Person (anderes Konto, anderes Kürzel), höchstens 12 Monate, Überprüfung alle 6
   Monate; fachliche Rollen in der leichten Stufe mit nachträglicher Sichtung. Eigener Claim `eduksx_platform` und eigener

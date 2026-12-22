@@ -5,6 +5,8 @@ namespace App\Instances;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
+use App\Modules\UrlGuard;
+use App\Passkeys\EnforcementStates;
 use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccounts;
@@ -27,7 +29,8 @@ final class ModuleInstances
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
     public const LABEL_PATTERN = '/^[a-z0-9][a-z0-9._-]{0,39}$/';
 
-    public function __construct(private readonly ServiceAccounts $accounts) {}
+    public function __construct(private readonly ServiceAccounts $accounts, private readonly EnforcementStates $states,
+        private readonly UrlGuard $guard) {}
 
     /**
      * @param  list<string>  $scopes
@@ -44,6 +47,9 @@ final class ModuleInstances
             $account = $this->accounts->create($actor, "instanz {$name}", "Instanz {$name} des Moduls {$module->module_key}", $scopes);
             $instance = ModuleInstance::query()->create(['module_id' => $module->id, 'service_account_id' => $account->id, 'name' => $name]);
             $instance->organizations()->attach(array_map(fn (Organization $o) => $o->id, $organizations));
+            foreach ($organizations as $organization) {
+                $this->states->assigned($instance, strtolower((string) $organization->id));
+            }
 
             return $instance;
         });
@@ -54,6 +60,7 @@ final class ModuleInstances
         $changed = $instance->organizations()->syncWithoutDetaching([$organization->id])['attached'] !== [];
         if ($changed) {
             $this->log($actor, $instance, 'instance.assigned', $organization);
+            $this->states->assigned($instance, strtolower((string) $organization->id));   // Rückfall der Passkey-Pflicht (PD9)
         }
 
         return $changed;
@@ -75,6 +82,22 @@ final class ModuleInstances
         ServiceAccountAudit::query()->create(['service_account_id' => $instance->service_account_id,
             'actor_id' => $actor->getAuthIdentifier(), 'action' => $action,
             'details' => ['organization_id' => $organization->id], 'result' => 'ok']);
+    }
+
+    /** Eigene Adresse und eigener OIDC-Client der Instanz (#130, PD4, PD6); leer = wie beim Modul. */
+    public function configure(ModuleInstance $instance, ?string $baseUrl, ?string $clientId): void
+    {
+        if ($baseUrl !== null) {
+            $this->guard->check($baseUrl);
+        }
+        if ($clientId !== null && ConnectedModule::query()->where('oidc_client_id', $clientId)->where('id', '!=', $instance->module_id)->exists()) {
+            throw new InvalidArgumentException('Diesen Client führt schon ein anderes Modul.');
+        }
+        if ($clientId !== null && ModuleInstance::query()->where('oidc_client_id', $clientId)->whereKeyNot($instance->id)->exists()) {
+            throw new InvalidArgumentException('Diesen Client führt schon eine andere Instanz.');
+        }
+        // neue Adresse: alter Stand gilt nicht mehr, bis zur nächsten Lesung liefert Ident (PD7)
+        $instance->forceFill(['base_url' => $baseUrl === null ? null : rtrim($baseUrl, '/'), 'oidc_client_id' => $clientId, 'passkey_epoch' => null])->save();
     }
 
     /**

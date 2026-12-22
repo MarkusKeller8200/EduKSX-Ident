@@ -7,6 +7,8 @@ use App\Instances\OperatorActor;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
+use App\Modules\ModuleRejected;
+use App\Passkeys\EnforcementStates;
 use EduKSX\Core\Service\ServiceAccountDenied;
 use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Console\Command;
@@ -19,6 +21,7 @@ use InvalidArgumentException;
  *     php artisan ident:instance add <name> --module=core --scope=ident:accounts.status --organization=<ID oder Name>
  *     php artisan ident:instance list | show <name>
  *     php artisan ident:instance assign|unassign <name> <organisation>
+ *     php artisan ident:instance configure <name> [--url=https://…] [--client=<OIDC-Client>]   (#130; leer = wie beim Modul)
  *     php artisan ident:instance token <name> [--days=90] [--label=…]   (Klartext nur einmal, nur interaktiv)
  *     php artisan ident:instance revoke-token <token-id>
  *     php artisan ident:instance disable|enable|remove <name>
@@ -31,12 +34,13 @@ final class ManageInstances extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:instance {action : add, list, show, assign, unassign, token, revoke-token, disable, enable, remove, prune-audit}
+    protected $signature = 'ident:instance {action : add, list, show, assign, unassign, configure, token, revoke-token, disable, enable, remove, prune-audit}
         {instance? : Name der Instanz bzw. ID des Tokens (revoke-token)}
         {organization? : ID oder Name der Organisation (assign, unassign)}
         {--module= : Modulschlüssel (add)}
         {--scope=* : Scope des Dienst-Tokens (add), z. B. ident:accounts.status}
         {--organization=* : Organisation der Instanz (add), ID oder Name}
+        {--url= : eigene Adresse der Instanz (configure)} {--client= : eigener OIDC-Client der Instanz (configure)}
         {--days=90 : Gültigkeit des Tokens in Tagen (token, höchstens 365)}
         {--label= : technische Bezeichnung des Tokens (token), z. B. «2027-01»; keine Namen von Personen}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
@@ -62,13 +66,14 @@ final class ManageInstances extends Command
             return match ($action) {
                 'add' => $this->add($instances, $actor),
                 'assign', 'unassign' => $this->assignment($instances, $actor, $action === 'assign'),
+                'configure' => $this->configureInstance($instances),
                 'token' => $this->token($instances, $actor),
                 'revoke-token' => $this->revoke($instances, $actor),
                 'disable', 'enable' => $this->status($instances, $actor, $action === 'enable'),
                 'remove' => $this->remove($instances, $actor),
                 default => $this->reject('Unbekannte Aktion «'.$action.'».'),
             };
-        } catch (ServiceAccountDenied|InvalidArgumentException $e) {
+        } catch (ServiceAccountDenied|InvalidArgumentException|ModuleRejected $e) {
             return $this->reject($e->getMessage());
         }
     }
@@ -115,6 +120,22 @@ final class ManageInstances extends Command
             $this->audit($assign ? 'instance.assigned' : 'instance.unassigned', $org->id, ['instance_id' => $instance->id]);
         }
         $this->info($changed ? 'Zuordnung geändert.' : 'Nichts zu ändern.');
+
+        return self::SUCCESS;
+    }
+
+    private function configureInstance(ModuleInstances $instances): int
+    {
+        $instance = $this->instance();
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        $text = fn (mixed $value): ?string => is_string($value) && trim($value) !== '' ? trim($value) : null;
+        [$url, $client] = [$text($this->option('url')), $text($this->option('client'))];
+        $instances->configure($instance, $url, $client);
+        $this->audit('instance.configured', null, ['instance_id' => $instance->id, 'own_url' => $url !== null, 'own_client' => $client !== null]);
+        $read = app(EnforcementStates::class)->read($instance);
+        $this->info('Instanz geändert. Durchsetzung der Passkey-Pflicht: '.($read ? EnforcementStates::describe($instance) : 'Steckbrief nicht lesbar').'.');
 
         return self::SUCCESS;
     }
