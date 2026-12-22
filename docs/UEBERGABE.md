@@ -44,6 +44,19 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 22.12.2026 – Basis-Images und Blueprint-Abweichungen (#119, #60)
+
+| Punkt | Status |
+|---|---|
+| #119: `FROM`-Zeilen mit Digest, Composer und Node als eigene Stufen (Dependabot liest kein `COPY --from=<Image>`) | Im Test |
+| #119: Dependabot «docker», ohne neue PHP-Minor-/Major- und Node-Major-Stände (sonst kämen keine Updates für 8.5) | Im Test |
+| #119: neues Image auf test ausrollen (`test-freigeben`), Image-Scan prüfen | Offen |
+| #60: CodeQL-Workflow, `renovate.json`, Ausnahme Sitemap | Im Test |
+| #60: Renovate-App installieren (Projektverantwortliche:r), danach `renovate_app` in `von_hand_erledigt` eintragen | Offen |
+
+- `codeql-erweitert.yml` war «offen», weil Dependabot darin eine Action angehoben hatte: Das Blueprint-Update hält die
+  Datei dann für angepasst. Kommt so ein Dependabot-PR erneut, kann die Meldung wiederkehren.
+
 ### Sitzung 18.12.2026 (21:00–) – Halt-Recht und Besetzung (#95, #102)
 
 - Vertrag `POST /api/v1/access/staffing` mit dem Core-Thread (Core #320, #339) abgestimmt: Architektur PR 276 (IA8,
