@@ -17,11 +17,13 @@ use App\Passkeys\PasskeyDuty;
 use App\Passkeys\PasskeyPolicies;
 use DateTimeImmutable;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
 
@@ -95,12 +97,18 @@ final class PasskeyDutyTest extends TestCase
 
         // Rechenfehler: das Merkmal fehlt, nie false; die übrigen Claims kommen
         Log::spy();
-        DB::statement('alter table passkey_exemptions rename to weg');
+        // kein kaputtes SQL: PostgreSQL bräche damit die Transaktion ab, in der jeder Test läuft
+        $fail = true;
+        DB::listen(function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_contains($query->sql, 'passkey_exemptions')) {
+                throw new RuntimeException('Test');
+            }
+        });
         $claims = $this->token('900');
         $this->assertArrayNotHasKey(self::CLAIM, $claims);
         $this->assertArrayHasKey('eduksx_orgs', $claims);
         Log::shouldHaveReceived('error')->withArgs(fn (string $m, array $c): bool => $m === 'ident.passkeys.failed' && array_keys($c) === ['exception'])->once();
-        DB::statement('alter table weg rename to passkey_exemptions');
+        $fail = false;
     }
 
     public function test_periods_for_existing_new_and_privileged_accounts(): void
