@@ -169,6 +169,13 @@ final class PlatformAssignments
         return $out;
     }
 
+    /** Beginn der ältesten wirksamen Plattformrolle des Kontos über alle Module; null ohne (#118). */
+    public function effectiveSince(Account $account): ?Carbon
+    {
+        return PlatformAssignment::query()->where('account_id', $account->id)->where('state', RoleAssignment::ACTIVE)
+            ->where('valid_until', '>', Carbon::now())->orderBy('decided_at')->first()?->decided_at;
+    }
+
     /** Nächste Überprüfung fällig am; null, solange die Rolle nicht wirksam ist. */
     public static function reviewDue(PlatformAssignment $a): ?Carbon
     {

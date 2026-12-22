@@ -5,10 +5,16 @@ namespace App\Http\Controllers\Zitadel;
 use App\Accounts\AccountLinker;
 use App\Claims\ClaimsBuilder;
 use App\Claims\RoleClaimBuilder;
+use App\Models\Account;
 use App\Models\ConnectedModule;
+use App\Models\ModuleInstance;
+use App\Passkeys\EnforcementStates;
+use App\Passkeys\PasskeyDuty;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Actions v2 `preuserinfo` / `preaccesstoken` (#4): ergänzt die Claims eduksx_orgs und eduksx_roles. Verknüpft dabei
@@ -22,13 +28,20 @@ use Illuminate\Support\Carbon;
  * und eine Organisation ({@see RoleClaimBuilder}); sonst wie bisher Version 1 (Auflage A9). Die Organisation fordert
  * das Modul mit dem Scope `urn:eduksx:org:<ID>` an; ohne Scope gilt sie nur, wenn es genau eine gibt. Hat das Konto im
  * Modul eine Plattformrolle, kommt `eduksx_platform` dazu (E61), unabhängig von der Organisation.
+ *
+ * `eduksx_passkey_required` (#118, PM1, PM2): nur mit `preuserinfo` (ID-Token und Userinfo, nie Access-Token), nie für
+ * Dienstkonten, nur für Clients, die es brauchen (PD6). Scheitert die Berechnung, fehlt das Merkmal: Das Modul behandelt
+ * das Konto dann als unter der Pflicht (PM3), nie als befreit.
  */
 final class ClaimsController
 {
     /** Scope, mit dem ein Modul die Organisation des Tokens anfordert (E23). */
     public const ORG_SCOPE = 'urn:eduksx:org:';
 
-    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2): JsonResponse
+    /** Action, deren Claims im ID-Token stehen (Zitadel v4.22.1, internal/api/oidc/userinfo.go); `preaccesstoken` nie. */
+    private const ID_TOKEN_FUNCTION = 'function/preuserinfo';
+
+    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states): JsonResponse
     {
         $subject = (string) $request->input('user.id', $request->input('userinfo.sub', ''));
         $issuer = (string) config('ident.issuer');
@@ -43,6 +56,7 @@ final class ClaimsController
 
         $module = $this->module($request);
         $manifest = $module === null ? null : $v2->manifestFor($module);
+        $passkey = $this->passkey($request, $account, $module, $duty, $states);
         if ($module !== null && $manifest !== null) {
             $c = $account === null ? ['eduksx_orgs' => []]
                 : $v2->build($account, $module, self::requestedOrganizations($request), Carbon::now()->toDateTimeImmutable());
@@ -55,7 +69,7 @@ final class ClaimsController
                 $out[] = ['key' => 'eduksx_platform', 'value' => $platform];
             }
 
-            return response()->json(['append_claims' => $out]);
+            return response()->json(['append_claims' => [...$out, ...$passkey]]);
         }
 
         // abgeschaltetes Modul: keine Rollen, auch nicht die aller Module aus Version 1 (Hinweis H2)
@@ -64,14 +78,37 @@ final class ClaimsController
         return response()->json(['append_claims' => [
             ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
             ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
+            ...$passkey,
         ]]);
+    }
+
+    /** @return list<array{key: string, value: bool}> */
+    private function passkey(Request $request, ?Account $account, ?ConnectedModule $module, PasskeyDuty $duty, EnforcementStates $states): array
+    {
+        if ($request->input('function') !== self::ID_TOKEN_FUNCTION || is_array($request->input('user.machine'))) {
+            return [];
+        }
+        $client = $request->input('application.client_id');
+        try {
+            return $states->delivers(is_string($client) && $client !== '' ? $client : null, $module)
+                ? [['key' => 'eduksx_passkey_required', 'value' => $account !== null && $duty->required($account)]] : [];
+        } catch (Throwable $e) {
+            Log::error('ident.passkeys.failed', ['exception' => $e::class]);   // ohne Angabe zum Konto (PM3)
+
+            return [];
+        }
     }
 
     private function module(Request $request): ?ConnectedModule
     {
         $client = $request->input('application.client_id');
 
-        return is_string($client) && $client !== '' ? ConnectedModule::query()->where('oidc_client_id', $client)->first() : null;
+        if (! is_string($client) || $client === '') {
+            return null;
+        }
+
+        return ConnectedModule::query()->where('oidc_client_id', $client)->first()
+            ?? ModuleInstance::query()->with('module')->where('oidc_client_id', $client)->first()?->module;   // eigener Client einer Instanz (#130)
     }
 
     /**

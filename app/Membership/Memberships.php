@@ -79,7 +79,10 @@ final class Memberships
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
             $wasConfirmed = $membership->status === Membership::CONFIRMED;
+            $wasAdmin = $wasConfirmed && $membership->org_role === 'admin';
             $membership->update([
+                'confirmed_at' => $membership->confirmed_at ?? ($wasConfirmed ? $membership->decided_at : null) ?? now(),
+                'admin_since' => ($orgRole ?? $membership->org_role) !== 'admin' ? null : ($wasAdmin ? $membership->admin_since ?? $membership->since() : now()),
                 'status' => Membership::CONFIRMED,
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,
@@ -171,9 +174,14 @@ final class Memberships
         }
         $after = self::roleMap($pairs);
 
-        $membership->moduleRoles()->delete();
+        // unveränderte Rollen bleiben stehen: Ihr Beginn zählt für die Frist der Passkey-Pflicht (#118)
+        foreach ($membership->moduleRoles()->get() as $current) {
+            if (! in_array((string) $current->role, $after[(string) $current->module] ?? [], true)) {
+                $current->delete();
+            }
+        }
         foreach ($after as $module => $roles) {
-            foreach ($roles as $role) {
+            foreach (array_diff($roles, $before[$module] ?? []) as $role) {
                 $membership->moduleRoles()->create(['module' => $module, 'role' => $role]);
             }
         }

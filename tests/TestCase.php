@@ -14,6 +14,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
         // Namensauflösung ohne Netz: Testnamen zeigen auf eine öffentliche Adresse (SSRF-Schutz, #8)
         $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host) => ['93.184.216.34'], false));
+        // nie nach aussen: Ohne `Http::fake()` scheitert ein Aufruf sofort am geschlossenen Port, statt die Adresse oben zu erreichen
+        config(['ident.modules.proxy' => 'http://127.0.0.1:9']);
         // Löschregister (#81) je Test in einer eigenen Datei, nicht im Speicher der Anwendung
         $this->deletionRegister = tempnam(sys_get_temp_dir(), 'ident-loeschregister-');
         config(['ident.deletion_register' => $this->deletionRegister]);

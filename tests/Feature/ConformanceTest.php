@@ -56,5 +56,14 @@ final class ConformanceTest extends TestCase
         $this->assertLoggingMasksPersonalData('single');   // Standard «stack» bündelt «single» (#28)
     }
 
-    // assertRolesConform() folgt mit dem Rollenkonzept aus eduksx/core 0.9 (Entscheid 17.12.2026, #29).
+    /**
+     * Statt assertRolesConform() (#29): Ident hat keine Oberfläche und keine eigenen Modulrollen (E55), führt also keine
+     * Rollen und Rechte und keine Matrix. Kommen welche dazu, scheitert dieser Test, und assertRolesConform() gilt.
+     */
+    public function test_no_roles_of_its_own(): void
+    {
+        $this->assertSame([], (array) config('eduksx.manifest.roles', []));
+        $this->assertSame([], (array) config('eduksx.access.abilities', []));
+        $this->assertFileDoesNotExist(base_path('docs/ROLLEN-RECHTE.md'));
+    }
 }

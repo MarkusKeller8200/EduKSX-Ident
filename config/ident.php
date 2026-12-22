@@ -173,4 +173,14 @@ return [
         'per_minute' => (int) env('IDENT_ACCESS_STAFFING_PER_MINUTE', 30),
         'per_org_hour' => (int) env('IDENT_ACCESS_STAFFING_PER_ORG_HOUR', 10),
     ],
+
+    /*
+    | Passkey-Pflicht (#118, #130; KONZEPT-ANMELDUNG §3d). `trial_passed`: erst auf true, wenn T1, T2 und T8 der
+    | Prüfung 118 auf test bestanden sind; vorher lässt sich keine Pflicht einschalten (PM7). `per_client`: Merkmal nur an
+    | Instanzen, die es verlangen (PD6); erst auf true, wenn auf test belegt ist, dass der Anmeldedienst den Client nennt.
+    */
+    'passkeys' => [
+        'trial_passed' => (bool) env('IDENT_PASSKEY_TRIAL_PASSED', false),
+        'per_client' => (bool) env('IDENT_PASSKEY_PER_CLIENT', false),
+    ],
 ];

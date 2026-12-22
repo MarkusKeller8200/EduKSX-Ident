@@ -17,6 +17,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Startseite:** `/` zeigt statt der Laravel-Willkommensseite eine schlichte Informationsseite mit einem Link (`IDENT_HOME_URL`, `IDENT_HOME_LABEL`; Standard EduKSX-Homepage), ohne Sitzung, Cookies und Skripte (#110, #112). Dazu ein Link über die ganze Breite und Kacheln je Anwendung (`IDENT_HOME_TILES`) mit Farben und Icons aus EduKSX-UI.
 - **eduksx/core auf `^0.9`** (v0.9.0): Die Ereignisse werden gegen die Schemas aus Core 0.9 geprüft, mit `subject` in den Ereignissen zu Zugehörigkeiten und Rollen (#87).
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
+- **Tests ohne Netz:** Nicht vorgetäuschte Aufrufe scheitern sofort, statt eine fremde Adresse anzuwählen; die automatische
+  Prüfung dauert so wenige statt über 30 Minuten.
+- **Konformitätstest zu Rollen (#29):** Ident führt keine eigenen Rollen und Rechte; ein Test hält das fest, statt die
+  abgelösten Standardrollen zu verlangen.
+- **Modulrollen (#118):** Beim Speichern bleiben unveränderte Rollen einer Zugehörigkeit stehen, statt neu angelegt zu werden.
 
 ### Neu
 - **Herkunft einer Zuweisung (#36, T5, Rollenkonzept E53):** `GET /api/v1/access/assignments/{id}?organization_id=…` (Scope
@@ -30,6 +35,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Zuordnung der Funktionsrollen (entwerfen, prüfen mit Wirkung, zweite Person, veröffentlichen) und eigene Rollen
   `org.<bereich>.<rolle>`. Erweitert ein Update die Vorlage, wartet das auf die Schule; Entferntes gilt sofort. Jede neue
   Konfiguration erhält eine eigene Version und geht als `ident.access.changed` (`configuration`) an das Modul.
+- **Passkey-Pflicht (#118, KONZEPT-ANMELDUNG PP7, PP10, PM1–PM4):** `ident:passkey` schaltet die Pflicht je Organisation
+  und für Plattformrollen ein (ab Werk aus, erst nach bestandener Erprobung) und führt befristete Ausnahmen. Das
+  ID-Token enthält neu `eduksx_passkey_required` (Wahrheitswert), nie das Access-Token.
+- **Stand der Durchsetzung je Instanz (#130, PD1–PD9):** Ident liest `auth.passkey_enforcement` alle 15 Minuten, zeigt den
+  Stand und meldet Rückfälle; Instanzen erhalten mit `ident:instance configure` eine eigene Adresse und einen eigenen
+  Client. Steckbriefe mit dem Feld `auth` werden angenommen.
 - **Plattformrollen (#36, T8, R45, E41, E61, E62, E87, E88):** `ident:platform` führt je Modul die Rollen des
   Plattformbetriebs: Antrag mit zweiter Person (anderes Konto, anderes Kürzel), höchstens 12 Monate, Überprüfung alle 6
   Monate; fachliche Rollen in der leichten Stufe mit nachträglicher Sichtung. Eigener Claim `eduksx_platform` und eigener

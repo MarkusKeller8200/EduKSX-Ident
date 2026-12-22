@@ -21,6 +21,9 @@
 > v0.9.0 vom 18.12.2026). Offen in #36: T5 Herkunft, T6 Zuordnung/Veröffentlichung, T7 Überprüfung, T8 erster
 > Organisations-Admin und Plattformrollen. Plan: Projektordner `ident-36/plan-36.md`.
 
+> Nachtrag 22.12.2026: Etappe 3 (#36) mit T5 bis T8 vollständig gebaut, dazu Passkey-Pflicht mit Merkmal, Ausnahmen und
+> Stand je Instanz (#118, #130, ab Werk aus). Offen: Erprobung mit Zitadel auf test, Konzept-Nachträge, Vorabversion 0.4.0.
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
@@ -36,7 +39,9 @@
 | S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Im Test (PR 73) | 0.3.0 | Plattform S4, SP6 |
 | Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
 | Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | Im Test (PR 104) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
-| Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | In Arbeit (Entwurfs-PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
+| Herkunft, Zuordnung je Schule, Überprüfung, Plattformrollen, erster Organisations-Admin (#36, T5–T8) | Im Test | 0.4.0 | Rollenkonzept Core E14, E24, E25, E28, E41, E53, E54 |
+| Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
+| Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant

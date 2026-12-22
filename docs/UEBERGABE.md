@@ -1,18 +1,17 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender Meilenstein, was im Beta-Test ist).
+Stand: **22.12.2026** – letztes Release v0.2.0; Meilenstein 0.4.0 gebaut, im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe 2026-12-18, 02:10)
+## Start nächster Chat (Übergabe 2026-12-22)
 
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
 **Stand Code und CI**
-- PR 73 (Branch `claude/project-thread-0kozrt`, Entwurf) bringt 0.3.0 «Ereignisse an die Module»; CI mit SQLite und
-  PostgreSQL. Letztes Release **v0.2.0** (18.12.2026). Nächstes nur auf ausdrückliche Freigabe.
-- Prüfen: `composer ci:check`. In Cloud-Sitzungen lassen sich die Abhängigkeiten nicht laden (GitHub-Downloads
-  gesperrt, PHP 8.3 statt 8.5) → Tests, Pint und PHPStan nur in der CI; `php -l` geht mit Docker (`php:8.5-cli`).
+- Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
+  Rollen-Ausnahme (#29). `VERSION` steht noch auf 0.2.0. Vorabversion und Release nur auf ausdrückliche Freigabe.
+- Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.10) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: Offen.
 
@@ -20,12 +19,15 @@ Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender
 
 | Issue | Meilenstein | Status | Inhalt / Testliste |
 |---|---|---|---|
-| #8, #9, #10, #11, #12, #51 | 0.3.0 | `_2 in Arbeit` (PR 73) | nach dem Merge `_3 Beta-Test`, Testlisten in den Issues |
-| #13, #64, #70 | 0.3.0 | eigener Thread | #13 gemergt, #64 in PR 73 enthalten |
-| #62 | 0.3.0 | eigener Thread | Anmeldung bei Ausfall der Brücke (Konzept zuerst) |
-| #66 | 0.3.0 | `triage` | Beobachtung Zitadel auf test, macht Projektverantwortliche:r |
-| #68 | – | `_2 in Arbeit` | Folgenabschätzung als Entwurf ausgefüllt; Prüfung durch Fachperson und Einreichen durch das öffentliche Organ offen. Paket für die Vorabkontrolle in EduKSX-Core (`docs/vorabkontrolle/`) |
-| #76, #77, #78 | Verbesserungen | `triage` | Folgen der Datenschutzprüfung von PR 73 |
+| #36 | 0.4.0 | Im Test | Testliste auf test mit einem angebundenen Modul; [Plan](plan/PLAN-36-zuweisungen-2026-12.md) |
+| #118, #130 | 0.4.0 | Im Test | Pflicht ist ab Werk nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md) |
+| #29 | 0.4.0 | Im Test | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
+| #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
+| #132 | Funktionen | `triage` | Zugriffstoken für Dienste mit Art und Rechten; Voraussetzung für Dienste zwischen Modulen |
+| #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
+| #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus |
+| #110, #112 | – | Im Test | Startseite auf test prüfen |
+| #68 | – | In Arbeit | Folgenabschätzung: Prüfung durch Fachperson und Einreichen offen |
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
@@ -43,6 +45,16 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 22.12.2026 (Abend) – Zuweisungen abgeschlossen, Passkey-Pflicht (#36, #118, #130, #29)
+
+| Punkt | Status |
+|---|---|
+| #36 T5 bis T8: Herkunft, Zuordnung je Schule, Überprüfung zum Schuljahr, Plattformrollen, erster Organisations-Admin (PR 131, 133, 134) | Im Test |
+| #118, #130: Merkmal, Ausnahmen, Stand je Instanz; jede Wahl steht im Plan | Im Test |
+| #29: Ausnahme statt Standardrollen (RO1 ist abgelöst) | Im Test |
+| Abweichungen vom Konzept (Befehle ohne frischen zweiten Faktor, fehlende Betriebsrolle, neue Rechte innerhalb einer Modulrolle) stehen in den Plänen und sind für das Architektur-Repository gemeldet | Offen |
+| Merkmal nicht einschalten, bevor Core 0.12 im Modul läuft und die Erprobung bestanden ist | Offen |
 
 ### Sitzung 22.12.2026 – Abklärung Passkeys mit Zitadel und Schulkonten (#118)
 

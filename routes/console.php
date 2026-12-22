@@ -48,3 +48,8 @@ Schedule::command('ident:first-admin', ['maintain', '--operator=planer'])->hourl
 // Meldeaufträge an die Schule (#95, V1): Mindestbesetzung Halt prüfen, erledigte nach 30 Tagen löschen; Morgenbericht
 Schedule::command('ident:notice', ['check'])->dailyAt('03:55')->when($applied)->name('ident-notices-check')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:notice', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-notices-report')->onOneServer();
+
+// Passkey-Pflicht (#118, #130): Stand der Durchsetzung alle 15 Minuten lesen (PD4), abgelaufene Ausnahmen löschen, Morgenbericht
+Schedule::command('ident:passkey', ['read', '--operator=planer'])->everyFifteenMinutes()->when($applied)->name('ident-passkey-read')->withoutOverlapping()->onOneServer();
+Schedule::command('ident:passkey', ['expire', '--operator=planer'])->hourlyAt(20)->when($applied)->name('ident-passkey-expire')->withoutOverlapping()->onOneServer();
+Schedule::command('ident:passkey', ['report', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-passkey-report')->onOneServer();

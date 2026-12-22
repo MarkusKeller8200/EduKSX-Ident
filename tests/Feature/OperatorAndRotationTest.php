@@ -87,6 +87,7 @@ final class OperatorAndRotationTest extends TestCase
 
     public function test_http_options_bind_to_checked_address_or_use_configured_proxy(): void
     {
+        config(['ident.modules.proxy' => null]);
         $target = ['host' => 'glossary.example', 'port' => 443, 'ip' => '2606:4700::1111'];
         $this->assertSame(['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ['glossary.example:443:[2606:4700::1111]']]], UrlGuard::httpOptions($target));
         config(['ident.modules.proxy' => 'http://proxy.intern:3128']);
