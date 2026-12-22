@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Access\AccessConfigurations;
+use App\Access\OrganizationAccess;
+use App\Access\OrganizationRoles;
+use App\Access\RoleAssignments;
+use App\Models\AccessConfiguration;
+use App\Models\Account;
+use App\Models\ConnectedModule;
+use App\Models\Organization;
+use App\Models\OrganizationRole;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
+
+/**
+ * Anpassung durch die Schule (#36 T6), bis die gemeinsame Oberfläche kommt (E55); nur auf schriftlichen Auftrag:
+ *
+ *     php artisan ident:access-config show --org=<ID> --module=glossary
+ *     php artisan ident:access-config draft --org=<ID> --module=glossary --map=pedagogy.teacher=reader,editor \
+ *         --map=pedagogy.intern= [--template=pedagogy.teacher] [--accept-update] --requested-by=<Konto-ID> --order=…
+ *     php artisan ident:access-config validate|submit|reject|publish <Version-ID> --order=…
+ *     php artisan ident:access-config approve <Version-ID> --approved-by=<anderes Konto> --order=…
+ *     php artisan ident:access-config role-create --org=<ID> --role=org.pedagogy.cycle3_head --parent=pedagogy.teacher \
+ *         --name="Stufenleitung Zyklus 3" --requested-by=<Konto-ID> --order=…
+ *     php artisan ident:access-config role-rename|role-archive --org=<ID> --role=org.… [--name=…] --order=…
+ *     php artisan ident:access-config maintain      (täglich: Ausgangsstände festhalten, Fristen)
+ */
+final class ManageConfigurations extends Command
+{
+    use RequiresOperator;
+
+    protected $signature = 'ident:access-config {action : show, draft, validate, submit, approve, reject, publish, role-create, role-rename, role-archive, maintain}
+        {configuration? : ID der Version} {--org= : Organisation} {--module= : Modulschlüssel}
+        {--map=* : Funktionsrolle=Modulrolle,Modulrolle (leer = keine)} {--template=* : Funktionsrolle zurück auf die Vorlage}
+        {--accept-update : wartende Änderungen eines Updates übernehmen (E74)}
+        {--role= : eigene Rolle org.<bereich>.<rolle>} {--parent= : Elternrolle} {--name= : Anzeigename der Rolle}
+        {--requested-by= : beantragendes Konto} {--approved-by= : genehmigendes Konto}
+        {--order= : Referenz des schriftlichen Auftrags der Schule} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
+
+    protected $description = 'Zuordnung der Rollen und eigene Rollen einer Schule führen (nur auf schriftlichen Auftrag)';
+
+    public function handle(AccessConfigurations $configurations, OrganizationAccess $access, OrganizationRoles $roles): int
+    {
+        if ($this->operator() === null) {
+            return self::INVALID;
+        }
+        $action = (string) $this->argument('action');
+        try {
+            if ($action === 'maintain') {
+                $this->info("Konfiguration: {$configurations->baselines()} Ausgangsstände festgehalten, {$configurations->purge()} alte Versionen gelöscht.");
+
+                return self::SUCCESS;
+            }
+            if ($action === 'show') {
+                return $this->show($configurations, $access);
+            }
+            $order = (string) $this->option('order');
+            if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
+                return $this->reject('--order fehlt: Referenz des schriftlichen Auftrags der Schule (1–100 Zeichen, keine Namen).');
+            }
+
+            return str_starts_with($action, 'role-') ? $this->role($roles, $action, $order) : $this->configuration($configurations, $action, $order);
+        } catch (ProblemException $e) {
+            return $this->reject($e->getMessage());
+        } catch (ModelNotFoundException) {
+            return $this->reject('Organisation, Modul, Konto, Rolle oder Version nicht gefunden.');
+        } catch (QueryException) {
+            return $this->reject('Eingabe ungültig (Datenbank hat sie abgewiesen).');   // ohne SQL-Text und Werte
+        }
+    }
+
+    private function configuration(AccessConfigurations $configurations, string $action, string $order): int
+    {
+        $operator = (string) $this->operatorId;
+        if ($action === 'draft') {
+            $changes = [];
+            foreach ((array) $this->option('map') as $spec) {
+                [$role, $list] = array_pad(explode('=', (string) $spec, 2), 2, null);
+                if ($list === null || isset($changes[$role])) {
+                    return $this->reject('--map als Funktionsrolle=Modulrolle,Modulrolle angeben, je Rolle einmal.');
+                }
+                $changes[$role] = $list === '' ? [] : array_map(trim(...), explode(',', $list));
+            }
+            foreach ((array) $this->option('template') as $role) {
+                $changes[(string) $role] = null;
+            }
+            $configuration = $configurations->draft($this->organization(), $this->module(), $changes, (bool) $this->option('accept-update'),
+                $this->account('requested-by'), $order, $operator);
+        } else {
+            $configuration = AccessConfiguration::query()->findOrFail($this->uuid((string) $this->argument('configuration')));
+            $impact = match ($action) {
+                'validate' => $configurations->validate($configuration, $order, $operator),
+                'submit' => $configurations->submit($configuration, $order, $operator),
+                'approve' => $configurations->approve($configuration, $this->account('approved-by'), $order, $operator),
+                'reject' => $configurations->reject($configuration, $order, $operator),
+                'publish' => $configurations->publish($configuration, $order, $operator),
+                default => throw new ProblemException(422, 'invalid_configuration', "Unbekannte Aktion «{$action}»."),
+            };
+            $configuration->refresh();
+            if (is_array($impact)) {
+                $this->table(['Rolle', 'gewinnt', 'verliert'], array_map(fn (string $role, array $change) => [$role, implode(', ', $change['gained']) ?: '–',
+                    implode(', ', $change['lost']) ?: '–'], array_keys($impact['roles']), $impact['roles']));
+                $this->updates($impact['updates']);
+                $this->line($impact['approval'] ? 'Braucht eine zweite Person: submit, dann approve --approved-by=…' : 'Ohne zweite Person veröffentlichbar.');
+            }
+        }
+        $this->audit("access_config.{$action}", $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version,
+            'state' => $configuration->state, 'requested_by' => $configuration->requested_by, 'approved_by' => $configuration->approved_by, 'order' => $order]);
+        $this->info("Version {$configuration->version} ({$configuration->id}): {$configuration->state}.");
+
+        return self::SUCCESS;
+    }
+
+    private function role(OrganizationRoles $roles, string $action, string $order): int
+    {
+        $organization = $this->organization();
+        $key = (string) $this->option('role');
+        $operator = (string) $this->operatorId;
+        if ($action === 'role-create') {
+            $roles->create($organization, $key, (string) $this->option('parent'), (string) $this->option('name'), $this->account('requested-by'), $order, $operator);
+        } else {
+            $role = OrganizationRole::query()->where('organization_id', $organization->id)->where('role_key', $key)->firstOrFail();
+            match ($action) {
+                'role-rename' => $roles->rename($role, (string) $this->option('name'), $order, $operator),
+                'role-archive' => $roles->archive($role, $order, $operator),
+                default => throw new ProblemException(422, 'invalid_role', "Unbekannte Aktion «{$action}»."),
+            };
+        }
+        $this->audit('access_config.'.str_replace('-', '_', $action), $organization->id, ['role' => $key, 'order' => $order]);
+        $this->info("Eigene Rolle {$key}: ".match ($action) {
+            'role-create' => 'angelegt', 'role-rename' => 'umbenannt', default => 'archiviert',
+        }.'.');
+
+        return self::SUCCESS;
+    }
+
+    private function show(AccessConfigurations $configurations, OrganizationAccess $access): int
+    {
+        $organization = $this->organization();
+        $module = $this->module();
+        $effective = $access->for($module, $organization->id);
+        if ($effective === null) {
+            return $this->reject('Für dieses Modul ist noch kein Berechtigungsmanifest freigegeben.');
+        }
+        $this->line('Konfigurationsversion: '.$access->version($module, $organization->id));
+        $custom = $access->published($module, $organization->id)->content ?? [];
+        $this->table(['Funktionsrolle', 'Modulrollen', 'Zuordnung'], array_map(fn (string $role, array $list) => [$role, implode(', ', $list) ?: '–',
+            array_key_exists($role, $custom) ? 'Schule' : 'Vorlage'], array_keys($effective['function_roles']), $effective['function_roles']));
+        foreach (OrganizationRole::query()->where('organization_id', $organization->id)->orderBy('role_key')->get() as $role) {
+            $this->line("Eigene Rolle {$role->role_key} (von {$role->parent}): {$role->name}".($role->archived_at !== null ? ' – archiviert' : ''));
+        }
+        $this->updates($configurations->waiting($module, $organization->id));
+        foreach (AccessConfiguration::query()->where('organization_id', $organization->id)->where('module_id', $module->id)
+            ->whereIn('state', AccessConfiguration::OPEN)->orderBy('version')->get() as $open) {
+            $this->line("Offen: Version {$open->version} ({$open->id}), {$open->state}");
+        }
+
+        return self::SUCCESS;
+    }
+
+    /** @param  array<string, list<string>>  $updates */
+    private function updates(array $updates): void
+    {
+        foreach ($updates as $group => $items) {
+            $label = match ($group) {
+                '@template' => 'Vorlage, wartet auf die Schule (Funktionsrolle/Modulrolle)',
+                '@parents' => 'Neue Elternrolle, wartet auf die Schule',
+                default => "Neue oder geänderte Rechte in «{$group}»",
+            };
+            $this->warn("Update – {$label}: ".implode(', ', $items));
+        }
+    }
+
+    private function organization(): Organization
+    {
+        return Organization::query()->findOrFail($this->uuid((string) $this->option('org')));
+    }
+
+    private function module(): ConnectedModule
+    {
+        return ConnectedModule::findByKey((string) $this->option('module')) ?? throw new ModelNotFoundException;
+    }
+
+    private function account(string $option): Account
+    {
+        return Account::query()->findOrFail($this->uuid((string) $this->option($option)));
+    }
+
+    private function uuid(string $value): string
+    {
+        return Str::isUuid($value) ? strtolower($value) : throw new ModelNotFoundException;
+    }
+
+    private function reject(string $message): int
+    {
+        $this->error($message);
+
+        return self::FAILURE;
+    }
+}

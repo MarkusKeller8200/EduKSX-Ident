@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Access\AccessRegister;
+use App\Access\OrganizationAccess;
 use App\Access\Staffing;
 use App\Http\Middleware\AuthenticateInstance;
 use App\Models\ModuleInstance;
@@ -29,7 +29,7 @@ final class AccessStaffingController
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
-    public function __invoke(Request $request, AccessRegister $register, Staffing $staffing): JsonResponse
+    public function __invoke(Request $request, OrganizationAccess $organizations, Staffing $staffing): JsonResponse
     {
         $instance = AuthenticateInstance::of($request);
         $this->limit("ident-access-staffing:{$instance->id}", (int) config('ident.access_staffing.per_minute', 30), 60, $instance, null);
@@ -53,7 +53,7 @@ final class AccessStaffingController
         if ($kind === 'roles') {
             /** @var list<string> $roles */
             $roles = array_values($body['roles']);
-            $access = $register->current($instance->module)->access ?? [];
+            $access = $organizations->for($instance->module, $organizationId) ?? [];
             if (array_diff($roles, Staffing::restrictingRoles($access)) !== []) {
                 $this->log($instance, $organizationId, 'role_rejected');
 

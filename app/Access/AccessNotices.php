@@ -95,7 +95,7 @@ final class AccessNotices
             ->get();
         $created = 0;
         foreach ($expired as $assignment) {
-            if ($assignments->notifiable($assignment->function_role)) {
+            if ($assignments->notifiable($assignment->function_role, (string) $assignment->organization_id)) {
                 $this->forAssignment($assignment, 'withdrawn');
                 $created++;
             }

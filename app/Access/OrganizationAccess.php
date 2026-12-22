@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Access;
+
+use App\Models\AccessConfiguration;
+use App\Models\ConnectedModule;
+use App\Models\OrganizationRole;
+use EduKSX\Core\Access\AccessManifest;
+use EduKSX\Core\Access\CustomRole;
+use EduKSX\Core\Access\ManifestRelease;
+use EduKSX\Core\Access\RoleMapping;
+
+/**
+ * Was für eine Organisation in einem Modul gilt (#36 T6; Rollenkonzept «Anpassung durch die Schule», R2, R11, R29, E74):
+ * das vom Plattformbetrieb freigegebene Manifest, dazu die eigenen Rollen und die veröffentlichte Zuordnung der Schule.
+ * Vergabe, Claim, Herkunft, Besetzung und Sperrstand lesen alle hier, damit sie dieselbe Entscheidung treffen (R44).
+ *
+ * - Gibt ein Update einer Funktionsrolle in der Vorlage eine weitere Modulrolle oder einer Grundrolle eine andere
+ *   Elternrolle, wartet das auf die Freigabe der Schule (E74). Entferntes ist sofort weg.
+ * - Ein neues Recht INNERHALB einer Modulrolle kann Ident nicht zurückhalten: Der Claim nennt nur die Modulrolle, die
+ *   Rechte dahinter kennt das Modul. Für die Frage «sensibel?» zählt darum immer das ganze freigegebene Manifest.
+ * - Die eingeschränkte Bearbeitung und der Halt gehen nie an `org_admin` und `ict.system_admin` oder eine davon
+ *   abgeleitete Rolle, auch nicht, wenn eine Modulrolle das Recht erst mit einem Update erhält (A7, E84 f).
+ */
+final class OrganizationAccess
+{
+    public function __construct(private readonly AccessRegister $register) {}
+
+    /**
+     * Manifest, wie es für die Organisation gilt; null ohne freigegebene Fassung.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function for(ConnectedModule $module, string $organizationId): ?array
+    {
+        $manifest = $this->register->current($module)?->access;
+
+        return $manifest === null ? null
+            : self::apply($manifest, $this->published($module, $organizationId), $this->roles($organizationId));
+    }
+
+    /**
+     * Alle aktiven Module mit freigegebenem Manifest: Modulschlüssel → Manifest der Organisation.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function all(string $organizationId): array
+    {
+        $roles = $this->roles($organizationId);
+        $out = [];
+        foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
+            $manifest = $this->register->current($module)?->access;
+            if ($manifest !== null) {
+                $out[$module->module_key] = self::apply($manifest, $this->published($module, $organizationId), $roles);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Version der Berechtigungskonfiguration (R30, E56): Fingerabdruck des Manifests, solange die Vorlage gilt; mit einer
+     * wirksamen Abweichung ein eigener Wert je veröffentlichter Version.
+     */
+    public function version(ConnectedModule $module, string $organizationId): ?string
+    {
+        $manifest = $this->register->current($module);
+        if ($manifest === null) {
+            return null;
+        }
+        $published = $this->published($module, $organizationId);
+
+        return $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published);
+    }
+
+    /** @param  array<string, mixed>  $manifest */
+    public static function versionOf(array $manifest, string $fingerprint, AccessConfiguration $published): string
+    {
+        $access = self::apply($manifest, $published, []);
+        $same = RoleMapping::fingerprint($access['function_roles']) === RoleMapping::fingerprint(self::apply($manifest, null, [])['function_roles'])
+            && CustomRole::cut($access) === [];
+
+        return $same ? $fingerprint : hash('sha256', $fingerprint.'|'.$published->id);
+    }
+
+    public function published(ConnectedModule $module, string $organizationId): ?AccessConfiguration
+    {
+        return AccessConfiguration::query()->where('organization_id', strtolower($organizationId))->where('module_id', $module->id)
+            ->where('state', AccessConfiguration::PUBLISHED)->first();
+    }
+
+    /**
+     * Eigene, nicht archivierte Rollen der Organisation → Elternrolle.
+     *
+     * @return array<string, string>
+     */
+    public function roles(string $organizationId): array
+    {
+        /** @var array<string, string> $roles */
+        $roles = OrganizationRole::query()->where('organization_id', strtolower($organizationId))->whereNull('archived_at')
+            ->orderBy('role_key')->pluck('parent', 'role_key')->all();
+
+        return $roles;
+    }
+
+    /**
+     * Reine Regel: Manifest, freigegebener Stand, Anpassung und eigene Rollen zusammenführen.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @param  array<string, string>  $roles
+     * @return array<string, mixed>
+     */
+    public static function apply(array $manifest, ?AccessConfiguration $configuration, array $roles): array
+    {
+        $manifest[CustomRole::MANIFEST_KEY] = $roles;
+        $manifest[CustomRole::CUT_KEY] = [];
+        $content = [];
+        if ($configuration !== null) {
+            $manifest['function_roles'] = ManifestRelease::filter($manifest, $configuration->released)['function_roles'] ?? [];
+            $manifest[CustomRole::CUT_KEY] = ManifestRelease::heldParents($configuration->released);
+            $content = $configuration->content;
+        }
+        $moduleRoles = is_array($manifest['roles'] ?? null) ? $manifest['roles'] : [];
+        $mapping = [];
+        foreach (RoleMapping::effective($manifest, $content) as $role => $assigned) {
+            $never = self::neverSpecial($role, $roles);
+            $mapping[$role] = array_values(array_filter($assigned, fn (string $moduleRole): bool => array_key_exists($moduleRole, $moduleRoles)
+                && ! ($never && self::special((array) $moduleRoles[$moduleRole]))));
+        }
+        $manifest['function_roles'] = $mapping;
+
+        return $manifest;
+    }
+
+    /**
+     * Darf die Rolle (oder ihre Elternrollen) Halt und eingeschränkte Bearbeitung nie erhalten (A7, E84 f)?
+     *
+     * @param  array<string, string>  $roles
+     */
+    public static function neverSpecial(string $role, array $roles): bool
+    {
+        return array_intersect(CustomRole::sources($role, $roles), RoleAssignments::NEVER_FOR_SPECIAL) !== [];
+    }
+
+    /** @param  array<array-key, mixed>  $abilities */
+    private static function special(array $abilities): bool
+    {
+        foreach ($abilities as $ability) {
+            if ($ability === RoleAssignments::HOLD_ABILITY || (is_string($ability) && AccessManifest::restrictsProcessing($ability))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

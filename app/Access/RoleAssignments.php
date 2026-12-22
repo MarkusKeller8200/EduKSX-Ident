@@ -14,6 +14,7 @@ use EduKSX\Core\Access\AssignmentRules;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Access\LocalClaim;
 use EduKSX\Core\Access\ReviewCycle;
+use EduKSX\Core\Access\RoleCatalog;
 use EduKSX\Core\Access\ScopeTypes;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,7 +62,7 @@ final class RoleAssignments
 
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
-    public function __construct(private readonly AccessRegister $register, private readonly AccessChanges $changes, private readonly Staffing $staffing,
+    public function __construct(private readonly OrganizationAccess $access, private readonly AccessChanges $changes, private readonly Staffing $staffing,
         private readonly AccessNotices $notices) {}
 
     /**
@@ -84,14 +85,15 @@ final class RoleAssignments
         ]);
         $core = $draft->toCore();
         $this->fail([...AssignmentRules::problems($core), ...AssignmentRules::combinationProblems($core, $this->heldRoles($account, $organization))]);
-        $special = $this->special($role);
-        if ($special && in_array($role, self::NEVER_FOR_SPECIAL, true)) {
+        $special = $this->special($role, (string) $organization->id);
+        if ($special && OrganizationAccess::neverSpecial($role, $this->access->roles((string) $organization->id))) {
             $this->refuse(self::NEVER_MESSAGE);
         }
-        $needsSecond = $special || $role === self::PRESIDENT || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role)) !== [];
+        $needsSecond = $special || $role === self::PRESIDENT || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role, (string) $organization->id)) !== [];
         $now = Carbon::now();
 
-        return DB::transaction(function () use ($draft, $needsSecond, $requestedBy, $order, $operator, $now) {
+        return DB::transaction(function () use ($organization, $draft, $needsSecond, $requestedBy, $order, $operator, $now) {
+            $this->assertRole($organization, $draft->function_role);
             $draft->forceFill([
                 'state' => $needsSecond ? RoleAssignment::REQUESTED : RoleAssignment::ACTIVE,
                 'requested_by' => $requestedBy->id,
@@ -117,7 +119,9 @@ final class RoleAssignments
             // seit dem Antrag kann das Konto die Organisation verlassen oder das Manifest sich geändert haben
             $this->assertMember($organization, $assignment->account, 'Das Konto');
             $this->assertMember($organization, $approver, 'Das genehmigende Konto');
-            if (in_array($assignment->function_role, self::NEVER_FOR_SPECIAL, true) && $this->special($assignment->function_role)) {
+            $this->assertRole($organization, $assignment->function_role);
+            if (OrganizationAccess::neverSpecial($assignment->function_role, $this->access->roles((string) $organization->id))
+                && $this->special($assignment->function_role, (string) $organization->id)) {
                 $this->refuse(self::NEVER_MESSAGE);
             }
             $core = $assignment->toCore();
@@ -129,7 +133,7 @@ final class RoleAssignments
             ]);
             $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
                 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
-            if ($this->notifiable($assignment->function_role)) {
+            if ($this->notifiable($assignment->function_role, (string) $assignment->organization_id)) {
                 $this->notices->forAssignment($assignment, 'granted');   // Meldung an die Schule (#95, HI12, EA1)
             }
 
@@ -273,9 +277,9 @@ final class RoleAssignments
     public function modulesOf(RoleAssignment $assignment): array
     {
         $out = [];
-        foreach ($this->register->all() as $module => $access) {
+        foreach ($this->access->all((string) $assignment->organization_id) as $module => $access) {
             $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
-            foreach (CustomRole::sources($assignment->function_role, []) as $source) {
+            foreach (CustomRole::sources($assignment->function_role, CustomRole::of($access), CustomRole::cut($access)) as $source) {
                 if (($mapping[$source] ?? []) !== []) {
                     $out[] = $module;
                     break;
@@ -312,7 +316,7 @@ final class RoleAssignments
     {
         $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
 
-        return LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping);
+        return LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping, CustomRole::of($access), CustomRole::cut($access));
     }
 
     /**
@@ -356,7 +360,7 @@ final class RoleAssignments
             if (in_array($state, [RoleAssignment::SUSPENDED, RoleAssignment::REVOKED], true)) {
                 $this->staffing->recordLossOf($assignment);   // Entzug der letzten 30 Tage (#102, EA7)
             }
-            if ($this->notifiable($assignment->function_role)) {
+            if ($this->notifiable($assignment->function_role, (string) $assignment->organization_id)) {
                 $this->notices->forAssignment($assignment, $state === RoleAssignment::ACTIVE ? 'granted' : 'withdrawn');   // #95, HI12
             }
             $modules = $this->modulesOf($assignment);
@@ -369,9 +373,9 @@ final class RoleAssignments
     }
 
     /** Gibt die Rolle in einem Modul ein Recht mit `sensitive` oder `approval` (E37, E43)? */
-    private function sensitive(string $role): bool
+    private function sensitive(string $role, string $organizationId): bool
     {
-        foreach ($this->register->all() as $access) {
+        foreach ($this->access->all($organizationId) as $access) {
             $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
                 ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
             if (AssignmentRules::sensitive($probe, $access)) {
@@ -386,9 +390,9 @@ final class RoleAssignments
      * Rolle mit Halt- oder Einschränkungsrecht oder Schulpräsidium (#95, C5): Vergabe und Entzug ergeben einen
      * Meldeauftrag; beim Beantragen und Genehmigen zeigt der Befehl die übrigen Berechtigten.
      */
-    public function notifiable(string $role): bool
+    public function notifiable(string $role, string $organizationId): bool
     {
-        return $role === self::PRESIDENT || $this->special($role);
+        return $role === self::PRESIDENT || $this->special($role, $organizationId);
     }
 
     /**
@@ -403,16 +407,16 @@ final class RoleAssignments
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REQUESTED])
             ->when($exceptAssignmentId !== null, fn ($q) => $q->whereKeyNot($exceptAssignmentId))
             ->orderBy('function_role')->orderBy('created_at')->get()
-            ->filter(fn (RoleAssignment $a) => $this->notifiable($a->function_role))->all());
+            ->filter(fn (RoleAssignment $a) => $this->notifiable($a->function_role, (string) $a->organization_id))->all());
     }
 
     /** Gibt die Rolle `access.audit.hold` (Vorlage des Core oder Manifest) oder `*.restrict_processing` (HI4, EA1)? */
-    private function special(string $role): bool
+    private function special(string $role, string $organizationId): bool
     {
         if (AccessAdministration::grants($role, self::HOLD_ABILITY)) {
             return true;   // Vorlage der Rechteverwaltung im Core (E27, E76): genauer Rollenschlüssel
         }
-        foreach ($this->register->all() as $access) {
+        foreach ($this->access->all($organizationId) as $access) {
             if (AccessRegister::grantsSpecial($access, $role)) {
                 return true;
             }
@@ -462,6 +466,18 @@ final class RoleAssignments
         $roles = $query->pluck('function_role')->unique()->values()->all();
 
         return $roles;
+    }
+
+    /** Eine eigene Rolle muss die Organisation führen (R4); gesperrt gegen ein gleichzeitiges Archivieren (R24). */
+    private function assertRole(Organization $organization, string $role): void
+    {
+        if (! RoleCatalog::isCustomKey($role)) {
+            return;
+        }
+        Organization::query()->whereKey($organization->id)->lockForUpdate()->first();
+        if (! array_key_exists($role, $this->access->roles((string) $organization->id))) {
+            $this->refuse("Die eigene Rolle «{$role}» gibt es in dieser Organisation nicht (R4).");
+        }
     }
 
     private function assertMember(Organization $organization, Account $account, string $label): void

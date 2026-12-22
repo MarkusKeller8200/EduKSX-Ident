@@ -164,7 +164,7 @@ final class ManageModule extends Command
         $this->line('Schlüssel:    '.($m->signing_key_previous !== null ? 'Wechsel läuft (zwei gültig)' : 'einer gültig'));
         $this->line('Client-ID:    '.($m->oidc_client_id ?? '–'));
         $register = app(AccessRegister::class);
-        $this->line('Rechte:       '.($register->configurationVersion($m) ?? 'kein freigegebenes Manifest (Claim Version 1)')
+        $this->line('Rechte:       '.($register->current($m)->fingerprint ?? 'kein freigegebenes Manifest (Claim Version 1)')
             .(count($register->pending($m)) > 0 ? ' – '.count($register->pending($m)).' Fassung(en) warten auf Freigabe' : ''));
 
         return self::SUCCESS;

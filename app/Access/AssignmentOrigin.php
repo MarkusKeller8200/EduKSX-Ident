@@ -19,12 +19,12 @@ use Illuminate\Support\Facades\Log;
  */
 final class AssignmentOrigin
 {
-    public function __construct(private readonly RoleAssignments $assignments, private readonly AccessRegister $register) {}
+    public function __construct(private readonly RoleAssignments $assignments, private readonly OrganizationAccess $access) {}
 
     /** @return array<string, mixed>|null */
     public function for(ConnectedModule $module, string $organizationId, string $assignmentId): ?array
     {
-        $manifest = $this->register->current($module);
+        $access = $this->access->for($module, $organizationId);
         // zuerst lesen: eine Sperre dazwischen ergibt höchstens eine zu alte Version, nie «wirksam» mit der neuen
         $version = (int) DB::table('access_versions')->where('organization_id', $organizationId)
             ->where('module', $module->module_key)->value('security_version');
@@ -32,10 +32,10 @@ final class AssignmentOrigin
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REVOKED])->first();
         $subject = $assignment?->account->subject;
         $now = Carbon::now();
-        if ($manifest === null || $assignment === null || $subject === null || $subject === '' || $assignment->valid_from > $now) {
+        if ($access === null || $assignment === null || $subject === null || $subject === '' || $assignment->valid_from > $now) {
             return null;
         }
-        $entries = $this->assignments->entriesOf($assignment, $manifest->access);
+        $entries = $this->assignments->entriesOf($assignment, $access);
         if ($entries === []) {
             return null;
         }
@@ -54,7 +54,7 @@ final class AssignmentOrigin
                 $assignment->valid_until !== null && $assignment->valid_until <= $now => 'expired',
                 default => 'active',
             },
-            'configuration_version' => $manifest->fingerprint,
+            'configuration_version' => (string) $this->access->version($module, $organizationId),
             'security_version' => $version,
             'entries' => array_map(fn (array $e): array => ['role' => $e['role'], 'inherited' => $e['inherited'], 'source_role' => $e['source_role']], $entries),
         ];

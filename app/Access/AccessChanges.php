@@ -18,6 +18,9 @@ use LogicException;
  * landet im Verlauf und geht sofort als `ident.access.changed` nur an dieses Modul (Auflage A10). Der Core gleicht
  * mindestens jede Minute über `GET /api/v1/access/state` ab und erkennt so eine verlorene Meldung.
  *
+ * Eine neue Berechtigungskonfiguration ({@see AccessConfigurations}) ist ebenfalls eine Änderung (`configuration`,
+ * `replaced`); sie hebt keine Sperre auf (R39).
+ *
  * Nur technische IDs: bei `account` das `sub`, bei `assignment` die Zuweisungs-ID. Keine Gründe, keine Rollen der
  * Person, keine Namen. Aufgehobene Sperren und Entzüge fallen aus dem Verlauf, sobald kein Token sie mehr tragen kann
  * (Tokenlaufzeit plus 1 Minute, IA6, Auflage A11); danach erhält ein älteres `since` den vollständigen Stand.
@@ -26,14 +29,14 @@ use LogicException;
  */
 final class AccessChanges
 {
-    public const KINDS = ['account', 'assignment', 'role', 'module'];
+    public const KINDS = ['account', 'assignment', 'role', 'module', 'configuration'];
 
-    public const EFFECTS = ['locked', 'unlocked', 'revoked'];
+    public const EFFECTS = ['locked', 'unlocked', 'revoked', 'replaced'];
 
     /** Höchstzahl Einträge einer Antwort (Schema access-state). */
     public const MAX_ENTRIES = 10000;
 
-    public function __construct(private readonly Outbox $outbox, private readonly AccessRegister $register) {}
+    public function __construct(private readonly Outbox $outbox, private readonly OrganizationAccess $access) {}
 
     /**
      * Änderung festhalten und melden.
@@ -43,7 +46,8 @@ final class AccessChanges
      */
     public function record(string $organizationId, string $kind, string $effect, string $ref, array $modules): array
     {
-        if (! in_array($kind, self::KINDS, true) || ! in_array($effect, self::EFFECTS, true) || preg_match('/^[^@\s]{1,255}$/', $ref) !== 1) {
+        if (! in_array($kind, self::KINDS, true) || ! in_array($effect, self::EFFECTS, true) || ($kind === 'configuration') !== ($effect === 'replaced')
+            || preg_match('/^[^@\s]{1,255}$/', $ref) !== 1) {
             throw new LogicException("Ungültige Änderung des Sperrstands ({$kind}/{$effect}).");
         }
         if (DB::transactionLevel() === 0) {
@@ -108,7 +112,7 @@ final class AccessChanges
             'organization_id' => $organizationId,
             'module' => $module,
             'security_version' => $current,
-            'configuration_version' => $this->configurationVersion($module),
+            'configuration_version' => $this->configurationVersion($organizationId, $module),
             'generated_at' => Carbon::now()->utc()->format('Y-m-d\TH:i:s\Z'),
             'complete' => $complete,
             'entries' => $rows->map(fn (object $r) => [
@@ -165,11 +169,11 @@ final class AccessChanges
     }
 
     /** Version der Berechtigungskonfiguration für den Sperrstand (R30); ohne Manifest «none». */
-    private function configurationVersion(string $module): string
+    private function configurationVersion(string $organizationId, string $module): string
     {
         $connected = ConnectedModule::findByKey($module);
 
-        return ($connected === null ? null : $this->register->configurationVersion($connected)) ?? 'none';
+        return ($connected === null ? null : $this->access->version($connected, $organizationId)) ?? 'none';
     }
 
     private function next(string $organizationId, string $module, Carbon $now): int

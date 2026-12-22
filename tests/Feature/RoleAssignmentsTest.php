@@ -40,12 +40,12 @@ final class RoleAssignmentsTest extends TestCase
         $changed['function_roles']['pedagogy.class_teacher'] = ['reader'];
         $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $changed]])->save();
         $register = app(AccessRegister::class);
-        $before = $register->configurationVersion($this->glossary);
+        $before = $register->current($this->glossary)?->fingerprint;
 
         $this->assertSame([], $register->record($this->glossary));
 
         $this->assertCount(1, $register->pending($this->glossary));
-        $this->assertSame($before, $register->configurationVersion($this->glossary), 'E74: ein Update gibt nie von selbst frei');
+        $this->assertSame($before, $register->current($this->glossary)?->fingerprint, 'E74: ein Update gibt nie von selbst frei');
         $broken = self::access();
         unset($broken['abilities']['terms.read']['label']);
         $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $broken]])->save();

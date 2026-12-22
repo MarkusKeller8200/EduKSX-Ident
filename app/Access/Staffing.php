@@ -32,7 +32,7 @@ final class Staffing
 
     public const WINDOW_DAYS = 30;
 
-    public function __construct(private readonly AccessRegister $register) {}
+    public function __construct(private readonly OrganizationAccess $access) {}
 
     /**
      * Modulrollen des Moduls, die laut freigegebenem Manifest `<ressource>.restrict_processing` geben (C1).
@@ -95,7 +95,7 @@ final class Staffing
                 $functionRoles[] = $source;
             }
         }
-        $assignments = $this->candidates($organizationId)->filter(fn (RoleAssignment $a) => array_intersect(CustomRole::sources($a->function_role, []), $functionRoles) !== []);
+        $assignments = $this->candidates($organizationId)->filter(fn (RoleAssignment $a) => array_intersect(self::sources($a, $access), $functionRoles) !== []);
 
         return [
             'level' => $this->level($assignments->filter(fn (RoleAssignment $a) => $this->effective($a))->pluck('account_id')->unique()->count()),
@@ -144,10 +144,10 @@ final class Staffing
         if (self::holdAssignment($assignment, $organizationId)) {
             $this->recordLoss($organizationId, self::HOLD_MODULE, [self::HOLD]);
         }
-        foreach ($this->register->all() as $module => $access) {
+        foreach ($this->access->all($organizationId) as $module => $access) {
             $roles = [];
             foreach (self::restrictingMapping($access) as $source => $moduleRoles) {
-                if (in_array($source, CustomRole::sources($assignment->function_role, []), true)) {
+                if (in_array($source, self::sources($assignment, $access), true)) {
                     $roles = [...$roles, ...$moduleRoles];
                 }
             }
@@ -158,32 +158,38 @@ final class Staffing
     }
 
     /**
-     * Neue Manifest-Fassung: Paare Funktionsrolle → Modulrolle mit dem Recht, die wegfallen, gelten in jeder
-     * Organisation mit einer solchen Zuweisung als Verlust (C3).
+     * Geänderte Konfiguration einer Organisation (neue Manifest-Fassung oder veröffentlichte Zuordnung): Modulrollen mit
+     * dem Recht, die eine bestehende Zuweisung dadurch verliert, gelten als Verlust (C3).
      *
-     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
      */
-    public function recordManifestChange(string $module, ?array $before, array $after): void
+    public function recordConfigurationChange(string $organizationId, string $module, array $before, array $after): void
     {
-        if ($before === null) {
-            return;
+        $roles = function (RoleAssignment $a, array $access): array {
+            $hit = array_intersect_key(self::restrictingMapping($access), array_flip(self::sources($a, $access)));
+
+            return array_merge(...array_values($hit));
+        };
+        $lost = [];
+        foreach (RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->get(['organization_id', 'function_role'])->unique('function_role') as $assignment) {
+            $lost = [...$lost, ...array_diff($roles($assignment, $before), $roles($assignment, $after))];
         }
-        $old = self::restrictingMapping($before);
-        $new = self::restrictingMapping($after);
-        foreach ($old as $source => $moduleRoles) {
-            $lost = array_values(array_diff($moduleRoles, $new[$source] ?? []));
-            if ($lost === []) {
-                continue;
-            }
-            $organizations = RoleAssignment::query()->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
-                ->get(['organization_id', 'function_role'])
-                ->filter(fn (RoleAssignment $a) => in_array($source, CustomRole::sources($a->function_role, []), true))
-                ->map(fn (RoleAssignment $a) => strtolower((string) $a->organization_id))->unique();
-            foreach ($organizations as $organizationId) {
-                $this->recordLoss($organizationId, $module, $lost);
-            }
+        if ($lost !== []) {
+            $this->recordLoss($organizationId, $module, array_values($lost));
         }
+    }
+
+    /**
+     * Funktionsrolle der Zuweisung mit ihrer Elternkette, wie sie in der Organisation gilt.
+     *
+     * @param  array<string, mixed>  $access
+     * @return list<string>
+     */
+    private static function sources(RoleAssignment $assignment, array $access): array
+    {
+        return CustomRole::sources($assignment->function_role, CustomRole::of($access), CustomRole::cut($access));
     }
 
     /** Verluste älter als das Fenster löschen (P3); gibt die Anzahl zurück. */
