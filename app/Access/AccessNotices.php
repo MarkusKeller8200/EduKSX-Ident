@@ -17,11 +17,13 @@ use Illuminate\Support\Str;
  *
  * Arten: `granted` und `withdrawn` (Vergabe bzw. Sperre oder Entzug einer Rolle mit Halt- oder Einschränkungsrecht oder
  * des Schulpräsidiums), `min_staffing` (weniger als zwei Konten mit dem Recht für den Halt; nur die Anzahl 0 oder 1,
- * wiederholt alle 30 Tage, solange sie besteht). Erledigte Aufträge verschwinden nach 30 Tagen (C9).
+ * wiederholt alle 30 Tage, solange sie besteht), `review_due` (offene Bestätigungen zum Schuljahreswechsel, nur die
+ * Anzahl), `review_overdue` und `review_escalated` (letzter Organisations-Admin bzw. letzte genehmigende Stelle nicht
+ * bestätigt, E48; siehe {@see AssignmentReview}). Erledigte Aufträge verschwinden nach 30 Tagen (C9).
  */
 final class AccessNotices
 {
-    public const KINDS = ['granted', 'withdrawn', 'min_staffing'];
+    public const KINDS = ['granted', 'withdrawn', 'min_staffing', 'review_due', 'review_overdue', 'review_escalated'];
 
     public const REPEAT_DAYS = 30;
 
@@ -66,17 +68,17 @@ final class AccessNotices
     /**
      * Offene Aufträge, ältester zuerst.
      *
-     * @return list<object{id: string, organization_id: string, kind: string, assignment_id: string|null, function_role: string|null, holders: int|null, created_at: string}>
+     * @return list<object{id: string, organization_id: string, kind: string, assignment_id: string|null, function_role: string|null, holders: int|null, reviews_open: int|null, created_at: string}>
      */
     public function open(?string $organizationId = null): array
     {
         $query = DB::table('access_notices')->whereNull('done_at')->orderBy('created_at')
-            ->select(['id', 'organization_id', 'kind', 'assignment_id', 'function_role', 'holders', 'created_at']);
+            ->select(['id', 'organization_id', 'kind', 'assignment_id', 'function_role', 'holders', 'reviews_open', 'created_at']);
         if ($organizationId !== null) {
             $query->where('organization_id', strtolower($organizationId));
         }
 
-        /** @var list<object{id: string, organization_id: string, kind: string, assignment_id: string|null, function_role: string|null, holders: int|null, created_at: string}> */
+        /** @var list<object{id: string, organization_id: string, kind: string, assignment_id: string|null, function_role: string|null, holders: int|null, reviews_open: int|null, created_at: string}> */
         return $query->get()->all();
     }
 
@@ -100,6 +102,19 @@ final class AccessNotices
         }
 
         return $created;
+    }
+
+    /** Erinnerung an offene Bestätigungen (E28): je Organisation höchstens ein Auftrag in 30 Tagen, nur mit der Anzahl. */
+    public function reviewsDue(string $organizationId, int $count): bool
+    {
+        $recent = DB::table('access_notices')->where('organization_id', $organizationId)->where('kind', 'review_due')
+            ->where('created_at', '>', Carbon::now()->subDays(self::REPEAT_DAYS))->exists();
+        if ($recent) {
+            return false;
+        }
+
+        return DB::table('access_notices')->insert(['id' => (string) Str::uuid7(), 'organization_id' => $organizationId,
+            'kind' => 'review_due', 'reviews_open' => $count, 'created_at' => Carbon::now()]);
     }
 
     /** Auftrag erledigt: nur mit Versandreferenz und Kürzel, Eintrag im Sicherheitsprotokoll (C8). */

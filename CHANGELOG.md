@@ -19,6 +19,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **eduksx/core auf `^0.9`** (v0.9.0) statt `dev-main`: Halt (`Security\SecurityHolds`) aus dem veröffentlichten Stand (#96).
 
 ### Neu
+- **Herkunft einer Zuweisung (#36, T5, Rollenkonzept E53):** `GET /api/v1/access/assignments/{id}?organization_id=…` (Scope
+  `ident:access.assignments`) nennt einem Modul Funktionsrolle, Geltungsbereiche, Gültigkeit und Zustand der Zuweisung hinter
+  seinen Modulrollen, nach `spec/v2/access-assignment`. Jeder Abruf steht im Sicherheitsprotokoll. Neue Einstellung
+  `IDENT_ACCESS_ASSIGNMENTS_PER_MINUTE`. IDs in Geltungsbereichen haben neu höchstens 100 Zeichen (Vertrag).
+- **Überprüfung zum Schuljahreswechsel (#36, T7, E28, E48):** `ident:assign review` bestätigt, `due` zeigt offene
+  Bestätigungen. Ab 1. Juni erinnert ein Meldeauftrag je Organisation, 30 Tage nach Schuljahresbeginn sperrt der tägliche
+  Lauf Versäumtes. Der letzte Organisations-Admin und die letzte genehmigende Stelle werden nur gemeldet.
 - **Image für den Betrieb (#108, Operation #186):** `Dockerfile` (PHP 8.5 mit Apache, PostgreSQL), Startskript
   `docker/entrypoint.sh` mit den Rollen `web`, `worker` und `scheduler` (`IDENT_ROLE`). Nur die Instanz mit
   `IDENT_MIGRATE=true` migriert und gleicht danach das Löschregister ab, die zweite wartet auf die Migration.

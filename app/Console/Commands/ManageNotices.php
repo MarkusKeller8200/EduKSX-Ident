@@ -50,9 +50,9 @@ final class ManageNotices extends Command
             return self::INVALID;
         }
         $this->audit('access_notice.list', $org);   // zeigt Zuweisungs-IDs (wie ident:assign list)
-        $this->table(['Auftrag', 'Organisation', 'Art', 'Zuweisung', 'Rolle', 'Berechtigte', 'Seit'], array_map(fn (object $n) => [
+        $this->table(['Auftrag', 'Organisation', 'Art', 'Zuweisung', 'Rolle', 'Anzahl', 'Seit'], array_map(fn (object $n) => [
             $n->id, $n->organization_id, self::label($n->kind), $n->assignment_id ?? '–', $n->function_role ?? '–',
-            $n->holders ?? '–', $n->created_at,
+            $n->holders ?? $n->reviews_open ?? '–', $n->created_at,
         ], $notices->open($org)));
         $this->line('Empfänger: Schulpräsidium und übrige Berechtigte der Schule (schriftlich, Kanal des Auftrags; BETRIEB.md §14).');
 
@@ -117,6 +117,9 @@ final class ManageNotices extends Command
             'granted' => 'Vergabe',
             'withdrawn' => 'Sperre oder Entzug',
             'min_staffing' => 'Mindestbesetzung Halt fehlt',
+            'review_due' => 'Überprüfung zum Schuljahr offen',
+            'review_overdue' => 'Letzte Verwaltungs- oder Genehmigungsstelle nicht bestätigt',
+            'review_escalated' => 'Plattformbetrieb: Stelle auch nach 60 Tagen nicht bestätigt',
             default => $kind,
         };
     }

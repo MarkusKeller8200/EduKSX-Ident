@@ -33,6 +33,9 @@ Schedule::command('ident:instance', ['prune-audit'])->dailyAt('03:50')->when($ap
 // Zuweisungen nach der Frist löschen (Auflage A4)
 Schedule::command('ident:assign', ['prune', '--operator=planer'])->everyFiveMinutes()->when($applied)->name('ident-assign-prune')->withoutOverlapping();
 
+// Überprüfung zum Schuljahreswechsel (#36, E28, E48): ab 1. Juni erinnern, 30 Tage nach Schuljahresbeginn sperren
+Schedule::command('ident:assign', ['review-run', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('04:05')->when($applied)->name('ident-assign-review')->withoutOverlapping()->onOneServer();
+
 // Meldeaufträge an die Schule (#95, V1): Mindestbesetzung Halt prüfen, erledigte nach 30 Tagen löschen; Morgenbericht
 Schedule::command('ident:notice', ['check'])->dailyAt('03:55')->when($applied)->name('ident-notices-check')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:notice', ['report'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-notices-report')->onOneServer();

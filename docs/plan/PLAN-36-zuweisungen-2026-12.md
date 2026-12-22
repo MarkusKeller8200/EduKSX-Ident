@@ -1,0 +1,22 @@
+# Plan #36 – Zuweisungen, zweite Hälfte (T5–T8)
+
+Grundlage: Rollenkonzept in EduKSX-Core (`docs/KONZEPT-ROLLEN.md`), Verträge in `spec/v2`, KONZEPT-IDENT IA1–IA9.
+Umsetzung in eigenen Pull Requests nacheinander. Wo das Konzept eine Wahl lässt, steht sie hier.
+
+| Teil | Inhalt | Status |
+|---|---|---|
+| T5 | Herkunft einer Zuweisung (E53): `GET /api/v1/access/assignments/{id}` | Im Test |
+| T6 | Zuordnung je Schule mit Veröffentlichung, eigene Rollen (E14, E16, R39, R40) | Offen |
+| T7 | Überprüfung zum Schuljahreswechsel (R9, E28, E48) | Im Test |
+| T8 | Plattformrollen und erster Organisations-Admin (E24, E25, E54, E87, E88) | Offen |
+
+## Getroffene Wahl
+
+| Punkt | Wahl | Status |
+|---|---|---|
+| T5: Antrag, Ablehnung, Beginn in der Zukunft, Zuweisung ohne Modulrolle im anfragenden Modul | gleiche Antwort 404 wie eine unbekannte Zuweisung | Im Test |
+| T5: gesperrtes Konto | Zustand `locked`, auch wenn die Zuweisung selbst wirksam ist | Im Test |
+| T5: `pupil` und `relation` | bleiben gesperrt: Der Vertrag legt nicht fest, wie ein Token auf eine solche Zuweisung verweist (E45) | Offen (Konzept) |
+| T7: Meldeweg | Meldeaufträge wie bei #95, weil Ident keine Oberfläche und keinen Versand hat; je Organisation höchstens ein Erinnerungsauftrag in 30 Tagen | Im Test |
+| T7: was bestätigt wird | wirksame Zuweisungen ohne Enddatum, je Zuweisung einzeln; befristete enden von selbst | Im Test |
+| T7: zwei unbestätigte Organisations-Admins | der Lauf sperrt einen und meldet den letzten | Im Test |

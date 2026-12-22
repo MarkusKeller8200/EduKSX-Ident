@@ -82,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
             'role_assignments' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
                 'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
                 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
-                'lock_version' => $i] + $timestamps,
+                'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,
             // Sperrstand (#36, E52): Versionen und Verlauf; `ref` ist bei Konten das `sub` (pseudonyme Kennung)
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
@@ -93,7 +93,7 @@ class AppServiceProvider extends ServiceProvider
             'access_losses' => ['organization_id' => $i, 'module' => $i, 'target' => $i, 'lost_on' => $i],
             // Meldeaufträge an die Schule (#95, V1): Zuweisung als Bezug zu einer Person, keine Namen oder Adressen
             'access_notices' => ['id' => $i, 'organization_id' => $i, 'kind' => $i, 'assignment_id' => $i,
-                'function_role' => $i, 'holders' => $i, 'created_at' => $i, 'done_at' => $i, 'dispatch_reference' => $i, 'done_by' => $i],
+                'function_role' => $i, 'holders' => $i, 'reviews_open' => $i, 'created_at' => $i, 'done_at' => $i, 'dispatch_reference' => $i, 'done_by' => $i],
             // Ausgangswarteschlange (#9): Ereignisse tragen nur IDs, darunter die pseudonyme Kennung `sub`
             'outbox_events' => ['id' => $i, 'type' => $i, 'subject' => DataClass::Personal, 'payload' => DataClass::Personal] + $timestamps,
             // Zustand (#84): Zähler und Kennungen, keine Personendaten

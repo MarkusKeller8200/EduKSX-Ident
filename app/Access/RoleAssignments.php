@@ -13,6 +13,7 @@ use EduKSX\Core\Access\Assignment;
 use EduKSX\Core\Access\AssignmentRules;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Access\LocalClaim;
+use EduKSX\Core\Access\ReviewCycle;
 use EduKSX\Core\Access\ScopeTypes;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,8 +33,8 @@ use Illuminate\Support\Facades\DB;
  * Regeln hier zusätzlich zum Core:
  *
  * - Konto und handelnde Konten haben eine bestätigte Zugehörigkeit zur Zielorganisation (I14).
- * - Geltungsbereiche `pupil` und `relation` sind bis zur Herkunftsabfrage (T5) gesperrt (Auflage A1); der
- *   organisationsweite Bereich nennt genau die Zielorganisation.
+ * - Geltungsbereiche `pupil` und `relation` bleiben gesperrt (Auflage A1): Sie stehen nie im Token (E45), und wie ein
+ *   Eintrag auf sie verweist, legt `spec/v2/oidc-claims` noch nicht fest. Der organisationsweite Bereich nennt genau die Zielorganisation.
  * - Sensibel (E37, E43) ist eine Zuweisung, wenn sie in irgendeinem Modul mit freigegebenem Manifest ein Recht mit
  *   `sensitive` oder `approval` gibt. Dazu immer mit zweiter Person: Rechte `access.audit.hold` (HI4) und
  *   `*.restrict_processing` (EA1); beide nie für `org_admin` und `ict.system_admin` (Auflage A7).
@@ -161,7 +162,45 @@ final class RoleAssignments
     {
         $this->assertState($assignment, [RoleAssignment::SUSPENDED]);
 
+        // kontrolliert entsperrt heisst auch überprüft (E28): sonst sperrte der nächste Lauf sie wieder
+        $assignment->forceFill(['reviewed_at' => Carbon::now(), 'review_reported_at' => null]);
+
         return $this->transition($assignment, RoleAssignment::ACTIVE, 'unlocked', $order, $operator);
+    }
+
+    /**
+     * Zum Schuljahreswechsel bestätigen (R9, E28; {@see AssignmentReview}): nie durch das begünstigte Konto. Eine
+     * gesperrte Zuweisung bleibt gesperrt, bis sie jemand entsperrt.
+     */
+    public function review(RoleAssignment $assignment, Account $reviewer, string $order, string $operator): RoleAssignment
+    {
+        $this->assertState($assignment, [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED]);
+        $this->assertMember($assignment->organization, $reviewer, 'Das bestätigende Konto');
+        if ($reviewer->id === $assignment->account_id) {
+            $this->refuse('Die eigene Zuweisung bestätigt niemand selbst (R32).');
+        }
+        $assignment->forceFill(['reviewed_at' => Carbon::now(), 'reviewed_by' => $reviewer->id, 'review_reported_at' => null,
+            'order_reference' => $order, 'operator' => $operator])->save();
+
+        return $assignment;
+    }
+
+    /**
+     * Letzter wirksamer Organisations-Admin oder letzte genehmigende Stelle der Organisation (E26, E37, E48)? Als Ersatz
+     * zählt nur eine andere jetzt wirksame Zuweisung für die ganze Organisation an ein anderes, nicht gesperrtes Konto.
+     */
+    public function lastAuthority(RoleAssignment $assignment): bool
+    {
+        $role = $assignment->function_role;
+        if (! in_array($role, ReviewCycle::APPROVING_ROLES, true)) {
+            return false;
+        }
+        $others = $this->effectiveQuery((string) $assignment->organization_id)->whereIn('function_role', ReviewCycle::APPROVING_ROLES)
+            ->where('account_id', '!=', $assignment->account_id)
+            ->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->get()
+            ->filter(fn (RoleAssignment $a) => array_keys($a->scopes) === ['organization']);
+
+        return $others->isEmpty() || ($role === 'org_admin' && $others->doesntContain(fn (RoleAssignment $a) => $a->function_role === 'org_admin'));
     }
 
     /**
@@ -255,13 +294,25 @@ final class RoleAssignments
      */
     public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now): array
     {
-        $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
         $entries = [];
         foreach ($this->effective($account, $organizationId, $now) as $assignment) {
-            $entries = [...$entries, ...LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping)];
+            $entries = [...$entries, ...$this->entriesOf($assignment, $access)];
         }
 
         return $entries;
+    }
+
+    /**
+     * Einträge eines Moduls aus einer Zuweisung, ohne Prüfung von Zustand und Gültigkeit.
+     *
+     * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
+     * @return list<array<string, mixed>>
+     */
+    public function entriesOf(RoleAssignment $assignment, array $access): array
+    {
+        $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
+
+        return LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping);
     }
 
     /**
@@ -379,11 +430,11 @@ final class RoleAssignments
         $out = [];
         foreach ($scopes as $type => $id) {
             $type = (string) $type;
-            if (! ScopeTypes::has($type) || ! is_string($id) || preg_match('/^[^@\s]{1,255}$/', $id) !== 1) {
+            if (! ScopeTypes::has($type) || ! is_string($id) || preg_match('/^[^@\s]{1,100}$/', $id) !== 1) {
                 $this->refuse("Geltungsbereich «{$type}» ist unbekannt oder ohne gültige ID.");
             }
             if (! ScopeTypes::allowedInToken($type)) {
-                $this->refuse("Geltungsbereich «{$type}» ist erst mit der Herkunftsabfrage zulässig (A1).");
+                $this->refuse("Geltungsbereich «{$type}» ist noch nicht zulässig: Das Token kann darauf noch nicht verweisen (A1, E45).");
             }
             if ($type === 'organization' && strtolower($id) !== strtolower((string) $organization->id)) {
                 $this->refuse('Der organisationsweite Geltungsbereich nennt genau die Zielorganisation.');

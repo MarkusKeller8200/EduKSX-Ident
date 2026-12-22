@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.staffing'],   // Bestandsabgleich (#92), Sperrstand (#36), Besetzung (#102)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -34,9 +34,10 @@ return [
         'scopes' => [
             'ident:accounts.status' => 'Bestandsabgleich der Konten (POST /api/v1/accounts/status, #92)',
             'ident:access.state' => 'Sperr- und Sicherheitsversionsstand (GET /api/v1/access/state, #36)',
+            'ident:access.assignments' => 'Herkunft einer Zuweisung (GET /api/v1/access/assignments/{id}, #36)',
             'ident:access.staffing' => 'Besetzung als Stufe (POST /api/v1/access/staffing, #102)',
         ],
-        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate']],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate']],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],
