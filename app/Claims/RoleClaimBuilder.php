@@ -3,6 +3,7 @@
 namespace App\Claims;
 
 use App\Access\AccessRegister;
+use App\Access\OrganizationAccess;
 use App\Access\RoleAssignments;
 use App\Models\Account;
 use App\Models\ConnectedModule;
@@ -31,7 +32,7 @@ use Illuminate\Support\Facades\Log;
  */
 final class RoleClaimBuilder
 {
-    public function __construct(private readonly AccessRegister $register, private readonly RoleAssignments $assignments) {}
+    public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments) {}
 
     /** Gilt für das Modul der Claim Version 2? */
     public function manifestFor(ConnectedModule $module): ?ModuleAccessManifest
@@ -43,7 +44,7 @@ final class RoleClaimBuilder
      * @param  list<string>  $requested  angeforderte Organisationen (aus den Scopes der Anmeldung)
      * @return array{eduksx_orgs: list<array{id: string, name: string}>, eduksx_roles?: array<string, mixed>}
      */
-    public function build(Account $account, ConnectedModule $module, ModuleAccessManifest $manifest, array $requested, DateTimeImmutable $now): array
+    public function build(Account $account, ConnectedModule $module, array $requested, DateTimeImmutable $now): array
     {
         $orgs = $this->organizations($account, $module);
         $out = ['eduksx_orgs' => array_values($orgs)];
@@ -51,11 +52,15 @@ final class RoleClaimBuilder
         if ($organizationId === null) {
             return $out;
         }
+        $current = $this->access->snapshot($module, $organizationId);
+        if ($current === null) {
+            return $out;
+        }
         $roles = [
             'organization_id' => $organizationId,
-            'version' => $manifest->fingerprint,
+            'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $manifest->access, $now)],
+            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now)],
         ];
         if (! $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
             return $out;

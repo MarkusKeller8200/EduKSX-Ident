@@ -104,7 +104,7 @@ final class ManageAssignments extends Command
             'assignment_id' => $result->id, 'account_id' => $result->account_id, 'function_role' => $result->function_role,
             'state' => $result->state, 'requested_by' => $result->requested_by, 'approved_by' => $result->approved_by,
             'order' => $order, ...($action === 'review' ? ['reviewed_by' => $result->reviewed_by] : []),
-            ...($action === 'approve' && $assignments->notifiable((string) $result->function_role)
+            ...($action === 'approve' && $assignments->notifiable((string) $result->function_role, (string) $result->organization_id)
                 ? ['confirmation' => $this->option('confirmation'), 'holders_shown' => $holders] : []),   // nur Referenz und Anzahl (C6)
         ]);
         $this->info("Zuweisung {$result->id}: {$result->state}.".($result->state === RoleAssignment::REQUESTED
@@ -128,7 +128,7 @@ final class ManageAssignments extends Command
             $assignment = $this->assignment();
             [$role, $organizationId, $except] = [(string) $assignment->function_role, (string) $assignment->organization_id, (string) $assignment->id];
         }
-        if (! $assignments->notifiable($role)) {
+        if (! $assignments->notifiable($role, $organizationId)) {
             return 0;
         }
         if ($action === 'approve' && preg_match(RoleAssignments::REFERENCE, (string) $this->option('confirmation')) !== 1) {

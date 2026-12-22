@@ -17,7 +17,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 
 | Plan | Erledigt | Im Test | In Arbeit | Offen | Stand |
 | --- | --- | --- | --- | --- | --- |
-| [PLAN-36 Zuweisungen, T5–T8](PLAN-36-zuweisungen-2026-12.md) | 0 | 2 | 0 | 2 | T1–T4 gemergt (PR 104); T6 und T8 folgen |
+| [PLAN-36 Zuweisungen, T5–T8](PLAN-36-zuweisungen-2026-12.md) | 0 | 3 | 0 | 1 | T1–T4 gemergt (PR 104); T8 folgt |
 
 ## Fortführung
 

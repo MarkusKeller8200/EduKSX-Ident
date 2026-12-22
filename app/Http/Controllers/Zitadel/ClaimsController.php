@@ -44,7 +44,7 @@ final class ClaimsController
         $manifest = $module === null ? null : $v2->manifestFor($module);
         if ($module !== null && $manifest !== null) {
             $c = $account === null ? ['eduksx_orgs' => []]
-                : $v2->build($account, $module, $manifest, self::requestedOrganizations($request), Carbon::now()->toDateTimeImmutable());
+                : $v2->build($account, $module, self::requestedOrganizations($request), Carbon::now()->toDateTimeImmutable());
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
                 $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];

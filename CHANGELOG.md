@@ -26,6 +26,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Überprüfung zum Schuljahreswechsel (#36, T7, E28, E48):** `ident:assign review` bestätigt, `due` zeigt offene
   Bestätigungen. Ab 1. Juni erinnert ein Meldeauftrag je Organisation, 30 Tage nach Schuljahresbeginn sperrt der tägliche
   Lauf Versäumtes. Der letzte Organisations-Admin und die letzte genehmigende Stelle werden nur gemeldet.
+- **Anpassung durch die Schule (#36, T6, R4, R15, R39, R40, E74):** `ident:access-config` führt je Schule und Modul die
+  Zuordnung der Funktionsrollen (entwerfen, prüfen mit Wirkung, zweite Person, veröffentlichen) und eigene Rollen
+  `org.<bereich>.<rolle>`. Erweitert ein Update die Vorlage, wartet das auf die Schule; Entferntes gilt sofort. Jede neue
+  Konfiguration erhält eine eigene Version und geht als `ident.access.changed` (`configuration`) an das Modul.
 - **Image für den Betrieb (#108, Operation #186):** `Dockerfile` (PHP 8.5 mit Apache, PostgreSQL), Startskript
   `docker/entrypoint.sh` mit den Rollen `web`, `worker` und `scheduler` (`IDENT_ROLE`). Nur die Instanz mit
   `IDENT_MIGRATE=true` migriert und gleicht danach das Löschregister ab, die zweite wartet auf die Migration.

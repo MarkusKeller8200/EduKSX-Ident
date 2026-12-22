@@ -29,6 +29,9 @@ trait RoleFixtures
 
     private int $sequence = 0;
 
+    /** Fester Ausgangspunkt: jede Signatur hat einen eigenen Zeitstempel, auch wenn die Uhr weiterläuft (#54). */
+    private ?int $signedFrom = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -105,7 +108,7 @@ trait RoleFixtures
 
         return $this->call('POST', '/api/v1/zitadel/claims', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_ZITADEL_SIGNATURE' => SignatureVerifier::sign($json, 'k-claims', time() - (++$this->sequence)),
+            'HTTP_ZITADEL_SIGNATURE' => SignatureVerifier::sign($json, 'k-claims', ($this->signedFrom ??= time()) - (++$this->sequence)),
         ], $json);
     }
 

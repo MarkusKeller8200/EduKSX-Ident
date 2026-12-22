@@ -6,7 +6,7 @@ Umsetzung in eigenen Pull Requests nacheinander. Wo das Konzept eine Wahl lässt
 | Teil | Inhalt | Status |
 |---|---|---|
 | T5 | Herkunft einer Zuweisung (E53): `GET /api/v1/access/assignments/{id}` | Im Test |
-| T6 | Zuordnung je Schule mit Veröffentlichung, eigene Rollen (E14, E16, R39, R40) | Offen |
+| T6 | Zuordnung je Schule mit Veröffentlichung, eigene Rollen (E14, E16, R39, R40) | Im Test |
 | T7 | Überprüfung zum Schuljahreswechsel (R9, E28, E48) | Im Test |
 | T8 | Plattformrollen und erster Organisations-Admin (E24, E25, E54, E87, E88) | Offen |
 
@@ -21,3 +21,8 @@ Umsetzung in eigenen Pull Requests nacheinander. Wo das Konzept eine Wahl lässt
 | T7: was bestätigt wird | wirksame Zuweisungen ohne Enddatum, je Zuweisung einzeln; befristete enden von selbst | Im Test |
 | T5: Genehmigung nach Löschung des genehmigenden Kontos | `approval` entfällt in der Antwort; der Schritt steht im Sicherheitsprotokoll | Im Test |
 | T7: zwei unbestätigte Organisations-Admins | der Lauf sperrt einen und meldet den letzten | Im Test |
+| T6: Ausgangsstand | je Schule und Modul wird die Vorlage beim ersten Mal als freigegeben festgehalten; danach wartet jede Erweiterung der Vorlage (E74) | Im Test |
+| T6: Update übernehmen | nur ausdrücklich (`--accept-update`), nie nebenbei mit einer anderen Änderung | Im Test |
+| T6: neues Recht innerhalb einer Modulrolle | Ident kann es nicht zurückhalten, weil der Claim nur Modulrollen nennt; die automatische Freigabe (E39, E46) entfällt darum vorerst | Offen (Konzept) |
+| T6: Version der Konfiguration | Fingerabdruck des Manifests, solange die Vorlage gilt, sonst ein eigener Wert je Version | Im Test |
+| T6: eigene Rollen | gelten für alle Module der Schule; Ablösen mit geführter Migration (R23, R24) folgt mit der Oberfläche | Offen |

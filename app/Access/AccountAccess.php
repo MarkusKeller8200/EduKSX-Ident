@@ -60,7 +60,7 @@ final class AccountAccess
             if ($effect !== 'unlocked') {
                 $this->staffing->recordLossOf($assignment);   // Sperre oder Löschung des Kontos (#102, EA7)
             }
-            if ($assignment->state === RoleAssignment::ACTIVE && $this->assignments->notifiable($assignment->function_role)) {
+            if ($assignment->state === RoleAssignment::ACTIVE && $this->assignments->notifiable($assignment->function_role, (string) $assignment->organization_id)) {
                 // Meldung an die Schule auch bei Sperre, Freigabe und Löschung des Kontos (#95, HI12)
                 $this->notices->forAssignment($assignment, $effect === 'unlocked' ? 'granted' : 'withdrawn');
             }

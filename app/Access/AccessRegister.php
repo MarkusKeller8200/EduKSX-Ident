@@ -65,11 +65,10 @@ final class AccessRegister
         // Freigabe und Verlust gemeinsam, Fassungen des Moduls gesperrt (zwei Instanzen; Auflage C2/C3)
         DB::transaction(function () use ($module, $release, $operator) {
             ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get();
-            $before = $this->current($module)?->access;
-            // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt)
-            $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save();
-            // wegfallende Rechte der eingeschränkten Bearbeitung gelten als Entzug (#102, EA7, Auflage C3)
-            app(Staffing::class)->recordManifestChange($module->module_key, $before, $release->access);
+            // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt); je
+            // Organisation bleibt der bisherige Stand der Vorlage, bis die Schule freigibt (E74), Entzüge gelten sofort (C3)
+            app(AccessConfigurations::class)->switchManifest($module, $this->current($module),
+                fn () => $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save());
         });
 
         return true;
@@ -94,24 +93,6 @@ final class AccessRegister
     }
 
     /**
-     * Aktive Module mit freigegebenem Manifest: Modulschlüssel → Manifest.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    public function all(): array
-    {
-        $out = [];
-        foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
-            $current = $this->current($module);
-            if ($current !== null) {
-                $out[$module->module_key] = $current->access;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * Gibt das Manifest der Funktionsrolle (über ihre Quellen) eine Modulrolle mit `access.audit.hold` oder
      * `*.restrict_processing` (HI4, EA1)?
      *
@@ -121,7 +102,7 @@ final class AccessRegister
     {
         $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
         $roles = is_array($access['roles'] ?? null) ? $access['roles'] : [];
-        foreach (CustomRole::sources($role, []) as $source) {
+        foreach (CustomRole::sources($role, CustomRole::of($access), CustomRole::cut($access)) as $source) {
             foreach ((array) ($mapping[$source] ?? []) as $moduleRole) {
                 foreach ((array) ($roles[$moduleRole] ?? []) as $ability) {
                     if ($ability === RoleAssignments::HOLD_ABILITY || (is_string($ability) && AccessManifest::restrictsProcessing($ability))) {
@@ -132,11 +113,5 @@ final class AccessRegister
         }
 
         return false;
-    }
-
-    /** Version der Berechtigungskonfiguration des Moduls (R30): heute der Fingerabdruck der freigegebenen Fassung. */
-    public function configurationVersion(ConnectedModule $module): ?string
-    {
-        return $this->current($module)?->fingerprint;
     }
 }

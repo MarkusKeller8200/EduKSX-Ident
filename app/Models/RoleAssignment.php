@@ -79,11 +79,11 @@ class RoleAssignment extends Model
         return $this->belongsTo(Organization::class);
     }
 
-    /** Wertobjekt des Core für dessen reine Regeln und die Auflösung (R44). */
-    public function toCore(): Assignment
+    /** Wertobjekt des Core für dessen reine Regeln und die Auflösung (R44); `$as` prüft wie eine andere Rolle (Grundrolle). */
+    public function toCore(?string $as = null): Assignment
     {
         return new Assignment(Assignment::PERSON, (string) $this->account_id, strtolower((string) $this->organization_id),
-            $this->function_role, [], $this->scopes, $this->valid_from->toDateTimeImmutable(),
+            $as ?? $this->function_role, [], $this->scopes, $this->valid_from->toDateTimeImmutable(),
             $this->valid_until?->toDateTimeImmutable(), $this->basis);
     }
 }
