@@ -22,7 +22,7 @@
 > Organisations-Admin und Plattformrollen. Plan: Projektordner `ident-36/plan-36.md`.
 
 > Nachtrag 22.12.2026: Etappe 3 (#36) mit T5 bis T8 vollständig gebaut, dazu Passkey-Pflicht mit Merkmal, Ausnahmen und
-> Stand je Instanz (#118, #130, ab Werk aus). Offen: Erprobung mit Zitadel auf test, Konzept-Nachträge, Vorabversion 0.4.0.
+> Stand je Instanz (#118, #130, ab Werk aus). Offen: Erprobung mit Zitadel auf test, Konzept-Nachträge. Vorabversion 0.4.0-beta.1 für test.
 
 ## Umgesetzt
 
