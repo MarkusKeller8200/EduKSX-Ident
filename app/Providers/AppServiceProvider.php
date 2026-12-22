@@ -108,7 +108,7 @@ class AppServiceProvider extends ServiceProvider
             // Rechte der Dienste (#132): Dienstkonten sind keine Personen; Personenbezug nur über handelnde Konten, nie ein Geheimnis
             'service_grants' => ['id' => $i, 'name' => $i, 'issuer' => $i, 'subject' => $i, 'module_id' => $i, 'organization_id' => $i, 'scopes' => $i,
                 'state' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'release_reference' => $i,
-                'decided_at' => $i, 'ended_at' => $i, 'last_issued_on' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+                'decided_at' => $i, 'ended_at' => $i, 'purpose' => $i, 'responsible_id' => $i, 'responsible_lost_at' => $i, 'last_issued_on' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             'platform_access_versions' => ['module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'platform_access_changes' => ['id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],

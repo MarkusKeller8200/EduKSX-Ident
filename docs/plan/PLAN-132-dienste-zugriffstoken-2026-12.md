@@ -38,6 +38,17 @@ Freigabe: Kachel vom 22.12.2026. Ident hat keine Oberfläche (E55): Betreiberbef
 | Modul mit mehreren Instanzen | Das Token nennt keine Instanz. Im Plattformkontext muss das Modul darum genau eine eingetragene haben; eine Organisation muss dem Modul zugeordnet sein, und das Modul liefert nur deren Daten | Im Test |
 | Modul ohne `scopes_offered` oder ohne freigegebenes Manifest | keine Vergabe: Das Modul muss seine Scopes im Steckbrief nennen und Dienste im Manifest zulassen (heute leer in Glossary und Registry) | Im Test |
 
+## Abgleich mit KONZEPT-ROLLEN §8i (RO26, 23.12.2026)
+
+| Punkt | Umsetzung in Ident | Status |
+| --- | --- | --- |
+| DT1 Form des Tokens | Organisations- und Plattformtoken gegen `spec/v2/oidc-claims` (Architektur 4cb2c03) geprüft, beide gültig. `scope` höchstens 2000 Zeichen, geprüft beim Antrag. Der Vertragstest folgt mit der Core-Version, die das Schema enthält | Im Test |
+| DT2 bis DT4 | wie D2, D3 und D5 | Im Test |
+| DT5 Ablauf | Morgenbericht ab 30 Tagen vorher, Information der Stelle durch den Betrieb (BETRIEB §14a), Ablauf einmal im Sicherheitsprotokoll | Im Test |
+| DT7 Entzug und Protokoll | Teil Ident; der Core wertet den Sperrstand für Dienste noch nicht aus. `suspend` und `revoke` schreiben `account`/`locked` mit der Kennung des Dienstkontos in den Sperrstand des Zielmoduls, `resume` und eine neue Vergabe heben sie auf. Wechsel des Geheimnisses: `rotated` | Im Test |
+| DT8 Verantwortung | Zweck und verantwortliche Person Pflicht, Folgen nach §8h MX15 | Im Test |
+| Sperre der verantwortlichen Person | Nach MX15 sofort und bis zum Entsperren von Hand, für jede Ursache. Bedenken an die Architektur gemeldet: Eine Passwortsperre lässt sich von aussen auslösen und legt dann auch den Dienst still | Im Test |
+
 ## Nicht enthalten
 
 | Punkt | Grund | Status |
@@ -47,7 +58,8 @@ Freigabe: Kachel vom 22.12.2026. Ident hat keine Oberfläche (E55): Betreiberbef
 | Dienstkonto in Zitadel anlegen | Zugangsdaten; Handgriff des Betriebs | Offen |
 | Prüfung im Core, ob die Organisation des Tokens zur Instanz gehört | Sache des Core; dem Koordinator gemeldet | Offen |
 | Jeder Zugriff mit Fachrechten im Protokoll des Moduls (E33); der Core schreibt die erste Nutzung je Stunde | Sache des Core; dem Koordinator gemeldet | Offen |
-| Form der Claims für Dienste ohne Rollen in `spec/v2` festhalten | Sache des Architektur-Repositorys; dem Koordinator gemeldet | Offen |
+| Form der Claims für Dienste ohne Rollen in `spec/v2` festhalten | erledigt mit Architektur PR 334 (RO26, `spec/v2/oidc-claims`) | Erledigt 🟢 |
+| Der Core wendet den Sperrstand auch auf Tokens von Diensten an (DT7) | Sache des Core; dem Koordinator gemeldet. Bis dahin wirken Sperre und Entzug über die Laufzeit von höchstens 5 Minuten | Offen |
 
 ## Prüfung
 
@@ -58,3 +70,7 @@ Instanzen muss der erste davon geklärt sein.
 Umsetzung, 22.12.2026: `reviewer` und `privacy-reviewer` haben die Umsetzung geprüft; ihre Befunde sind eingearbeitet
 (Freigabe und Höchstdauer bei jedem Token, Rechte beider Kontexte, gleiches Ziel bei der Nachfolge, Protokoll der
 Ablösung und nach dem Entzug).
+
+Abgleich mit §8i, 23.12.2026: `reviewer` «nicht bereit», `privacy-reviewer` «mit Auflagen»; Befunde eingearbeitet (Sperre
+statt Ruhen, Prüfung auch bei der Ausstellung, engerer Kreis verantwortlicher Personen, Protokoll in derselben Transaktion,
+Zweck auch bei der Bestätigung Pflicht, Kennung fällt nach der Frist aus dem Sperrstand).

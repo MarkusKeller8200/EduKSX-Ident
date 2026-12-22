@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class ServiceClaimBuilder
 {
-    public function __construct(private readonly ServiceScopes $scopes, private readonly OrganizationAccess $access, private readonly AccessRegister $register) {}
+    public function __construct(private readonly ServiceScopes $scopes, private readonly ServiceGrants $grants, private readonly OrganizationAccess $access, private readonly AccessRegister $register) {}
 
     /** @return array<string, mixed> Claim → Wert */
     public function build(string $issuer, string $subject): array
@@ -49,6 +49,8 @@ final class ServiceClaimBuilder
             $grant->release_reference === null && $this->scopes->needsRelease($module, $scopes, $platform) => 'release_missing',
             $grant->valid_until > ServiceGrants::latestEnd($grant, $this->scopes->privileged($module, $scopes, $platform)) => 'too_long',
             Account::query()->where('issuer', $issuer)->where('subject', $subject)->exists() => 'person',
+            // auch hier geprüft, falls der tägliche Lauf ausfällt (MX15)
+            ! $this->grants->usable($grant) => 'responsible_missing',
             default => null,
         };
         if ($reason !== null) {

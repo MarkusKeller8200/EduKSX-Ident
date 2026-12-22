@@ -31,6 +31,9 @@ use Illuminate\Support\Carbon;
  * @property ?string $last_issued_on
  * @property string $order_reference
  * @property string $operator
+ * @property ?string $purpose Zweck (DT8), ohne Namen von Personen
+ * @property ?string $responsible_id verantwortliche Person (DT8)
+ * @property ?Carbon $responsible_lost_at seit wann sie keinen wirksamen Zugang mehr hat (MX15)
  * @property ?Carbon $created_at
  * @property-read ConnectedModule $module
  */
@@ -42,7 +45,8 @@ class ServiceGrant extends Model
 
     protected function casts(): array
     {
-        return ['scopes' => 'array', 'valid_until' => 'immutable_datetime', 'decided_at' => 'datetime', 'ended_at' => 'datetime'];
+        return ['scopes' => 'array', 'valid_until' => 'immutable_datetime', 'decided_at' => 'datetime', 'ended_at' => 'datetime',
+            'responsible_lost_at' => 'datetime'];
     }
 
     /** @return BelongsTo<ConnectedModule, $this> */

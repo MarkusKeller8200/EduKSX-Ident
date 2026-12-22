@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 final class AccountAccess
 {
     public function __construct(private readonly RoleAssignments $assignments, private readonly AccessChanges $changes, private readonly Staffing $staffing,
-        private readonly AccessNotices $notices, private readonly PlatformAssignments $platform) {}
+        private readonly AccessNotices $notices, private readonly PlatformAssignments $platform, private readonly ServiceGrants $services) {}
 
     /** Ursachen einer Sperre aus Zitadel: deaktiviert bzw. Passwortsperre. */
     public const CAUSES = ['deactivated', 'locked'];
@@ -32,6 +32,7 @@ final class AccountAccess
         $wasLocked = DB::table('account_locks')->where('account_id', $account->id)->exists();
         DB::table('account_locks')->insertOrIgnore(['account_id' => $account->id, 'cause' => $cause, 'created_at' => now()]);
         if (! $wasLocked) {
+            $this->services->accountLocked($account);   // Dienste, für die das Konto verantwortlich ist (#132, MX15)
             $this->changed($account, 'locked');   // schon gesperrt: keine neue Meldung
         }
     }
