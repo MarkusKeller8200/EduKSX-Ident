@@ -25,7 +25,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Planer im Container (#144): Das Startskript nennt einen Kanal, der die Meldungen geplanter Befehle ins Protokoll
+        // des Containers bringt. Zur Laufzeit gelesen, nicht aus dem Zwischenspeicher der Einstellungen: Ein Befehl über
+        // `docker exec` hat den Kanal nicht und schreibt wie bisher nach stderr
+        $stream = getenv('LOG_STDERR_STREAM');
+        if (is_string($stream) && preg_match('#^php://fd/[3-9]$#', $stream) === 1) {
+            config(['logging.channels.stderr.handler_with.stream' => $stream]);
+        }
     }
 
     /**

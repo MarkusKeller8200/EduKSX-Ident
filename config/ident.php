@@ -19,12 +19,6 @@ return [
     ],
 
     /*
-    | Ziel für Ausgabe und Protokoll geplanter Befehle (#144). Das Image setzt /dev/stderr, damit die Meldungen im
-    | Protokoll des Planers stehen; leer = Vorgabe von Laravel (verworfen).
-    */
-    'schedule_output' => env('IDENT_SCHEDULE_OUTPUT'),
-
-    /*
     | Signaturschlüssel der Actions-v2-Ziele in Zitadel (je Ziel ein eigener Schlüssel, nie im Repository).
     */
     'signing_keys' => [

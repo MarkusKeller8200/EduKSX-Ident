@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Providers\AppServiceProvider;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -50,5 +51,25 @@ final class HealthTest extends TestCase
         $r->assertStatus(503)->assertJsonPath('status', 'fail')->assertJsonPath('checks.database.status', 'fail');
         $r->assertDontSee('/nicht/vorhanden', false);   // feste Meldung, kein Ausnahmetext mit Pfad oder Hostname
         $this->assertSame([], Schemas::errors('health', json_decode((string) $r->getContent())));
+    }
+
+    /** Meldungen geplanter Befehle erreichen das Protokoll des Containers über einen vererbten Kanal (#144). */
+    public function test_planner_logs_to_the_channel_of_the_container(): void
+    {
+        $this->assertStringContainsString("exec 9>&2\n    export LOG_STDERR_STREAM=php://fd/9\n", (string) file_get_contents(base_path('docker/entrypoint.sh')));
+        $stream = function (string $value): mixed {
+            putenv("LOG_STDERR_STREAM={$value}");
+            config(['logging.channels.stderr.handler_with.stream' => 'php://stderr']);
+            try {
+                (new AppServiceProvider($this->app))->register();
+            } finally {
+                putenv('LOG_STDERR_STREAM');
+            }
+
+            return config('logging.channels.stderr.handler_with.stream');
+        };
+        $this->assertSame('php://fd/9', $stream('php://fd/9'));
+        $this->assertSame('php://stderr', $stream('/tmp/anderswo'));
+        $this->assertSame('php://stderr', $stream(''));
     }
 }

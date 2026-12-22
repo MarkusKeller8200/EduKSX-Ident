@@ -17,7 +17,6 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -241,22 +240,6 @@ final class DeletionRegisterRestoreTest extends TestCase
         }
         $tick = $events->first(fn ($e) => str_contains((string) $e->command, 'deletion-register'));
         $this->assertTrue($tick->filtersPass($this->app));
-    }
-
-    /** Meldungen geplanter Befehle dürfen nicht nach /dev/null gehen (#144); im Image zeigt die Einstellung auf stderr. */
-    public function test_scheduled_commands_write_to_the_configured_log(): void
-    {
-        $this->assertStringContainsString('IDENT_SCHEDULE_OUTPUT=/dev/stderr', (string) file_get_contents(base_path('Dockerfile')));
-        config(['ident.schedule_output' => '/dev/stderr']);
-        $this->app->forgetInstance(Schedule::class);
-        Facade::clearResolvedInstance(Schedule::class);
-        require base_path('routes/console.php');
-
-        $events = collect(app(Schedule::class)->events())->filter(fn ($e) => str_starts_with((string) $e->description, 'ident-'));
-        $this->assertNotEmpty($events);
-        foreach ($events as $event) {
-            $this->assertSame(['/dev/stderr', true], [$event->output, $event->shouldAppendOutput], (string) $event->command);
-        }
     }
 
     public function test_operator_commands_wait_while_the_register_is_not_applied(): void

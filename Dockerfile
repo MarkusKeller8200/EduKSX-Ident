@@ -99,7 +99,6 @@ ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     LOG_FORMAT=json \
-    IDENT_SCHEDULE_OUTPUT=/dev/stderr \
     SESSION_DRIVER=array \
     SESSION_SECURE_COOKIE=true \
     MAIL_MAILER=array \

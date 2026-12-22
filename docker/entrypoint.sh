@@ -58,6 +58,13 @@ if [ "${DB_CONNECTION:-pgsql}" = "pgsql" ]; then
     done
 fi
 
+# Planer: Geplante Befehle laufen als eigene Prozesse, deren Ausgabe Laravel verwirft. Ihre Protokollmeldungen gehen darum
+# über einen eigenen, vererbten Kanal (Dateideskriptor 9) an das Protokoll des Containers (#144).
+if [ "$ROLE" = "scheduler" ]; then
+    exec 9>&2
+    export LOG_STDERR_STREAM=php://fd/9
+fi
+
 php artisan optimize --no-ansi
 
 if [ "$ROLE" = "web" ] && [ "${IDENT_MIGRATE:-false}" = "true" ]; then
