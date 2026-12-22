@@ -29,7 +29,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   mehr als technischen Rechten, höchstens 12 Monate (privilegiert 90 Tage). Das Zugriffstoken eines Dienstes enthält damit `scope` und
   die Art `service`; ohne Eintrag enthält es keine Claims. Personen erhalten beides nie.
 - **Verantwortung und Ablauf bei Diensten (#132, KONZEPT-ROLLEN §8i DT5, DT7, DT8):** Jeder Eintrag nennt Zweck und
-  verantwortliche Person. Ist ihr Konto gesperrt, ruht der Dienst sofort; hat sie keinen Zugang mehr, wird er nach
+  verantwortliche Person. Wird ihr Konto gesperrt, ist es auch der Dienst; hat sie keinen Zugang mehr, wird er nach
   30 Tagen gesperrt (privilegiert nach 7). `ident:service responsible` trägt eine neue Person ein, `rotated` hält den
   Wechsel des Geheimnisses fest. Sperre und Entzug gehen in den Sperrstand des Zielmoduls, der Ablauf ins Sicherheitsprotokoll.
   Migration `2026_12_23_010000`: nur neue, leere Spalten.

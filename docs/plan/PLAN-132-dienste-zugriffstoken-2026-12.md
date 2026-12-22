@@ -45,9 +45,9 @@ Freigabe: Kachel vom 22.12.2026. Ident hat keine Oberfläche (E55): Betreiberbef
 | DT1 Form des Tokens | Organisations- und Plattformtoken gegen `spec/v2/oidc-claims` (Architektur 4cb2c03) geprüft, beide gültig. `scope` höchstens 2000 Zeichen, geprüft beim Antrag. Der Vertragstest folgt mit der Core-Version, die das Schema enthält | Im Test |
 | DT2 bis DT4 | wie D2, D3 und D5 | Im Test |
 | DT5 Ablauf | Morgenbericht ab 30 Tagen vorher, Information der Stelle durch den Betrieb (BETRIEB §14a), Ablauf einmal im Sicherheitsprotokoll | Im Test |
-| DT7 Entzug und Protokoll | `suspend` und `revoke` schreiben `account`/`locked` mit der Kennung des Dienstkontos in den Sperrstand des Zielmoduls, `resume` und eine neue Vergabe heben sie auf. Wechsel des Geheimnisses: `rotated` | Im Test |
+| DT7 Entzug und Protokoll | Teil Ident; der Core wertet den Sperrstand für Dienste noch nicht aus. `suspend` und `revoke` schreiben `account`/`locked` mit der Kennung des Dienstkontos in den Sperrstand des Zielmoduls, `resume` und eine neue Vergabe heben sie auf. Wechsel des Geheimnisses: `rotated` | Im Test |
 | DT8 Verantwortung | Zweck und verantwortliche Person Pflicht, Folgen nach §8h MX15 | Im Test |
-| Sperre der verantwortlichen Person | Der Dienst ruht, solange ihr Konto gesperrt ist, statt dauerhaft gesperrt zu werden: Eine Passwortsperre liesse sich sonst von aussen auslösen und legte den Dienst still, bis zwei Personen eingreifen | Im Test |
+| Sperre der verantwortlichen Person | Nach MX15 sofort und bis zum Entsperren von Hand, für jede Ursache. Bedenken an die Architektur gemeldet: Eine Passwortsperre lässt sich von aussen auslösen und legt dann auch den Dienst still | Im Test |
 
 ## Nicht enthalten
 
@@ -70,3 +70,7 @@ Instanzen muss der erste davon geklärt sein.
 Umsetzung, 22.12.2026: `reviewer` und `privacy-reviewer` haben die Umsetzung geprüft; ihre Befunde sind eingearbeitet
 (Freigabe und Höchstdauer bei jedem Token, Rechte beider Kontexte, gleiches Ziel bei der Nachfolge, Protokoll der
 Ablösung und nach dem Entzug).
+
+Abgleich mit §8i, 23.12.2026: `reviewer` «nicht bereit», `privacy-reviewer` «mit Auflagen»; Befunde eingearbeitet (Sperre
+statt Ruhen, Prüfung auch bei der Ausstellung, engerer Kreis verantwortlicher Personen, Protokoll in derselben Transaktion,
+Zweck auch bei der Bestätigung Pflicht, Kennung fällt nach der Frist aus dem Sperrstand).

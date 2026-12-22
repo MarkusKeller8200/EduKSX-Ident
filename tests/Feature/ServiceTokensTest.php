@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Access\AccessRegister;
+use App\Access\AccountAccess;
 use App\Access\ServiceGrants;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\PlatformAssignment;
 use App\Models\RoleAssignment;
 use App\Models\ServiceGrant;
 use EduKSX\Core\Access\AccessManifest;
@@ -57,6 +59,8 @@ final class ServiceTokensTest extends TestCase
         $this->first = $this->person('901', $this->schuleA);
         $this->second = $this->person('902', $this->schuleA);
         $this->responsible = $this->person('903', $this->schuleA);
+        PlatformAssignment::query()->create(['module_id' => $this->glossary->id, 'account_id' => $this->responsible->id, 'role' => 'platform.support', 'tier' => PlatformAssignment::STANDARD,
+            'state' => RoleAssignment::ACTIVE, 'valid_from' => now()->subDay(), 'valid_until' => now()->addMonths(6), 'requested_operator' => 'op-1', 'order_reference' => self::ORDER, 'operator' => 'op-1']);
     }
 
     /** @param  array<string, mixed>  $access */
@@ -365,18 +369,54 @@ final class ServiceTokensTest extends TestCase
         $this->refused(fn () => $request('Einträge abgleichen', $this->responsible), 'verantwortliche Person');
     }
 
-    public function test_locked_responsible_stops_the_service_at_once(): void
+    public function test_locked_responsible_suspends_the_service_at_once(): void
+    {
+        $this->prepare();
+        $grants = app(ServiceGrants::class);
+        $grant = $this->active();
+        DB::transaction(fn () => app(AccountAccess::class)->lock($this->responsible, 'deactivated'));
+        $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
+        $this->assertSame('locked', DB::table('access_changes')->where('ref', self::SERVICE)->value('effect'));
+        $this->refused(fn () => $grants->resume($grant, $this->second, self::ORDER, 'op-2'), 'verantwortliche Person');
+        DB::transaction(fn () => app(AccountAccess::class)->unlock($this->responsible, 'deactivated'));
+        $this->assertSame([], $this->tokenOf());   // läuft nie von selbst wieder an
+        $grants->resume($grant, $this->second, self::ORDER, 'op-2');
+        $this->assertNotSame([], $this->tokenOf());
+
+        // Sperre ohne Meldung: spätestens die nächste Ausstellung sperrt
+        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'locked', 'created_at' => now()]);
+        $this->assertSame([], $this->tokenOf());
+        $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
+        $grants->assign($grant, $this->second, $this->first);
+        $grants->resume($grant, $this->second, self::ORDER, 'op-2');
+        $this->assertNotSame([], $this->tokenOf());
+    }
+
+    public function test_loss_is_noticed_without_the_daily_run(): void
     {
         $this->prepare();
         $grant = $this->active();
-        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'locked', 'created_at' => now()]);
+        $confirm = fn (string $status) => Membership::query()->where('account_id', $this->responsible->id)->update(['status' => $status]);
+        $confirm(Membership::REJECTED);
+        $this->assertNotSame([], $this->tokenOf());
+        $this->assertNotNull($grant->refresh()->responsible_lost_at);
+        $this->travel(31)->days();
         $this->assertSame([], $this->tokenOf());
-        DB::table('account_locks')->delete();
+        $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
+        $confirm(Membership::CONFIRMED);
+        app(ServiceGrants::class)->resume($grant, $this->second, self::ORDER, 'op-2');
+        $this->assertNull($grant->refresh()->responsible_lost_at);
         $this->assertNotSame([], $this->tokenOf());
+    }
 
-        DB::table('account_locks')->insert(['account_id' => $this->responsible->id, 'cause' => 'deactivated', 'created_at' => now()]);
-        app(ServiceGrants::class)->assign($grant, $this->second, $this->first);
-        $this->assertNotSame([], $this->tokenOf());
+    public function test_purged_grant_leaves_the_lock_state(): void
+    {
+        $this->prepare();
+        app(ServiceGrants::class)->revoke($this->active(), self::ORDER, 'op-1');
+        $this->travel(6)->years();
+        $this->maintain();
+        $this->assertSame(0, ServiceGrant::query()->count());
+        $this->assertSame('unlocked', DB::table('access_changes')->where('ref', self::SERVICE)->orderByDesc('security_version')->value('effect'));
     }
 
     public function test_lost_responsible_suspends_after_the_period(): void
@@ -394,7 +434,6 @@ final class ServiceTokensTest extends TestCase
         $this->maintain();
         $this->assertNotSame([], $this->tokenOf());
         $this->travel(2)->days();
-        $this->assertSame([], $this->tokenOf());   // auch ohne den täglichen Lauf
         $this->maintain();
         $this->assertSame(RoleAssignment::SUSPENDED, $grant->refresh()->state);
         $this->refused(fn () => app(ServiceGrants::class)->resume($grant, $this->second, self::ORDER, 'op-2'), 'verantwortliche Person');

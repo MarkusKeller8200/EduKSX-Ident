@@ -14,9 +14,11 @@ use App\Models\RoleAssignment;
 use App\Models\ServiceGrant;
 use DateTimeImmutable;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Rechte der Dienste (#132; Plattform S2, Rollenkonzept E36, F11, F12, F14): einzige Stelle, die Einträge ändert.
@@ -26,8 +28,8 @@ use Illuminate\Support\Facades\DB;
  * - Immer befristet: höchstens 12 Monate, mit privilegierten Rechten (also immer im Plattformkontext) höchstens 90 Tage.
  *   Eine Verlängerung ist ein neuer Antrag; sie ersetzt damit die halbjährliche Überprüfung nach E41.
  * - Zweck und eine verantwortliche Person mit wirksamem Zugang sind Pflicht (KONZEPT-ROLLEN §8i DT8). Verliert sie ihn,
- *   sperrt der tägliche Lauf den Dienst nach 30 Tagen, mit privilegierten Rechten nach 7 (§8h MX15). Solange ihr Konto
- *   gesperrt ist, stellt Ident kein Token aus.
+ *   wird der Dienst nach 30 Tagen gesperrt, mit privilegierten Rechten nach 7, bei einer Sperre ihres Kontos sofort
+ *   (§8h MX15).
  * - Sperre und Entzug stehen im Sperrstand des Zielmoduls wie bei Personen (DT7), mit der Kennung des Dienstkontos.
  * - Ein neuer Eintrag löst mit der Bestätigung den bisherigen ab; ein gesperrter bekommt keine Nachfolge.
  */
@@ -140,7 +142,7 @@ final class ServiceGrants
             }
             $this->assertGrantable($g, $g->module);
             $this->assertReleased($g, $g->release_reference);
-            $g->forceFill(['state' => RoleAssignment::ACTIVE, 'order_reference' => $order, 'operator' => $operator])->save();
+            $g->forceFill(['state' => RoleAssignment::ACTIVE, 'responsible_lost_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
             $this->open($g);
         });
     }
@@ -192,8 +194,7 @@ final class ServiceGrants
             'expired' => $expired,
             'ended' => $ended,
             'suspended' => $suspended,
-            'deleted' => (int) ServiceGrant::query()->where('ended_at', '<', $limit)->delete()
-                + (int) ServiceGrant::query()->whereNull('ended_at')->where('valid_until', '<', $limit)->delete(),
+            'deleted' => $this->purge($limit),
             'requests' => ServiceGrant::query()->where('state', RoleAssignment::REQUESTED)->count(),
             'expiring' => ServiceGrant::query()->where('state', RoleAssignment::ACTIVE)
                 ->whereBetween('valid_until', [$now, $now->copy()->addDays(self::WARN_DAYS)])->count(),
@@ -225,40 +226,90 @@ final class ServiceGrants
         return $count;
     }
 
-    /** Verlust und Rückkehr des Zugangs der verantwortlichen Person festhalten; nach der Frist sperren (MX15). */
+    /** Beendete Einträge nach der Frist löschen; ihre Kennung fällt dann auch aus dem Sperrstand. */
+    private function purge(Carbon $limit): int
+    {
+        $count = 0;
+        $old = ServiceGrant::query()->with('module')->where(fn ($q) => $q->where('ended_at', '<', $limit)
+            ->orWhere(fn ($open) => $open->whereNull('ended_at')->where('valid_until', '<', $limit)))->orderBy('id')->get();
+        foreach ($old as $grant) {
+            DB::transaction(function () use ($grant): void {
+                $grant->delete();
+                if (ServiceGrant::query()->where('issuer', $grant->issuer)->where('subject', $grant->subject)->doesntExist()) {
+                    $this->open($grant);   // ohne Eintrag erhält das Dienstkonto ohnehin keine Rechte
+                }
+            });
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /** Verantwortliche Personen aller laufenden Einträge prüfen (MX15). */
     private function checkResponsible(string $operator): int
     {
         $count = 0;
         $live = ServiceGrant::query()->with('module')->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->whereNull('ended_at')->orderBy('id')->get();
         foreach ($live as $grant) {
-            $lost = ! $this->responsible($grant);
-            if ($lost !== ($grant->responsible_lost_at !== null)) {
-                // nur, wenn niemand inzwischen eine neue Person eingetragen hat
-                $changed = ServiceGrant::query()->whereKey($grant->id)->where('responsible_id', $grant->responsible_id)->toBase()
-                    ->update(['responsible_lost_at' => $lost ? Carbon::now() : null]);
-                if ($changed === 0) {
-                    continue;
-                }
-                $grant->refresh();
-                OperatorLog::record($operator, $lost ? 'service_grant.responsible_lost' : 'service_grant.responsible_back', $grant->organization_id, ['grant_id' => $grant->id]);
-            }
-            if ($grant->state === RoleAssignment::ACTIVE && $this->abandoned($grant)) {
-                try {
-                    $this->suspend($grant, 'responsible-missing', $operator);
-                } catch (ProblemException) {
-                    continue;   // inzwischen gesperrt oder entzogen
-                }
-                OperatorLog::record($operator, 'service_grant.suspend', $grant->organization_id, ['grant_id' => $grant->id, 'reason' => 'responsible_missing']);
-                $count++;
+            try {
+                $count += $this->review($grant, $operator) ? 1 : 0;
+            } catch (QueryException) {
+                Log::error('ident.service_grants.review_failed', ['grant_id' => $grant->id]);   // ein Eintrag hält die übrigen nicht auf
             }
         }
 
         return $count;
     }
 
-    /** Frist ohne wirksame verantwortliche Person abgelaufen? Gilt auch bei der Ausstellung, falls der tägliche Lauf ausfällt. */
-    public function abandoned(ServiceGrant $grant): bool
+    /**
+     * Verlust oder Rückkehr des Zugangs der verantwortlichen Person festhalten und den Dienst sperren, sobald die Frist
+     * vorbei oder ihr Konto gesperrt ist (MX15). Läuft täglich, bei jeder Ausstellung und bei der Sperre eines Kontos.
+     *
+     * @return bool wahr, wenn der Dienst dadurch gesperrt wurde
+     */
+    public function review(ServiceGrant $grant, string $operator): bool
     {
+        $lost = ! $this->responsible($grant);
+        if ($lost === ($grant->responsible_lost_at !== null) && ! ($grant->state === RoleAssignment::ACTIVE && $this->abandoned($grant))) {
+            return false;   // Regelfall ohne Sperre
+        }
+
+        return DB::transaction(function () use ($grant, $operator): bool {
+            $this->lock($grant->module, null);
+            $g = ServiceGrant::query()->lockForUpdate()->find($grant->id);   // erneut lesen: eine neue Person kann inzwischen eingetragen sein
+            if ($g === null || $g->ended_at !== null || ! in_array($g->state, [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED], true)) {
+                return false;
+            }
+            $lost = ! $this->responsible($g);
+            if ($lost !== ($g->responsible_lost_at !== null)) {
+                $g->forceFill(['responsible_lost_at' => $lost ? Carbon::now() : null])->save();
+                OperatorLog::record($operator, $lost ? 'service_grant.responsible_lost' : 'service_grant.responsible_back', $g->organization_id, ['grant_id' => $g->id]);
+            }
+            if ($g->state !== RoleAssignment::ACTIVE || ! $this->abandoned($g)) {
+                return false;
+            }
+            $g->forceFill(['state' => RoleAssignment::SUSPENDED, 'order_reference' => 'responsible-missing', 'operator' => $operator])->save();
+            $this->close($g);
+            OperatorLog::record($operator, 'service_grant.suspend', $g->organization_id, ['grant_id' => $g->id, 'reason' => 'responsible_missing']);
+
+            return true;
+        });
+    }
+
+    /** Konto gesperrt: Dienste, für die es verantwortlich ist, sofort sperren. Innerhalb der Transaktion der Kontosperre. */
+    public function accountLocked(Account $account): void
+    {
+        foreach (ServiceGrant::query()->with('module')->where('responsible_id', $account->id)->where('state', RoleAssignment::ACTIVE)->whereNull('ended_at')->orderBy('id')->get() as $grant) {
+            $this->review($grant, 'system');
+        }
+    }
+
+    /** Konto der verantwortlichen Person gesperrt oder Frist ohne wirksamen Zugang vorbei? */
+    private function abandoned(ServiceGrant $grant): bool
+    {
+        if ($this->responsibleLocked($grant)) {
+            return true;
+        }
         if ($grant->responsible_lost_at === null) {
             return false;
         }
@@ -267,15 +318,14 @@ final class ServiceGrants
         return $grant->responsible_lost_at->copy()->addDays($days) <= Carbon::now();
     }
 
-    /** Konto der verantwortlichen Person gesperrt? Dann ruht der Dienst sofort, bis die Sperre fällt oder jemand anderes eingetragen ist (MX15). */
-    public function responsibleLocked(ServiceGrant $grant): bool
+    private function responsibleLocked(ServiceGrant $grant): bool
     {
         return $grant->responsible_id !== null && DB::table('account_locks')->where('account_id', $grant->responsible_id)->exists();
     }
 
     /**
      * Hat die verantwortliche Person wirksamen Zugang: verknüpft, nicht gesperrt und bestätigt in der Organisation des
-     * Dienstes (im Plattformkontext in irgendeiner) oder mit einer laufenden Plattformrolle?
+     * Dienstes, im Plattformkontext mit einer laufenden Plattformrolle?
      */
     private function responsible(ServiceGrant $grant): bool
     {
@@ -285,16 +335,16 @@ final class ServiceGrants
         }
         $now = Carbon::now();
 
-        return Membership::query()->where('account_id', $account->id)->where('status', Membership::CONFIRMED)
-            ->when($grant->organization_id !== null, fn ($q) => $q->where('organization_id', $grant->organization_id))->exists()
-            || PlatformAssignment::query()->where('account_id', $account->id)->where('state', RoleAssignment::ACTIVE)
+        return $grant->organization_id !== null
+            ? Membership::query()->where('account_id', $account->id)->where('organization_id', $grant->organization_id)->where('status', Membership::CONFIRMED)->exists()
+            : PlatformAssignment::query()->where('account_id', $account->id)->where('state', RoleAssignment::ACTIVE)
                 ->where('valid_from', '<=', $now)->where('valid_until', '>', $now)->exists();
     }
 
     private function assertResponsible(ServiceGrant $grant): void
     {
         if (! $this->responsible($grant)) {
-            $this->refuse('Der Dienst braucht eine verantwortliche Person mit wirksamem Zugang: Konto verknüpft, nicht gesperrt und in dieser Organisation bestätigt oder mit Plattformrolle (DT8, MX15).');
+            $this->refuse('Der Dienst braucht eine verantwortliche Person mit wirksamem Zugang: Konto verknüpft, nicht gesperrt und in dieser Organisation bestätigt, für die Plattform mit Plattformrolle (DT8, MX15).');
         }
     }
 
@@ -345,6 +395,9 @@ final class ServiceGrants
         }
         if (Account::query()->where('issuer', $grant->issuer)->where('subject', $grant->subject)->exists()) {
             $this->refuse('Die Kennung gehört zum Konto einer Person; ein Dienst braucht ein eigenes Dienstkonto (E60).');
+        }
+        if ($grant->purpose === null) {
+            $this->refuse('Der Eintrag nennt keinen Zweck; bitte neu beantragen (DT8).');
         }
         $this->assertResponsible($grant);
     }

@@ -49,8 +49,8 @@ final class ServiceClaimBuilder
             $grant->release_reference === null && $this->scopes->needsRelease($module, $scopes, $platform) => 'release_missing',
             $grant->valid_until > ServiceGrants::latestEnd($grant, $this->scopes->privileged($module, $scopes, $platform)) => 'too_long',
             Account::query()->where('issuer', $issuer)->where('subject', $subject)->exists() => 'person',
-            $this->grants->responsibleLocked($grant) => 'responsible_locked',
-            $this->grants->abandoned($grant) => 'responsible_missing',
+            // auch hier geprüft, falls der tägliche Lauf ausfällt (MX15)
+            $this->grants->review($grant, 'system') => 'responsible_missing',
             default => null,
         };
         if ($reason !== null) {
