@@ -56,3 +56,12 @@ Schedule::command('ident:notice', ['report'])->timezone('Europe/Zurich')->dailyA
 Schedule::command('ident:passkey', ['read', '--operator=planer'])->everyFifteenMinutes()->when($applied)->name('ident-passkey-read')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:passkey', ['expire', '--operator=planer'])->hourlyAt(20)->when($applied)->name('ident-passkey-expire')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:passkey', ['report', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-passkey-report')->onOneServer();
+
+// Ausgabe und Protokoll geplanter Befehle (#144): Laravel leitet beides sonst nach /dev/null, auch Meldungen nach stderr.
+// Geplante Befehle geben nur Anzahlen und technische Namen aus.
+$output = config('ident.schedule_output');
+if (is_string($output) && $output !== '') {
+    foreach (Schedule::events() as $event) {
+        $event->appendOutputTo($output);
+    }
+}

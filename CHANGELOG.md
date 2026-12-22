@@ -213,6 +213,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Meldungen des Planers (#144):** Was geplante Befehle melden, auch der Morgenbericht, steht wieder im Protokoll des
+  Containers. Laravel verwarf es bisher (`IDENT_SCHEDULE_OUTPUT`, im Image gesetzt).
 
 - **Modulrollen streng (#12):** `ident:confirm` und die Bestätigung nehmen nur noch Rollen an, deren Modul im
   Modulverzeichnis angeschlossen ist und die im Steckbrief stehen; Modulschlüssel und Rolle müssen den Mustern von
