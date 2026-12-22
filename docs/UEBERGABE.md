@@ -44,6 +44,18 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 22.12.2026 – Abklärung Passkeys mit Zitadel und Schulkonten (#118)
+
+Bericht: [pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md](pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md).
+
+| Punkt | Status |
+|---|---|
+| PP-O4: Zitadel kann die Anmeldung ohne Passkey nicht je Organisation oder Personengruppe sperren; Beleg über `amr` (`user`, `mfa`), `acr` bleibt leer | Erledigt |
+| Weg zum Durchsetzen (A Core prüft `amr`, B Konten ohne Passwort) | Offen (Entscheid Projektverantwortliche:r) |
+| PL-O5: Schulkonten Apple, Google, Microsoft nach Dokumentation | Im Test |
+| Erprobung T1–T7 auf test, im Entra-Testmandanten und am Schulgerät | Offen |
+| Umsetzung #118 Punkte 2–4 (Plan, `privacy-reviewer`) | Offen, erst nach dem Entscheid |
+
 ### Sitzung 22.12.2026 – Basis-Images und Blueprint-Abweichungen (#119, #60)
 
 | Punkt | Status |
