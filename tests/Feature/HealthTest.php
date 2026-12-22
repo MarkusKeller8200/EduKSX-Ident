@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Providers\AppServiceProvider;
 use EduKSX\Core\Spec\Schemas;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
@@ -73,5 +76,13 @@ final class HealthTest extends TestCase
         $this->assertSame('php://fd/9', $stream('php://fd/9'));
         $this->assertSame('php://stderr', $stream('/tmp/anderswo'));
         $this->assertSame('php://stderr', $stream(''));
+    }
+
+    public function test_a_deadlock_is_logged_without_values(): void
+    {
+        Log::spy();
+        app(ExceptionHandler::class)->report(new DeadlockException('insert into accounts (email) values (erika@example.test)'));
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $message === 'ident.database_error'
+            && ! str_contains((string) json_encode($context), 'erika'));
     }
 }
