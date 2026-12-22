@@ -20,11 +20,13 @@ updates:
       - "abhaengigkeiten"
     cooldown:
       default-days: 5
+      exclude: ["eduksx/core"]   # eigenes Paket: ohne Wartezeit
     groups:
+      # eduksx/core kommt als eigener PR (#60): vor dem Merge Brüche in den Versionshinweisen von Core prüfen
+      # (https://markuskeller8200.github.io/EduKSX-Core/versionen.html), nie automatisch mergen
       composer:
         patterns: ["*"]
-    ignore:
-      - dependency-name: "eduksx/core"
+        exclude-patterns: ["eduksx/core"]
   # Basis-Images im Dockerfile, mit Digest festgelegt (#119). Neue PHP- und Node-Hauptstände sind ausgenommen: Sonst
   # schlüge Dependabot nur php:8.6 bzw. node:27 vor statt der Sicherheitsupdates für die verwendete Version. Den Wechsel
   # auf eine neue PHP- oder Node-Version macht ein eigenes Issue (Dockerfile, composer.json und tests.yml gemeinsam).
