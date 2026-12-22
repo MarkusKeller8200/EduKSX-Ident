@@ -960,7 +960,7 @@
         "properties": {
           "append_claims": {
             "type": "array",
-            "description": "Claims `eduksx_orgs` (Liste der bestätigten Organisationen) und `eduksx_roles` (Modulrollen je Modulschlüssel) nach spec/v1/oidc-claims.schema.json aus eduksx/core.",
+            "description": "Claims `eduksx_orgs` (Liste der bestätigten Organisationen) und `eduksx_roles` (Modulrollen je Modulschlüssel) nach spec/v1/oidc-claims.schema.json aus eduksx/core. Für Dienstkonten nur im Zugriffstoken und nur mit bestätigtem Eintrag: `scope` (Text mit Leerzeichen) und `eduksx_roles` bzw. `eduksx_platform` mit `actor` = `service` (#132); sonst eine leere Liste.",
             "items": {
               "type": "object",
               "required": [

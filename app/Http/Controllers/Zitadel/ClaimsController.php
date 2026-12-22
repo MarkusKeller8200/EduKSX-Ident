@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Zitadel;
 use App\Accounts\AccountLinker;
 use App\Claims\ClaimsBuilder;
 use App\Claims\RoleClaimBuilder;
+use App\Claims\ServiceClaimBuilder;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
@@ -32,6 +33,9 @@ use Throwable;
  * `eduksx_passkey_required` (#118, PM1, PM2): nur mit `preuserinfo` (ID-Token und Userinfo, nie Access-Token), nie für
  * Dienstkonten, nur für Clients, die es brauchen (PD6). Scheitert die Berechnung, fehlt das Merkmal: Das Modul behandelt
  * das Konto dann als unter der Pflicht (PM3), nie als befreit.
+ *
+ * Dienstkonten (#132, `user.machine`) gehen einen eigenen Weg ({@see ServiceClaimBuilder}): nie ein Konto, nie Claims
+ * einer Person. Umgekehrt erhalten Personen nie `scope` oder die Art `service`.
  */
 final class ClaimsController
 {
@@ -41,10 +45,20 @@ final class ClaimsController
     /** Action, deren Claims im ID-Token stehen (Zitadel v4.22.1, internal/api/oidc/userinfo.go); `preaccesstoken` nie. */
     private const ID_TOKEN_FUNCTION = 'function/preuserinfo';
 
-    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states): JsonResponse
+    /** Action, deren Claims im Zugriffstoken stehen. */
+    private const ACCESS_TOKEN_FUNCTION = 'function/preaccesstoken';
+
+    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services): JsonResponse
     {
         $subject = (string) $request->input('user.id', $request->input('userinfo.sub', ''));
         $issuer = (string) config('ident.issuer');
+        if (is_array($request->input('user.machine'))) {
+            // nur im Zugriffstoken und nie, wenn jemand anderes für den Dienst handelt (Token-Austausch, `actor`)
+            $c = $request->input('function') === self::ACCESS_TOKEN_FUNCTION && $request->input('actor') === null
+                ? $services->build($issuer, $subject) : [];
+
+            return response()->json(['append_claims' => array_map(fn (string $key): array => ['key' => $key, 'value' => $c[$key]], array_keys($c))]);
+        }
         $techId = null;
         foreach ((array) $request->input('user_metadata', []) as $meta) {
             if (($meta['key'] ?? '') === 'edulog_techid') {
@@ -85,7 +99,7 @@ final class ClaimsController
     /** @return list<array{key: string, value: bool}> */
     private function passkey(Request $request, ?Account $account, ?ConnectedModule $module, PasskeyDuty $duty, EnforcementStates $states): array
     {
-        if ($request->input('function') !== self::ID_TOKEN_FUNCTION || is_array($request->input('user.machine'))) {
+        if ($request->input('function') !== self::ID_TOKEN_FUNCTION) {
             return [];
         }
         $client = $request->input('application.client_id');

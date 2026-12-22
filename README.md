@@ -12,7 +12,7 @@ welche Rollen sie in den Modulen hat:
 
 | Aufruf aus Zitadel (Actions v2, signiert) | Pfad | Zweck |
 | --- | --- | --- |
-| `preuserinfo`, `preaccesstoken` | `POST /api/v1/zitadel/claims` | Claims `eduksx_orgs` und `eduksx_roles` – nur bestätigte Zugehörigkeiten |
+| `preuserinfo`, `preaccesstoken` | `POST /api/v1/zitadel/claims` | Claims `eduksx_orgs` und `eduksx_roles` – nur bestätigte Zugehörigkeiten; für Dienste `scope` und die Art `service` (#132) |
 | Antwort `RetrieveIdentityProviderIntent` (Login V2) | `POST /api/v1/zitadel/edulog-intent` | Edulog-Attribute abbilden, Lernende und unbekannte Rolle abweisen, Vorschläge anlegen |
 | Ereignisse `user.removed`, `user.deactivated`, `user.locked`, `user.human.profile.changed` u. a. (`ident.events.zitadel`) | `POST /api/v1/zitadel/events` | Konto löschen bzw. Ereignisse `ident.user.*` an die Module |
 

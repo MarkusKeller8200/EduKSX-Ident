@@ -24,7 +24,7 @@ Stand: **22.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.1; Mei
 | #118, #130 | 0.4.0 | Im Test | Pflicht ist ab Werk nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md) |
 | #29 | 0.4.0 | Im Test | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
-| #132 | Funktionen | `triage` | Zugriffstoken für Dienste mit Art und Rechten; Voraussetzung für Dienste zwischen Modulen |
+| #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus |
 | #110, #112 | – | Im Test | Startseite auf test prüfen |
@@ -46,6 +46,13 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 22.12.2026 (Nacht) – Zugriffstoken für Dienste (#132)
+
+| Punkt | Status |
+|---|---|
+| `ident:service`, Claims `scope` und Art `service`, Auflagen eingearbeitet; nach 0.4.0-beta.1 gebaut, kommt mit der nächsten Vorabversion auf test | Im Test |
+| Gemeldet: Glossary und Registry nennen noch keine `scopes_offered`; Core prüft nicht, ob die Organisation zur Instanz gehört; Form der Claims in `spec/v2` | Offen |
 
 ### Sitzung 22.12.2026 (Abend) – Zuweisungen abgeschlossen, Passkey-Pflicht (#36, #118, #130, #29)
 
