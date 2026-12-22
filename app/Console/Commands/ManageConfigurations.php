@@ -80,7 +80,8 @@ final class ManageConfigurations extends Command
         if ($action === 'draft') {
             $changes = [];
             foreach ((array) $this->option('map') as $spec) {
-                [$role, $list] = array_pad(explode('=', (string) $spec, 2), 2, null);
+                $parts = explode('=', (string) $spec, 2);
+                [$role, $list] = [$parts[0], $parts[1] ?? null];
                 if ($list === null || isset($changes[$role])) {
                     return $this->reject('--map als Funktionsrolle=Modulrolle,Modulrolle angeben, je Rolle einmal.');
                 }
@@ -150,8 +151,8 @@ final class ManageConfigurations extends Command
         }
         $this->line('Konfigurationsversion: '.$access->version($module, $organization->id));
         $custom = $access->published($module, $organization->id)->content ?? [];
-        $this->table(['Funktionsrolle', 'Modulrollen', 'Zuordnung'], array_map(fn (string $role, array $list) => [$role, implode(', ', $list) ?: '–',
-            array_key_exists($role, $custom) ? 'Schule' : 'Vorlage'], array_keys($effective['function_roles']), $effective['function_roles']));
+        $this->table(['Funktionsrolle', 'Modulrollen', 'Zuordnung'], array_map(fn (int|string $role) => [$role, implode(', ', (array) $effective['function_roles'][$role]) ?: '–',
+            array_key_exists($role, $custom) ? 'Schule' : 'Vorlage'], array_keys($effective['function_roles'])));
         foreach (OrganizationRole::query()->where('organization_id', $organization->id)->orderBy('role_key')->get() as $role) {
             $this->line("Eigene Rolle {$role->role_key} (von {$role->parent}): {$role->name}".($role->archived_at !== null ? ' – archiviert' : ''));
         }
@@ -189,7 +190,9 @@ final class ManageConfigurations extends Command
 
     private function account(string $option): Account
     {
-        return Account::query()->findOrFail($this->uuid((string) $this->option($option)));
+        $value = $this->option($option);
+
+        return Account::query()->findOrFail($this->uuid(is_string($value) ? $value : ''));
     }
 
     private function uuid(string $value): string

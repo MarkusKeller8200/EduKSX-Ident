@@ -64,7 +64,7 @@ final class AccessConfigurations
                 if ($moduleRoles === null) {
                     unset($content[$role]);
                 } else {
-                    $content[$role] = array_values($moduleRoles);
+                    $content[$role] = $moduleRoles;
                 }
             }
             ksort($content);

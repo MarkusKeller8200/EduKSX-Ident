@@ -177,7 +177,7 @@ final class Staffing
             $lost = [...$lost, ...array_diff($roles($assignment, $before), $roles($assignment, $after))];
         }
         if ($lost !== []) {
-            $this->recordLoss($organizationId, $module, array_values($lost));
+            $this->recordLoss($organizationId, $module, $lost);
         }
     }
 
