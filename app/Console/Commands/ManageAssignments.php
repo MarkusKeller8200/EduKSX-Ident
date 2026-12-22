@@ -63,7 +63,7 @@ final class ManageAssignments extends Command
             return self::SUCCESS;
         }
         if ($action === 'review-run') {
-            $r = app(AssignmentReview::class)->run();
+            $r = app(AssignmentReview::class)->run((string) $this->operatorId);
             $this->info("Überprüfung: {$r['due']} offen, {$r['suspended']} gesperrt, {$r['reported']} gemeldet.");
 
             return self::SUCCESS;

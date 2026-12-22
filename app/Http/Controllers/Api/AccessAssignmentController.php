@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * und eine Zuweisung, die das Modul nicht betrifft, erhalten dieselbe Antwort 404.
  *
  * Jeder Abruf steht im Sicherheitsprotokoll: Instanz, Organisation, Zuweisungs-ID und Ergebnis (IA4), ohne Konto und
- * ohne Rolle. Bei einem abgewiesenen Abruf nur das Ergebnis und eine ID, die es in dieser Organisation gibt.
+ * ohne Rolle; abgewiesene Abrufe ebenso, über der Begrenzung höchstens ein Eintrag je Minute und Instanz.
  */
 final class AccessAssignmentController
 {
@@ -52,7 +52,7 @@ final class AccessAssignmentController
         $known = in_array($organizationId, array_map('strtolower', $instance->organizationIds()), true);
         $origin = $known ? $origins->for($instance->module, $organizationId, $assignment) : null;
         if ($origin === null) {
-            $this->log($instance, $known ? $organizationId : null, null, 'not_found');
+            $this->log($instance, $known ? $organizationId : null, $assignment, 'not_found');
 
             throw ProblemException::common(404, 'not_found', 'Nicht gefunden.');
         }

@@ -275,7 +275,7 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Vergeben | `php artisan ident:assign request --org=<ID> --account=<Konto> --role=<Funktionsrolle> --scope=organization:<ID> --requested-by=<Konto> --order=<Auftrag> --operator=<Kürzel>`; Antrag mit `approve <Zuweisung> --approved-by=<anderes Konto>` genehmigen; `suspend`, `resume`, `revoke`, `reject`, `list` | Im Test |
 | Sperrstand | Instanz mit Scope `ident:access.state` (`ident:instance add … --scope=ident:access.state`); Abruf `GET /api/v1/access/state?organization_id=…&since=…`; Protokoll `ident.access_state` ohne Kennungen; Begrenzung `IDENT_ACCESS_STATE_PER_MINUTE` (600) | Im Test |
 | Herkunft | Instanz zusätzlich mit Scope `ident:access.assignments`; Abruf `GET /api/v1/access/assignments/{id}?organization_id=…`; Protokoll `ident.access_assignment` mit Instanz, Organisation, Zuweisungs-ID und Ergebnis (viele `denied` einer Instanz: Instanz prüfen, Token bei Bedarf widerrufen, §9); Begrenzung `IDENT_ACCESS_ASSIGNMENTS_PER_MINUTE` (600) | Im Test |
-| Überprüfung zum Schuljahr | Ab 1. Juni: `ident:assign due --org=<ID> --operator=<Kürzel>` (nur an die Verwaltung der Schule), bestätigen mit `ident:assign review <Zuweisung> --reviewed-by=<anderes Konto> --order=<Auftrag> --operator=<Kürzel>`. Der Planer läuft täglich um 04:05 (`review-run`) und sperrt 30 Tage nach dem 1. August, was nicht bestätigt ist; `resume` gilt als Überprüfung. Befristete Zuweisungen enden von selbst | Im Test |
+| Überprüfung zum Schuljahr | Ab 1. Juni: `ident:assign due --org=<ID> --operator=<Kürzel>` (nur an die Verwaltung der Schule), bestätigen mit `ident:assign review <Zuweisung> --reviewed-by=<anderes Konto> --order=<Auftrag> --operator=<Kürzel>`. Der Planer läuft täglich um 04:05 (`review-run`) und sperrt 30 Tage nach dem 1. August, was nicht bestätigt ist; `resume` gilt als Überprüfung. Ident prüft nur, dass ein anderes Konto derselben Schule bestätigt; dessen Befugnis belegt der Auftrag der Schule. Befristete Zuweisungen enden von selbst | Im Test |
 | Letzte Stelle nicht bestätigt (E48) | Letzter Organisations-Admin oder letzte genehmigende Stelle: keine Sperre, sondern Meldeauftrag `review_overdue`, nach 30 weiteren Tagen `review_escalated`. Der Plattformbetrieb fragt bei der Schule nach und bestätigt nur auf ihren schriftlichen Auftrag | Im Test |
 | Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten in Blöcken zu 500, Anträge ohne Entscheid nach 90 Tagen abgelehnt, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
 | Herkunft des Manifests | Steckbriefe nur über HTTPS (HTTP nur in dev mit `allow_private`, nie in production); eine neue Fassung wird erst mit dem geprüften Fingerabdruck freigegeben. Eine Fassung, die `org_admin` oder `ict.system_admin` den Halt bzw. die eingeschränkte Bearbeitung gibt, wird nie frei (A7/B1) | Im Test |
@@ -304,7 +304,8 @@ Sperre oder Löschung des Kontos und der Ablauf einer solchen Zuweisung ergeben
 einen Auftrag. Ablauf:
 
 Dazu kommen die Aufträge der Überprüfung zum Schuljahreswechsel (§13): «Überprüfung offen» mit der Anzahl geht an die
-Verwaltung der Schule (Organisations-Admins), «Letzte Stelle nicht bestätigt» an das Schulpräsidium.
+Verwaltung der Schule (Organisations-Admins), «Letzte Stelle nicht bestätigt» an das Schulpräsidium, die Verantwortung für
+Informationssicherheit und die Datenschutzberatung der Schule (E48).
 
 1. `php artisan ident:notice list --operator=<Kürzel>` (protokolliert) zeigt offene Aufträge (Organisation, Art, Zuweisung, Rolle bzw. Anzahl).
 2. Schriftlich über den Kanal des Auftrags an **das Schulpräsidium** und die übrigen Berechtigten melden, nie nur an

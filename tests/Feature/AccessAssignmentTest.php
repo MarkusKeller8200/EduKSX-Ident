@@ -69,6 +69,8 @@ final class AccessAssignmentTest extends TestCase
         DB::transaction(fn () => app(AccountAccess::class)->lock($teacher, 'deactivated'));
         $this->assertSame('locked', $state(), 'gesperrtes Konto');
         Carbon::setTestNow(Carbon::now()->addDays(2));
+        $this->assertSame('locked', $state(), 'gesperrt geht vor abgelaufen, wie im Core (R44)');
+        DB::table('account_locks')->delete();
         $this->assertSame('expired', $state());
         $assignments->revoke($assignment, 'SCH-2026-21', 'test-op');
         $this->assertSame('revoked', $state());

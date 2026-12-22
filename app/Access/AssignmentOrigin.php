@@ -25,6 +25,9 @@ final class AssignmentOrigin
     public function for(ConnectedModule $module, string $organizationId, string $assignmentId): ?array
     {
         $manifest = $this->register->current($module);
+        // zuerst lesen: eine Sperre dazwischen ergibt höchstens eine zu alte Version, nie «wirksam» mit der neuen
+        $version = (int) DB::table('access_versions')->where('organization_id', $organizationId)
+            ->where('module', $module->module_key)->value('security_version');
         $assignment = RoleAssignment::query()->with('account')->whereKey($assignmentId)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REVOKED])->first();
         $subject = $assignment?->account->subject;
@@ -46,14 +49,13 @@ final class AssignmentOrigin
             'valid_from' => self::utc($assignment->valid_from),
             'state' => match (true) {
                 $assignment->state === RoleAssignment::REVOKED => 'revoked',
-                $assignment->valid_until !== null && $assignment->valid_until <= $now => 'expired',
                 $assignment->state === RoleAssignment::SUSPENDED
                     || DB::table('account_locks')->where('account_id', $assignment->account_id)->exists() => 'locked',
+                $assignment->valid_until !== null && $assignment->valid_until <= $now => 'expired',
                 default => 'active',
             },
             'configuration_version' => $manifest->fingerprint,
-            'security_version' => (int) DB::table('access_versions')->where('organization_id', $organizationId)
-                ->where('module', $module->module_key)->value('security_version'),
+            'security_version' => $version,
             'entries' => array_map(fn (array $e): array => ['role' => $e['role'], 'inherited' => $e['inherited'], 'source_role' => $e['source_role']], $entries),
         ];
         if ($assignment->valid_until !== null) {

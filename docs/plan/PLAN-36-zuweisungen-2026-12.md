@@ -19,4 +19,5 @@ Umsetzung in eigenen Pull Requests nacheinander. Wo das Konzept eine Wahl lässt
 | T5: `pupil` und `relation` | bleiben gesperrt: Der Vertrag legt nicht fest, wie ein Token auf eine solche Zuweisung verweist (E45) | Offen (Konzept) |
 | T7: Meldeweg | Meldeaufträge wie bei #95, weil Ident keine Oberfläche und keinen Versand hat; je Organisation höchstens ein Erinnerungsauftrag in 30 Tagen | Im Test |
 | T7: was bestätigt wird | wirksame Zuweisungen ohne Enddatum, je Zuweisung einzeln; befristete enden von selbst | Im Test |
+| T5: Genehmigung nach Löschung des genehmigenden Kontos | `approval` entfällt in der Antwort; der Schritt steht im Sicherheitsprotokoll | Im Test |
 | T7: zwei unbestätigte Organisations-Admins | der Lauf sperrt einen und meldet den letzten | Im Test |

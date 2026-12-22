@@ -163,7 +163,7 @@ final class RoleAssignments
         $this->assertState($assignment, [RoleAssignment::SUSPENDED]);
 
         // kontrolliert entsperrt heisst auch überprüft (E28): sonst sperrte der nächste Lauf sie wieder
-        $assignment->forceFill(['reviewed_at' => Carbon::now(), 'review_reported_at' => null]);
+        $assignment->forceFill(['reviewed_at' => Carbon::now(), 'reviewed_by' => null, 'review_reported_at' => null]);
 
         return $this->transition($assignment, RoleAssignment::ACTIVE, 'unlocked', $order, $operator);
     }

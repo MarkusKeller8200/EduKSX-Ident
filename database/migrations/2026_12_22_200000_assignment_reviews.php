@@ -19,27 +19,24 @@ return new class extends Migration
 
     public function up(): void
     {
-        StrictSchema::addColumns('role_assignments', function (Blueprint $t) {
-            $t->timestamp('reviewed_at')->nullable();
-            $t->uuid('reviewed_by')->nullable();
-            $t->timestamp('review_reported_at')->nullable();
-            $t->index('reviewed_by');
-        }, references: ['reviewed_by' => ['accounts', 'set null']]);
-        StrictSchema::addColumns('access_notices', function (Blueprint $t) {
-            $t->unsignedInteger('reviews_open')->nullable();
-        });
+        if (! Schema::hasColumn('role_assignments', 'reviewed_at')) {
+            StrictSchema::addColumns('role_assignments', function (Blueprint $t) {
+                $t->timestamp('reviewed_at')->nullable();
+                $t->uuid('reviewed_by')->nullable();
+                $t->timestamp('review_reported_at')->nullable();
+                $t->index('reviewed_by');
+            }, references: ['reviewed_by' => ['accounts', 'set null']]);
+            StrictSchema::addColumns('access_notices', function (Blueprint $t) {
+                $t->unsignedInteger('reviews_open')->nullable();
+            });
+        }
         StrictSchema::replaceChecks('access_notices', ['access_notices_kind_check' => self::KINDS_REVIEW]);
     }
 
     public function down(): void
     {
+        // Die leerbaren Spalten bleiben: SQLite müsste die Tabelle neu aufbauen und verlöre STRICT und die CHECK-Regeln.
         DB::table('access_notices')->where('kind', 'like', 'review_%')->delete();
         StrictSchema::replaceChecks('access_notices', ['access_notices_kind_check' => self::KINDS]);
-        Schema::table('access_notices', fn (Blueprint $t) => $t->dropColumn('reviews_open'));
-        Schema::table('role_assignments', function (Blueprint $t) {
-            $t->dropForeign(['reviewed_by']);
-            $t->dropIndex(['reviewed_by']);
-        });
-        Schema::table('role_assignments', fn (Blueprint $t) => $t->dropColumn(['reviewed_at', 'reviewed_by', 'review_reported_at']));
     }
 };

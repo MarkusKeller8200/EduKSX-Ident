@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Access\AccessNotices;
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Models\Account;
@@ -12,6 +13,7 @@ use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
 
@@ -77,6 +79,14 @@ final class AssignmentReviewTest extends TestCase
         $this->assertSame([RoleAssignment::ACTIVE, RoleAssignment::ACTIVE], [$confirmed->fresh()?->state, $limited->fresh()?->state], 'befristete enden von selbst');
         $this->assertSame('locked', DB::table('access_changes')->where('ref', strtolower((string) $missed->id))->value('effect'), 'Module erfahren die Sperre');
 
+        $future = $this->old($other, 'pedagogy.subject_teacher', $by);
+        DB::table('role_assignments')->where('id', $future->id)->update(['valid_from' => '2027-09-15 00:00:00']);
+        $this->runAt('2027-08-31T10:00:00Z');
+        $this->assertSame(RoleAssignment::ACTIVE, $future->fresh()?->state, 'noch nicht begonnen');
+        $this->runAt('2027-09-15T10:00:00Z');
+        $this->assertSame(RoleAssignment::ACTIVE, $future->fresh()?->state, 'eben erst begonnen');
+
+        Carbon::setTestNow('2027-08-31T12:00:00Z');
         app(RoleAssignments::class)->resume($missed->refresh(), 'SCH-2027-2', 'test-op');
         $this->assertSame(0, $this->runAt('2027-08-31T22:30:00Z')['suspended'], 'entsperrt heisst überprüft');
     }
@@ -102,6 +112,20 @@ final class AssignmentReviewTest extends TestCase
 
         $this->assertSame(['due' => 0, 'suspended' => 1, 'reported' => 1], $this->runAt('2027-09-01T02:00:00Z'));
         $this->assertCount(1, array_filter([$first->fresh(), $second->fresh()], fn (?RoleAssignment $a) => $a?->state === RoleAssignment::ACTIVE));
+    }
+
+    public function test_rollback_keeps_the_rules_of_the_tables(): void
+    {
+        $migration = require database_path('migrations/2026_12_22_200000_assignment_reviews.php');
+        $migration->down();
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('role_assignments', 'reviewed_at'));
+        if (DB::getDriverName() === 'sqlite') {
+            $sql = (string) DB::scalar("select sql from sqlite_master where type = 'table' and name = 'role_assignments'");
+            $this->assertStringContainsString('STRICT', strtoupper($sql));
+            $this->assertStringContainsString('check', strtolower($sql));
+        }
+        $this->assertTrue(app(AccessNotices::class)->reviewsDue((string) $this->schuleA->id, 1));
     }
 
     public function test_nobody_reviews_their_own_assignment_and_outsiders_review_nothing(): void

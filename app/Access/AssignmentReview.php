@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Baustein des Core ({@see ReviewCycle}), damit Ident und der lokale Betrieb gleich entscheiden (R44):
  *
  * - Überprüft werden wirksame Zuweisungen ohne Enddatum. Bestätigt ist, was seit dem 1. Juni bestätigt, genehmigt,
- *   erfasst oder kontrolliert entsperrt wurde ({@see RoleAssignments::review()}).
+ *   erfasst oder kontrolliert entsperrt wurde oder begann ({@see RoleAssignments::review()}).
  * - Ab 1. Juni entsteht je Organisation ein Meldeauftrag mit der Anzahl offener Bestätigungen (höchstens alle 30 Tage).
  * - 30 Tage nach Schuljahresbeginn sperrt der tägliche Lauf, was nicht bestätigt ist; gelöscht wird nichts.
  * - Der letzte Organisations-Admin und die letzte genehmigende Stelle werden nicht gesperrt, sondern gemeldet; nach
@@ -54,20 +54,28 @@ final class AssignmentReview
     }
 
     /**
-     * Täglicher Lauf über alle Organisationen.
+     * Täglicher Lauf über alle Organisationen; das Kürzel ist `planer` oder das der Betreiberperson.
      *
      * @return array{due: int, suspended: int, reported: int}
      */
-    public function run(): array
+    public function run(string $operator = self::OPERATOR): array
     {
         $now = Carbon::now()->toDateTimeImmutable();
         $cycle = self::cycle($now);
         $stage = $cycle->stage($now);
         $result = ['due' => 0, 'suspended' => 0, 'reported' => 0];
         $open = [];
-        self::open()->select('id')->chunkById(500, function ($rows) use ($cycle, $stage, $now, &$result, &$open): void {
+        self::open()->select('id', 'organization_id')->chunkById(500, function ($rows) use ($cycle, $stage, $now, $operator, &$result, &$open): void {
             foreach ($rows as $row) {
-                $this->check((string) $row->id, $cycle, $stage, $now, $result, $open);
+                $organizationId = strtolower((string) $row->organization_id);
+                // bis zu drei Versuche; gezählt wird erst nach dem Abschluss der Transaktion
+                $outcome = DB::transaction(fn (): ?string => $this->check((string) $row->id, $organizationId, $cycle, $stage, $now, $operator), 3);
+                if ($outcome !== null) {
+                    $result[$outcome]++;
+                }
+                if ($outcome === 'due') {
+                    $open[$organizationId] = ($open[$organizationId] ?? 0) + 1;
+                }
             }
         });
         foreach ($open as $organizationId => $count) {
@@ -77,56 +85,51 @@ final class AssignmentReview
         return $result;
     }
 
-    /**
-     * @param  array{due: int, suspended: int, reported: int}  $result
-     * @param  array<string, int>  $open
-     */
-    private function check(string $id, ReviewCycle $cycle, string $stage, DateTimeImmutable $now, array &$result, array &$open): void
+    /** @return 'due'|'suspended'|'reported'|null */
+    private function check(string $id, string $organizationId, ReviewCycle $cycle, string $stage, DateTimeImmutable $now, string $operator): ?string
     {
-        DB::transaction(function () use ($id, $cycle, $stage, $now, &$result, &$open): void {
-            $organizationId = RoleAssignment::query()->whereKey($id)->value('organization_id');
-            if ($stage !== ReviewCycle::DUE) {
-                // alle Verwaltungs- und Genehmigungsstellen der Organisation in fester Reihenfolge sperren (zwei Instanzen, Entzug)
-                RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('function_role', ReviewCycle::APPROVING_ROLES)
-                    ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('id')->lockForUpdate()->get();
+        // die Zuweisung und alle genehmigenden Stellen der Organisation in EINER Abfrage nach ID sperren: dieselbe
+        // Reihenfolge wie beim Ende einer Zugehörigkeit, sonst drohte eine gegenseitige Blockade
+        $assignment = RoleAssignment::query()->where('organization_id', $organizationId)
+            ->where(fn (Builder $q) => $q->whereKey($id)->when($stage !== ReviewCycle::DUE,
+                fn (Builder $q) => $q->orWhereIn('function_role', ReviewCycle::APPROVING_ROLES)))
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('id')->lockForUpdate()->get()->find($id);
+        if ($assignment === null || $assignment->state !== RoleAssignment::ACTIVE || $assignment->valid_until !== null || self::confirmed($cycle, $assignment)) {
+            return null;
+        }
+        if ($stage === ReviewCycle::DUE) {
+            return 'due';
+        }
+        if ($this->assignments->lastAuthority($assignment)) {
+            $escalated = $stage === ReviewCycle::ESCALATED;
+            if ($assignment->review_reported_at !== null && $assignment->review_reported_at >= ($escalated ? $cycle->graceEnd : $cycle->deadline)) {
+                return null;
             }
-            $assignment = self::open()->whereKey($id)->lockForUpdate()->first();
-            if ($assignment === null || self::confirmed($cycle, $assignment)) {
-                return;
-            }
-            $organizationId = strtolower((string) $assignment->organization_id);
-            if ($stage === ReviewCycle::DUE) {
-                $open[$organizationId] = ($open[$organizationId] ?? 0) + 1;
-                $result['due']++;
+            $assignment->forceFill(['review_reported_at' => $now])->save();
+            $this->notices->forAssignment($assignment, $escalated ? 'review_escalated' : 'review_overdue');
+            OperatorLog::record($operator, $escalated ? 'assignment.review_escalated' : 'assignment.review_overdue', $organizationId, ['assignment_id' => $id]);
 
-                return;
-            }
-            if ($this->assignments->lastAuthority($assignment)) {
-                $escalated = $stage === ReviewCycle::ESCALATED;
-                if ($assignment->review_reported_at === null || $assignment->review_reported_at < ($escalated ? $cycle->graceEnd : $cycle->deadline)) {
-                    $assignment->forceFill(['review_reported_at' => $now])->save();
-                    $this->notices->forAssignment($assignment, $escalated ? 'review_escalated' : 'review_overdue');
-                    OperatorLog::record(self::OPERATOR, $escalated ? 'assignment.review_escalated' : 'assignment.review_overdue', $organizationId, ['assignment_id' => $id]);
-                    $result['reported']++;
-                }
+            return 'reported';
+        }
+        $this->assignments->suspend($assignment, self::ORDER, $operator);
+        OperatorLog::record($operator, 'assignment.review_suspended', $organizationId, ['assignment_id' => $id]);
 
-                return;
-            }
-            $this->assignments->suspend($assignment, self::ORDER, self::OPERATOR);
-            OperatorLog::record(self::OPERATOR, 'assignment.review_suspended', $organizationId, ['assignment_id' => $id]);
-            $result['suspended']++;
-        });
+        return 'suspended';
     }
 
-    /** @return Builder<RoleAssignment> */
+    /**
+     * Jetzt wirksam und ohne Enddatum; ein Beginn in der Zukunft ist noch nicht zu überprüfen.
+     *
+     * @return Builder<RoleAssignment>
+     */
     private static function open(): Builder
     {
-        return RoleAssignment::query()->where('state', RoleAssignment::ACTIVE)->whereNull('valid_until');
+        return RoleAssignment::query()->where('state', RoleAssignment::ACTIVE)->whereNull('valid_until')->where('valid_from', '<=', Carbon::now());
     }
 
     private static function confirmed(ReviewCycle $cycle, RoleAssignment $assignment): bool
     {
         return $cycle->confirmed($assignment->reviewed_at?->toDateTimeImmutable(), $assignment->decided_at?->toDateTimeImmutable(),
-            $assignment->created_at?->toDateTimeImmutable());
+            $assignment->created_at?->toDateTimeImmutable(), $assignment->valid_from->toDateTimeImmutable());
     }
 }
