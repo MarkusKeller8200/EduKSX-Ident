@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Providers\AppServiceProvider;
 use EduKSX\Core\Spec\Schemas;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
@@ -50,5 +54,35 @@ final class HealthTest extends TestCase
         $r->assertStatus(503)->assertJsonPath('status', 'fail')->assertJsonPath('checks.database.status', 'fail');
         $r->assertDontSee('/nicht/vorhanden', false);   // feste Meldung, kein Ausnahmetext mit Pfad oder Hostname
         $this->assertSame([], Schemas::errors('health', json_decode((string) $r->getContent())));
+    }
+
+    /** Meldungen geplanter Befehle erreichen das Protokoll des Containers über einen vererbten Kanal (#144). */
+    public function test_planner_logs_to_the_channel_of_the_container(): void
+    {
+        $script = (string) file_get_contents(base_path('docker/entrypoint.sh'));
+        $channel = strpos($script, "exec 9>&2\n    export LOG_STDERR_STREAM=php://fd/9\n");
+        $this->assertGreaterThan(strpos($script, 'php artisan optimize'), $channel, 'erst nach dem Zwischenspeichern der Einstellungen');
+        $stream = function (string $value): mixed {
+            putenv("LOG_STDERR_STREAM={$value}");
+            config(['logging.channels.stderr.handler_with.stream' => 'php://stderr']);
+            try {
+                (new AppServiceProvider($this->app))->register();
+            } finally {
+                putenv('LOG_STDERR_STREAM');
+            }
+
+            return config('logging.channels.stderr.handler_with.stream');
+        };
+        $this->assertSame('php://fd/9', $stream('php://fd/9'));
+        $this->assertSame('php://stderr', $stream('/tmp/anderswo'));
+        $this->assertSame('php://stderr', $stream(''));
+    }
+
+    public function test_a_deadlock_is_logged_without_values(): void
+    {
+        Log::spy();
+        app(ExceptionHandler::class)->report(new DeadlockException('insert into accounts (email) values (erika@example.test)'));
+        Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $message === 'ident.database_error'
+            && ! str_contains((string) json_encode($context), 'erika'));
     }
 }

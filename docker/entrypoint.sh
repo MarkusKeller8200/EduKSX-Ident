@@ -60,6 +60,14 @@ fi
 
 php artisan optimize --no-ansi
 
+# Planer: Geplante Befehle laufen als eigene Prozesse, deren Ausgabe Laravel verwirft. Ihre Protokollmeldungen gehen darum
+# über einen eigenen, vererbten Kanal (Dateideskriptor 9) an das Protokoll des Containers (#144). Erst nach «optimize»: Der
+# Kanal darf nicht in den Zwischenspeicher der Einstellungen, denn Befehle über `docker exec` haben ihn nicht.
+if [ "$ROLE" = "scheduler" ]; then
+    exec 9>&2
+    export LOG_STDERR_STREAM=php://fd/9
+fi
+
 if [ "$ROLE" = "web" ] && [ "${IDENT_MIGRATE:-false}" = "true" ]; then
     php artisan migrate --force --no-ansi
     # Löschregister nach dem Start einmal abgleichen (BETRIEB §10 «Start»); danach jede Minute über den Planer
