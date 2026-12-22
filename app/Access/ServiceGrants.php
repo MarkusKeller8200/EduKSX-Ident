@@ -61,9 +61,7 @@ final class ServiceGrants
                     'organization_id' => $organization?->id, 'scopes' => $scopes, 'state' => RoleAssignment::REQUESTED, 'valid_until' => $until,
                     'requested_by' => $by->id, 'requested_operator' => $operator, 'order_reference' => $order, 'operator' => $operator]);
                 $this->assertGrantable($grant, $module);
-                if ($this->live($grant)?->state === RoleAssignment::SUSPENDED) {
-                    $this->refuse('Der Dienst ist gesperrt; zuerst entsperren (resume) oder entziehen (revoke).');
-                }
+                $this->replaceable($grant);
                 $grant->save();
 
                 return $grant;
@@ -84,15 +82,13 @@ final class ServiceGrants
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (E36, F14).');
             }
             $this->assertGrantable($g, $g->module);
-            if ($release === null && $this->scopes->functional($g->module, $g->scopes, $g->organization_id === null)) {
-                $this->refuse('Der Dienst erhält Fachrechte: --release=<Referenz der Freigabe durch die ADV des Moduls> angeben (E36).');
-            }
+            $this->assertReleased($g, $release);
             $now = Carbon::now();
-            $previous = $this->live($g);
-            if ($previous?->state === RoleAssignment::SUSPENDED) {
-                $this->refuse('Der Dienst ist gesperrt; zuerst entsperren (resume) oder entziehen (revoke).');
+            $previous = $this->replaceable($g);
+            if ($previous !== null) {
+                $previous->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => $now, 'order_reference' => $order, 'operator' => $operator])->save();
+                OperatorLog::record($operator, 'service_grant.replaced', $previous->organization_id, ['grant_id' => $previous->id, 'successor' => $g->id, 'order' => $order]);
             }
-            $previous?->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => $now, 'order_reference' => $order, 'operator' => $operator])->save();
             $g->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $by->id, 'decided_at' => $now, 'release_reference' => $release,
                 'order_reference' => $order, 'operator' => $operator])->save();
         });
@@ -119,6 +115,7 @@ final class ServiceGrants
                 $this->refuse('Entsperren muss eine andere Betreiberperson als die, die gesperrt hat.');
             }
             $this->assertGrantable($g, $g->module);
+            $this->assertReleased($g, $g->release_reference);
             $g->forceFill(['state' => RoleAssignment::ACTIVE, 'order_reference' => $order, 'operator' => $operator])->save();
         });
     }
@@ -167,7 +164,7 @@ final class ServiceGrants
             $this->refuse('Das Zielmodul ist abgeschaltet.');
         }
         if (! $this->scopes->reaches($module, $grant->organization_id)) {
-            $this->refuse($platform ? 'Das Zielmodul hat mehrere Instanzen; das Token gälte bei allen. Den Dienst je Organisation eintragen.'
+            $this->refuse($platform ? 'Im Plattformkontext muss das Zielmodul genau eine eingetragene Instanz haben; das Token gälte sonst bei allen.'
                 : 'Die Organisation ist keiner Instanz des Zielmoduls zugeordnet (ident:instance assign).');
         }
         $refused = array_values(array_diff($grant->scopes, $this->scopes->allowed($module, $grant->scopes, $platform)));
@@ -177,9 +174,7 @@ final class ServiceGrants
         }
         $now = Carbon::now();
         $privileged = $this->scopes->privileged($module, $grant->scopes, $platform);
-        // beim Bestätigen und Entsperren gilt das beantragte Ende, darum ab dem Antrag gerechnet
-        $from = $grant->created_at?->copy() ?? $now->copy();
-        if ($grant->valid_until <= $now || $grant->valid_until > ($privileged ? $from->addDays(self::MAX_DAYS_PRIVILEGED) : $from->addMonths(self::MAX_MONTHS))) {
+        if ($grant->valid_until <= $now || $grant->valid_until > self::latestEnd($grant, $privileged)) {
             $this->refuse('Der Eintrag endet in der Zukunft und gilt höchstens '.($privileged ? self::MAX_DAYS_PRIVILEGED.' Tage (privilegierte Rechte, API C1).' : self::MAX_MONTHS.' Monate (F11).'));
         }
         if (Account::query()->where('issuer', $grant->issuer)->where('subject', $grant->subject)->exists()) {
@@ -187,11 +182,37 @@ final class ServiceGrants
         }
     }
 
-    /** Laufender Eintrag desselben Dienstkontos, auch ein abgelaufener, der noch auf `active` steht. */
-    private function live(ServiceGrant $grant): ?ServiceGrant
+    /** Spätestes Ende, gerechnet ab dem Antrag. */
+    public static function latestEnd(ServiceGrant $grant, bool $privileged): Carbon
     {
-        return ServiceGrant::query()->where('issuer', $grant->issuer)->where('subject', $grant->subject)
+        $from = $grant->created_at?->copy() ?? Carbon::now();
+
+        return $privileged ? $from->addDays(self::MAX_DAYS_PRIVILEGED) : $from->addMonths(self::MAX_MONTHS);
+    }
+
+    private function assertReleased(ServiceGrant $grant, ?string $release): void
+    {
+        if ($release === null && $this->scopes->needsRelease($grant->module, $grant->scopes, $grant->organization_id === null)) {
+            $this->refuse('Der Dienst erhält mehr als technische Rechte: --release=<Referenz der Freigabe durch die ADV des Moduls> bei der Bestätigung nötig (E36).');
+        }
+    }
+
+    /**
+     * Laufender Eintrag desselben Dienstkontos, den der neue ablöst (auch ein abgelaufener, der noch auf `active`
+     * steht). Nie ein gesperrter und nie einer mit anderem Ziel: je Ziel ein eigenes Dienstkonto.
+     */
+    private function replaceable(ServiceGrant $grant): ?ServiceGrant
+    {
+        $live = ServiceGrant::query()->where('issuer', $grant->issuer)->where('subject', $grant->subject)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->lockForUpdate()->first();
+        if ($live?->state === RoleAssignment::SUSPENDED) {
+            $this->refuse('Der Dienst ist gesperrt; zuerst entsperren (resume) oder entziehen (revoke).');
+        }
+        if ($live !== null && ($live->module_id !== $grant->module_id || $live->organization_id !== $grant->organization_id)) {
+            $this->refuse('Dieses Dienstkonto hat schon Rechte für ein anderes Ziel; je Modul und Organisation ein eigenes Dienstkonto verwenden.');
+        }
+
+        return $live;
     }
 
     /** @param  list<string>  $states */

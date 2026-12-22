@@ -37,25 +37,40 @@ final class ServiceTokensTest extends TestCase
         $platform = ['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true, 'inheritable' => false, 'delegable' => false];
         $access = self::access();
         $access['mode'] = 'hybrid';
-        $access['abilities'] = array_map(fn (array $a): array => [...$a, 'context' => 'organization'], $access['abilities']);
+        $access['abilities'] = array_map(fn (array $a): array => [...$a, 'context' => 'organization', 'scope_action' => 'read'], $access['abilities']);
         $org = ['context' => 'organization', 'actors' => ['person', 'service']];
         $access['abilities'] += [
-            'entries.read' => self::ability([...$org, 'label' => 'Einträge lesen']),
+            'entries.read' => self::ability([...$org, 'scope_action' => 'read', 'label' => 'Einträge lesen']),
             'entries.export' => self::ability([...$org, 'scope_action' => 'write', 'label' => 'Einträge ausgeben']),
             'entries.update' => self::ability(['context' => 'organization', 'scope_action' => 'write', 'label' => 'Einträge ändern']),
-            'files.read' => self::ability([...$org, 'protection' => 'privileged', 'category' => 'technical', 'label' => 'Dateien lesen']),
-            'lists.read' => self::ability([...$org, 'step_up' => true, 'protection' => 'privileged', 'label' => 'Listen lesen']),
-            'proposals.write' => self::ability([...$platform, 'actors' => ['person', 'service'], 'label' => 'Vorschläge erfassen']),
+            'files.read' => self::ability([...$org, 'protection' => 'privileged', 'category' => 'technical', 'scope_action' => 'read', 'label' => 'Dateien lesen']),
+            'lists.read' => self::ability([...$org, 'step_up' => true, 'protection' => 'privileged', 'scope_action' => 'read', 'label' => 'Listen lesen']),
+            'proposals.write' => self::ability([...$platform, 'actors' => ['person', 'service'], 'scope_action' => 'write', 'label' => 'Vorschläge erfassen']),
         ];
-        $this->travel(2)->seconds();
-        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access, 'scopes_offered' => ['glossary:entries.read', 'glossary:entries.write',
+        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'scopes_offered' => ['glossary:entries.read', 'glossary:entries.write',
             'glossary:terms.read', 'glossary:files.read', 'glossary:lists.read', 'glossary:proposals.write', 'glossary:unknown.read', 'registry:entries.read']]])->save();
-        $register = app(AccessRegister::class);
-        $this->assertSame([], $register->record($this->glossary));
-        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
+        $this->approveManifest($access);
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $this->first = $this->person('901', $this->schuleA);
         $this->second = $this->person('902', $this->schuleA);
+    }
+
+    /** @param  array<string, mixed>  $access */
+    private function approveManifest(array $access): void
+    {
+        $this->travel(2)->seconds();   // zuletzt freigegeben gilt, auf die Sekunde genau
+        $this->glossary->forceFill(['manifest' => [...(array) $this->glossary->manifest, 'access' => $access]])->save();
+        $register = app(AccessRegister::class);
+        $this->assertSame([], $register->record($this->glossary));
+        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
+    }
+
+    /** @param  array<string, mixed>  $change */
+    private function changeAbility(string $name, array $change): void
+    {
+        $access = $this->glossary->refresh()->manifest['access'] ?? [];
+        $access['abilities'][$name] = [...($access['abilities'][$name] ?? []), ...$change];
+        $this->approveManifest($access);
     }
 
     /** @param  list<string>  $scopes */
@@ -228,6 +243,41 @@ final class ServiceTokensTest extends TestCase
         $this->assertNotSame([], $this->tokenOf());
         $grants->revoke($grant, self::ORDER, 'op-1');
         $this->assertSame([], $this->tokenOf());
+        $this->assertSame(2, DB::table('security_events')->where('action', 'ident.service_token.denied')->count());   // auch nach dem Entzug
+    }
+
+    public function test_a_changed_manifest_never_widens_a_confirmed_grant(): void
+    {
+        $this->prepare();
+        $grants = app(ServiceGrants::class);
+        $grant = $grants->approve($this->apply(['glossary:files.read']), $this->second, null, self::ORDER, 'op-2');
+        $this->assertNotSame([], $this->tokenOf());
+        $this->changeAbility('files.read', ['category' => 'functional']);   // ohne Freigabe der ADV bestätigt
+        $this->assertSame([], $this->tokenOf());
+        $grants->suspend($grant, self::ORDER, 'op-1');
+        $this->refused(fn () => $grants->resume($grant, $this->second, self::ORDER, 'op-2'), '--release');
+        $grants->revoke($grant, self::ORDER, 'op-1');
+
+        $grants->approve($this->apply(until: '+6 months'), $this->second, 'ADV-1', self::ORDER, 'op-2');
+        $this->assertNotSame([], $this->tokenOf());
+        $this->changeAbility('entries.read', ['protection' => 'privileged']);   // länger als 90 Tage
+        $this->assertSame([], $this->tokenOf());
+        $this->changeAbility('entries.read', ['protection' => 'normal']);
+        $this->assertNotSame([], $this->tokenOf());
+
+        // Recht der Plattform hinter demselben Scope: Der Core unterscheidet die Kontexte bei Diensten nicht
+        $this->changeAbility('entries.dump', self::ability(['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true,
+            'inheritable' => false, 'delegable' => false, 'actors' => ['person', 'service'], 'scope_action' => 'read', 'label' => 'Alles ausgeben']));
+        $this->assertSame([], $this->tokenOf());
+    }
+
+    public function test_one_service_account_keeps_its_target(): void
+    {
+        $this->prepare();
+        $this->artisan('ident:instance', ['action' => 'assign', 'instance' => 'glossary-a', 'organization' => $this->schuleB->id, '--operator' => 'op-1'])->assertSuccessful();
+        $this->active();
+        $this->refused(fn () => $this->apply(organization: $this->schuleB), 'anderes Ziel');
+        $this->refused(fn () => $this->apply(['glossary:proposals.write'], null, true), 'anderes Ziel');
     }
 
     public function test_successor_replaces_the_previous_grant(): void
@@ -239,6 +289,8 @@ final class ServiceTokensTest extends TestCase
         app(ServiceGrants::class)->approve($next, $this->second, 'ADV-2', self::ORDER, 'op-2');
         $this->assertSame('glossary:entries.read glossary:files.read', $this->tokenOf()['scope']);
         $this->assertSame(RoleAssignment::REVOKED, $old->refresh()->state);
+        $this->assertSame(1, DB::table('security_events')->where('action', 'ident.service_grant.replaced')->count());
+        $this->refused(fn () => app(ServiceGrants::class)->suspend($old, self::ORDER, 'op-1'), 'Im Zustand');
     }
 
     public function test_changes_of_the_module_take_effect_with_the_next_token(): void

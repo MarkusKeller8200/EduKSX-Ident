@@ -4,20 +4,22 @@ namespace App\Claims;
 
 use App\Access\AccessRegister;
 use App\Access\OrganizationAccess;
+use App\Access\ServiceGrants;
 use App\Access\ServiceScopes;
-use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\ServiceGrant;
 use EduKSX\Core\Access\RoleClaim;
+use EduKSX\Core\Data\Actor;
+use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * Claims im Zugriffstoken eines Dienstes (#132; Plattform S2, Gegenstück `Federation\AccessTokenVerifier` im Core):
  * `scope` mit den zugewiesenen Rechten und die Art `service` in `eduksx_roles` (mit Organisation) oder
- * `eduksx_platform`, ohne Rollen. Ohne wirksamen Eintrag gar keine Claims: Der Core weist das Token dann ab.
+ * `eduksx_platform`, ohne Rollen. `eduksx_orgs` mit der einen Organisation gehört zum Vertrag (`spec/v2/oidc-claims`). Ohne wirksamen Eintrag gar keine Claims: Der Core weist das Token dann ab.
  *
  * Was der Dienst angefordert hat, spielt keine Rolle. Die Zielgruppe wählt er bei Zitadel selbst; darum nennt sein
  * Eintrag genau ein Modul, und Scopes tragen dessen Präfix.
@@ -30,7 +32,7 @@ final class ServiceClaimBuilder
     public function build(string $issuer, string $subject): array
     {
         $grant = ServiceGrant::query()->with('module')->where('issuer', $issuer)->where('subject', $subject)
-            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->first();
+            ->orderByRaw("case when state in ('active', 'suspended') then 0 else 1 end")->orderByDesc('created_at')->first();
         if ($grant === null) {
             return [];
         }
@@ -38,11 +40,14 @@ final class ServiceClaimBuilder
         $platform = $grant->organization_id === null;
         $scopes = $this->scopes->allowed($module, $grant->scopes, $platform);
         $reason = match (true) {
-            $grant->state !== RoleAssignment::ACTIVE => 'suspended',
+            $grant->state !== RoleAssignment::ACTIVE => $grant->state,   // auch ein entzogenes, weiter benutztes Dienstkonto fällt auf
             $grant->valid_until <= Carbon::now() => 'expired',
             ! $module->active => 'module_inactive',
             ! $this->scopes->reaches($module, $grant->organization_id) => 'not_assigned',
             $scopes === [] => 'no_scope',
+            // ein geändertes Manifest darf hinter einem bestätigten Scope nicht mehr freigeben, als bestätigt wurde
+            $grant->release_reference === null && $this->scopes->needsRelease($module, $scopes, $platform) => 'release_missing',
+            $grant->valid_until > ServiceGrants::latestEnd($grant, $this->scopes->privileged($module, $scopes, $platform)) => 'too_long',
             Account::query()->where('issuer', $issuer)->where('subject', $subject)->exists() => 'person',
             default => null,
         };
@@ -79,7 +84,7 @@ final class ServiceClaimBuilder
     private function denied(ServiceGrant $grant, string $reason): void
     {
         if (Cache::add("ident.service_grant.denied.{$grant->id}.{$reason}", 1, 3600)) {
-            OperatorLog::record('anmeldedienst', 'service_token.denied', $grant->organization_id, ['grant_id' => $grant->id, 'reason' => $reason, 'result' => 'denied']);
+            SecurityLog::record('ident.service_token.denied', $grant->organization_id, ['grant_id' => $grant->id, 'reason' => $reason, 'result' => 'denied'], 'Brücke', Actor::system());
         }
     }
 }

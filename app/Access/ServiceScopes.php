@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\DB;
  * Welche Scopes darf ein Dienst in einem Modul haben (#132)? Im Zweifel nein:
  *
  * - Der Scope trägt das Präfix des Moduls und steht in `scopes_offered` seines Steckbriefs.
- * - Das freigegebene Manifest führt im Kontext des Eintrags mindestens ein Recht dazu (gleiche Ressource, gleiche
- *   Scope-Aktion), und jedes davon lässt Dienste ausdrücklich zu (`actors`), ist weder `sensitive` noch
- *   `approval` und hat keinen erhöhten Schutz (E77 j). Ein frischer zweiter Faktor ist nur im Plattformkontext
+ * - Das freigegebene Manifest führt mindestens ein Recht dazu (gleiche Ressource, gleiche `scope_action`), und jedes
+ *   davon liegt im Kontext des Eintrags, lässt Dienste ausdrücklich zu (`actors`), ist weder `sensitive` noch
+ *   `approval` und hat weder erhöhten Schutz (E77 j) noch die Schutzklasse `system`. Der Core prüft bei Diensten nur
+ *   den Scope, darum genügt ein einziges unpassendes Recht zur Ablehnung. Ein frischer zweiter Faktor ist nur im Plattformkontext
  *   erlassen (E65).
  */
 final class ServiceScopes
@@ -31,13 +32,13 @@ final class ServiceScopes
     }
 
     /**
-     * Braucht einer der Scopes die Freigabe der ADV des Moduls (Fachrecht, E36)?
+     * Braucht einer der Scopes die Freigabe der ADV des Moduls (E36)? Alles ausser rein technischen Rechten.
      *
      * @param  list<string>  $scopes
      */
-    public function functional(ConnectedModule $module, array $scopes, bool $platform): bool
+    public function needsRelease(ConnectedModule $module, array $scopes, bool $platform): bool
     {
-        return $this->any($module, $scopes, $platform, fn (array $a): bool => ($a['category'] ?? 'functional') === 'functional');
+        return $this->any($module, $scopes, $platform, fn (array $a): bool => ($a['category'] ?? null) !== 'technical');
     }
 
     /**
@@ -52,12 +53,12 @@ final class ServiceScopes
 
     /**
      * Wirkt der Eintrag nur dort, wo er soll? Eine Organisation muss dem Modul zugeordnet sein. Im Plattformkontext
-     * darf das Modul nur eine Instanz haben: Das Token nennt keine, gälte also bei allen.
+     * muss das Modul genau eine Instanz haben: Das Token nennt keine, gälte also bei allen.
      */
     public function reaches(ConnectedModule $module, ?string $organizationId): bool
     {
         if ($organizationId === null) {
-            return ModuleInstance::query()->where('module_id', $module->id)->count() <= 1;
+            return ModuleInstance::query()->where('module_id', $module->id)->count() === 1;
         }
 
         return DB::table('module_instance_organizations')->join('module_instances', 'module_instances.id', '=', 'module_instance_organizations.instance_id')
@@ -91,12 +92,12 @@ final class ServiceScopes
         $access = $this->register->current($module)->access ?? [];
         $out = [];
         foreach (is_array($access['abilities'] ?? null) ? $access['abilities'] : [] as $name => $ability) {
-            [$resource, $action] = [...explode('.', (string) $name, 2), ''];
-            if (! is_array($ability) || $resource !== $m[2] || ($ability['scope_action'] ?? $action) !== $m[3]
-                || (AccessManifest::context($access, (string) $name) === 'platform') !== $platform) {
+            $resource = explode('.', (string) $name, 2)[0];
+            if (! is_array($ability) || $resource !== $m[2] || ($ability['scope_action'] ?? null) !== $m[3]) {
                 continue;
             }
-            if (! in_array(RoleClaim::SERVICE, (array) ($ability['actors'] ?? []), true) || ($ability['sensitive'] ?? true) !== false
+            if ((AccessManifest::context($access, (string) $name) === 'platform') !== $platform || ($ability['protection'] ?? 'system') === 'system'
+                || ! in_array(RoleClaim::SERVICE, (array) ($ability['actors'] ?? []), true) || ($ability['sensitive'] ?? true) !== false
                 || ($ability['approval'] ?? true) !== false || AccessManifest::elevated($access, (string) $name)
                 || (! $platform && ($ability['step_up'] ?? true) !== false)) {
                 return null;

@@ -26,7 +26,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Neu
 - **Zugriffstoken für Dienste (#132, Plattform S2, Core #417):** `ident:service` führt, welcher Dienst in welchem Modul
   welche Scopes hat, für eine Organisation oder die Plattform: Antrag mit zweiter Person, Freigabe der ADV bei
-  Fachrechten, höchstens 12 Monate (privilegiert 90 Tage). Das Zugriffstoken eines Dienstes enthält damit `scope` und
+  mehr als technischen Rechten, höchstens 12 Monate (privilegiert 90 Tage). Das Zugriffstoken eines Dienstes enthält damit `scope` und
   die Art `service`; ohne Eintrag enthält es keine Claims. Personen erhalten beides nie.
 - **Herkunft einer Zuweisung (#36, T5, Rollenkonzept E53):** `GET /api/v1/access/assignments/{id}?organization_id=…` (Scope
   `ident:access.assignments`) nennt einem Modul Funktionsrolle, Geltungsbereiche, Gültigkeit und Zustand der Zuweisung hinter

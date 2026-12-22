@@ -90,7 +90,7 @@ final class ManageServices extends Command
             return $this->reject("Unbekannte Aktion «{$action}».");
         }
         $this->audit("service_grant.{$action}", $result->organization_id, ['grant_id' => $result->id, 'name' => $result->name, 'module' => $result->module->module_key,
-            'scopes' => $result->scopes, 'state' => $result->state, 'by' => $this->id($this->option('by')), 'release' => $result->release_reference, 'order' => $order]);
+            'scopes' => $result->scopes, 'state' => $result->state, 'valid_until' => $result->valid_until->format('Y-m-d\TH:i:s\Z'), 'by' => $this->id($this->option('by')), 'release' => $result->release_reference, 'order' => $order]);
         $this->info("Dienst {$result->name}, Eintrag {$result->id}: {$result->state}.".match (true) {
             $result->state === RoleAssignment::REQUESTED => ' Wartet auf die zweite Person (approve, anderes Konto und anderes Kürzel).',
             in_array($action, ['suspend', 'revoke'], true) => ' Schon ausgestellte Tokens laufen nach höchstens 5 Minuten ab.',
