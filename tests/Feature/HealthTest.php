@@ -56,7 +56,9 @@ final class HealthTest extends TestCase
     /** Meldungen geplanter Befehle erreichen das Protokoll des Containers über einen vererbten Kanal (#144). */
     public function test_planner_logs_to_the_channel_of_the_container(): void
     {
-        $this->assertStringContainsString("exec 9>&2\n    export LOG_STDERR_STREAM=php://fd/9\n", (string) file_get_contents(base_path('docker/entrypoint.sh')));
+        $script = (string) file_get_contents(base_path('docker/entrypoint.sh'));
+        $channel = strpos($script, "exec 9>&2\n    export LOG_STDERR_STREAM=php://fd/9\n");
+        $this->assertGreaterThan(strpos($script, 'php artisan optimize'), $channel, 'erst nach dem Zwischenspeichern der Einstellungen');
         $stream = function (string $value): mixed {
             putenv("LOG_STDERR_STREAM={$value}");
             config(['logging.channels.stderr.handler_with.stream' => 'php://stderr']);
