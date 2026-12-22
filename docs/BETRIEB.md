@@ -324,6 +324,7 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | Zustand | Der Container prüft `/up`. Der Proxy prüft je Instanz `/health` und sperrt den Pfad nach aussen (§2) | Im Test |
 | Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
 | Frontend | Build fest nach `package-lock.json` (`npm ci`) | Im Test |
+| Basis-Images | PHP, Composer und Node im `Dockerfile` mit Digest festgelegt (#119). Dependabot schlägt neue Stände wöchentlich vor; nach dem Merge baut `image` neu, `test-freigeben` bringt das Image auf test. Neue PHP- oder Node-Version: eigenes Issue, `Dockerfile`, `composer.json` und `tests.yml` gemeinsam | Im Test |
 | Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails | Im Test |
 
 ## 15. Prüfungen auf test

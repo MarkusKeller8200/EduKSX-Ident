@@ -304,7 +304,7 @@ audit = true
 audit_schwelle = "high"           # low, moderate, high oder critical
 
 [dependabot]
-oekosysteme = ["github-actions", "composer"] # z. B. ["github-actions", "composer", "npm", "pip", "docker"]
+oekosysteme = ["github-actions", "composer", "docker"] # z. B. ["github-actions", "composer", "npm", "pip", "docker"]
 intervall = "weekly"
 # Neue Paketversionen erst nach so vielen Tagen vorschlagen (Schutz vor frisch veröffentlichten, kompromittierten
 # Paketen); Sicherheits-Updates kommen trotzdem sofort. 0 = aus
@@ -459,7 +459,7 @@ von_hand_erledigt = ["release_immutability", "push_limit", "auto_close_issues", 
 # Bewusste Abweichungen mit Begründung (#169): Kennung aus von_hand.py oder Einstellung «abschnitt.schluessel» →
 # Begründung. Erscheinen auf der Seite «Repository-Einstellungen» als bewusste Ausnahme; ein Schalter «von Hand» gilt
 # dann nicht mehr als offen. Z. B. { release_immutability = "Beta-Installer werden ersetzt", "actions.sha_pinning" = "…" }
-abweichungen = {}
+abweichungen = { sitemap = "Ident ist ein Dienst ohne eigene Oberfläche: nur eine Startseite mit Links, ohne Menü und Anmeldung (KONZEPT-MODULVORLAGE §4.5 S1)" }
 # Prüfprofil (#198): «eduksx-modul» prüft zusätzlich «Sitemap vorhanden» (Seite /sitemap und Vollständigkeitstest,
 # EduKSX-Architektur KONZEPT-MODULVORLAGE §4.5); Module ohne routes/web.php (z. B. Core) sind ausgenommen, sonst
 # Ausnahme mit Begründung in abweichungen { sitemap = "…" }. «auto»: eduksx-modul, wenn [agenten] architektur_repo

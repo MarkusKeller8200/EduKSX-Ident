@@ -19,7 +19,7 @@ f97c08a1c0429f5e00ef4a664e3f0df4632490b3d5a2250b1b397e4677096f2e  ok  .github/bl
 e4831456c0da3b90497685c086306db8feb211d60e8e69d62ba30baebf8097f0  ok  .github/blueprint/vorlagen_bereinigen.py
 d45f52c4858f661e49308b167e7ecf308902fb9484538e1f184e4bce3299c640  ok  .github/workflows/blueprint-aktualisieren.yml
 aa713b6386f1287810942589b4aa1151cc0d596c811705826ed5ec6e17f73409  ok  .github/workflows/branch-aufraeumen.yml
-0885170298f9683f306ee927428084bc25fb48749ebdc414b5082ff9888d3dfe  offen  .github/workflows/codeql-erweitert.yml
+99b740774b611f198f2f95cd77f70ce3defc06c297f62e1c11f69c897114e171  ok  .github/workflows/codeql-erweitert.yml
 ec95434240b2195feb90a5e8e26b0fcf235f82b3530ba7b7d3da5fa0d840f89d  ok  .github/workflows/einstellungen.yml
 c6115d33d4553a22f7c85142219d9cff0934731a0faa6d067524c6f092444d31  ok  .github/workflows/fremdkomponenten.yml
 b56b569e559aff683f5d748792ca8806819e0b636720e5d23ac36d9c40f41da1  ok  .github/workflows/issue-milestone.yml
