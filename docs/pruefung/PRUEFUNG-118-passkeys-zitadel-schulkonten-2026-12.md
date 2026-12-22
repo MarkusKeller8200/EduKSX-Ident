@@ -72,12 +72,16 @@ Durchsetzen geht mit Zitadel nicht über eine Einstellung. Es bleiben vier Wege:
 
 | Nr. | Weg | Vorteile | Nachteile | Status |
 |---|---|---|---|---|
-| A | **Das Modul (Core) prüft `amr`.** Ident liefert im Claim, ob das Konto unter der Pflicht steht (Personengruppe kennt nur Ident); der Core weist eine Anmeldung ohne Beleg ab und führt zur Einrichtung | Zitadel bleibt unverändert; gleiche Stelle wie die Prüfung für Entra ID; kein neues Geheimnis | Zitadel selbst nimmt das Passwort weiter an (es entsteht eine Sitzung beim Anmeldedienst, aber kein Zugang zum Modul); PP8 ist anzupassen: der Core setzt durch, Ident belegt | Offen |
+| A | **Das Modul (Core) prüft `amr`.** Ident liefert im Claim, ob das Konto unter der Pflicht steht (Personengruppe kennt nur Ident); der Core weist eine Anmeldung ohne Beleg ab und führt zur Einrichtung | Zitadel bleibt unverändert; gleiche Stelle wie die Prüfung für Entra ID; kein neues Geheimnis | Zitadel selbst nimmt das Passwort weiter an (es entsteht eine Sitzung beim Anmeldedienst, aber kein Zugang zum Modul); PP8 ist anzupassen: der Core setzt durch, Ident belegt |**Gewählt** (22.12.2026), Umsetzung Offen |
 | B | **Konten unter der Pflicht haben in Zitadel kein Passwort.** Ident legt sie ohne Passwort an und löst die Einrichtung über einen Registrierungslink für den Passkey aus | einzige Sperre direkt am Anmeldedienst; ein gestohlenes Passwort gibt es nicht | widerspricht dem Entscheid PP-O3 (Passwort als Rückfall) für Konten im Anmeldedienst: Der Rückfall wäre Link und Code der Verwaltung (PP6); bestehende Passwörter müssten entfernt werden; auf test zu prüfen, ob sich ein Konto kein Passwort mehr selbst setzen kann | Offen |
 | C | Ident hängt sich mit einer Action in die Sitzungs-Schnittstelle von Zitadel und weist die Passwortprüfung für Konten unter der Pflicht ab | Sperre am Anmeldedienst, Passwort bleibt für andere | Die Brücke erhielte dabei die Anfrage mit dem eingegebenen Passwort; jede Anmeldung hinge zusätzlich an der Brücke. **Nicht empfohlen** | Offen |
 | D | Eigene Anmeldeseite statt Login V2 | volle Kontrolle | hoher Aufwand bei jedem Update; widerspricht «Zitadel unverändert betreiben» (KONZEPT-IDENT P9). **Nicht empfohlen** | Offen |
 
-**Empfehlung:** A als verbindliche Regel (sie wird für den Beleg ohnehin gebraucht), B zusätzlich für die
+**Entscheid vom 22.12.2026 (Kachel): Weg A.** Der Core prüft `amr`, Ident liefert das Merkmal «unter der Pflicht»;
+Zitadel und der Entscheid PP-O3 bleiben unverändert. Weg B ist damit nicht gewählt und kann nach der Erprobung (T4)
+neu vorgelegt werden. Der Nachtrag zu PP8 läuft über EduKSX-Architektur #307.
+
+**Empfehlung vor dem Entscheid:** A als verbindliche Regel (sie wird für den Beleg ohnehin gebraucht), B zusätzlich für die
 Betriebskonten des Anmeldedienstes (PP14) und, wenn die Erprobung auf test gelingt, später für alle Konten unter der
 Pflicht. Der Entscheid liegt bei der projektverantwortlichen Person; die Änderung an PP8 läuft über
 EduKSX-Architektur.

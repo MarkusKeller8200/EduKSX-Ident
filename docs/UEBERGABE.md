@@ -51,7 +51,7 @@ Bericht: [pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md](pruefun
 | Punkt | Status |
 |---|---|
 | PP-O4: Zitadel kann die Anmeldung ohne Passkey nicht je Organisation oder Personengruppe sperren; Beleg über `amr` (`user`, `mfa`), `acr` bleibt leer | Erledigt |
-| Weg zum Durchsetzen (A Core prüft `amr`, B Konten ohne Passwort) | Offen (Entscheid Projektverantwortliche:r) |
+| Weg zum Durchsetzen: Entscheid 22.12.2026 (Kachel) für A, der Core prüft `amr`, Ident liefert das Merkmal «unter der Pflicht»; Nachtrag PP8 in Architektur #307 | Erledigt |
 | PL-O5: Schulkonten Apple, Google, Microsoft nach Dokumentation | Im Test |
 | Erprobung T1–T7 auf test, im Entra-Testmandanten und am Schulgerät | Offen |
 | Umsetzung #118 Punkte 2–4 (Plan, `privacy-reviewer`) | Offen, erst nach dem Entscheid |
