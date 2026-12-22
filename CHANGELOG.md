@@ -7,6 +7,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Geändert
+- **eduksx/core auf `^0.10`** (v0.10.0): Das Sicherheitsprotokoll erhält die Spalten für leerbare Angaben
+  (Migration `2026_12_19_000100`, DB-Standard A7a Regel 10): nur neue, leere Spalten, abwärtsverträglich.
 - **Basis-Images mit Digest (#119):** PHP, Composer und Node im `Dockerfile` sind auf einen Digest festgelegt. Dependabot
   schlägt neue Stände wöchentlich als PR vor; neue PHP- und Node-Versionen sind ausgenommen (eigenes Issue). BETRIEB §15.
 - **Blueprint-Abweichungen behoben (#60):** `codeql-erweitert.yml` auf Stand 0.15.0, Ausnahme für die Sitemap begründet (Dienst ohne eigene Oberfläche).

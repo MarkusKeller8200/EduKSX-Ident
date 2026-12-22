@@ -13,7 +13,7 @@ Stand: **13.11.2026 (23:30)** – ein Satz zum Stand (letztes Release, laufender
   PostgreSQL. Letztes Release **v0.2.0** (18.12.2026). Nächstes nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen lassen sich die Abhängigkeiten nicht laden (GitHub-Downloads
   gesperrt, PHP 8.3 statt 8.5) → Tests, Pint und PHPStan nur in der CI; `php -l` geht mit Docker (`php:8.5-cli`).
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.9) plus `'ident.hold_' => 'holds'`
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.10) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: Offen.
 
 **Offene Issues und ihr Status**
@@ -52,6 +52,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | #119: Dependabot «docker», ohne neue PHP-Minor-/Major- und Node-Major-Stände (sonst kämen keine Updates für 8.5) | Im Test |
 | #119: neues Image auf test ausrollen (`test-freigeben`), Image-Scan prüfen | Offen |
 | #60: CodeQL-Workflow, Ausnahme Sitemap | Erledigt |
+| eduksx/core 0.10 mit Migration `2026_12_19_000100` (Sicherheitsprotokoll); nach dem Ausrollen auf test `/health` und Protokollprüfung ansehen | Im Test |
 | #60: Core-Updates über Dependabot statt Renovate (Entscheid Projektverantwortliche:r); keine App nötig | Im Test |
 
 - `codeql-erweitert.yml` war «offen», weil Dependabot darin eine Action angehoben hatte: Das Blueprint-Update hält die
