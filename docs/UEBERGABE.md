@@ -60,12 +60,12 @@ Bericht: [pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md](pruefun
 
 | Punkt | Status |
 |---|---|
-| #119: `FROM`-Zeilen mit Digest, Composer und Node als eigene Stufen (Dependabot liest kein `COPY --from=<Image>`) | Im Test |
-| #119: Dependabot «docker», ohne neue PHP-Minor-/Major- und Node-Major-Stände (sonst kämen keine Updates für 8.5) | Im Test |
-| #119: neues Image auf test ausrollen (`test-freigeben`), Image-Scan prüfen | Offen |
+| #119: `FROM`-Zeilen mit Digest, Composer und Node als eigene Stufen (Dependabot liest kein `COPY --from=<Image>`) | Erledigt |
+| #119: Dependabot «docker», ohne neue PHP-Minor-/Major- und Node-Major-Stände (sonst kämen keine Updates für 8.5) | Erledigt |
+| #119: neues Image (`main-626a354`) läuft auf test, Image-Scan vom 22.12.2026, 17:27 hat es ohne Fehler erfasst | Erledigt |
 | #60: CodeQL-Workflow, Ausnahme Sitemap | Erledigt |
-| eduksx/core 0.10 mit Migration `2026_12_19_000100` (Sicherheitsprotokoll); nach dem Ausrollen auf test `/health` und Protokollprüfung ansehen | Im Test |
-| #60: Core-Updates über Dependabot statt Renovate (Entscheid Projektverantwortliche:r); keine App nötig | Im Test |
+| eduksx/core 0.10 mit Migration `2026_12_19_000100` (Sicherheitsprotokoll); auf test ausgeführt, `/health` überall «ok» | Erledigt |
+| #60: Core-Updates über Dependabot statt Renovate (Entscheid Projektverantwortliche:r); keine App nötig (PR 123; erster Vorschlag kam sofort) | Erledigt |
 
 - `codeql-erweitert.yml` war «offen», weil Dependabot darin eine Action angehoben hatte: Das Blueprint-Update hält die
   Datei dann für angepasst. Kommt so ein Dependabot-PR erneut, kann die Meldung wiederkehren.
