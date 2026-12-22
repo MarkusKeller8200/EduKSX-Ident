@@ -5,6 +5,7 @@ namespace App\Access;
 use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\Membership;
+use App\Models\ModuleAccessManifest;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
@@ -83,17 +84,20 @@ final class RoleAssignments
             'organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => $role,
             'scopes' => $scopes, 'valid_from' => $from, 'valid_until' => $until, 'basis' => $basis,
         ]);
-        $core = $draft->toCore();
-        $this->fail([...AssignmentRules::problems($core), ...AssignmentRules::combinationProblems($core, $this->heldRoles($account, $organization))]);
-        $special = $this->special($role, (string) $organization->id);
-        if ($special && OrganizationAccess::neverSpecial($role, $this->access->roles((string) $organization->id))) {
-            $this->refuse(self::NEVER_MESSAGE);
-        }
-        $needsSecond = $special || $role === self::PRESIDENT || AssignmentRules::grantProblems($core, (string) $requestedBy->id, null, $this->sensitive($role, (string) $organization->id)) !== [];
-        $now = Carbon::now();
 
-        return DB::transaction(function () use ($organization, $draft, $needsSecond, $requestedBy, $order, $operator, $now) {
-            $this->assertRole($organization, $draft->function_role);
+        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator) {
+            // erst sperren, dann bewerten: eine gleichzeitige Veröffentlichung der Zuordnung ändert, was sensibel ist
+            $this->holdConfiguration();
+            $this->assertRole($organization, $role);
+            $this->fail($this->ruleProblems($draft, $account, $organization));
+            $special = $this->special($role, (string) $organization->id);
+            $parents = $this->access->roles((string) $organization->id);
+            if ($special && OrganizationAccess::neverSpecial($role, $parents)) {
+                $this->refuse(self::NEVER_MESSAGE);
+            }
+            $needsSecond = $special || CustomRole::base($role, $parents) === self::PRESIDENT
+                || AssignmentRules::grantProblems($draft->toCore(), (string) $requestedBy->id, null, $this->sensitive($role, (string) $organization->id)) !== [];
+            $now = Carbon::now();
             $draft->forceFill([
                 'state' => $needsSecond ? RoleAssignment::REQUESTED : RoleAssignment::ACTIVE,
                 'requested_by' => $requestedBy->id,
@@ -112,6 +116,7 @@ final class RoleAssignments
         $this->assertState($assignment, [RoleAssignment::REQUESTED]);
 
         return DB::transaction(function () use ($assignment, $approver, $order, $operator) {
+            $this->holdConfiguration();
             // unter Sperre der Zugehörigkeiten prüfen: ein gleichzeitiger Entzug wartet bzw. wird gesehen
             Membership::query()->where('organization_id', $assignment->organization_id)
                 ->whereIn('account_id', [$assignment->account_id, $approver->id])->orderBy('id')->lockForUpdate()->get();
@@ -124,12 +129,10 @@ final class RoleAssignments
                 && $this->special($assignment->function_role, (string) $organization->id)) {
                 $this->refuse(self::NEVER_MESSAGE);
             }
-            $core = $assignment->toCore();
             $this->fail([
-                ...AssignmentRules::grantProblems($core, (string) $assignment->requested_by, (string) $approver->id, true),
+                ...AssignmentRules::grantProblems($assignment->toCore(), (string) $assignment->requested_by, (string) $approver->id, true),
                 ...($assignment->requested_by === null ? ['Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).'] : []),
-                ...AssignmentRules::problems($core),
-                ...AssignmentRules::combinationProblems($core, $this->heldRoles($assignment->account, $organization, $assignment->id)),
+                ...$this->ruleProblems($assignment, $assignment->account, $organization),
             ]);
             $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
                 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
@@ -392,7 +395,7 @@ final class RoleAssignments
      */
     public function notifiable(string $role, string $organizationId): bool
     {
-        return $role === self::PRESIDENT || $this->special($role, $organizationId);
+        return CustomRole::base($role, $this->access->roles($organizationId)) === self::PRESIDENT || $this->special($role, $organizationId);
     }
 
     /**
@@ -466,6 +469,29 @@ final class RoleAssignments
         $roles = $query->pluck('function_role')->unique()->values()->all();
 
         return $roles;
+    }
+
+    /** Zuordnungen und Manifeste während der Vergabe festhalten; {@see AccessConfigurations} sperrt sie zum Ändern. */
+    private function holdConfiguration(): void
+    {
+        ModuleAccessManifest::query()->orderBy('module_id')->orderBy('id')->sharedLock()->get(['id']);
+    }
+
+    /**
+     * Regeln des Core für die Zuweisung und die Kombination mit den übrigen Rollen des Kontos; eine eigene Rolle der
+     * Schule wird zusätzlich wie ihre Grundrolle geprüft (Enddatum, Funktionstrennung; R9, E47).
+     *
+     * @return list<string>
+     */
+    private function ruleProblems(RoleAssignment $assignment, Account $account, Organization $organization): array
+    {
+        $parents = $this->access->roles((string) $organization->id);
+        $base = fn (string $role): string => CustomRole::base($role, $parents) ?? $role;
+        $held = $this->heldRoles($account, $organization, $assignment->id);
+        $asBase = $assignment->toCore($base($assignment->function_role));
+
+        return [...AssignmentRules::problems($assignment->toCore()), ...AssignmentRules::combinationProblems($assignment->toCore(), $held),
+            ...AssignmentRules::problems($asBase), ...AssignmentRules::combinationProblems($asBase, array_values(array_unique(array_map($base, $held))))];
     }
 
     /** Eine eigene Rolle muss die Organisation führen (R4); gesperrt gegen ein gleichzeitiges Archivieren (R24). */

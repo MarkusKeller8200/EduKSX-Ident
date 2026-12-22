@@ -33,10 +33,25 @@ final class OrganizationAccess
      */
     public function for(ConnectedModule $module, string $organizationId): ?array
     {
-        $manifest = $this->register->current($module)?->access;
+        return $this->snapshot($module, $organizationId)['access'] ?? null;
+    }
 
-        return $manifest === null ? null
-            : self::apply($manifest, $this->published($module, $organizationId), $this->roles($organizationId));
+    /**
+     * Inhalt und Version aus demselben Lesevorgang: Wer beides ausgibt (Claim, Herkunft), nimmt sie nur von hier, sonst
+     * trüge ein Token bei einer gleichzeitigen Veröffentlichung alte Rollen mit der neuen Version (E56).
+     *
+     * @return array{access: array<string, mixed>, version: string}|null
+     */
+    public function snapshot(ConnectedModule $module, string $organizationId): ?array
+    {
+        $manifest = $this->register->current($module);
+        if ($manifest === null) {
+            return null;
+        }
+        $published = $this->published($module, $organizationId);
+
+        return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
+            'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published)];
     }
 
     /**
@@ -64,13 +79,7 @@ final class OrganizationAccess
      */
     public function version(ConnectedModule $module, string $organizationId): ?string
     {
-        $manifest = $this->register->current($module);
-        if ($manifest === null) {
-            return null;
-        }
-        $published = $this->published($module, $organizationId);
-
-        return $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published);
+        return $this->snapshot($module, $organizationId)['version'] ?? null;
     }
 
     /** @param  array<string, mixed>  $manifest */

@@ -251,6 +251,44 @@ final class AccessConfigurationsTest extends TestCase
         $this->refused(fn () => $roles->create($this->schuleA, $key, 'pedagogy.teacher', 'Noch einmal', $by, self::ORDER, 'test-op'), 'nie neu vergeben');
     }
 
+    public function test_own_roles_follow_the_separation_and_expiry_of_their_base_role(): void
+    {
+        $by = $this->person('580', $this->schuleA);
+        $person = $this->person('581', $this->schuleA);
+        $roles = app(OrganizationRoles::class);
+        $roles->create($this->schuleA, 'org.ict.deputy', 'ict.system_admin', 'Stellvertretung ICT', $by, self::ORDER, 'test-op');
+        $roles->create($this->schuleA, 'org.pedagogy.trainee', 'pedagogy.intern', 'Praktikum Mittelstufe', $by, self::ORDER, 'test-op');
+        $this->grant($person, 'org.ict.deputy', $by, null, null, new DateTimeImmutable('+30 days'));
+
+        $this->refused(fn () => $this->grant($person, 'governance.auditor', $by, null, null, new DateTimeImmutable('+30 days')), '');
+        $this->refused(fn () => $this->grant($by, 'org.pedagogy.trainee', $person), 'Enddatum');
+    }
+
+    public function test_approval_lapses_when_the_approver_would_gain_or_is_gone(): void
+    {
+        $by = $this->person('590', $this->schuleA);
+        $approver = $this->person('591', $this->schuleA);
+        $service = app(AccessConfigurations::class);
+        $draft = $this->draft(['administration.facilities' => ['exporter']], $by);
+        $service->validate($draft, self::ORDER, 'test-op');
+        $service->submit($draft, self::ORDER, 'test-op');
+        $service->approve($draft, $approver, self::ORDER, 'test-op');
+        $this->grant($approver, 'administration.facilities', $by);
+        $this->refused(fn () => $service->publish($draft, self::ORDER, 'test-op'), 'nicht mehr unabhängig');
+    }
+
+    public function test_a_role_of_the_school_never_gains_a_right_without_a_second_person(): void
+    {
+        $by = $this->person('595', $this->schuleA);
+        app(OrganizationRoles::class)->create($this->schuleA, 'org.administration.keys', 'administration.facilities', 'Schlüsselverwaltung', $by, self::ORDER, 'test-op');
+        $service = app(AccessConfigurations::class);
+
+        $impact = $service->validate($this->draft(['org.administration.keys' => ['reader']], $by), self::ORDER, 'test-op');
+        $this->assertNotSame([], $impact['roles']['org.administration.keys']['gained']);
+        $this->assertTrue($impact['approval'], 'auch bei Rechten der Schutzklasse normal (R15)');
+        $this->assertFalse($service->validate($this->draft(['pedagogy.class_teacher' => ['reader']], $by), self::ORDER, 'test-op')['approval']);
+    }
+
     public function test_commands_walk_through_a_change(): void
     {
         $by = $this->person('570', $this->schuleA);

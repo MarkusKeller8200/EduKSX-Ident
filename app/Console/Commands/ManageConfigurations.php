@@ -131,7 +131,8 @@ final class ManageConfigurations extends Command
                 default => throw new ProblemException(422, 'invalid_role', "Unbekannte Aktion «{$action}»."),
             };
         }
-        $this->audit('access_config.'.str_replace('-', '_', $action), $organization->id, ['role' => $key, 'order' => $order]);
+        $this->audit('access_config.'.str_replace('-', '_', $action), $organization->id, ['role' => $key, 'order' => $order,
+            ...($action === 'role-create' ? ['parent' => $this->option('parent'), 'requested_by' => $this->option('requested-by')] : [])]);
         $this->info("Eigene Rolle {$key}: ".match ($action) {
             'role-create' => 'angelegt', 'role-rename' => 'umbenannt', default => 'archiviert',
         }.'.');

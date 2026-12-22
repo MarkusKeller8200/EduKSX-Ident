@@ -52,15 +52,15 @@ final class RoleClaimBuilder
         if ($organizationId === null) {
             return $out;
         }
-        $access = $this->access->for($module, $organizationId);
-        if ($access === null) {
+        $current = $this->access->snapshot($module, $organizationId);
+        if ($current === null) {
             return $out;
         }
         $roles = [
             'organization_id' => $organizationId,
-            'version' => (string) $this->access->version($module, $organizationId),
+            'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $access, $now)],
+            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now)],
         ];
         if (! $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
             return $out;

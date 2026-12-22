@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Audit\OperatorLog;
 use App\Models\AccessConfiguration;
 use App\Models\Account;
 use App\Models\ConnectedModule;
@@ -140,6 +141,14 @@ final class AccessConfigurations
             }
             $this->assertBase($c);
             $this->assertBound($c, $manifest);
+            if ($c->state === AccessConfiguration::APPROVED) {
+                // die genehmigende Person muss auch jetzt noch unabhängig sein (R15, R32)
+                $approver = $c->approved_by === null ? null : Account::query()->find($c->approved_by);
+                if ($approver === null || $this->holdsGaining($c->organization_id, $approver->id, $this->impact($c, $manifest)['roles'])) {
+                    $this->refuse('Die genehmigende Person ist nicht mehr unabhängig oder gelöscht. Bitte neu validieren und freigeben (R15, R40).');
+                }
+                $this->assertMember($c->organization_id, $approver, 'Das genehmigende Konto');
+            }
             $before = $this->access->for($c->module, $c->organization_id) ?? [];
             $oldVersion = $this->access->version($c->module, $c->organization_id);
             $now = Carbon::now();
@@ -151,6 +160,7 @@ final class AccessConfigurations
                     $row->forceFill(['state' => AccessConfiguration::SUPERSEDED, 'ended_at' => $now])->save();
                 } elseif (in_array($row->state, AccessConfiguration::OPEN, true)) {
                     $row->forceFill(['state' => AccessConfiguration::REJECTED, 'ended_at' => $now])->save();   // alte Basis (R40)
+                    OperatorLog::record($c->operator, 'access_config.outdated', $c->organization_id, ['configuration_id' => $row->id, 'version' => $row->version]);
                 }
             }
             $c->forceFill(['state' => AccessConfiguration::PUBLISHED, 'published_at' => $now])->save();
@@ -167,10 +177,15 @@ final class AccessConfigurations
      */
     public function switchManifest(ConnectedModule $module, ?ModuleAccessManifest $previous, callable $activate): void
     {
-        $organizations = $this->organizations($module);
+        $connected = $this->organizations($module);
+        // auch Organisationen ohne Instanz, aber mit Zuweisungen: ein Entzug zählt für die Besetzung (C3)
+        $assigned = RoleAssignment::query()->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->distinct()->pluck('organization_id')
+            ->map(fn ($id) => strtolower((string) $id))->all();
+        $organizations = array_unique([...$connected, ...$assigned]);
+        sort($organizations);
         $before = [];
         foreach ($organizations as $organizationId) {
-            if ($previous !== null) {
+            if ($previous !== null && in_array($organizationId, $connected, true)) {
                 $this->baseline($module, $organizationId, $previous->access);
             }
             $before[$organizationId] = [$this->access->for($module, $organizationId) ?? [], $this->access->version($module, $organizationId)];
@@ -205,11 +220,15 @@ final class AccessConfigurations
     public function purge(): int
     {
         $now = Carbon::now();
-        AccessConfiguration::query()->whereIn('state', AccessConfiguration::OPEN)->where('updated_at', '<', $now->copy()->subDays(self::OPEN_DAYS))
+        $expired = AccessConfiguration::query()->whereIn('state', AccessConfiguration::OPEN)->where('updated_at', '<', $now->copy()->subDays(self::OPEN_DAYS))
             ->incrementEach(['lock_version' => 1], ['state' => AccessConfiguration::REJECTED, 'ended_at' => $now, 'operator' => 'planer', 'updated_at' => $now]);
-
-        return AccessConfiguration::query()->whereIn('state', [AccessConfiguration::REJECTED, AccessConfiguration::SUPERSEDED])
+        $deleted = AccessConfiguration::query()->whereIn('state', [AccessConfiguration::REJECTED, AccessConfiguration::SUPERSEDED])
             ->where('ended_at', '<', $now->copy()->subYears(max(1, (int) config('ident.assignments.retention_years', 5))))->delete();
+        if ($expired + $deleted > 0) {
+            OperatorLog::record('planer', 'access_config.purged', null, ['expired' => $expired, 'deleted' => $deleted]);
+        }
+
+        return $deleted;
     }
 
     /**
@@ -238,6 +257,7 @@ final class AccessConfigurations
             'base_version' => 0, 'state' => AccessConfiguration::PUBLISHED, 'content' => [], 'released' => ManifestRelease::snapshot($manifest),
             'accepts_update' => false, 'needs_approval' => false, 'published_at' => $now, 'order_reference' => 'baseline', 'operator' => 'planer',
         ]);
+        OperatorLog::record('planer', 'access_config.baseline', $organizationId, ['module' => $module->module_key]);
 
         return true;
     }
@@ -274,6 +294,10 @@ final class AccessConfigurations
         $published = $this->access->published($configuration->module, $configuration->organization_id);
         $before = OrganizationAccess::apply($manifest->access, $published, $own);
         $after = OrganizationAccess::apply($manifest->access, $configuration, $own);
+        if ($published !== null && $configuration->accepts_update) {
+            // übernommene Rechte innerhalb einer Modulrolle zählen als Gewinn, auch für die Unabhängigkeit (R15)
+            $before['roles'] = ManifestRelease::filter($manifest->access, $published->released)['roles'] ?? [];
+        }
         $updates = $published === null || ! $configuration->accepts_update ? [] : ManifestRelease::pending($manifest->access, $published->released);
         $defined = is_array($manifest->access['abilities'] ?? null) ? $manifest->access['abilities'] : [];
         $protected = function (string $key) use ($defined): bool {
@@ -293,7 +317,8 @@ final class AccessConfigurations
             $lost = array_values(array_diff($had, $has));
             if ($gained !== [] || $lost !== []) {
                 $roles[$role] = ['gained' => $gained, 'lost' => $lost];
-                $approval = $approval || array_filter($gained, $protected) !== [];
+                // eine eigene Rolle der Schule gewinnt nie ein Recht ohne zweite Person (R15)
+                $approval = $approval || array_filter($gained, $protected) !== [] || ($gained !== [] && isset($own[$role]));
             }
         }
         $approval = $approval || $configuration->requested_by === null || $this->holdsGaining($configuration->organization_id, $configuration->requested_by, $roles);

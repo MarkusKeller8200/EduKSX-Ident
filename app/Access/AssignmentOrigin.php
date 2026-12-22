@@ -24,18 +24,18 @@ final class AssignmentOrigin
     /** @return array<string, mixed>|null */
     public function for(ConnectedModule $module, string $organizationId, string $assignmentId): ?array
     {
-        $access = $this->access->for($module, $organizationId);
         // zuerst lesen: eine Sperre dazwischen ergibt höchstens eine zu alte Version, nie «wirksam» mit der neuen
         $version = (int) DB::table('access_versions')->where('organization_id', $organizationId)
             ->where('module', $module->module_key)->value('security_version');
+        $current = $this->access->snapshot($module, $organizationId);
         $assignment = RoleAssignment::query()->with('account')->whereKey($assignmentId)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REVOKED])->first();
         $subject = $assignment?->account->subject;
         $now = Carbon::now();
-        if ($access === null || $assignment === null || $subject === null || $subject === '' || $assignment->valid_from > $now) {
+        if ($current === null || $assignment === null || $subject === null || $subject === '' || $assignment->valid_from > $now) {
             return null;
         }
-        $entries = $this->assignments->entriesOf($assignment, $access);
+        $entries = $this->assignments->entriesOf($assignment, $current['access']);
         if ($entries === []) {
             return null;
         }
@@ -54,7 +54,7 @@ final class AssignmentOrigin
                 $assignment->valid_until !== null && $assignment->valid_until <= $now => 'expired',
                 default => 'active',
             },
-            'configuration_version' => (string) $this->access->version($module, $organizationId),
+            'configuration_version' => $current['version'],
             'security_version' => $version,
             'entries' => array_map(fn (array $e): array => ['role' => $e['role'], 'inherited' => $e['inherited'], 'source_role' => $e['source_role']], $entries),
         ];
