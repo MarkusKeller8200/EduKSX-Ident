@@ -191,7 +191,7 @@ final class PlatformAssignments
             if ($row->state === RoleAssignment::REQUESTED) {
                 $expired = $row->created_at !== null && $row->created_at < $now->copy()->subDays(self::REQUEST_DAYS)
                     && $this->automatic($row, RoleAssignment::REQUESTED, 'request-expired', $operator, fn (): string => 'expired') === 'expired';
-                $result[$expired ? 'expired' : 'requests']++;
+                $expired ? $result['expired']++ : $result['requests']++;
 
                 continue;
             }
@@ -203,9 +203,8 @@ final class PlatformAssignments
                     return $due === null || $due->addDays(CoreRules::GRACE_DAYS) > $now ? null
                         : ($this->lastAdministration($a, $access) ? 'last' : 'suspended');
                 });
-                if ($outcome !== null) {
-                    $result[$outcome]++;
-                }
+                $result['suspended'] += $outcome === 'suspended' ? 1 : 0;
+                $result['last'] += $outcome === 'last' ? 1 : 0;
             } elseif ($due !== null && $due <= $now) {
                 $result['reviews']++;
             }
@@ -302,7 +301,7 @@ final class PlatformAssignments
      */
     private function change(PlatformAssignment $assignment, array $states, ?Account $by, callable $step): PlatformAssignment
     {
-        $accounts = array_values(array_filter([$assignment->account_id, $by?->id], fn (?string $id): bool => $id !== null));
+        $accounts = $by === null ? [$assignment->account_id] : [$assignment->account_id, $by->id];
 
         return $this->within($assignment->module, $accounts, function (array $access) use ($assignment, $states, $step): PlatformAssignment {
             $a = PlatformAssignment::query()->findOrFail($assignment->id);

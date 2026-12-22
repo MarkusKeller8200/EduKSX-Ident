@@ -50,6 +50,24 @@ return [
     ],
 
     /*
+    | Zugang ohne Konto (Core-Baustein, E54): nur für die Bestätigung des ersten Organisations-Admins (#36). Ganzer Block
+    | mit den Vorgaben des Core, weil `mergeConfigFrom` nur die oberste Ebene mischt; Laufzeit auf 14 Tage begrenzt.
+    */
+    'guest_access' => [
+        'enabled' => true,
+        'hash_key' => env('EDUKSX_GUEST_ACCESS_KEY'),
+        'max_days' => 14,
+        'code_ttl' => 600,
+        'code_attempts' => 5,
+        'code_interval' => 60,
+        'codes_per_day' => 10,
+        'lock_after' => 10,
+        'session_idle' => 1800,
+        'session_max' => 3600,
+        'retention_days' => 30,
+    ],
+
+    /*
     | Basis der Fehlertypen (API-Standard A6). Gemeinsame Typen: {base}/{code}, modul-eigene: {base}/{module}/{code}.
     */
     'problem_base_url' => env('EDUKSX_PROBLEM_BASE_URL', 'https://docs.eduksx.ch/problems'),

@@ -30,6 +30,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Zuordnung der Funktionsrollen (entwerfen, prüfen mit Wirkung, zweite Person, veröffentlichen) und eigene Rollen
   `org.<bereich>.<rolle>`. Erweitert ein Update die Vorlage, wartet das auf die Schule; Entferntes gilt sofort. Jede neue
   Konfiguration erhält eine eigene Version und geht als `ident.access.changed` (`configuration`) an das Modul.
+- **Plattformrollen (#36, T8, R45, E41, E61, E62, E87, E88):** `ident:platform` führt je Modul die Rollen des
+  Plattformbetriebs: Antrag mit zweiter Person (anderes Konto, anderes Kürzel), höchstens 12 Monate, Überprüfung alle 6
+  Monate; fachliche Rollen in der leichten Stufe mit nachträglicher Sichtung. Eigener Claim `eduksx_platform` und eigener
+  Sperrstand `GET /api/v1/access/state?context=platform`.
+- **Erster Organisations-Admin (#36, T8, E25, E48, E54):** `ident:first-admin` erfasst Auftrag, Konto und bestätigende
+  Stelle; diese bestätigt auf `/bestaetigung` mit Link und Einmalcode über zwei Kanäle. Gültig 14 Tage, einmal
+  verwendbar. Baustein «Zugang ohne Konto» aus `eduksx/core`, neue Einstellung `EDUKSX_GUEST_ACCESS_KEY` (freiwillig).
 - **Image für den Betrieb (#108, Operation #186):** `Dockerfile` (PHP 8.5 mit Apache, PostgreSQL), Startskript
   `docker/entrypoint.sh` mit den Rollen `web`, `worker` und `scheduler` (`IDENT_ROLE`). Nur die Instanz mit
   `IDENT_MIGRATE=true` migriert und gleicht danach das Löschregister ab, die zweite wartet auf die Migration.

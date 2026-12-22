@@ -471,6 +471,41 @@ final class RoleAssignments
         return $roles;
     }
 
+    /**
+     * Voraussetzungen für den ersten Organisations-Admin (E25, E48, E54): Die Organisation hat keinen wirksamen; das
+     * Konto gehört bestätigt dazu, ist nicht gesperrt, und seine übrigen Rollen lassen die Rolle zu.
+     */
+    public function assertFirstAdmin(Organization $organization, Account $account): RoleAssignment
+    {
+        $id = strtolower((string) $organization->id);
+        $locked = fn (string $accountId): bool => DB::table('account_locks')->where('account_id', $accountId)->exists();
+        if ($this->effectiveQuery($id)->where('function_role', 'org_admin')->get()->contains(fn (RoleAssignment $a): bool => ! $locked((string) $a->account_id))) {
+            $this->refuse('Die Organisation hat einen wirksamen Organisations-Admin; weitere vergibt sie selbst (E54).');
+        }
+        $this->assertMember($organization, $account, 'Das vorgesehene Konto');
+        if ($locked((string) $account->id)) {
+            $this->refuse('Das vorgesehene Konto ist gesperrt.');
+        }
+        $draft = new RoleAssignment(['organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => 'org_admin',
+            'scopes' => ['organization' => $id], 'valid_from' => Carbon::now()]);
+        $this->fail($this->ruleProblems($draft, $account, $organization));
+
+        return $draft;
+    }
+
+    /** Von der Schule bestätigten ersten Organisations-Admin wirksam setzen ({@see FirstAdmin::decide()}). */
+    public function installFirstAdmin(Organization $organization, Account $account, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($organization, $account, $order, $operator): RoleAssignment {
+            $this->holdConfiguration();
+            Membership::query()->where('organization_id', $organization->id)->where('account_id', $account->id)->lockForUpdate()->get();
+            $draft = $this->assertFirstAdmin($organization, $account);
+            $draft->forceFill(['state' => RoleAssignment::ACTIVE, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();
+
+            return $draft;
+        });
+    }
+
     /** Zuordnungen und Manifeste während der Vergabe festhalten; {@see AccessConfigurations} sperrt sie zum Ändern. */
     private function holdConfiguration(): void
     {

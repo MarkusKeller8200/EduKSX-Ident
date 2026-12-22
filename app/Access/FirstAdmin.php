@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Access;
+
+use App\Audit\OperatorLog;
+use App\Models\Account;
+use App\Models\FirstAdminRequest;
+use App\Models\Organization;
+use App\Models\RoleAssignment;
+use EduKSX\Core\Access\GuestAccess;
+use EduKSX\Core\Access\GuestSession;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Erster Organisations-Admin (#36 T8; Rollenkonzept E25, E48, E54): Der Plattformbetrieb erfasst Auftragsreferenz,
+ * vorgesehenes Konto und die von der Schule benannte bestätigende Stelle. Sie erhält Link und Einmalcode über getrennte
+ * Kanäle (Baustein «Zugang ohne Konto» des Core); erst ihre Bestätigung macht die Zuweisung wirksam. Der Antrag gilt 14
+ * Tage und lässt sich einmal entscheiden. Dasselbe gilt, wenn eine Organisation keinen wirksamen Organisations-Admin
+ * mehr hat (E48). Ident verschickt nichts und kennt keine Adresse.
+ */
+final class FirstAdmin
+{
+    public const DAYS = 14;
+
+    public const PURPOSE = 'ident.first_admin';
+
+    /** Protokollkürzel für Schritte der bestätigenden Stelle. */
+    public const CONFIRMING = 'bestaetigende-stelle';
+
+    public function __construct(private readonly RoleAssignments $assignments) {}
+
+    /**
+     * Antrag erfassen und Link ausstellen. Der Klartext steht nur in dieser Antwort.
+     *
+     * @return array{request: FirstAdminRequest, token: string}
+     */
+    public function create(Organization $organization, Account $account, string $function, string $channel, string $order, string $operator): array
+    {
+        $function = trim($function);
+        if (preg_match('/^[\p{L}][\p{L} ()\/.-]{1,99}$/u', $function) !== 1) {
+            $this->refuse('Die bestätigende Stelle als Funktion angeben, nie mit Namen (2–100 Zeichen), z. B. «Präsidium der Schulpflege».');
+        }
+        $this->assertChannel($channel);
+
+        return DB::transaction(function () use ($organization, $account, $function, $channel, $order, $operator): array {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->first();
+            $this->assignments->assertFirstAdmin($organization, $account);
+            if (FirstAdminRequest::query()->where('organization_id', $organization->id)->where('state', FirstAdminRequest::OPEN)->exists()) {
+                $this->refuse('Für diese Organisation ist schon ein Antrag offen; zuerst zurückziehen (withdraw).');
+            }
+            $expires = Carbon::now()->addDays(self::DAYS);
+            $access = GuestAccess::issue((string) $organization->id, self::PURPOSE, null, [], $expires, null, $channel, singleUse: true);
+            $request = FirstAdminRequest::query()->create(['organization_id' => $organization->id, 'account_id' => $account->id, 'confirming_function' => $function,
+                'guest_access_id' => $access['id'], 'state' => FirstAdminRequest::OPEN, 'expires_at' => $expires, 'order_reference' => $order, 'operator' => $operator]);
+
+            return ['request' => $request, 'token' => $access['token']];
+        });
+    }
+
+    /** Einmalcode für den zweiten Kanal; kurz gültig, darum erst ausstellen, wenn die Stelle bereit ist. */
+    public function code(FirstAdminRequest $request, string $channel): string
+    {
+        $this->assertChannel($channel);
+        $linkChannel = DB::table('guest_accesses')->where('id', $request->guest_access_id)->value('link_channel');
+        if ($linkChannel === $channel) {
+            $this->refuse('Link und Code gehen über verschiedene Kanäle (E54).');
+        }
+        $code = $request->state !== FirstAdminRequest::OPEN || $request->guest_access_id === null ? null
+            : GuestAccess::code((string) $request->organization_id, $request->guest_access_id, $channel);
+
+        return $code ?? $this->refuse('Kein Code möglich: Antrag nicht mehr offen, Link schon benutzt oder gesperrt, oder der letzte Code ist keine Minute alt.');
+    }
+
+    /** Offener Antrag zur Sitzung der bestätigenden Stelle; null, wenn er nicht mehr entschieden werden kann. */
+    public function forSession(?GuestSession $session): ?FirstAdminRequest
+    {
+        return $session === null || $session->purpose !== self::PURPOSE ? null
+            : FirstAdminRequest::query()->where('guest_access_id', $session->accessId)->where('organization_id', $session->organizationId)
+                ->where('state', FirstAdminRequest::OPEN)->where('expires_at', '>', Carbon::now())->first();
+    }
+
+    /** Entscheid der bestätigenden Stelle; die Bestätigung macht die Zuweisung in derselben Transaktion wirksam. */
+    public function decide(FirstAdminRequest $request, bool $confirmed): ?RoleAssignment
+    {
+        return DB::transaction(function () use ($request, $confirmed): ?RoleAssignment {
+            Organization::query()->whereKey($request->organization_id)->lockForUpdate()->first();
+            $current = $this->open($request);
+            $assignment = $confirmed ? $this->assignments->installFirstAdmin($current->organization, $current->account, $current->order_reference, self::CONFIRMING) : null;
+            $this->close($current, $confirmed ? FirstAdminRequest::CONFIRMED : FirstAdminRequest::REJECTED, self::CONFIRMING, ['assignment_id' => $assignment?->id]);
+
+            return $assignment;
+        });
+    }
+
+    public function withdraw(FirstAdminRequest $request, string $operator): void
+    {
+        DB::transaction(function () use ($request, $operator): void {
+            Organization::query()->whereKey($request->organization_id)->lockForUpdate()->first();
+            $this->close($this->open($request, false), FirstAdminRequest::WITHDRAWN, $operator);
+        });
+    }
+
+    /**
+     * Täglich: abgelaufene Anträge verfallen (E54), entschiedene nach der Frist löschen.
+     *
+     * @return array{expired: int, deleted: int}
+     */
+    public function maintain(string $operator): array
+    {
+        $expired = 0;
+        foreach (FirstAdminRequest::query()->where('state', FirstAdminRequest::OPEN)->where('expires_at', '<=', Carbon::now())->orderBy('id')->get() as $request) {
+            DB::transaction(function () use ($request, $operator, &$expired): void {
+                Organization::query()->whereKey($request->organization_id)->lockForUpdate()->first();
+                $current = FirstAdminRequest::query()->whereKey($request->id)->where('state', FirstAdminRequest::OPEN)->first();
+                if ($current !== null) {
+                    $this->close($current, FirstAdminRequest::EXPIRED, $operator);
+                    $expired++;
+                }
+            });
+        }
+        $limit = Carbon::now()->subYears(max(1, (int) config('ident.assignments.retention_years', 5)));
+
+        return ['expired' => $expired, 'deleted' => (int) FirstAdminRequest::query()->where('decided_at', '<', $limit)->delete()];
+    }
+
+    private function open(FirstAdminRequest $request, bool $valid = true): FirstAdminRequest
+    {
+        $current = FirstAdminRequest::query()->whereKey($request->id)->where('state', FirstAdminRequest::OPEN)
+            ->when($valid, fn ($q) => $q->where('expires_at', '>', Carbon::now()))->first();
+
+        return $current ?? $this->refuse('Der Antrag ist nicht mehr offen.');
+    }
+
+    /** @param  array<string, mixed>  $details */
+    private function close(FirstAdminRequest $request, string $state, string $operator, array $details = []): void
+    {
+        if ($request->guest_access_id !== null) {
+            GuestAccess::revoke((string) $request->organization_id, $request->guest_access_id);   // Link, Code und Sitzung enden
+        }
+        $request->forceFill(['state' => $state, 'decided_at' => Carbon::now()])->save();
+        OperatorLog::record($operator, "first_admin.{$state}", (string) $request->organization_id,
+            array_filter(['request_id' => $request->id, 'order' => $request->order_reference, ...$details], fn ($value): bool => $value !== null));
+    }
+
+    private function assertChannel(string $channel): void
+    {
+        if (! in_array($channel, GuestAccess::CHANNELS, true)) {
+            $this->refuse('Kanal: '.implode(', ', GuestAccess::CHANNELS).'.');
+        }
+    }
+
+    private function refuse(string $detail): never
+    {
+        throw new ProblemException(422, 'invalid_first_admin', $detail);
+    }
+}
