@@ -79,7 +79,7 @@ final class ServiceGrants
 
         try {
             return DB::transaction(function () use ($module, $organization, $name, $issuer, $subject, $scopes, $until, $by, $order, $operator, $purpose, $responsible): ServiceGrant {
-                $this->lock($module, $by);
+                $this->lock($module, $by, $responsible->id);
                 $grant = new ServiceGrant(['name' => $name, 'issuer' => $issuer, 'subject' => $subject, 'module_id' => $module->id,
                     'organization_id' => $organization?->id, 'scopes' => $scopes, 'state' => RoleAssignment::REQUESTED, 'valid_until' => $until,
                     'requested_by' => $by->id, 'requested_operator' => $operator, 'order_reference' => $order, 'operator' => $operator,
@@ -157,7 +157,7 @@ final class ServiceGrants
             $g->responsible_id = $responsible->id;
             $this->assertResponsible($g);
             $g->forceFill(['responsible_lost_at' => null])->save();
-        });
+        }, $responsible->id);
     }
 
     public function revoke(ServiceGrant $grant, string $order, string $operator): ServiceGrant
@@ -263,7 +263,7 @@ final class ServiceGrants
 
     /**
      * Verlust oder Rückkehr des Zugangs der verantwortlichen Person festhalten und den Dienst sperren, sobald die Frist
-     * vorbei oder ihr Konto gesperrt ist (MX15). Läuft täglich, bei jeder Ausstellung und bei der Sperre eines Kontos.
+     * vorbei oder ihr Konto gesperrt ist (MX15). Läuft täglich, bei der Ausstellung ({@see usable()}) und bei der Sperre eines Kontos.
      *
      * @return bool wahr, wenn der Dienst dadurch gesperrt wurde
      */
@@ -294,6 +294,23 @@ final class ServiceGrants
 
             return true;
         });
+    }
+
+    /**
+     * Darf Ident jetzt ein Token ausstellen? Prüft die verantwortliche Person und liest den Zustand danach frisch: Eine
+     * gleichzeitige Sperre, Ablösung oder ein Entzug gilt auch für diese Ausstellung. Lässt sich der Verlust nicht
+     * festhalten, bleibt der Dienst innerhalb der Frist nutzbar, eine fällige Sperre wirkt trotzdem.
+     */
+    public function usable(ServiceGrant $grant): bool
+    {
+        try {
+            $this->review($grant, 'system');
+        } catch (QueryException) {
+            Log::error('ident.service_grants.review_failed', ['grant_id' => $grant->id]);
+        }
+        $fresh = ServiceGrant::query()->with('module')->find($grant->id);
+
+        return $fresh !== null && $fresh->state === RoleAssignment::ACTIVE && $fresh->ended_at === null && ! $this->abandoned($fresh);
     }
 
     /** Konto gesperrt: Dienste, für die es verantwortlich ist, sofort sperren. Innerhalb der Transaktion der Kontosperre. */
@@ -450,10 +467,11 @@ final class ServiceGrants
      * @param  list<string>  $states
      * @param  callable(ServiceGrant): void  $step
      */
-    private function change(ServiceGrant $grant, array $states, ?Account $by, callable $step): ServiceGrant
+    private function change(ServiceGrant $grant, array $states, ?Account $by, callable $step, ?string $responsible = null): ServiceGrant
     {
-        return DB::transaction(function () use ($grant, $states, $by, $step): ServiceGrant {
-            $this->lock($grant->module, $by);
+        return DB::transaction(function () use ($grant, $states, $by, $step, $responsible): ServiceGrant {
+            // auch das Konto der verantwortlichen Person: seine Sperre und dieser Schritt laufen nacheinander (MX15)
+            $this->lock($grant->module, $by, $responsible ?? ServiceGrant::query()->whereKey($grant->id)->value('responsible_id'));
             $g = ServiceGrant::query()->lockForUpdate()->findOrFail($grant->id);
             if (! in_array($g->state, $states, true)) {
                 $this->refuse("Im Zustand «{$g->state}» geht das nicht.");
@@ -465,13 +483,14 @@ final class ServiceGrants
     }
 
     /** Sperrreihenfolge wie bei den Plattformrollen: Manifeste, handelndes Konto, dann die Einträge. */
-    private function lock(ConnectedModule $module, ?Account $by): void
+    private function lock(ConnectedModule $module, ?Account $by, ?string $responsible = null): void
     {
         ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->sharedLock()->get(['id']);
+        $accounts = Account::query()->whereKey(array_values(array_unique(array_filter([$by?->id, $responsible]))))->orderBy('id')->sharedLock()->get()->keyBy('id');
         if ($by === null) {
             return;
         }
-        $account = Account::query()->sharedLock()->find($by->id);
+        $account = $accounts->get($by->id);
         if ($account === null || $account->subject === null || $account->subject === '' || DB::table('account_locks')->where('account_id', $account->id)->exists()) {
             $this->refuse('Das handelnde Konto muss mit der Anmeldung verknüpft und darf nicht gesperrt sein.');
         }

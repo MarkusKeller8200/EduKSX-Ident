@@ -50,7 +50,7 @@ final class ServiceClaimBuilder
             $grant->valid_until > ServiceGrants::latestEnd($grant, $this->scopes->privileged($module, $scopes, $platform)) => 'too_long',
             Account::query()->where('issuer', $issuer)->where('subject', $subject)->exists() => 'person',
             // auch hier geprüft, falls der tägliche Lauf ausfällt (MX15)
-            $this->grants->review($grant, 'system') => 'responsible_missing',
+            ! $this->grants->usable($grant) => 'responsible_missing',
             default => null,
         };
         if ($reason !== null) {
