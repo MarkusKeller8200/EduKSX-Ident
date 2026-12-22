@@ -506,7 +506,7 @@ pakete = []
 # Label «abhaengigkeiten», kein Automerge), und dependabot.yml nimmt sie per «ignore» aus (keine doppelten PRs).
 # Voraussetzung: Renovate-GitHub-App für das Repository installieren (von Hand, Kennung renovate_app). Bei Composer
 # braucht der vcs-Eintrag in composer.json den Paketnamen («"name": "eduksx/core"»).
-pakete = ["eduksx/core"]          # z. B. ["eduksx/core"] oder ["@eduksx/ui"]
+pakete = []                       # leer: eduksx/core kommt von Packagist, Dependabot schlägt es vor (#60); z. B. ["eduksx/core"] oder ["@eduksx/ui"]
 intervall = "weekly"              # "daily", "weekly" oder "monthly"
 
 [container]

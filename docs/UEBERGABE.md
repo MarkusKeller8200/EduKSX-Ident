@@ -51,8 +51,8 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | #119: `FROM`-Zeilen mit Digest, Composer und Node als eigene Stufen (Dependabot liest kein `COPY --from=<Image>`) | Im Test |
 | #119: Dependabot «docker», ohne neue PHP-Minor-/Major- und Node-Major-Stände (sonst kämen keine Updates für 8.5) | Im Test |
 | #119: neues Image auf test ausrollen (`test-freigeben`), Image-Scan prüfen | Offen |
-| #60: CodeQL-Workflow, `renovate.json`, Ausnahme Sitemap | Im Test |
-| #60: Renovate-App installieren (Projektverantwortliche:r), danach `renovate_app` in `von_hand_erledigt` eintragen | Offen |
+| #60: CodeQL-Workflow, Ausnahme Sitemap | Erledigt |
+| #60: Core-Updates über Dependabot statt Renovate (Entscheid Projektverantwortliche:r); keine App nötig | Im Test |
 
 - `codeql-erweitert.yml` war «offen», weil Dependabot darin eine Action angehoben hatte: Das Blueprint-Update hält die
   Datei dann für angepasst. Kommt so ein Dependabot-PR erneut, kann die Meldung wiederkehren.
@@ -110,7 +110,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
   0 Fehler: Rulesets, Topics, Actions-Richtlinie, Umgebungen test/produktion, Dependabot). Von Hand im Browser:
   Release immutability, Push-Limit 5, Code review limits, Startseite (Releases, Deployments). Issue #42 (DSFA) angelegt.
 - **Achtung:** Token `BLUEPRINT_ADMIN_TOKEN` läuft am 23.12.2026 ab – erneuern und Secret in allen Projekten nachführen.
-- Offen: Renovate-App installieren (Kennung `renovate_app`), Variablen APP_URL/DEPLOY_* sobald Server bekannt.
+- Offen (die Renovate-App ist seit 22.12.2026 nicht mehr nötig): Variablen APP_URL/DEPLOY_* sobald Server bekannt.
   PR #14 (Repo-Name in Links) ist durch #40 abgedeckt.
 - Optional: Schritt `ci_plan.py nur-doku` in `tests.yml` (Blueprint #157), damit reine Doku-PRs die Tests überspringen.
 
