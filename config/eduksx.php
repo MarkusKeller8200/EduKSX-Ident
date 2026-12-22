@@ -100,7 +100,7 @@ return [
 
     /*
     | Sicherheitsprotokoll (Core-Baustein). `mergeConfigFrom` mischt nur die oberste Ebene: Darum steht hier der ganze
-    | Block mit den Vorgaben des Core (Stand eduksx/core v0.9.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
+    | Block mit den Vorgaben des Core (Stand eduksx/core v0.10.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
     | zur Kategorie `holds` und bleiben, solange ihr Halt läuft, danach die Frist (DB-Standard A7a Regel 8, DB-E25).
     */
     'security_log' => [
