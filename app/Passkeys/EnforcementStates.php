@@ -38,10 +38,9 @@ final class EnforcementStates
         if (! (bool) config('ident.passkeys.per_client', false) || $clientId === null || $module === null) {
             return true;
         }
-        $instances = ModuleInstance::query()->where('oidc_client_id', $clientId)->get();
-        if ($instances->isEmpty()) {
-            $instances = ModuleInstance::query()->where('module_id', $module->id)->whereNull('oidc_client_id')->get();
-        }
+        // am Client des Moduls hängen auch die Instanzen ohne eigenen Client: es genügt, dass eine das Merkmal braucht
+        $instances = ModuleInstance::query()->where('oidc_client_id', $clientId)
+            ->when($module->oidc_client_id === $clientId, fn ($q) => $q->orWhere(fn ($q) => $q->where('module_id', $module->id)->whereNull('oidc_client_id')))->get();
         $epoch = self::epoch();
 
         return $instances->isEmpty() || $instances->contains(fn (ModuleInstance $i): bool => $i->passkey_delivers || $i->passkey_epoch !== $epoch);
@@ -91,11 +90,16 @@ final class EnforcementStates
         }
     }
 
-    /** Neu zugeordnete Instanz, die nicht durchsetzt (PD9). */
-    public function assigned(ModuleInstance $instance, string $organizationId): void
+    /** Seit dem letzten Einschalten zugeordnete Instanz, die gelesen ist und nicht durchsetzt (PD9): je Zuordnung einmal melden. */
+    public function reportNew(ModuleInstance $instance): void
     {
-        if ($instance->passkey_state !== 'on') {
-            $this->alert($instance, 'not_enforcing', $instance->passkey_state, $organizationId);
+        if ($instance->passkey_state === null || $instance->passkey_state === 'on') {
+            return;
+        }
+        foreach (DB::table('module_instance_organizations')->join('passkey_policies', 'passkey_policies.organization_id', '=', 'module_instance_organizations.organization_id')
+            ->where('instance_id', $instance->id)->where('active', true)->whereColumn('module_instance_organizations.created_at', '>', 'passkey_policies.updated_at')
+            ->get(['module_instance_organizations.organization_id', 'module_instance_organizations.created_at']) as $row) {
+            $this->alert($instance, 'not_enforcing', $instance->passkey_state, (string) $row->organization_id, Carbon::parse($row->created_at));
         }
     }
 
@@ -113,6 +117,7 @@ final class EnforcementStates
                 continue;
             }
             if ($this->read($instance)) {
+                $this->reportNew($instance);
                 $result['read']++;
 
                 continue;
@@ -148,6 +153,14 @@ final class EnforcementStates
 
     /** Je Organisation mit eingeschalteter Pflicht eine offene Meldung; Nichterreichbarkeit je Ausfall einmal. */
     private function alert(ModuleInstance $instance, string $kind, ?string $state, ?string $organizationId = null, ?Carbon $since = null): void
+    {
+        DB::transaction(function () use ($instance, $kind, $state, $organizationId, $since): void {
+            ModuleInstance::query()->whereKey($instance->id)->lockForUpdate()->first();   // nie doppelt melden (zwei Instanzen von Ident)
+            $this->insertAlerts($instance, $kind, $state, $organizationId, $since);
+        });
+    }
+
+    private function insertAlerts(ModuleInstance $instance, string $kind, ?string $state, ?string $organizationId, ?Carbon $since): void
     {
         $organizations = PasskeyPolicy::query()->where('active', true)
             ->whereIn('organization_id', $organizationId !== null ? [$organizationId] : $instance->organizationIds())->pluck('organization_id');

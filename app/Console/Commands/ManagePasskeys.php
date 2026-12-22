@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  *     php artisan ident:passkey disable --org=<ID>|--platform --order=…
  *     php artisan ident:passkey exempt --account=<Konto> --days=90 --by=<Organisations-Admin> --mfa-enforced
  *     php artisan ident:passkey end-exemption --account=<Konto>
+ *     php artisan ident:passkey exemption --account=<Konto>          Auskunft nach § 20 IDG
  *     php artisan ident:passkey acknowledge <Meldung> --by=<Organisations-Admin> --order=…
  *     php artisan ident:passkey read                                  alle 15 Minuten: Steckbriefe lesen
  *     php artisan ident:passkey expire                                stündlich: abgelaufene Ausnahmen löschen
@@ -33,7 +34,7 @@ final class ManagePasskeys extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:passkey {action : status, enable, disable, exempt, end-exemption, acknowledge, read, expire, report} {alert? : ID der Meldung}
+    protected $signature = 'ident:passkey {action : status, enable, disable, exempt, end-exemption, exemption, acknowledge, read, expire, report} {alert? : ID der Meldung}
         {--org= : Organisation} {--platform : Konten mit Plattformrolle} {--grace=30 : Frist in Tagen (7–90)}
         {--ready : bestätigt: ein Admin hat einen Passkey, beide Notfallkonten sind bereit (PP10)}
         {--informed : bestätigt: die Schule hat die Betroffenen über Pflicht, Frist und Einrichtung informiert (PP12)}
@@ -57,6 +58,7 @@ final class ManagePasskeys extends Command
                 'disable' => $this->disable($policies),
                 'exempt' => $this->exempt($policies),
                 'end-exemption' => $this->endExemption($policies),
+                'exemption' => $this->exemption(),
                 'acknowledge' => $this->acknowledge($policies),
                 'read' => $this->read($states),
                 'expire' => $this->expire($policies),
@@ -104,6 +106,7 @@ final class ManagePasskeys extends Command
         }
         $this->show($organization, $policies, $states);
         $policy = $policies->enable($organization, (int) $this->option('grace'), $this->option('accept-modules') === true, $order, (string) $this->operatorId);
+        $this->audit('passkey_duty.confirmed', $organization?->id, ['order' => $order, 'ready' => true, 'informed' => true, 'accept_modules' => $this->option('accept-modules') === true]);
         $this->info("Pflicht eingeschaltet; Frist {$policy->grace_days} Tage ab {$policy->enabled_at->format('Y-m-d')}, privilegierte Konten 7 Tage. Schule schriftlich informieren.");
 
         return self::SUCCESS;
@@ -136,6 +139,17 @@ final class ManagePasskeys extends Command
     private function endExemption(PasskeyPolicies $policies): int
     {
         $this->info($policies->endExemption($this->account('account'), (string) $this->operatorId) ? 'Ausnahme beendet.' : 'Keine Ausnahme vorhanden.');
+
+        return self::SUCCESS;
+    }
+
+    /** Eine Ausnahme für die Auskunft an die betroffene Person; jeder Abruf steht im Sicherheitsprotokoll. */
+    private function exemption(): int
+    {
+        $account = $this->account('account');
+        $row = DB::table('passkey_exemptions')->where('account_id', $account->id)->first(['until', 'created_at']);
+        $this->audit('passkey_exemption.viewed', null, ['account_id' => $account->id]);
+        $this->line($row === null ? 'Keine Ausnahme.' : "Ausnahme seit {$row->created_at} UTC, bis {$row->until} UTC.");
 
         return self::SUCCESS;
     }

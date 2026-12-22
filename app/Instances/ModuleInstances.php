@@ -6,7 +6,6 @@ use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Modules\UrlGuard;
-use App\Passkeys\EnforcementStates;
 use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccounts;
@@ -29,8 +28,7 @@ final class ModuleInstances
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
     public const LABEL_PATTERN = '/^[a-z0-9][a-z0-9._-]{0,39}$/';
 
-    public function __construct(private readonly ServiceAccounts $accounts, private readonly EnforcementStates $states,
-        private readonly UrlGuard $guard) {}
+    public function __construct(private readonly ServiceAccounts $accounts, private readonly UrlGuard $guard) {}
 
     /**
      * @param  list<string>  $scopes
@@ -46,10 +44,7 @@ final class ModuleInstances
             // Name und Zweck nur technisch, nie Namen von Personen (Auflage Datenschutz 6)
             $account = $this->accounts->create($actor, "instanz {$name}", "Instanz {$name} des Moduls {$module->module_key}", $scopes);
             $instance = ModuleInstance::query()->create(['module_id' => $module->id, 'service_account_id' => $account->id, 'name' => $name]);
-            $instance->organizations()->attach(array_map(fn (Organization $o) => $o->id, $organizations));
-            foreach ($organizations as $organization) {
-                $this->states->assigned($instance, strtolower((string) $organization->id));
-            }
+            $instance->organizations()->attach(array_map(fn (Organization $o) => $o->id, $organizations), ['created_at' => Carbon::now()]);
 
             return $instance;
         });
@@ -57,10 +52,9 @@ final class ModuleInstances
 
     public function assign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
-        $changed = $instance->organizations()->syncWithoutDetaching([$organization->id])['attached'] !== [];
+        $changed = $instance->organizations()->syncWithoutDetaching([$organization->id => ['created_at' => Carbon::now()]])['attached'] !== [];
         if ($changed) {
             $this->log($actor, $instance, 'instance.assigned', $organization);
-            $this->states->assigned($instance, strtolower((string) $organization->id));   // Rückfall der Passkey-Pflicht (PD9)
         }
 
         return $changed;
@@ -96,8 +90,11 @@ final class ModuleInstances
         if ($clientId !== null && ModuleInstance::query()->where('oidc_client_id', $clientId)->whereKeyNot($instance->id)->exists()) {
             throw new InvalidArgumentException('Diesen Client führt schon eine andere Instanz.');
         }
-        // neue Adresse: alter Stand gilt nicht mehr, bis zur nächsten Lesung liefert Ident (PD7)
-        $instance->forceFill(['base_url' => $baseUrl === null ? null : rtrim($baseUrl, '/'), 'oidc_client_id' => $clientId, 'passkey_epoch' => null])->save();
+        $baseUrl = $baseUrl === null ? null : rtrim($baseUrl, '/');
+        // neue Adresse: Der alte Stand gilt nicht mehr; bis zu zwei Lesungen ohne Bedarf liefert Ident (PD7)
+        $reset = $baseUrl === $instance->base_url ? [] : ['passkey_state' => null, 'passkey_delivers' => true, 'passkey_read_at' => null,
+            'passkey_tried_at' => null, 'passkey_lowered_at' => null, 'passkey_epoch' => null];
+        $instance->forceFill(['base_url' => $baseUrl, 'oidc_client_id' => $clientId, ...$reset])->save();
     }
 
     /**

@@ -27,6 +27,14 @@ return new class extends Migration
             }, ['passkey_state' => ['module_instances_passkey_state_check', "\"passkey_state\" is null or \"passkey_state\" in ('none', 'off', 'ready', 'on')"]]);
         }
 
+        if (! Schema::hasColumn('memberships', 'confirmed_at')) {
+            // Beginn der Frist: erste Bestätigung und Beginn als Admin; leer bei alten Zeilen (dann `decided_at`)
+            StrictSchema::addColumns('memberships', function (Blueprint $t) {
+                $t->timestamp('confirmed_at')->nullable();
+                $t->timestamp('admin_since')->nullable();
+            });
+        }
+
         Schema::create('passkey_policies', function (Blueprint $t) {
             $t->uuid('id')->primary();
             $t->string('scope', 36)->unique();   // Organisation oder `platform`
@@ -48,6 +56,7 @@ return new class extends Migration
             $t->uuid('account_id')->primary();
             $t->foreign('account_id')->references('id')->on('accounts')->cascadeOnDelete();
             $t->timestamp('until');
+            $t->text('organizations');   // IDs der Organisationen, für die entschieden wurde (JSON)
             $t->foreignUuid('granted_by')->nullable()->index()->constrained('accounts')->nullOnDelete();
             $t->string('operator', 40);
             $t->timestamps();
@@ -72,7 +81,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Die Spalten der Instanzen bleiben: SQLite müsste die Tabelle neu aufbauen und verlöre STRICT und die CHECK-Regeln.
+        // Die Spalten der Instanzen und Zugehörigkeiten bleiben: SQLite müsste die Tabelle neu aufbauen und verlöre STRICT und die CHECK-Regeln.
         foreach (['passkey_alerts', 'passkey_exemptions', 'passkey_policies'] as $table) {
             Schema::dropIfExists($table);
         }

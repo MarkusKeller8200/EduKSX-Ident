@@ -79,7 +79,10 @@ final class Memberships
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
             $wasConfirmed = $membership->status === Membership::CONFIRMED;
+            $wasAdmin = $wasConfirmed && $membership->org_role === 'admin';
             $membership->update([
+                'confirmed_at' => $membership->confirmed_at ?? ($wasConfirmed ? $membership->decided_at : null) ?? now(),
+                'admin_since' => ($orgRole ?? $membership->org_role) !== 'admin' ? null : ($wasAdmin ? $membership->admin_since ?? $membership->since() : now()),
                 'status' => Membership::CONFIRMED,
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,

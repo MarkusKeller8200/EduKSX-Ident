@@ -70,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
                 'email' => DataClass::Personal, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
-                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
                 'module_roles' => $i] + $timestamps,
             'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
@@ -132,7 +132,7 @@ class AppServiceProvider extends ServiceProvider
             // Passkey-Pflicht (#118, #130): Ausnahmen als Personendaten, nie mit Grund (PP7)
             'passkey_policies' => ['id' => $i, 'scope' => $i, 'organization_id' => $i, 'active' => $i, 'enabled_at' => $i, 'grace_days' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
-            'passkey_exemptions' => ['account_id' => $i, 'until' => DataClass::Personal, 'granted_by' => $i, 'operator' => $i] + $timestamps,
+            'passkey_exemptions' => ['account_id' => $i, 'until' => DataClass::Personal, 'organizations' => $i, 'granted_by' => $i, 'operator' => $i] + $timestamps,
             'passkey_alerts' => ['id' => $i, 'organization_id' => $i, 'instance_id' => $i, 'kind' => $i, 'state' => $i, 'created_at' => $i, 'done_at' => $i],
             'module_instance_organizations' => ['instance_id' => $i, 'organization_id' => $i, 'created_at' => $i],
         ]);

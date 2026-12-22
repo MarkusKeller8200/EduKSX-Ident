@@ -21,7 +21,7 @@ use InvalidArgumentException;
  *     php artisan ident:instance add <name> --module=core --scope=ident:accounts.status --organization=<ID oder Name>
  *     php artisan ident:instance list | show <name>
  *     php artisan ident:instance assign|unassign <name> <organisation>
- *     php artisan ident:instance configure <name> [--url=https://…] [--client=<OIDC-Client>]   (#130; leer = wie beim Modul)
+ *     php artisan ident:instance configure <name> [--url=https://…] [--client=<OIDC-Client>]   (#130; leeren mit --url= bzw. --client=)
  *     php artisan ident:instance token <name> [--days=90] [--label=…]   (Klartext nur einmal, nur interaktiv)
  *     php artisan ident:instance revoke-token <token-id>
  *     php artisan ident:instance disable|enable|remove <name>
@@ -103,6 +103,7 @@ final class ManageInstances extends Command
         $instance = $instances->add($actor, $module, $name, $scopes, $organizations);
         $this->audit('instance.added', null, ['instance_id' => $instance->id, 'module' => $module->module_key,
             'scopes' => $scopes, 'organizations' => array_map(fn (Organization $o) => $o->id, $organizations)]);
+        $this->readEnforcement($instance);
         $this->info("Instanz «{$name}» angelegt. Token: php artisan ident:instance token {$name}");
 
         return self::SUCCESS;
@@ -118,10 +119,25 @@ final class ManageInstances extends Command
         $changed = $assign ? $instances->assign($actor, $instance, $org) : $instances->unassign($actor, $instance, $org);
         if ($changed) {
             $this->audit($assign ? 'instance.assigned' : 'instance.unassigned', $org->id, ['instance_id' => $instance->id]);
+            if ($assign) {
+                $this->readEnforcement($instance);
+            }
         }
         $this->info($changed ? 'Zuordnung geändert.' : 'Nichts zu ändern.');
 
         return self::SUCCESS;
+    }
+
+    /** Stand der Passkey-Durchsetzung beim Eintragen lesen (PD4); nicht lesbar: der Lauf alle 15 Minuten holt es nach. */
+    private function readEnforcement(ModuleInstance $instance): bool
+    {
+        $states = app(EnforcementStates::class);
+        $read = $states->read($instance);
+        if ($read) {
+            $states->reportNew($instance);
+        }
+
+        return $read;
     }
 
     private function configureInstance(ModuleInstances $instances): int
@@ -130,11 +146,13 @@ final class ManageInstances extends Command
         if ($instance === null) {
             return $this->reject('Instanz nicht gefunden.');
         }
-        $text = fn (mixed $value): ?string => is_string($value) && trim($value) !== '' ? trim($value) : null;
-        [$url, $client] = [$text($this->option('url')), $text($this->option('client'))];
+        // nicht angegeben: unverändert; leer (--url=): wieder wie beim Modul
+        $value = fn (mixed $given, ?string $current): ?string => ! is_string($given) ? $current : (trim($given) === '' ? null : trim($given));
+        $url = $value($this->option('url'), $instance->base_url);
+        $client = $value($this->option('client'), $instance->oidc_client_id);
         $instances->configure($instance, $url, $client);
         $this->audit('instance.configured', null, ['instance_id' => $instance->id, 'own_url' => $url !== null, 'own_client' => $client !== null]);
-        $read = app(EnforcementStates::class)->read($instance);
+        $read = $this->readEnforcement($instance);
         $this->info('Instanz geändert. Durchsetzung der Passkey-Pflicht: '.($read ? EnforcementStates::describe($instance) : 'Steckbrief nicht lesbar').'.');
 
         return self::SUCCESS;

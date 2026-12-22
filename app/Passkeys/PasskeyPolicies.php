@@ -93,7 +93,7 @@ final class PasskeyPolicies
         }
 
         return DB::transaction(function () use ($account, $days, $by, $operator): Carbon {
-            Account::query()->whereKey([$account->id, $by->id])->orderBy('id')->sharedLock()->get(['id']);
+            Account::query()->whereKey([$account->id, $by->id])->orderBy('id')->lockForUpdate()->get(['id']);
             $organizations = $this->duty->organizationsWithDuty($account);
             if ($organizations === []) {
                 $this->refuse('Für dieses Konto ist keine Pflicht eingeschaltet.');
@@ -109,7 +109,7 @@ final class PasskeyPolicies
             $until = Carbon::now()->addDays($days);
             $existed = DB::table('passkey_exemptions')->where('account_id', $account->id)->exists();
             DB::table('passkey_exemptions')->updateOrInsert(['account_id' => $account->id],
-                ['until' => $until, 'granted_by' => $by->id, 'operator' => $operator, 'updated_at' => Carbon::now(), ...($existed ? [] : ['created_at' => Carbon::now()])]);
+                ['until' => $until, 'organizations' => json_encode($organizations), 'granted_by' => $by->id, 'operator' => $operator, 'updated_at' => Carbon::now(), ...($existed ? [] : ['created_at' => Carbon::now()])]);
             OperatorLog::record($operator, $existed ? 'passkey_exemption.extended' : 'passkey_exemption.granted', null,
                 ['account_id' => $account->id, 'by' => $by->id, 'until' => $until->toIso8601String()]);
 
@@ -168,7 +168,8 @@ final class PasskeyPolicies
         return DB::table('memberships')->where('organization_id', $organization->id)->where('status', 'confirmed')->where('org_role', 'member')
             ->whereNotExists(fn ($q) => $q->from('module_roles')->whereColumn('module_roles.membership_id', 'memberships.id'))
             ->whereNotExists(fn ($q) => $q->from('role_assignments')->whereColumn('role_assignments.account_id', 'memberships.account_id')
-                ->whereColumn('role_assignments.organization_id', 'memberships.organization_id')->where('role_assignments.state', RoleAssignment::ACTIVE))
+                ->whereColumn('role_assignments.organization_id', 'memberships.organization_id')->where('role_assignments.state', RoleAssignment::ACTIVE)
+                ->where(fn ($q) => $q->whereNull('role_assignments.valid_until')->orWhere('role_assignments.valid_until', '>', Carbon::now())))
             ->count();
     }
 

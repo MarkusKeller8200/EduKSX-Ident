@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Accounts\RegisterGuard;
+use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
@@ -155,6 +156,50 @@ final class PasskeyDutyTest extends TestCase
         $this->assertTrue($this->required($pupil));
     }
 
+    public function test_suspended_expired_and_earlier_pupil_roles(): void
+    {
+        [$suspended, $expired, $council] = [$this->person('925', $this->schuleA), $this->person('926', $this->schuleA), $this->person('927', $this->schuleA)];
+        $this->role($suspended, 'pupil.student', $this->schuleA)->forceFill(['state' => RoleAssignment::SUSPENDED])->save();
+        $this->role($expired, 'pupil.student', $this->schuleA)->forceFill(['valid_until' => now()->addDays(50)])->save();
+        $this->role($council, 'pupil.class_council_member', $this->schuleA)->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => now()->addDays(2)])->save();
+        $school = $this->role($council, 'pupil.student', $this->schuleA);
+        $this->travel(1)->days();
+        $this->enable($this->schuleA);
+        $this->travel(40)->days();
+        $this->assertFalse($this->required($suspended));
+        $this->travel(15)->days();
+        $this->assertFalse($this->required($expired), 'abgelaufen: Frist ab dem Ablauf');
+        $school->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => now()])->save();
+        $this->assertFalse($this->required($council), 'das letzte Ende zählt, nicht das Mandat davor');
+        $this->travel(31)->days();
+        $this->assertTrue($this->required($expired));
+        $this->assertTrue($this->required($council));
+        $this->assertFalse($this->required($suspended));
+    }
+
+    public function test_version_one_roles_and_late_confirmation(): void
+    {
+        $admin = $this->person('935', $this->schuleA);
+        $reader = $this->person('936', $this->schuleA);
+        Membership::query()->where('account_id', $admin->id)->sole()->moduleRoles()->create(['module' => 'glossary', 'role' => 'admin']);
+        Membership::query()->where('account_id', $reader->id)->sole()->moduleRoles()->create(['module' => 'glossary', 'role' => 'reader']);
+        $late = $this->person('937');
+        $proposal = Membership::query()->create(['account_id' => $late->id, 'organization_id' => $this->schuleA->id, 'status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'edulog']);
+        $this->travel(1)->days();
+        $this->enable($this->schuleA);
+        $this->travel(8)->days();
+        $this->assertTrue($this->required($admin));
+        $this->assertFalse($this->required($reader));
+        $this->travel(40)->days();
+        $memberships = app(Memberships::class);
+        $memberships->confirm($proposal, null);
+        $this->assertFalse($this->required($late), 'Frist ab der Bestätigung, nicht ab dem Vorschlag');
+        $this->travel(20)->days();
+        $memberships->confirm($proposal->refresh(), null);
+        $this->travel(11)->days();
+        $this->assertTrue($this->required($late), 'erneutes Bestätigen verlängert nicht');
+    }
+
     public function test_exemption_is_limited_and_never_for_privileged_accounts(): void
     {
         [$member, $admin, $foreign] = [$this->person('930', $this->schuleA, $this->schuleB), $this->person('931', $this->schuleA), $this->person('932', $this->schuleB)];
@@ -171,12 +216,15 @@ final class PasskeyDutyTest extends TestCase
         $this->refused(fn () => $policies->exempt($member, 30, $foreign, 'op-1'), 'jeder Organisation');
         $policies->exempt($member, 60, $admin, 'op-1');
         $this->assertFalse($this->required($member));
-        $this->assertSame(['account_id', 'until', 'granted_by', 'operator', 'created_at', 'updated_at'],
+        $this->assertSame(['account_id', 'until', 'organizations', 'granted_by', 'operator', 'created_at', 'updated_at'],
             array_keys((array) DB::table('passkey_exemptions')->first()), 'kein Grund, kein Freitext (PP7)');
 
         // zweite Schule mit Pflicht: der Admin der ersten genügt nicht mehr
         $this->enable($this->schuleB);
         $this->refused(fn () => $policies->exempt($member, 30, $admin, 'op-1'), 'jeder Organisation');
+        $this->travel(31)->days();
+        $this->assertTrue($this->required($member), 'die Ausnahme der ersten Schule gilt nicht für die zweite');
+        $this->artisan('ident:passkey', ['action' => 'exemption', '--account' => $member->id, '--operator' => 'op-1'])->expectsOutputToContain('Ausnahme seit')->assertSuccessful();
 
         // ein privilegiertes Recht beendet die Ausnahme sofort, der Lauf löscht sie
         $role = $this->role($member, 'org_admin', $this->schuleA);
@@ -256,6 +304,8 @@ final class PasskeyDutyTest extends TestCase
         $admin = $this->person('950', $this->schuleA);
         $this->role($admin, 'org_admin', $this->schuleA);
         $this->enable($this->schuleA);
+        $this->travel(1)->minutes();
+        $this->steckbrief(null);
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $this->assertDatabaseHas('passkey_alerts', ['kind' => 'not_enforcing']);
         $this->steckbrief(null, 503);
@@ -298,7 +348,9 @@ final class PasskeyDutyTest extends TestCase
         $this->artisan('ident:passkey', ['action' => 'exempt', '--account' => 'x', '--operator' => 'op-1'])->expectsOutputToContain('--mfa-enforced')->assertFailed();
         $this->artisan('ident:passkey', ['action' => 'disable', '--org' => $this->schuleA->id, '--order' => 'SCH-5', '--operator' => 'op-1'])->assertSuccessful();
         $this->artisan('ident:passkey', ['action' => 'status', '--platform' => true, '--operator' => 'op-1'])->expectsOutputToContain('Pflicht: aus')->assertSuccessful();
-        $this->artisan('ident:instance', ['action' => 'configure', 'instance' => 'glossary-a', '--client' => 'client-a', '--operator' => 'op-1'])->assertSuccessful();
-        $this->assertSame('client-a', ModuleInstance::query()->sole()->oidc_client_id);
+        $this->artisan('ident:instance', ['action' => 'configure', 'instance' => 'glossary-a', '--client' => 'client-a', '--url' => 'https://a.example/', '--operator' => 'op-1'])->assertSuccessful();
+        $this->artisan('ident:instance', ['action' => 'configure', 'instance' => 'glossary-a', '--client' => '', '--operator' => 'op-1'])->assertSuccessful();
+        $instance = ModuleInstance::query()->sole();
+        $this->assertSame([null, 'https://a.example'], [$instance->oidc_client_id, $instance->base_url]);
     }
 }
