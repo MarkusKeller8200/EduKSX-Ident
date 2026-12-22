@@ -37,7 +37,7 @@
 | Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
 | Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | Im Test (PR 104) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | In Arbeit (Entwurfs-PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
-| Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60) | Im Test | – | [BETRIEB.md](BETRIEB.md) §15 |
+| Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant
 
