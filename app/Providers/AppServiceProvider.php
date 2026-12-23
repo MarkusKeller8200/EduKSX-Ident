@@ -85,7 +85,7 @@ class AppServiceProvider extends ServiceProvider
             // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
             'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
-                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'lock_version' => $i] + $timestamps,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'lock_version' => $i] + $timestamps,
             // Register der Rechte (#36, E24): Manifest wie im öffentlichen Steckbrief, Freigabe mit Betreiberkürzel
             'module_access_manifests' => ['id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,

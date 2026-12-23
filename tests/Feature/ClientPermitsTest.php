@@ -141,6 +141,7 @@ final class ClientPermitsTest extends TestCase
         $bindings = app(ClientBindings::class);
         $bindings->approve($bindings->request($instance, $this->person('930'), self::ORDER, 'op-1'), $this->person('931'), self::ORDER, 'op-2');
         $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
+        $this->assertDatabaseHas('security_events', ['action' => 'ident.client_permit.withdrawn']);
         $this->assertSame(1, $this->permit('allow', client: 'client-a'));
     }
 
@@ -152,6 +153,9 @@ final class ClientPermitsTest extends TestCase
         $this->assertNull($this->token('932', self::PROFILE));
         $this->assertSame('profile_not_released', $this->reason());
         $this->assertNull($this->token('932', ['email' => 'erika@schule.example', 'email_verified' => true]));
+
+        $this->assertNull($this->token('932', ['urn:zitadel:iam:user:metadata' => ['edulog_techid' => 'eA']]));
+        $this->assertNotNull($this->token('932', ['urn:zitadel:iam:org:project:roles' => ['x' => []]]));
 
         $this->releaseAccessRole();
         $this->assertNotNull($this->token('932', self::PROFILE));

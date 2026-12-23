@@ -24,10 +24,15 @@ return new class extends Migration
             'account_form' => ['module_instances_account_form_check', "\"account_form\" in ('organization', 'account')"],
             'form_request' => ['module_instances_form_request_check', "\"form_request\" is null or \"form_request\" in ('organization', 'account')"],
         ], ['form_requested_by' => ['accounts', 'set null']]);
+        // Vorgabe für neue Instanzen: bleibt, auch wenn die letzte Instanz des Moduls entfernt wird
+        StrictSchema::addColumns('modules', function (Blueprint $t) {
+            $t->string('account_form', 20)->default('organization');
+        }, ['account_form' => ['modules_account_form_check', "\"account_form\" in ('organization', 'account')"]]);
     }
 
     public function down(): void
     {
+        Schema::table('modules', fn (Blueprint $t) => $t->dropColumn('account_form'));
         Schema::table('module_instances', function (Blueprint $t) {
             $t->dropConstrainedForeignId('form_requested_by');
             $t->dropColumn(['account_form', 'form_request', 'form_requested_operator', 'form_requested_at']);

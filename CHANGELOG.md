@@ -36,11 +36,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Geändert
 - **Ohne Zuweisung kein Token (#170, OA4, OA7):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn die Person
-  dort keine Rolle hat oder Ident sie nicht kennt, ausser die Anwendung ist als «nur Anmeldung» vermerkt; Lernende und
-  Erziehungsberechtigte erhalten auch dann keines. `eduksx_orgs` nennt nur noch die Organisation des Tokens. **Vor dem
+  dort keine Rolle hat oder Ident sie nicht kennt, ausser die Anwendung ist als «nur Anmeldung» vermerkt; Lernende,
+  Erziehungsberechtigte und in Ident unbekannte Personen erhalten auch dann keines. `eduksx_orgs` nennt nur noch die Organisation des Tokens. **Vor dem
   Einspielen prüfen**, welche Module Ident nur zum Anmelden nutzen, und gleich danach den Vermerk setzen (BETRIEB §9b).
 - **Name und Adresse nur nach Freigabe (#170, FA8):** Verlangt eine Anwendung Profilangaben, bevor die Schule die
-  Zugangsrolle des Moduls freigegeben hat, gibt es kein Token. Zitadel legt die Angaben selbst ins Token, Ident kann sie
+  Zugangsrolle des Moduls freigegeben hat, gibt es kein Token. Das trifft auch Module ohne Berechtigungsmanifest: vor dem
+  Einspielen die angeforderten Scopes aller Anwendungen prüfen. Zitadel legt die Angaben selbst ins Token, Ident kann sie
   dort nicht entfernen.
 - **Konfigurationsversion (#166, FS3):** Sie ändert sich mit jeder Freigabe, auch wenn nur Rechte innerhalb einer
   Modulrolle dazukommen; bisher blieb sie dann gleich.
@@ -263,8 +264,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),
   meldete Ident als «ohne Zuweisung» (`unassigned`). Jetzt zählen bei Modulen mit Berechtigungsmanifest die Zuweisungen
   und Plattformrollen, auch gesperrte.
-- **Beginn einer Zuweisung (#168, MX22):** Gibt eine Schule die Zuordnung einer Modulrolle zum ersten Mal ohne zweite Person
-  frei, zählt der Beginn ab diesem Tag; eine durch eine zweite Person bestätigte Änderung setzt ihn nicht neu.
+- **Beginn einer Zuweisung (#168, MX22):** Er zählt frühestens ab dem ersten festgehaltenen Stand des Moduls an der Schule,
+  weil die Vorlage des Moduls niemand bestätigt. Spätere Änderungen setzen ihn nicht neu: Gewinnt eine Rolle dabei ein
+  geschütztes Recht, bestätigt sie eine zweite Person (R15).
 - **Meldungen des Planers (#144):** Was geplante Befehle protokollieren, auch für den Morgenbericht, steht wieder im
   Protokoll des Containers. Laravel verwarf es bisher.
 - **Tabelle `settings` (#147):** Der Zeitplan von `eduksx/core` liest sie jede Minute, in Ident fehlte sie, und die

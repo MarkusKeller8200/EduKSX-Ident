@@ -57,7 +57,7 @@ final class ModuleInstances
     public function assign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
         $changed = DB::transaction(function () use ($instance, $organization): bool {
-            ModuleInstance::query()->where('module_id', $instance->module_id)->orderBy('id')->lockForUpdate()->get(['id']);
+            AccountForms::lock($instance->module_id);
             $this->assertFree($instance);
             AccountForms::assertOneForm($instance, $instance->account_form, [$organization->id]);
 

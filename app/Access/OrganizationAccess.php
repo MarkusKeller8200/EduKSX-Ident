@@ -143,8 +143,8 @@ final class OrganizationAccess
     }
 
     /**
-     * Seit wann eine Zuordnung des Moduls in der Organisation gilt, die keine zweite Person bestätigt hat (#168, MX22):
-     * Der erste Stand kommt aus der Vorlage des Moduls. Jede spätere Änderung, mit der eine Rolle ein geschütztes Recht
+     * Seit wann die Zuordnungen des Moduls in der Organisation gelten, soweit keine zweite Person sie bestätigt hat (#168,
+     * MX22): Bis zum ersten festgehaltenen Stand gilt die Vorlage des Moduls, die niemand bestätigt. Jede spätere Änderung, mit der eine Rolle ein geschütztes Recht
      * gewinnt, ist bestätigt (R15) und verschiebt den Tag nicht. Ohne festgehaltenen Stand zählt der jetzige Zeitpunkt.
      */
     public function mappedSince(ConnectedModule $module, string $organizationId, DateTimeImmutable $now): DateTimeImmutable

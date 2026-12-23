@@ -25,6 +25,9 @@ final class ProfileGuard
     private const PROFILE = ['name', 'given_name', 'family_name', 'middle_name', 'nickname', 'preferred_username', 'profile', 'picture', 'website',
         'gender', 'birthdate', 'zoneinfo', 'locale', 'updated_at', 'phone_number', 'phone_number_verified', 'address'];
 
+    /** Angaben von Zitadel zur Person, z. B. Metadaten mit der Kennung aus Edulog. */
+    private const ZITADEL_USER = 'urn:zitadel:iam:user:';
+
     public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access) {}
 
     /**
@@ -34,7 +37,7 @@ final class ProfileGuard
     public function assert(array $userinfo, ConnectedModule $module, string $client, ?string $organizationId): void
     {
         $given = array_map(strval(...), array_keys(array_filter($userinfo, fn (mixed $value): bool => ! in_array($value, [null, '', false], true))));
-        $profile = array_intersect($given, self::PROFILE) !== [];
+        $profile = array_intersect($given, self::PROFILE) !== [] || array_any($given, fn (string $key): bool => str_starts_with($key, self::ZITADEL_USER));
         if (! $profile && array_intersect($given, self::EMAIL) === []) {
             return;
         }

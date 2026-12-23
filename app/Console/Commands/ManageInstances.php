@@ -257,6 +257,8 @@ final class ManageInstances extends Command
         $event = 'instance.'.['form' => 'form_requested', 'approve-form' => 'form_approved', 'reject-form' => 'form_rejected'][$action];
         $requested = $action === 'form' ? $this->option('form') : $instance->form_request;
         $details['form'] = in_array($requested, [ModuleInstance::FORM_ACCOUNT, ModuleInstance::FORM_ORGANIZATION], true) ? $requested : null;
+        // Antrag auf «mit Organisation» gibt es nur mit dieser Erklärung (BA17); sie steht auch bei der Bestätigung
+        $details['stores_organization'] = $requested === ModuleInstance::FORM_ORGANIZATION && ($action !== 'form' || (bool) $this->option('stores-organization'));
         try {
             $result = match (true) {
                 $by === null || $action === 'reject-form' => $forms->reject($instance),
@@ -269,8 +271,11 @@ final class ManageInstances extends Command
             throw $e;
         }
         $this->audit($event, null, $details);
+        if ($action === 'approve-form' && $details['stores_organization']) {
+            $this->warn('Bestätigt ist damit auch: Das Modul speichert die Schule beim Konto (BA17). Trifft das nicht zu, die Form sofort zurückstellen.');
+        }
         $this->info('Bestandsabgleich dieser Instanz: '.self::formLabel($result->account_form).'.'
-            .($result->form_request === null ? '' : ' Beantragt: '.self::formLabel($result->form_request).'; wartet auf die zweite Person (approve-form, anderes Konto und anderes Kürzel).'));
+            .($result->form_request === null ? '' : ' Beantragt: '.self::formLabel($result->form_request).($result->form_request === ModuleInstance::FORM_ORGANIZATION ? ' (Erklärung: Das Modul speichert die Schule beim Konto)' : '').'; wartet auf die zweite Person (approve-form, anderes Konto und anderes Kürzel).'));
 
         return self::SUCCESS;
     }

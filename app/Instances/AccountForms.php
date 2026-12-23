@@ -4,6 +4,7 @@ namespace App\Instances;
 
 use App\Audit\OperatorLog;
 use App\Models\Account;
+use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Carbon;
@@ -58,6 +59,7 @@ final class AccountForms
             }
             self::assertOneForm($i, $form, $i->organizationIds());
             $i->forceFill(['account_form' => $form, ...self::closed()])->save();
+            ConnectedModule::query()->whereKey($i->module_id)->update(['account_form' => $form]);
         });
     }
 
@@ -88,11 +90,22 @@ final class AccountForms
         return $expired;
     }
 
-    /** Form einer neuen Instanz: fragt eine andere Instanz des Moduls je Konto, dann auch diese. */
+    /**
+     * Form einer neuen Instanz: die zuletzt von zwei Personen bestätigte des Moduls, auch wenn deren Instanz entfernt ist.
+     * Sperrt das Modul, damit bis zum Ende der Transaktion niemand eine andere bestätigt.
+     */
     public static function initial(string $moduleId): string
     {
-        return ModuleInstance::query()->where('module_id', $moduleId)->where('account_form', ModuleInstance::FORM_ACCOUNT)->exists()
-            ? ModuleInstance::FORM_ACCOUNT : ModuleInstance::FORM_ORGANIZATION;
+        return self::lock($moduleId)->account_form;
+    }
+
+    /** Reihe aller Schritte, die Form oder Organisationen der Instanzen eines Moduls ändern; das Modul zuerst. */
+    public static function lock(string $moduleId): ConnectedModule
+    {
+        $module = ConnectedModule::query()->whereKey($moduleId)->lockForUpdate()->sole();
+        ModuleInstance::query()->where('module_id', $moduleId)->orderBy('id')->lockForUpdate()->get(['id']);
+
+        return $module;
     }
 
     /**
@@ -124,7 +137,7 @@ final class AccountForms
     {
         return DB::transaction(function () use ($instance, $step): ModuleInstance {
             // alle Instanzen des Moduls: die Prüfung auf eine Form gilt auch bei gleichzeitigen Schritten
-            ModuleInstance::query()->where('module_id', $instance->module_id)->orderBy('id')->lockForUpdate()->get(['id']);
+            self::lock($instance->module_id);
             $current = ModuleInstance::query()->with('serviceAccount')->find($instance->id) ?? $this->refuse('Die Instanz gibt es nicht mehr.');
             $step($current);
 

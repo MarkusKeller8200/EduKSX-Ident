@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
 use App\Accounts\AccountStatus;
+use App\Instances\ModuleInstances;
+use App\Instances\OperatorActor;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
@@ -205,6 +207,12 @@ final class AccountFormTest extends TestCase
         $actions = DB::table('security_events')->where('action', 'like', 'ident.instance.form%')->orderBy('id')->get();
         $this->assertSame(1, $actions->filter(fn ($e) => $e->action === 'ident.instance.form_approved' && ! str_contains((string) $e->details, 'denied'))->count());
         $this->assertStringContainsString(self::ORDER, (string) $actions->last()?->details);
+        $this->assertStringContainsString('"stores_organization":true', (string) $actions->last()?->details);
+
+        // Entfernen und neu anlegen führt nicht an der zweiten Person vorbei
+        app(ModuleInstances::class)->remove(new OperatorActor('op-1'), $this->row());
+        app(ModuleInstances::class)->add(new OperatorActor('op-1'), $this->glossary, 'glossary-neu', ['ident:accounts.status'], [$this->schuleA]);
+        $this->assertSame('account', $this->row('glossary-neu')->account_form);
     }
 
     public function test_old_requests_expire_and_a_deleted_requester_cannot_be_confirmed(): void
