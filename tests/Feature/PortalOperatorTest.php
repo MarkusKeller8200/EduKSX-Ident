@@ -131,6 +131,11 @@ class PortalOperatorTest extends TestCase
         $this->post("/portal/betrieb/plattformrollen/{$assignment->id}/approve", ['order' => 'A-5'])->assertSessionHas('success');
         $this->post("/portal/betrieb/plattformrollen/{$assignment->id}/suspend", ['order' => 'A-6'])->assertSessionHas('success');
         $this->assertSame(RoleAssignment::SUSPENDED, $assignment->refresh()->state);
+        $this->page('/portal/betrieb/plattformrollen', 'operator/platform', fn (AssertableInertia $p) => $p->has('assignments', 1));
+        $this->travel(7)->months();   // abgelaufen
+        $this->flushSession();
+        $this->login('beat');
+        $this->page('/portal/betrieb/plattformrollen', 'operator/platform', fn (AssertableInertia $p) => $p->has('assignments', 0));
     }
 
     public function test_account_lookup_needs_the_exact_address(): void

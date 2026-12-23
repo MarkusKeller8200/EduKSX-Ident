@@ -17,8 +17,7 @@ final class ImportController extends PortalController
 
     public function run(Request $request, PortalImport $import): Response
     {
-        $data = $request->validate(['rows' => ['required', 'array', 'min:1', 'max:'.PortalImport::MAX_ROWS], 'rows.*.person' => ['nullable', 'string', 'max:320'], 'rows.*.role' => ['nullable', 'string', 'max:200'],
-            'rows.*.from' => ['nullable', 'string', 'max:20'], 'rows.*.until' => ['nullable', 'string', 'max:20'], 'rows.*.basis' => ['nullable', 'string', 'max:100'], 'apply' => ['boolean']],
+        $data = $request->validate(['rows' => ['required', 'array', 'min:1', 'max:'.PortalImport::MAX_ROWS], ...array_fill_keys(['rows.*.person', 'rows.*.role', 'rows.*.from', 'rows.*.until', 'rows.*.basis'], ['nullable', 'string', 'max:'.PortalImport::MAX_CELL]), 'apply' => ['boolean']],
             ['rows.required' => 'Die Liste enthält keine Zeilen.', 'rows.max' => 'Höchstens '.PortalImport::MAX_ROWS.' Zeilen auf einmal. Bitte die Liste aufteilen.']);
 
         return $this->page($import->run(array_values($data['rows']), (bool) ($data['apply'] ?? false)));

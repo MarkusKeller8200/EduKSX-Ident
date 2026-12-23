@@ -35,7 +35,7 @@ export default function Requests({ requests, configurations }: { requests: Reque
                                             <div>
                                                 <h3 className="font-semibold">
                                                     {item.label} für{' '}
-                                                    {item.membership ? (
+                                                    {item.membership && may(RIGHTS.people) ? (
                                                         <Link href={`/portal/schule/personen/${item.membership}`} className={`underline underline-offset-4 ${FOCUS_RING}`}>
                                                             {item.person}
                                                         </Link>

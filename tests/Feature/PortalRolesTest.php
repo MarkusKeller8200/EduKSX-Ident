@@ -51,6 +51,20 @@ class PortalRolesTest extends TestCase
         $this->assertTrue($this->audited('ident.portal.import.assignments'));
     }
 
+    public function test_import_reports_long_cells_per_row_and_allows_a_later_period(): void
+    {
+        $this->staff('carla', 'Carla Beispiel', $this->schuleA);
+        $this->signIn($this->anna);
+        $first = ['person' => 'carla@schule.example', 'role' => 'pedagogy.teacher', 'until' => now()->addDays(20)->toDateString(), 'basis' => 'V-1'];
+        $rows = [$first, [...$first, 'from' => now()->addDays(21)->toDateString(), 'until' => null], [...$first, 'from' => now()->addDays(10)->toDateString()], [...$first, 'basis' => str_repeat('x', 101)]];
+        $result = $this->post('/portal/schule/import', ['rows' => $rows, 'apply' => true])->assertOk()->inertiaProps('result');
+        $this->assertSame(['ok', 'ok', 'error', 'error'], array_column($result['rows'], 'status'));
+        $this->assertSame('V-1', $result['rows'][0]['basis']);
+        $this->assertStringContainsString('100 Zeichen', $result['rows'][3]['message']);
+        $result = $this->post('/portal/schule/rollen/import', ['rows' => [['name' => str_repeat('x', 201), 'parent' => 'pedagogy.teacher'], ['name' => 'Fachschaft', 'parent' => 'pedagogy.teacher']]])->assertOk()->inertiaProps('result');
+        $this->assertSame(['error', 'ok'], array_column($result['rows'], 'status'));
+    }
+
     public function test_import_has_a_limit(): void
     {
         $this->signIn($this->anna);

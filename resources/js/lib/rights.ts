@@ -4,6 +4,8 @@ import type { Shared } from '@/types';
 
 /** Rechte der Vorlage `access.*` aus dem Core, die Knöpfe steuern. Geprüft wird immer nochmals auf dem Server. */
 export const RIGHTS = {
+    people: 'access.assignments.read',
+    mappings: 'access.mappings.read',
     rolesCreate: 'access.roles.create',
     rolesUpdate: 'access.roles.update',
     rolesArchive: 'access.roles.archive',

@@ -111,6 +111,38 @@ class PortalPeopleTest extends TestCase
         $this->page($url, 'school/person', fn (AssertableInertia $p) => $p->has('assignments', 0)->has('past', 1));
     }
 
+    public function test_the_same_role_again_only_for_another_scope_or_a_later_period(): void
+    {
+        $new = $this->staff('neu', 'Nora Neu', $this->schuleA);
+        $url = '/portal/schule/personen/'.$this->membership($new)->id;
+        $this->signIn($this->anna);
+        $class = ['role' => 'pedagogy.teacher', 'scope' => 'class', 'scope_id' => '4B', 'until' => now()->addDays(20)->toDateString()];
+        $this->post("{$url}/rollen", $class)->assertSessionHas('success');
+        $this->post("{$url}/rollen", $class)->assertSessionHas('error');   // Grossbuchstaben in der Kennung zählen mit
+        $this->post("{$url}/rollen", [...$class, 'scope_id' => '4C'])->assertSessionHas('success');
+        $this->post("{$url}/rollen", [...$class, 'from' => now()->addDays(20)->toDateString(), 'until' => now()->addDays(40)->toDateString()])->assertSessionHas('error');
+        $this->post("{$url}/rollen", [...$class, 'from' => now()->addDays(21)->toDateString(), 'until' => now()->addDays(40)->toDateString()])->assertSessionHas('success');
+        $this->assertSame(3, RoleAssignment::query()->where('account_id', $new->id)->count());
+
+        // eigener Bereich: Die Fortsetzung gilt erst später
+        $this->flushSession();
+        $this->login('neu');
+        $this->page('/portal', 'home', fn (AssertableInertia $p) => $p->where('memberships.0.roles', fn ($roles) => collect($roles)->pluck('future')->all() === [false, false, true]));
+
+        // nach dem Ablauf steht der letzte Tag da, nicht der Tag danach
+        $last = now()->addDays(20)->setTimezone('Europe/Zurich')->toDateString();
+        $this->travel(22)->days();
+        $this->signIn($this->anna);
+        $this->page($url, 'school/person', fn (AssertableInertia $p) => $p->has('assignments', 1)->has('past', 2)->where('past.0.ended', $last));
+    }
+
+    public function test_messages_about_inputs_are_german(): void
+    {
+        $this->signIn($this->anna);
+        $url = '/portal/schule/personen/'.$this->membership($this->beat)->id.'/rollen';
+        $this->post($url, ['role' => 'pedagogy.teacher', 'scope_id' => str_repeat('k', 101)])->assertSessionHasErrors(['scope_id' => 'Höchstens 100 Zeichen.']);
+    }
+
     public function test_sensitive_roles_wait_for_a_second_person(): void
     {
         $new = $this->staff('neu', 'Nora Neu', $this->schuleA);

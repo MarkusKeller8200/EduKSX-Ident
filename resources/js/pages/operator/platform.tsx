@@ -1,7 +1,8 @@
 import { usePage } from '@inertiajs/react';
-import { Badge, Button, Checkbox, DatePicker, EmptyState, Field, Input, NativeSelect, PendingBadge, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@eduksx/ui';
+import { Badge, Button, Checkbox, EmptyState, Field, Input, NativeSelect, PendingBadge, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@eduksx/ui';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import DateField from '@/components/date-field';
 import Layout from '@/components/layout';
 import OrderStep from '@/components/order-step';
 import { PageBand, PageSection, TablePanel } from '@/components/page-layout';
@@ -144,7 +145,7 @@ function Request({ modules }: { modules: Module[] }) {
                     <Input value={account} maxLength={254} autoComplete="off" spellCheck={false} onChange={(e) => setAccount(e.target.value)} />
                 </Field>
                 <Field label="Letzter Tag" hint="Plattformrollen sind immer befristet." required error={errors.until}>
-                    <DatePicker value={until || null} min={today()} onChange={(value) => setUntil(value ?? '')} />
+                    <DateField value={until || null} min={today()} onChange={(value) => setUntil(value ?? '')} />
                 </Field>
                 <Field label="Auftrag" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>
                     <Input value={order} maxLength={100} onChange={(e) => setOrder(e.target.value)} />

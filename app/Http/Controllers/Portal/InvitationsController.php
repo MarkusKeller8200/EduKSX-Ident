@@ -22,7 +22,7 @@ final class InvitationsController extends PortalController
     /** Antwort ohne Weiterleitung: So stehen die Links nie in der Sitzung, und Neuladen zeigt sie nicht nochmals. */
     public function store(Request $request, PortalInvitations $invitations): Response|RedirectResponse
     {
-        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:300'], 'staff' => ['accepted']],
+        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:5000'], 'staff' => ['accepted']],
             ['addresses.required' => 'Bitte mindestens eine E-Mail-Adresse angeben.', 'addresses.max' => 'Höchstens 500 Adressen auf einmal.',
                 'staff.accepted' => 'Bitte bestätigen, dass alle Personen an der Schule arbeiten.']);
         $result = null;
@@ -50,14 +50,15 @@ final class InvitationsController extends PortalController
     private function list(?array $issued): Response
     {
         $organization = $this->context->organization();
-        $rows = Invitation::query()->where('organization_id', $organization->id)->orderByDesc('created_at')->orderByDesc('id')->limit(500)->get();
-        $open = fn (Invitation $i): bool => $i->state === Invitation::OPEN && $i->expires_at > now();
+        $rows = fn () => Invitation::query()->where('organization_id', $organization->id)->orderByDesc('created_at')->orderByDesc('id');
+        $open = $rows()->where('state', Invitation::OPEN)->where('expires_at', '>', now())->get();   // alle, sonst liesse sich eine ältere nicht mehr zurückziehen
+        $ended = $rows()->where(fn ($q) => $q->where('state', '!=', Invitation::OPEN)->orWhere('expires_at', '<=', now()))->limit(500)->get();
         $limit = (int) config('ident.portal.invitations_per_day', 50);
 
         return Inertia::render('school/invitations', [
-            'open' => $rows->filter($open)->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by),
+            'open' => $open->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by),
                 'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at)])->values()->all(),
-            'ended' => $rows->reject($open)->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
+            'ended' => $ended->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
                 'person' => $i->accepted_by === null ? null : $this->actor($i->accepted_by), 'ended_at' => PortalDates::show($i->decided_at ?? $i->expires_at)])->values()->all(),
             'issued' => $issued,
             'limit' => $limit,

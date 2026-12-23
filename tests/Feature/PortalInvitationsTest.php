@@ -7,6 +7,7 @@ use App\Models\Invitation;
 use App\Models\Membership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
 use Tests\TestCase;
@@ -36,6 +37,16 @@ class PortalInvitationsTest extends TestCase
         $issued = $this->post('/portal/schule/einladungen', ['staff' => true, 'addresses' => ['a@schule.example', 'A@schule.example ', 'kaputt', 'beat@schule.example', 'offen@schule.example', '']])->assertOk()->inertiaProps('issued');
         $this->assertSame(['a@schule.example'], array_column($issued['created'], 'email'));
         $this->assertSame(['kaputt', 'beat@schule.example', 'offen@schule.example'], array_column($issued['skipped'], 'email'));
+    }
+
+    public function test_old_open_invitations_stay_in_the_list(): void
+    {
+        $this->signIn($this->anna);
+        $this->invite('alt@schule.example');
+        $old = Invitation::query()->sole();
+        $row = [...$old->getAttributes(), 'state' => Invitation::WITHDRAWN, 'email' => null, 'email_hash' => null, 'token_hash' => null, 'created_at' => now()->addMinute()];
+        Invitation::query()->insert(array_map(fn (int $i): array => [...$row, 'id' => (string) Str::uuid7()], range(1, 501)));
+        $this->page('/portal/schule/einladungen', 'school/invitations', fn (AssertableInertia $p) => $p->has('open', 1)->has('ended', 500));
     }
 
     public function test_limits_and_declaration(): void

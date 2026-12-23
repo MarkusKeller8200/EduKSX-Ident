@@ -31,10 +31,19 @@ const ENDED: Record<string, { label: string; variant: BadgeVariant }> = {
     expired: { label: 'Abgelaufen', variant: 'outline' },
 };
 
-export default function Invitations({ open, ended, issued, limit, free, days, keepDays, notice }: Props) {
+export default function Invitations({ open, ended, issued: latest, limit, free, days, keepDays, notice }: Props) {
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const [text, setText] = useState('');
+    // Neue Links gibt es nur einmal: Sie bleiben stehen, bis die Seite verlassen wird, auch nach einem weiteren Schritt.
+    const [shown, setShown] = useState(latest);
+    const [links, setLinks] = useState(latest?.created ?? []);
+    if (latest !== null && latest !== shown) {
+        setShown(latest);
+        setLinks([...latest.created, ...links]);
+    }
+    const created = links.filter((item) => open.some((row) => row.email === item.email));
+    const skipped = latest?.skipped ?? [];
     const [staff, setStaff] = useState(false);
     const addresses = [...new Set(text.split(/[\s,;]+/).map((value) => value.replace(/^<|>$/g, '').trim()).filter((value) => value.includes('@')))];
     const submit = (event: FormEvent): void => {
@@ -51,27 +60,27 @@ export default function Invitations({ open, ended, issued, limit, free, days, ke
     return (
         <Layout title="Einladungen" changes>
             <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen bestätigen Sie die Person unter «Personen» und geben ihr Rollen.</PageBand>
-            {issued ? (
+            {created.length > 0 || skipped.length > 0 ? (
                 <PageSection title="Neue Links" panel={false}>
-                    {issued.created.length > 0 ? (
+                    {created.length > 0 ? (
                         <>
-                            <Alert variant="success" title={`${count(issued.created.length, 'Einladung', 'Einladungen')} erstellt`} announce>
-                                Diese Links erscheinen nur jetzt. Senden Sie jeder Person ihren eigenen Link, zum Beispiel per E-Mail. Er gilt {days} Tage und nur einmal.
+                            <Alert variant="success" title={`${count(created.length, 'Einladung', 'Einladungen')} erstellt`} announce>
+                                Diese Links erscheinen nur, bis Sie die Seite verlassen. Senden Sie jeder Person ihren eigenen Link, zum Beispiel per E-Mail. Er gilt {days} Tage und nur einmal.
                             </Alert>
                             <ul className="flex flex-col gap-3">
-                                {issued.created.map((item) => (
+                                {created.map((item) => (
                                     <li key={item.email} className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3">
                                         <span className="font-medium wrap-anywhere">{item.email}</span>
                                         <CopyField value={item.link} about={`Link für ${item.email}`} />
                                     </li>
                                 ))}
                             </ul>
-                            {issued.created.length > 1 ? (
+                            {created.length > 1 ? (
                                 <div>
                                     <Button
                                         variant="outline"
                                         icon={<Download className="size-4" aria-hidden />}
-                                        onClick={() => download('einladungen.csv', [['E-Mail', 'Link'], ...issued.created.map((item) => [item.email, item.link])])}
+                                        onClick={() => download('einladungen.csv', [['E-Mail', 'Link'], ...created.map((item) => [item.email, item.link])])}
                                     >
                                         Alle Links als CSV
                                     </Button>
@@ -80,10 +89,10 @@ export default function Invitations({ open, ended, issued, limit, free, days, ke
                             ) : null}
                         </>
                     ) : null}
-                    {issued.skipped.length > 0 ? (
-                        <Alert variant="warning" title={`${count(issued.skipped.length, 'Adresse', 'Adressen')} ausgelassen`}>
+                    {skipped.length > 0 ? (
+                        <Alert variant="warning" title={`${count(skipped.length, 'Adresse', 'Adressen')} ausgelassen`}>
                             <ul className="list-disc pl-5">
-                                {issued.skipped.map((item) => (
+                                {skipped.map((item) => (
                                     <li key={item.email} className="wrap-anywhere">
                                         {item.email}: {item.reason}
                                     </li>
@@ -156,6 +165,7 @@ export default function Invitations({ open, ended, issued, limit, free, days, ke
                                                 size="sm"
                                                 variant="outline"
                                                 url={`/portal/schule/einladungen/${item.id}/zurueckziehen`}
+                                                keep
                                                 about={item.email}
                                                 confirm={{ title: 'Einladung zurückziehen?', text: `Der Link für ${item.email} gilt danach nicht mehr.`, label: 'Zurückziehen' }}
                                             >

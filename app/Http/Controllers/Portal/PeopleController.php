@@ -99,7 +99,7 @@ final class PeopleController extends PortalController
                 'decided_by' => $current->decided_at === null ? null : ($current->getAttribute('decided_by') === null ? 'Betrieb' : $this->actor($current->getAttribute('decided_by'))),
                 'decided_at' => PortalDates::show($current->decided_at)],
             'assignments' => $open->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'effects' => $this->roles->effects($a->function_role, $id)])->values()->all(),
-            'past' => $past->take(20)->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'ended' => PortalDates::show($a->ended_at ?? $a->valid_until)])->values()->all(),
+            'past' => $past->take(20)->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'ended' => $a->ended_at === null ? PortalDates::lastDay($a->valid_until) : PortalDates::show($a->ended_at)])->values()->all(),
             'options' => $current->status === Membership::CONFIRMED && $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) && ! $this->isSelf($current) ? $this->roles->options($id) : [],
             'scopeLabels' => PortalRoles::scopeLabels(),
         ]);

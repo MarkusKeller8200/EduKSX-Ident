@@ -23,11 +23,16 @@ final class PortalImport
 {
     public const MAX_ROWS = 500;
 
+    /** Schutz vor riesigen Anfragen; die Länge je Angabe prüft die Zeile und meldet sie dort. */
+    public const MAX_CELL = 5000;
+
+    private const LENGTHS = ['person' => 320, 'role' => 200, 'from' => 20, 'until' => 20, 'basis' => 100];
+
     public function __construct(private readonly PortalContext $context, private readonly PortalAssignments $assignments, private readonly PortalRoles $roles) {}
 
     /**
      * @param  list<array{person?: ?string, role?: ?string, from?: ?string, until?: ?string, basis?: ?string}>  $rows
-     * @return array{applied: bool, rows: list<array{line: int, person: string, role: string, from: ?string, until: ?string, status: string, message: string}>}
+     * @return array{applied: bool, rows: list<array{line: int, person: string, role: string, from: ?string, until: ?string, basis: string, status: string, message: string}>}
      */
     public function run(array $rows, bool $apply): array
     {
@@ -41,20 +46,26 @@ final class PortalImport
             $roleText = trim((string) ($row['role'] ?? ''));
             $role = $known[mb_strtolower($roleText)] ?? null;
             $line = ['line' => $i + 1, 'person' => $person, 'role' => $role === null ? $roleText : $this->roles->label($role, $this->context->organizationId()),
-                'from' => null, 'until' => null, 'status' => 'error', 'message' => ''];
+                'from' => null, 'until' => null, 'basis' => trim((string) ($row['basis'] ?? '')), 'status' => 'error', 'message' => ''];
             $account = null;
             try {
+                foreach (self::LENGTHS as $key => $length) {
+                    if (mb_strlen(trim((string) ($row[$key] ?? ''))) > $length) {
+                        throw new ProblemException(422, 'too_long', "Eine Angabe ist zu lang (höchstens {$length} Zeichen).");
+                    }
+                }
                 $line['from'] = self::day($row['from'] ?? null);
                 $line['until'] = self::day($row['until'] ?? null);
                 $account = $this->find($members, $person);
                 if ($role === null) {
                     throw new ProblemException(422, 'unknown_role', $roleText === '' ? 'Die Rolle fehlt.' : 'Diese Rolle gibt es nicht.');
                 }
-                if (isset($seen["{$account->id}|{$role}"])) {
+                $period = [$line['from'] ?? '', $line['until'] ?? '9999-12-31'];
+                if (array_any($seen["{$account->id}|{$role}"] ?? [], fn (array $p): bool => $p[0] <= $period[1] && $period[0] <= $p[1])) {
                     throw new ProblemException(422, 'duplicate_row', 'Die Zeile kommt in der Liste doppelt vor.');
                 }
-                $seen["{$account->id}|{$role}"] = true;
-                $line = [...$line, ...$this->grant($account, $role, $line['from'], $line['until'], trim((string) ($row['basis'] ?? '')), $apply)];
+                $seen["{$account->id}|{$role}"][] = $period;
+                $line = [...$line, ...$this->grant($account, $role, $line['from'], $line['until'], $line['basis'], $apply)];
             } catch (ProblemException $e) {
                 $line = [...$line, 'status' => $e->problemCode === 'already_assigned' ? 'same' : 'error', 'message' => PortalMessage::clean($e->getMessage())];
                 if ($apply && $line['status'] === 'error') {   // jeder abgewiesene Versuch einzeln (VS11), ohne Angaben aus der Datei

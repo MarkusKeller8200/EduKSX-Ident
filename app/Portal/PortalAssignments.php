@@ -7,6 +7,7 @@ use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
+use DateTimeImmutable;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Facades\DB;
@@ -41,11 +42,13 @@ final class PortalAssignments
         return DB::transaction(function () use ($organization, $account, $role, $scopes, $input, $basis): RoleAssignment {
             // gegen doppelte Vergabe durch zwei Personen gleichzeitig
             Membership::query()->where('organization_id', $organization->id)->where('account_id', $account->id)->lockForUpdate()->get();
-            if ($this->existing($account, $role, $scopes) !== null) {
-                throw new ProblemException(409, 'already_assigned', 'Die Person hat diese Rolle schon, oder ein Antrag dafür ist offen.');
+            $from = PortalDates::from($input['from'] ?? null);
+            $until = PortalDates::until($input['until'] ?? null);
+            if ($this->existing($account, $role, $scopes, $from, $until) !== null) {
+                throw new ProblemException(409, 'already_assigned', 'Die Person hat diese Rolle schon, oder ein Antrag dafür ist offen. Eine Fortsetzung beginnt erst nach dem letzten Tag.');
             }
-            $assignment = $this->assignments->request($organization, $account, $role, $scopes, PortalDates::from($input['from'] ?? null),
-                PortalDates::until($input['until'] ?? null), $basis === '' ? null : $basis, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL,
+            $assignment = $this->assignments->request($organization, $account, $role, $scopes, $from, $until,
+                $basis === '' ? null : $basis, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL,
                 $this->assignments->needsSecondPerson($role, (string) $organization->id));
             $this->context->record($assignment->state === RoleAssignment::REQUESTED ? 'assignment.requested' : 'assignment.granted', $this->target($assignment),
                 ['role' => $role, 'account_id' => $account->id, 'scopes' => array_keys($scopes)]);
@@ -54,13 +57,21 @@ final class PortalAssignments
         });
     }
 
-    /** @param  array<string, string>  $scopes */
-    public function existing(Account $account, string $role, array $scopes): ?RoleAssignment
+    /**
+     * Gleiche Rolle mit gleichem Geltungsbereich in einem Zeitraum, der sich überschneidet. Eine Fortsetzung nach dem Ende ist erlaubt.
+     *
+     * @param  array<string, string>  $scopes
+     */
+    public function existing(Account $account, string $role, array $scopes, DateTimeImmutable $from, ?DateTimeImmutable $until): ?RoleAssignment
     {
+        if (isset($scopes['organization'])) {
+            $scopes['organization'] = strtolower($scopes['organization']);
+        }
+
         return RoleAssignment::query()->where('organization_id', $this->context->organizationId())->where('account_id', $account->id)->where('function_role', $role)
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->get()
-            ->first(fn (RoleAssignment $a): bool => $a->scopes == array_map(strtolower(...), $scopes));
+            ->first(fn (RoleAssignment $a): bool => $a->scopes == $scopes && ($a->valid_until === null || $a->valid_until > $from) && ($until === null || $a->valid_from < $until));
     }
 
     public function approve(RoleAssignment $assignment): void

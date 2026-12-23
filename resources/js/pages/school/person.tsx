@@ -216,12 +216,12 @@ function AssignmentCard({ item, person }: { item: Assignment & { effects: Effect
                                     variant="outline"
                                     url={`${url}/suspend`}
                                     about={name}
-                                    confirm={{ title: `«${item.label}» aussetzen?`, text: 'Die Rolle gibt ab sofort keine Rechte mehr. Sie können die Aussetzung jederzeit aufheben.', label: 'Aussetzen' }}
+                                    confirm={{ title: `«${item.label}» aussetzen?`, text: `Die Rolle gibt ab sofort keine Rechte mehr. ${may(RIGHTS.assign) ? 'Sie können die Aussetzung jederzeit aufheben.' : 'Aufheben kann die Aussetzung nur, wer Rollen vergeben darf.'}`, label: 'Aussetzen' }}
                                 >
                                     Aussetzen
                                 </StepButton>
                             ) : null}
-                            {item.state === 'suspended' && may(RIGHTS.suspend) ? (
+                            {item.state === 'suspended' && may(RIGHTS.assign) ? (
                                 <StepButton size="sm" url={`${url}/resume`} about={name}>
                                     Aussetzung aufheben
                                 </StepButton>

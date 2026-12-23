@@ -35,7 +35,7 @@ export default function Configuration({ configuration, module, impact, outdated 
         <Layout title={title} changes={configuration.open}>
             <PageBand
                 title={title}
-                back={{ href: `/portal/schule/module/${module.key}`, label: module.name }}
+                back={may(RIGHTS.mappings) ? { href: `/portal/schule/module/${module.key}`, label: module.name } : { href: '/portal/schule/antraege', label: 'Anträge' }}
                 badges={submitted ? <PendingBadge>Wartet auf Genehmigung</PendingBadge> : <Badge variant={configuration.state === 'published' ? 'success' : 'outline'}>{STATES[configuration.state] ?? configuration.state}</Badge>}
                 actions={
                     configuration.open ? (

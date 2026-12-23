@@ -1,7 +1,8 @@
-import { Alert, Button, Collapsible, Combobox, DatePicker, Field, Input, NativeSelect } from '@eduksx/ui';
+import { Alert, Button, Collapsible, Combobox, Field, Input, NativeSelect } from '@eduksx/ui';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { usePage } from '@inertiajs/react';
+import DateField from '@/components/date-field';
 import { today } from '@/lib/format';
 import { useRights } from '@/lib/rights';
 import { useSend } from '@/lib/send';
@@ -29,10 +30,10 @@ export default function GrantForm({ url, person, options, scopeLabels }: { url: 
     const dates = (
         <>
             <Field label="Gilt ab" hint="Leer lassen für sofort." error={errors.from}>
-                <DatePicker value={from || null} min={today()} onChange={(value) => setFrom(value ?? '')} />
+                <DateField value={from || null} min={today()} onChange={(value) => setFrom(value ?? '')} />
             </Field>
             <Field label="Letzter Tag" hint={option?.expiry ? 'Diese Rolle ist immer befristet.' : 'Leer lassen für unbefristet.'} error={errors.until} required={option?.expiry}>
-                <DatePicker value={until || null} min={from || today()} onChange={(value) => setUntil(value ?? '')} />
+                <DateField value={until || null} min={from || today()} onChange={(value) => setUntil(value ?? '')} />
             </Field>
         </>
     );

@@ -107,7 +107,7 @@ function CreateDialog({ cantons, onClose }: { cantons: string[]; onClose: () => 
             <form id="schule" onSubmit={submit} className="flex flex-col gap-4">
                 <DialogError />
                 <Field label="Name" hint="So, wie Edulog die Schule nennt. Weitere Schreibweisen folgen danach." required error={errors.name}>
-                    <Input value={name} maxLength={255} onChange={(e) => setName(e.target.value)} />
+                    <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
                 </Field>
                 <Field label="Kanton" error={errors.canton}>
                     <NativeSelect value={canton} onChange={(e) => setCanton(e.target.value)}>

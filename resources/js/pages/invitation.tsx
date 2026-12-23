@@ -16,13 +16,18 @@ type Props = {
 export default function Invitation({ invitation, identity }: Props) {
     const { busy, send } = useSend();
     const [read, setRead] = useState(false);
-    const [token] = useState(() => window.location.hash.slice(1));
+    const [token, setToken] = useState(() => window.location.hash.slice(1));
 
     useEffect(() => {
         if (token !== '') {
             window.history.replaceState(window.history.state, '', window.location.pathname);
-            router.post('/portal/einladung', { token }, { replace: true });
+            router.post('/portal/einladung', { token }, { replace: true, onFinish: () => setToken('') });
         }
+        // Ein zweiter Link im selben Tab lädt die Seite nicht neu
+        const next = (): void => setToken(window.location.hash.slice(1));
+        window.addEventListener('hashchange', next);
+
+        return () => window.removeEventListener('hashchange', next);
     }, [token]);
 
     const notice = invitation?.notice.url ? (

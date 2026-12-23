@@ -53,6 +53,7 @@ final class PortalOwnRoles
             $parent = $known[mb_strtolower($parentText)] ?? null;
             [$status, $message] = match (true) {
                 $name === '' => ['error', 'Der Name fehlt.'],
+                mb_strlen($name) > 100 => ['error', 'Der Name ist zu lang (höchstens 100 Zeichen).'],
                 in_array(mb_strtolower($name), $names, true) => ['same', 'Diese Rolle gibt es schon.'],
                 $parent === null => ['error', 'Diese Grundrolle gibt es nicht.'],
                 default => $this->try($name, $parent, $apply),

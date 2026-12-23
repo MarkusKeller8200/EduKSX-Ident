@@ -13,6 +13,7 @@ final class EnsurePortal
     public function handle(Request $request, Closure $next): Response
     {
         abort_unless((bool) config('ident.portal.enabled'), 404);
+        app()->setLocale('de');   // Meldungen zu Eingaben (lang/de)
         Vite::useCspNonce();   // Skripte nur mit Einmalwert dieser Antwort (portal.blade.php)
         /** @var Response $response */
         $response = $next($request);

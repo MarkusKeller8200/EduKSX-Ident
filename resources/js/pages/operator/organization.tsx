@@ -53,7 +53,7 @@ export default function OrganizationPage({ organization, aliases, cantons }: Pro
             <form onSubmit={save}>
                 <PageSection title="Angaben" description={<p>Bei einem neuen Namen bleibt der bisherige als weitere Schreibweise.</p>}>
                     <Field label="Name" required error={errors.name}>
-                        <Input value={name} maxLength={255} onChange={(e) => setName(e.target.value)} />
+                        <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
                     </Field>
                     <Field label="Kanton" error={errors.canton}>
                         <NativeSelect value={canton} onChange={(e) => setCanton(e.target.value)}>
@@ -133,7 +133,7 @@ function Portal({ organization, base }: { organization: Organization; base: stri
                 </Field>
                 {enabled && (url !== organization.notice_url || version !== organization.notice_version) ? (
                     <Alert variant="info" className="sm:col-span-2">
-                        Offene Einladungen gelten mit der Fassung, mit der sie erstellt wurden.
+                        Wer eine offene Einladung annimmt, bestätigt dabei die neue Fassung.
                     </Alert>
                 ) : null}
                 <div className="flex flex-wrap gap-2 sm:col-span-2">

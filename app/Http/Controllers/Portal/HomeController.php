@@ -33,7 +33,8 @@ final class HomeController extends PortalController
 
                 return ['organization_id' => $organization->id, 'organization' => $organization->name, 'status' => $m->status, 'source' => $m->source, 'since' => PortalDates::show($m->since()),
                     'roles' => ($assignments[$organization->id] ?? collect())->map(fn (RoleAssignment $a): array => ['id' => $a->id,
-                        'label' => $this->roles->label($a->function_role, (string) $organization->id), 'state' => $a->state, 'until' => PortalDates::lastDay($a->valid_until)])->values()->all(),
+                        'label' => $this->roles->label($a->function_role, (string) $organization->id), 'state' => $a->state,
+                        'future' => $a->valid_from > now(), 'from' => PortalDates::show($a->valid_from), 'until' => PortalDates::lastDay($a->valid_until)])->values()->all(),
                     'manages' => $manages, 'enabled' => $organization->portal_enabled_at !== null, 'current' => $session->organizationId() === $organization->id,
                     'notice' => $organization->privacy_notice_url];
             })->all(),

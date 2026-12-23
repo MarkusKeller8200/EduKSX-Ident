@@ -66,7 +66,7 @@ final class OwnRolesController extends PortalController
     /** Vorschau (`apply` leer) oder Übernahme der Zeilen; die Datei selbst liest der Browser. */
     public function import(Request $request, PortalOwnRoles $own): Response
     {
-        $data = $request->validate(['rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.name' => ['nullable', 'string', 'max:200'], 'rows.*.parent' => ['nullable', 'string', 'max:200'], 'apply' => ['boolean']]);
+        $data = $request->validate(['rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.name' => ['nullable', 'string', 'max:5000'], 'rows.*.parent' => ['nullable', 'string', 'max:5000'], 'apply' => ['boolean']]);
 
         return Inertia::render('school/import-roles', ['result' => $own->import(array_values($data['rows']), (bool) ($data['apply'] ?? false)), 'parents' => $this->parents()]);
     }

@@ -22,7 +22,8 @@ final class OperatorPlatformController extends PortalController
     public function index(AccessRegister $register): Response
     {
         $me = $this->context->account()->id;
-        $rows = PlatformAssignment::query()->with(['module', 'account'])->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->orderBy('created_at')->get();
+        $rows = PlatformAssignment::query()->with(['module', 'account'])->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->where('valid_until', '>', now())->orderBy('created_at')->get();
         $modules = [];
         foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
             $access = $register->current($module)->access ?? [];

@@ -12,7 +12,7 @@ import { download } from '@/lib/csv';
 import { count, day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
-type Row = ResultRow & { person: string; role: string; from: string | null; until: string | null };
+type Row = ResultRow & { person: string; role: string; from: string | null; until: string | null; basis: string };
 type Props = { result: { applied: boolean; rows: Row[] } | null; maxRows: number; roles: { key: string; label: string; second_person: boolean }[] };
 
 const TARGETS: ImportTarget[] = [
@@ -85,7 +85,7 @@ export default function ImportPage({ result, maxRows, roles }: Props) {
                         applyLabel={(n) => `${count(n, 'Zeile', 'Zeilen')} übernehmen`}
                         onApply={() => run(rows, true)}
                         onRestart={() => setRestarted(true)}
-                        onExport={(list) => download('rollen-fehler.csv', [['Person', 'Rolle', 'Gilt ab', 'Letzter Tag', 'Fehler'], ...list.map((row) => [row.person, row.role, row.from ? date(row.from) : '', row.until ? date(row.until) : '', row.message])])}
+                        onExport={(list) => download('rollen-fehler.csv', [['Person', 'Rolle', 'Gilt ab', 'Letzter Tag', 'Grundlage', 'Fehler'], ...list.map((row) => [row.person, row.role, row.from ? date(row.from) : '', row.until ? date(row.until) : '', row.basis, row.message])])}
                     />
                 </PageSection>
             )}

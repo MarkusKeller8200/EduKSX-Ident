@@ -15,7 +15,7 @@ type Row = {
     status: string;
     source: string;
     since: string | null;
-    roles: { id: string; label: string; state: string; until: string | null }[];
+    roles: { id: string; label: string; state: string; future: boolean; from: string | null; until: string | null }[];
     manages: boolean;
     enabled: boolean;
     current: boolean;
@@ -53,9 +53,13 @@ export default function Home({ memberships }: { memberships: Row[] }) {
                                                 <li key={role.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                                                     <span>
                                                         {role.label}
-                                                        {role.until ? <span className="block text-sm text-muted-foreground">bis {day(role.until)}</span> : null}
+                                                        {role.future || role.until ? (
+                                                            <span className="block text-sm text-muted-foreground">
+                                                                {[role.future ? `ab ${day(role.from)}` : null, role.until ? `bis ${day(role.until)}` : null].filter(Boolean).join(' ')}
+                                                            </span>
+                                                        ) : null}
                                                     </span>
-                                                    <AssignmentState item={{ state: role.state, future: false, expired: false }} />
+                                                    <AssignmentState item={{ state: role.state, future: role.future, expired: false }} />
                                                 </li>
                                             ))}
                                         </ul>
