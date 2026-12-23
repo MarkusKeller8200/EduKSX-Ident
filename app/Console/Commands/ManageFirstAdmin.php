@@ -78,7 +78,7 @@ final class ManageFirstAdmin extends Command
             'channel' => $this->option('channel'), 'order' => $order]);
         $this->info("Antrag {$request->id}, gültig bis {$request->expires_at->format('Y-m-d H:i')} UTC.");
         $this->line('Link (nur jetzt sichtbar): '.route('first-admin').'#'.$token);
-        $this->line('Den Code erst ausstellen, wenn die bestätigende Stelle bereit ist, und über einen anderen Kanal mitteilen (code).');
+        $this->line('Den Code erst ausstellen, wenn die bestätigende Stelle bereit ist, und über einen anderen Kanal mitteilen (code)'.(FirstAdmin::codeByOther($request) ? ', durch eine andere Betreiberperson.' : '.'));
 
         return self::SUCCESS;
     }
@@ -86,7 +86,7 @@ final class ManageFirstAdmin extends Command
     private function code(FirstAdmin $first): int
     {
         $request = $this->request();
-        $code = $first->code($request, (string) $this->option('channel'));
+        $code = $first->code($request, (string) $this->option('channel'), (string) $this->operatorId);
         $this->audit('first_admin.code', (string) $request->organization_id, ['request_id' => $request->id, 'channel' => $this->option('channel')]);
         $this->line("Einmalcode (nur jetzt sichtbar, 10 Minuten gültig): {$code}");
 

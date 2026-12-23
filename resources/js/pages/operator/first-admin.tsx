@@ -16,7 +16,7 @@ type Props = {
     members: Option[];
     /** Anträge der einzigen Admin-Person, die an der Schule niemand sonst genehmigen kann */
     waiting: { id: string; account_id: string; person: string; traits: string; involved: boolean; requested_at: string | null; requested_by: string; own: boolean }[];
-    request: { person: string; function: string; expires_at: string | null } | null;
+    request: { person: string; function: string; expires_at: string | null; operator: string; code_by_other: boolean; own_link: boolean } | null;
     /** Wer noch nicht bestätigt ist; nur ohne Admin-Person */
     proposals: { id: string; person: string; traits: string }[];
     /** offene Einladung des Betriebs an die erste Person */
@@ -105,14 +105,20 @@ export default function FirstAdmin({ organization, members, waiting, request, pr
                             <dd className="font-medium">{day(request.expires_at)}</dd>
                         </div>
                     </dl>
+                    {request.code_by_other && request.own_link ? (
+                        <Alert variant="info" title="Den Code stellt eine andere Betreiberperson aus">
+                            Sie haben den Link ausgestellt. Link und Code in einer Hand würden für die Bestätigung genügen. Die andere Person öffnet diese Seite und erstellt den Code, sobald die Stelle bereit ist.
+                        </Alert>
+                    ) : (
                     <form onSubmit={code} className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
-                        <Field label="Weg für den Code" hint="Ein anderer Weg als beim Link." error={errors.channel} className="sm:w-64">
+                        <Field label="Weg für den Code" hint={request.own_link ? 'Ein anderer Weg als beim Link.' : `Ein anderer Weg als beim Link von «${request.operator}».`} error={errors.channel} className="sm:w-64">
                             {select(codeChannel, setCodeChannel)}
                         </Field>
                         <Button type="submit" loading={busy} disabled={!fresh || codeChannel === ''}>
                             Code erstellen
                         </Button>
                     </form>
+                    )}
                     <div>
                         <StepButton variant="outline" url={url} data={{ action: 'withdraw' }} confirm={{ title: 'Link zurückziehen?', text: 'Link und Code gelten danach nicht mehr.', label: 'Zurückziehen' }}>
                             Link zurückziehen

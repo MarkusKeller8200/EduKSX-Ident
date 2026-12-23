@@ -11,7 +11,9 @@ use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
 use App\Models\Organization;
 use App\Models\PlatformAssignment;
+use App\Models\PortalOperator;
 use App\Models\RoleAssignment;
+use App\Portal\OperatorAccess;
 use App\Portal\PortalDates;
 use App\Portal\PortalRights;
 use App\Providers\PortalServiceProvider;
@@ -40,6 +42,7 @@ final class OperatorController extends PortalController
             'first_admin' => FirstAdminRequest::query()->where('state', FirstAdminRequest::OPEN)->where('expires_at', '>', now())->count(),
             'manifests' => ModuleAccessManifest::query()->whereNull('approved_at')->whereIn('module_id', ConnectedModule::query()->active()->select('id'))->distinct()->count('module_id'),
             'platform_requests' => $platform->where('state', RoleAssignment::REQUESTED)->count(),
+            'operator_requests' => PortalOperator::query()->where('state', PortalOperator::REQUESTED)->where('created_at', '>=', OperatorAccess::limit())->count(),
             'platform_reviews' => $platform->filter(fn (PlatformAssignment $a): bool => $a->state === RoleAssignment::ACTIVE && self::reviewSoon($a))->count(),
         ], 'code' => $this->context->operatorCode()]);
     }

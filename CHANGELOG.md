@@ -19,7 +19,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   mit `IDENT_PORTAL_MAIL` verschickt ihn Ident über SMTP mit TLS und informiert Betroffene über Bestätigung, Ablehnung und
   Entzug (#192). Ab Werk aus, vorher Vertrag mit dem Mailanbieter (BETRIEB §16b).
 - **Betreiberbereich (#188):** Schulen, Freischaltung, erste Admin-Person, Module, Plattformrollen und Kontosuche. Zugang nur
-  für Konten in `IDENT_PORTAL_OPERATORS`.
+  für Betreiberpersonen.
+- **Betreiberpersonen im Portal (#188):** Eine beantragt, eine zweite genehmigt; entziehen kann jede allein. Die ersten zwei stehen
+  in `IDENT_PORTAL_OPERATORS`. Migration `2026_12_24_020000`: neue Tabelle `portal_operators`, neue Spalte `modules.key_pending`.
+- **Link und Code von zwei Betreiberpersonen (#188):** Sobald es zwei gibt, stellt niemand beides aus, auch nicht mit
+  `ident:first-admin code`.
+- **Module im Portal erfassen (#188):** abgeschaltet und ohne Schlüssel; den stellt nur `ident:module issue-key` auf dem Server aus.
 - **Zweite Admin-Person (#188, Rollenkonzept E26):** Kann an einer Schule niemand sonst den Antrag genehmigen, bestätigt die
   vorgesetzte Stelle mit Link und Code; der Betrieb vermittelt nur. Migration `2026_12_24_010000`: neue Spalte
   `first_admin_requests.assignment_id`.

@@ -4,7 +4,10 @@ namespace App\Accounts;
 
 use App\Models\Account;
 use App\Models\Membership;
+use App\Models\PortalOperator;
 use App\Outbox\IdentEvents;
+use App\Portal\OperatorAccess;
+use App\Portal\PortalOperators;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -55,6 +58,9 @@ final class UnlinkedAccounts
                 $account = Account::query()->whereKey($id)->where('unassigned_since', '<', $cutoff)->lockForUpdate()->first();
                 if ($account === null) {
                     return 0;
+                }
+                if (isset(PortalOperators::all()[strtolower((string) $id)]) || PortalOperator::query()->where('account_id', $id)->where('state', PortalOperator::REQUESTED)->where('created_at', '>=', OperatorAccess::limit())->exists()) {
+                    return 0;   // Zugang zum Betreiberbereich (#188)
                 }
                 foreach (['memberships', 'role_assignments', 'platform_assignments'] as $table) {
                     if (DB::table($table)->where('account_id', $id)->exists()) {

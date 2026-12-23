@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Access\FirstAdmin;
 use App\Access\RoleAssignments;
+use App\Audit\OperatorLog;
 use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\FirstAdminRequest;
@@ -204,7 +205,7 @@ final class OperatorOrganizationsController extends PortalController
             }
             $open = $this->openRequest($current) ?? throw new ProblemException(409, 'no_request', 'Es ist kein Antrag offen.');
             if ($data['action'] === 'code') {
-                $code = $first->code($open, (string) $data['channel']);
+                $code = $first->code($open, (string) $data['channel'], $operator);
                 $this->context->recordOperator('first_admin.code', (string) $current->id, ['request_id' => $open->id, 'channel' => $data['channel']]);
                 $issued = ['kind' => 'code', 'value' => $code];
 
@@ -289,7 +290,8 @@ final class OperatorOrganizationsController extends PortalController
             'waiting' => $waiting->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'account_id' => $a->account_id, 'person' => self::name($a->account),
                 'traits' => FirstAdmin::traits($a->account, (string) $o->id), 'involved' => app(RoleAssignments::class)->bodyInvolved($a), 'requested_at' => PortalDates::show($a->created_at),
                 'requested_by' => $this->requester($a), 'own' => in_array($this->context->account()->id, [$a->account_id, $a->requested_by], true)])->values()->all(),
-            'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at)],
+            'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at), 'operator' => $open->operator,
+                'code_by_other' => FirstAdmin::codeByOther($open), 'own_link' => OperatorLog::same($this->context->operatorCode(), $open->operator)],
             'channels' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(self::CHANNELS), self::CHANNELS),
             'issued' => $issued,
         ]);

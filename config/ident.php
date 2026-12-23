@@ -147,7 +147,8 @@ return [
     | Portal (#150, KONZEPT-IDENT §3b): Verwaltung durch die Schule und den Betrieb im Browser. Vorgabe aus; ohne `enabled`
     | gibt es keine Seite unter `/portal`. `client_id`: Anwendung «Portal» beim Anbieter der Anmeldung (Aussteller ist
     | `ident.issuer`, nur https); ihr Geheimnis steht in EDUKSX_FEDERATION_PORTAL_SECRET. `operators`: Betreiberpersonen mit
-    | Zugang zum Betreiberbereich als «Kürzel:Konto-ID», durch Komma getrennt; leer = niemand. Zeiten in Sekunden:
+    | Zugang zum Betreiberbereich als «Kürzel:Konto-ID», durch Komma getrennt; leer = niemand. Weitere vergeben
+    | zwei Betreiberpersonen gemeinsam im Portal. Zeiten in Sekunden:
     | Leerlauf und Höchstdauer der Sitzung (KONZEPT-ANMELDUNG §3), Alter der Bestätigung für ändernde Schritte (VS5).
     */
     'portal' => [

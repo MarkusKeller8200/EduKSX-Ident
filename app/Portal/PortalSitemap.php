@@ -58,6 +58,7 @@ final class PortalSitemap
                 $page('portal.operator.organizations', 'Schulen', 'schools', 'Schulen erfassen, Portal freischalten, erste Admin-Person.'),
                 $page('portal.operator.modules', 'Module der Plattform', 'modules', 'Steckbriefe und Berechtigungen der angeschlossenen Module.'),
                 $page('portal.operator.platform', 'Plattformrollen', 'roles', 'Rollen des Betriebs in den Modulen.'),
+                $page('portal.operator.people', 'Betreiberpersonen', 'people', 'Wer Zugang zu diesem Bereich hat; vergeben mit zweiter Person.'),
                 $page('portal.operator.accounts', 'Konto nachschlagen', 'people', 'Ein Konto über die genaue Adresse oder ID finden.'),
                 $page('portal.operator.settings', 'Angaben zur Betreiberin', 'settings', 'Impressum und Kontakt für den Datenschutz.'),
             ]],

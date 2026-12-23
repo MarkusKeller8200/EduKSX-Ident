@@ -99,7 +99,7 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 **Status: OFFEN**
 
-- Rollen und Rechte: wer sieht und ändert welche Daten? Im Portal nur mit den Rechten `access.*` der eigenen Schule; der Betrieb nur mit Eintrag in `IDENT_PORTAL_OPERATORS` ([BETRIEB.md](BETRIEB.md) §16). Status: Im Test.
+- Rollen und Rechte: wer sieht und ändert welche Daten? Im Portal nur mit den Rechten `access.*` der eigenen Schule; der Betrieb nur mit Eintrag auf dem Server oder mit einem Zugang, den eine zweite Betreiberperson genehmigt hat ([BETRIEB.md](BETRIEB.md) §16). Status: Im Test.
 - Anmeldung, Mehrfaktor, Protokollierung der Zugriffe. Im Portal Passkey-Pflicht zum Verwalten; Änderungen und abgewiesene Versuche im Sicherheitsprotokoll. Lesezugriffe auf einzelne Personen durch die Schule: Entscheid offen.
 - Administratorzugänge und Notfallzugriff.
 

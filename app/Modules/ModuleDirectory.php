@@ -19,6 +19,41 @@ final class ModuleDirectory
     /** @return array{0: ConnectedModule, 1: string} Modul und neuer Signaturschlüssel */
     public function register(string $key, string $baseUrl, ?string $webhookUrl = null): array
     {
+        return $this->create($key, $baseUrl, $webhookUrl, false);
+    }
+
+    /**
+     * Modul im Portal erfassen (#188): ohne Schlüssel und abgeschaltet. Den Schlüssel stellt nur der Befehl aus ({@see issueKey}).
+     * Bis dahin lässt sich die Adresse durch nochmaliges Erfassen berichtigen.
+     */
+    public function prepare(string $key, string $baseUrl): ConnectedModule
+    {
+        $known = ConnectedModule::findByKey($key);
+        if ($known === null || ! $known->key_pending) {
+            return $this->create($key, $baseUrl, null, true)[0];
+        }
+        $baseUrl = rtrim($baseUrl, '/');
+        $this->guard->check($webhookUrl = self::webhook($baseUrl));
+        $known->forceFill(['base_url' => $baseUrl, 'webhook_url' => $webhookUrl]);
+
+        return $this->refresh($known);
+    }
+
+    /** Erster Schlüssel eines im Portal erfassten Moduls; ersetzt den Platzhalter, den niemand kennt. */
+    public function issueKey(ConnectedModule $module): string
+    {
+        if (! $module->key_pending) {
+            throw new ModuleRejected("«{$module->module_key}» hat schon einen Schlüssel; wechseln mit rotate-key.");
+        }
+        $secret = self::newKey();
+        $module->forceFill(['signing_key' => $secret, 'key_pending' => false])->save();
+
+        return $secret;
+    }
+
+    /** @return array{0: ConnectedModule, 1: string} */
+    private function create(string $key, string $baseUrl, ?string $webhookUrl, bool $pending): array
+    {
         if (! in_array($key, $this->registeredKeys(), true)) {
             throw new ModuleRejected("Modulschlüssel «{$key}» steht nicht im Modulregister.");
         }
@@ -26,7 +61,7 @@ final class ModuleDirectory
             throw new ModuleRejected("Modul «{$key}» ist schon angeschlossen.");
         }
         $baseUrl = rtrim($baseUrl, '/');
-        $webhookUrl ??= $baseUrl.'/'.ltrim((string) config('ident.modules.webhook_path', 'api/v1/platform-events'), '/');
+        $webhookUrl ??= self::webhook($baseUrl);
         $this->guard->check($webhookUrl);
         $manifest = $this->fetcher->fetch($key, $baseUrl);
         $secret = self::newKey();
@@ -35,7 +70,8 @@ final class ModuleDirectory
             'base_url' => $baseUrl,
             'webhook_url' => $webhookUrl,
             'signing_key' => $secret,
-            'active' => true,
+            'active' => ! $pending,
+            'key_pending' => $pending,
             'manifest' => $manifest,
             'manifest_fetched_at' => Carbon::now(),
         ]);
@@ -58,6 +94,7 @@ final class ModuleDirectory
     /** Neuer Schlüssel; der bisherige gilt weiter, bis finishRotation() den Wechsel abschliesst. */
     public function rotateKey(ConnectedModule $module): string
     {
+        $this->assertKey($module);
         if ($module->signing_key_previous !== null) {
             throw new ModuleRejected("Bei «{$module->module_key}» läuft schon ein Schlüsselwechsel; zuerst abschliessen.");
         }
@@ -84,6 +121,9 @@ final class ModuleDirectory
 
     public function setActive(ConnectedModule $module, bool $active): ConnectedModule
     {
+        if ($active) {
+            $this->assertKey($module);
+        }
         $module->active = $active;
         $module->save();
 
@@ -112,6 +152,18 @@ final class ModuleDirectory
     public function registeredKeys(): array
     {
         return array_values(array_filter((array) config('ident.modules.register', []), 'is_string'));
+    }
+
+    private static function webhook(string $baseUrl): string
+    {
+        return $baseUrl.'/'.ltrim((string) config('ident.modules.webhook_path', 'api/v1/platform-events'), '/');
+    }
+
+    private function assertKey(ConnectedModule $module): void
+    {
+        if ($module->key_pending) {
+            throw new ModuleRejected("Für «{$module->module_key}» fehlt noch der Signaturschlüssel. Er wird auf dem Server ausgestellt (issue-key).");
+        }
     }
 
     private static function newKey(): string

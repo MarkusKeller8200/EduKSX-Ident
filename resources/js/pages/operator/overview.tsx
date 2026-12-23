@@ -2,7 +2,7 @@ import Layout from '@/components/layout';
 import Numbers from '@/components/numbers';
 import { PageBand, PageSection } from '@/components/page-layout';
 
-type Counts = Record<'organizations' | 'enabled' | 'without_admin' | 'first_admin' | 'manifests' | 'platform_requests' | 'platform_reviews', number>;
+type Counts = Record<'organizations' | 'enabled' | 'without_admin' | 'first_admin' | 'manifests' | 'platform_requests' | 'operator_requests' | 'platform_reviews', number>;
 
 export default function Overview({ counts, code }: { counts: Counts; code: string }) {
     return (
@@ -15,6 +15,7 @@ export default function Overview({ counts, code }: { counts: Counts; code: strin
                     items={[
                         { label: 'Module mit neuen Berechtigungen', value: counts.manifests, href: '/portal/betrieb/module' },
                         { label: 'Anträge für Plattformrollen', value: counts.platform_requests, href: '/portal/betrieb/plattformrollen' },
+                        { label: 'Anträge für Betreiberpersonen', value: counts.operator_requests, href: '/portal/betrieb/betreiberpersonen' },
                         { label: 'Plattformrollen bald zu überprüfen', value: counts.platform_reviews, href: '/portal/betrieb/plattformrollen' },
                         { label: 'Schulen ohne Admin-Person', value: counts.without_admin, href: '/portal/betrieb/schulen' },
                     ]}

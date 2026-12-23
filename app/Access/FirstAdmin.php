@@ -8,6 +8,7 @@ use App\Models\FirstAdminRequest;
 use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
+use App\Portal\OperatorAccess;
 use App\Portal\PortalOperators;
 use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Access\GuestSession;
@@ -55,11 +56,7 @@ final class FirstAdmin
     private function issue(Organization $organization, Account $account, ?RoleAssignment $assignment, string $function, string $channel, string $order, string $operator): array
     {
         // gilt auch auf der Befehlszeile: Niemand vom Betrieb bringt sich selbst oder den eigenen Antrag voran
-        foreach (array_filter([(string) $account->id, $assignment?->requested_by]) as $id) {
-            if (OperatorLog::same($operator, PortalOperators::all()[strtolower($id)] ?? null)) {
-                $this->refuse('Der Vorschlag betrifft Ihr eigenes Konto oder Ihren eigenen Antrag. Das übernimmt eine andere Person des Betriebs.');
-            }
-        }
+        $this->assertNotOwn($account, $assignment, $operator);
         $function = trim($function);
         if (preg_match('/^[\p{L}][\p{L} ()\/.-]{1,99}$/u', $function) !== 1) {
             $this->refuse('Die bestätigende Stelle als Funktion angeben, nie mit Namen (2–100 Zeichen), z. B. «Präsidium der Schulpflege».');
@@ -87,9 +84,16 @@ final class FirstAdmin
         });
     }
 
-    /** Einmalcode für den zweiten Kanal; kurz gültig, darum erst ausstellen, wenn die Stelle bereit ist. */
-    public function code(FirstAdminRequest $request, string $channel): string
+    /**
+     * Einmalcode für den zweiten Kanal; kurz gültig, darum erst ausstellen, wenn die Stelle bereit ist. Wer den Link ausgestellt
+     * hat, stellt den Code nicht auch aus, sobald es zwei Betreiberpersonen gibt: Beides zusammen genügt für die Bestätigung.
+     */
+    public function code(FirstAdminRequest $request, string $channel, string $operator): string
     {
+        $this->assertNotOwn($request->account, $request->assignment, $operator);
+        if (OperatorLog::same($operator, $request->operator) && self::codeByOther($request)) {
+            $this->refuse('Den Link haben Sie ausgestellt. Den Code stellt eine andere Betreiberperson aus.');
+        }
         $this->assertChannel($channel);
         $linkChannel = DB::table('guest_accesses')->where('id', $request->guest_access_id)->value('link_channel');
         if ($linkChannel === $channel) {
@@ -99,6 +103,30 @@ final class FirstAdmin
             : GuestAccess::code((string) $request->organization_id, $request->guest_access_id, $channel);
 
         return $code ?? $this->refuse('Kein Code möglich: Antrag nicht mehr offen, Link schon benutzt oder gesperrt, oder der letzte Code ist keine Minute alt.');
+    }
+
+    /**
+     * Gibt es ausser den Betroffenen mindestens zwei Betreiberpersonen? Dann kommen Link und Code von zwei verschiedenen. Wer eben
+     * erst entzogen wurde, zählt mit: Sonst könnte eine Person die andere entziehen und danach beides ausstellen.
+     */
+    public static function codeByOther(FirstAdminRequest $request): bool
+    {
+        return count(array_diff_key(PortalOperators::able(), array_flip(self::involved($request->account, $request->assignment)))) + OperatorAccess::revokedLately() >= 2;
+    }
+
+    /** @return list<string> Konten, die vom Entscheid etwas haben */
+    private static function involved(Account $account, ?RoleAssignment $assignment): array
+    {
+        return array_map(strtolower(...), array_values(array_filter([(string) $account->id, $assignment?->requested_by])));
+    }
+
+    private function assertNotOwn(Account $account, ?RoleAssignment $assignment, string $operator): void
+    {
+        foreach (self::involved($account, $assignment) as $id) {
+            if (OperatorLog::same($operator, PortalOperators::all()[$id] ?? null)) {
+                $this->refuse('Der Vorschlag betrifft Ihr eigenes Konto oder Ihren eigenen Antrag. Das übernimmt eine andere Person des Betriebs.');
+            }
+        }
     }
 
     /** Woran die Schule die vorgesehene Person erkennt: Name, sonst E-Mail-Adresse; gezeigt erst nach Link und Code. */

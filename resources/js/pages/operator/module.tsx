@@ -12,7 +12,7 @@ type Pending = {
     gains: { role: string; rights: string[] }[];
     requested: { at: string | null; by: string | null; own: boolean } | null;
 };
-type Props = { module: { key: string; name: string; version: string | null; active: boolean; url: string; fetched_at: string | null; released_at: string | null }; pending: Pending[] };
+type Props = { module: { key: string; name: string; version: string | null; active: boolean; key_pending: boolean; url: string; fetched_at: string | null; released_at: string | null }; pending: Pending[] };
 
 export default function Module({ module, pending }: Props) {
     const base = `/portal/betrieb/module/${module.key}`;
@@ -24,6 +24,7 @@ export default function Module({ module, pending }: Props) {
                 back={{ href: '/portal/betrieb/module', label: 'Module der Plattform' }}
                 badges={
                     <>
+                        {module.key_pending ? <Badge variant="warning">Schlüssel fehlt</Badge> : null}
                         {module.active ? <Badge variant="success">Eingeschaltet</Badge> : <Badge variant="outline">Abgeschaltet</Badge>}
                         {module.version ? <Badge variant="outline">Version {module.version}</Badge> : null}
                     </>
@@ -32,6 +33,7 @@ export default function Module({ module, pending }: Props) {
                     <>
                         <StepButton
                             variant="outline"
+                            disabled={module.key_pending}
                             url={`${base}/zustand`}
                             data={{ active: !module.active }}
                             confirm={
@@ -50,6 +52,11 @@ export default function Module({ module, pending }: Props) {
             >
                 <span className="wrap-anywhere">{module.url}</span>. Steckbrief vom {day(module.fetched_at)}, Berechtigungen freigegeben am {day(module.released_at)}.
             </PageBand>
+            {module.key_pending ? (
+                <Alert variant="info" title="Es fehlt noch der Schlüssel">
+                    Damit das Modul den Ereignissen vertraut, braucht es einen Signaturschlüssel. Er erscheint nie im Browser. Auf dem Server ausstellen mit <code className="wrap-anywhere">php artisan ident:module issue-key {module.key}</code>, im Modul eintragen und danach hier einschalten. Stimmt die Adresse nicht, erfassen Sie das Modul nochmals.
+                </Alert>
+            ) : null}
             <PageSection title="Neue Berechtigungen" panel={false} description={<p>Neue Rechte eines Moduls gelten erst nach der Freigabe. Bei Rollen der Plattform braucht es zwei Betreiberpersonen.</p>}>
                 {pending.length === 0 ? <EmptyState title="Nichts freizugeben" description="Bringt das Modul neue Rechte mit, erscheinen sie nach dem Auffrischen hier." /> : null}
                 {pending.map((item) => (

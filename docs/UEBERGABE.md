@@ -57,7 +57,6 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Portal: Rechte nur über `App\Portal\PortalContext`, Schritte über `attempt()` im Controller, jede neue Seite in
   `PortalSitemap`. Tests mit `Tests\Support\PortalFixtures`; sie brauchen keine gebauten Dateien. Oberfläche:
   `npm run build` prüft Typen und baut.
-- `resources/css/app.css` und `resources/js/app.js` stammen aus dem Laravel-Gerüst und sind unbenutzt; löschen nur nach Rückfrage.
 - Tests schliessen Module mit `connectModule()` (tests/TestCase.php) an; ohne angeschlossenes Modul weist die
   Bestätigung Rollen ab (#12). TestCase ersetzt die Namensauflösung des SSRF-Schutzes.
 - Ereignisse nur über `App\Outbox\IdentEvents` innerhalb der Transaktion der Änderung auslösen.
@@ -79,7 +78,8 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, Entwurfs-PR | Im Test |
 | Zweite Runde: 14 Mängel behoben, zweite Admin-Person über die vorgesetzte Stelle (#188), Mails ab Werk aus (#192), alte Admin-Rollen (#103); Befunde B1–B13 im Plan | Im Test |
 | Dritte Runde: Erste Person einer Schule ohne Edulog, Konto für Betreiberpersonen (#188), Befunde C1–C6 und D1–D7 im Plan | Im Test |
-| Fragenliste mit den selbst getroffenen Entscheiden durchgehen | Offen |
+| Fragenliste: alle 15 Entscheide getroffen, siehe Plan «Entscheide» | Erledigt 🟢 |
+| Aus den Entscheiden: Betreiberpersonen und Module im Portal, Link und Code von zwei Betreiberpersonen (#188) | Im Test |
 | Erprobung auf test (#191) | Offen |
 
 ### Sitzung 23.12.2026 – Dienste nach KONZEPT-ROLLEN §8i (#132)

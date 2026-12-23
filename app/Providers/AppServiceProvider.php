@@ -88,7 +88,7 @@ class AppServiceProvider extends ServiceProvider
             // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
             'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
-                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'lock_version' => $i] + $timestamps,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'key_pending' => $i, 'lock_version' => $i] + $timestamps,
             // Register der Rechte (#36, E24): Manifest wie im öffentlichen Steckbrief, Freigabe mit Betreiberkürzel
             'module_access_manifests' => ['requested_by' => $i, 'requested_operator' => $i, 'requested_at' => $i, 'requested_against' => $i, 'id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
@@ -114,6 +114,9 @@ class AppServiceProvider extends ServiceProvider
                 'valid_from' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i,
                 'decided_at' => $i, 'resumed_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            // Betreiberpersonen aus dem Portal (#188): Kürzel, beide handelnden Personen und Auftrag
+            'portal_operators' => ['id' => $i, 'account_id' => $i, 'code' => $i, 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'approved_operator' => $i,
+                'decided_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'lock_version' => $i] + $timestamps,
             // Rechte der Dienste (#132): Dienstkonten sind keine Personen; Personenbezug nur über handelnde Konten, nie ein Geheimnis
             'client_bindings' => ['id' => $i, 'client_id' => $i, 'instance_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'bound_organization' => $i,
                 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i,

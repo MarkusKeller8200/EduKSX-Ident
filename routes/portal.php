@@ -11,6 +11,7 @@ use App\Http\Controllers\Portal\ModulesController;
 use App\Http\Controllers\Portal\OperatorController;
 use App\Http\Controllers\Portal\OperatorModulesController;
 use App\Http\Controllers\Portal\OperatorOrganizationsController;
+use App\Http\Controllers\Portal\OperatorPeopleController;
 use App\Http\Controllers\Portal\OperatorPlatformController;
 use App\Http\Controllers\Portal\OwnRolesController;
 use App\Http\Controllers\Portal\PeopleController;
@@ -121,12 +122,17 @@ Route::prefix('betrieb')->name('operator')->middleware('portal:operator')->group
         });
 
         Route::get('module', [OperatorModulesController::class, 'index'])->name('modules');
+        Route::post('module', [OperatorModulesController::class, 'store'])->name('modules.store');
         Route::prefix('module/{module}')->where(['module' => $module])->group(function () {
             Route::get('/', [OperatorModulesController::class, 'show'])->name('module');
             Route::post('auffrischen', [OperatorModulesController::class, 'refresh'])->name('module.refresh');
             Route::post('zustand', [OperatorModulesController::class, 'activate'])->name('module.activate');
             Route::post('berechtigungen/{action}', [OperatorModulesController::class, 'access'])->whereIn('action', ['approve', 'confirm', 'reject'])->name('module.access');
         });
+
+        Route::get('betreiberpersonen', [OperatorPeopleController::class, 'index'])->name('people');
+        Route::post('betreiberpersonen', [OperatorPeopleController::class, 'store'])->name('people.store');
+        Route::post('betreiberpersonen/{entry}/{action}', [OperatorPeopleController::class, 'act'])->whereUuid('entry')->whereIn('action', ['approve', 'reject', 'revoke'])->name('people.act');
 
         Route::get('plattformrollen', [OperatorPlatformController::class, 'index'])->name('platform');
         Route::post('plattformrollen', [OperatorPlatformController::class, 'store'])->name('platform.store');

@@ -147,6 +147,11 @@ return [
             'ident.portal.invitation.declined' => 'roles',
             'ident.first_admin.invited' => 'roles',   // Betrieb im Auftrag der Schule: gleiche Frist wie deren eigene Entscheide
             'ident.first_admin.member_confirmed' => 'roles',
+            'ident.operator_access.requested' => 'roles',   // wer Zugang zum Betreiberbereich hat, mit beiden Personen
+            'ident.operator_access.approved' => 'roles',
+            'ident.operator_access.rejected' => 'roles',
+            'ident.operator_access.expired' => 'roles',
+            'ident.operator_access.revoked' => 'roles',
             'ident.portal_' => 'roles',   // Freischaltung und Sperre je Schule mit Auftrag (VS16)
         ],
         'end_actions' => [],

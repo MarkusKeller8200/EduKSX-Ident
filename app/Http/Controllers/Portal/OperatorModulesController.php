@@ -16,16 +16,33 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Module im Betreiberbereich (#188): Steckbrief auffrischen, Berechtigungen freigeben, abschalten. Anschliessen und
- * Schlüssel wechseln bleibt beim Befehl `ident:module`: Schlüssel gehören nicht in den Browser.
+ * Module im Betreiberbereich (#188): erfassen, Steckbrief auffrischen, Berechtigungen freigeben, abschalten. Schlüssel
+ * ausstellen und wechseln bleibt beim Befehl `ident:module`: Schlüssel gehören nicht in den Browser.
  */
 final class OperatorModulesController extends PortalController
 {
-    public function index(AccessRegister $register): Response
+    public function index(AccessRegister $register, ModuleDirectory $directory): Response
     {
+        $connected = ConnectedModule::query()->where('key_pending', false)->pluck('module_key')->all();
+
         return Inertia::render('operator/modules', ['modules' => ConnectedModule::query()->orderBy('module_key')->get()->map(fn (ConnectedModule $m): array => ['key' => $m->module_key,
             'name' => PortalRoles::moduleName($m), 'version' => is_string($m->manifest['version'] ?? null) ? $m->manifest['version'] : null, 'active' => $m->active, 'fetched_at' => PortalDates::show($m->manifest_fetched_at),
-            'released' => $register->current($m) !== null, 'waiting' => count($register->pending($m))])->all()]);
+            'released' => $register->current($m) !== null, 'waiting' => count($register->pending($m)), 'key_pending' => $m->key_pending])->all(),
+            'free' => array_values(array_diff($directory->registeredKeys(), $connected))]);
+    }
+
+    /** Erfassen ohne Schlüssel und abgeschaltet; den Schlüssel stellt nur der Befehl aus. */
+    public function store(Request $request, ModuleDirectory $directory): RedirectResponse
+    {
+        $data = $request->validate(['module' => ['required', 'string', 'max:60'], 'url' => ['required', 'string', 'max:200', 'url:https,http']],
+            ['module.required' => 'Bitte ein Modul wählen.', 'url.required' => 'Bitte die Adresse des Moduls angeben.', 'url.url' => 'Bitte eine Adresse mit https:// angeben.', 'url.max' => 'Die Adresse ist zu lang.']);
+
+        return $this->attempt('module.add', function () use ($data, $directory): string {
+            $m = $directory->prepare($data['module'], $data['url']);
+            $this->context->recordOperator('module.added', null, ['module' => $m->module_key, 'url' => $m->base_url]);
+
+            return 'Modul erfasst. Als Nächstes braucht es den Schlüssel.';
+        }, route('portal.operator.module', $data['module']));
     }
 
     public function show(string $module, AccessRegister $register): Response
@@ -34,7 +51,7 @@ final class OperatorModulesController extends PortalController
         $current = $register->current($m);
 
         return Inertia::render('operator/module', [
-            'module' => ['key' => $m->module_key, 'name' => PortalRoles::moduleName($m), 'version' => is_string($m->manifest['version'] ?? null) ? $m->manifest['version'] : null, 'active' => $m->active,
+            'module' => ['key' => $m->module_key, 'name' => PortalRoles::moduleName($m), 'version' => is_string($m->manifest['version'] ?? null) ? $m->manifest['version'] : null, 'active' => $m->active, 'key_pending' => $m->key_pending,
                 'url' => $m->base_url, 'fetched_at' => PortalDates::show($m->manifest_fetched_at), 'released_at' => PortalDates::show($current?->approved_at)],
             'pending' => array_map(function (ModuleAccessManifest $p) use ($register, $m, $current): array {
                 $gains = $register->platformGains($m, $p);
