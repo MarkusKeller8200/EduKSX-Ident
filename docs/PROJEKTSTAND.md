@@ -25,7 +25,7 @@
 > Stand je Instanz (#118, #130, ab Werk aus). Offen: Erprobung mit Zitadel auf test, Konzept-Nachträge. Vorabversion 0.4.0-beta.1 für test.
 
 > Nachtrag 23.12.2026: Vorabversion 0.4.0-beta.2 für test mit Zugriffstoken für Dienste (#132), Meldungen des Planers
-> im Protokoll (#144) und der Tabelle `settings` für den Zeitplan des Core (#147).
+> im Protokoll (#144) und der Tabelle `settings` für den Zeitplan des Core (#147). Danach 0.4.0-beta.3 mit eduksx/core 0.11 (#149).
 
 ## Umgesetzt
 
