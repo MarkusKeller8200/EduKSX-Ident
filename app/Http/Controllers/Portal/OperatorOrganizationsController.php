@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Access\FirstAdmin;
+use App\Access\RoleAssignments;
+use App\Models\Account;
 use App\Models\FirstAdminRequest;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Schulen im Betreiberbereich (#188): erfassen, umbenennen, Kürzel, Portal freischalten (VS16), erste Admin-Person (E54). */
+/** Schulen im Betreiberbereich (#188): erfassen, umbenennen, Kürzel, Portal freischalten (VS16), erste Admin-Person und Bestätigung der zweiten durch die Schule (E54, E26). */
 final class OperatorOrganizationsController extends PortalController
 {
     public const CANTONS = ['AG', 'AI', 'AR', 'BE', 'BL', 'BS', 'FR', 'GE', 'GL', 'GR', 'JU', 'LU', 'NE', 'NW', 'OW', 'SG', 'SH', 'SO', 'SZ', 'TG', 'TI', 'UR', 'VD', 'VS', 'ZG', 'ZH'];
@@ -162,7 +164,7 @@ final class OperatorOrganizationsController extends PortalController
     public function actFirstAdmin(Request $request, string $organization, FirstAdmin $first): Response|RedirectResponse
     {
         $current = Organization::query()->findOrFail($organization);
-        $data = $request->validate(['action' => ['required', 'in:create,code,withdraw'], 'account_id' => ['required_if:action,create', 'nullable', 'uuid'], 'function' => ['required_if:action,create', 'nullable', 'string', 'max:100'],
+        $data = $request->validate(['action' => ['required', 'in:create,code,withdraw'], 'account_id' => ['required_if:action,create', 'nullable', 'uuid'], 'assignment_id' => ['nullable', 'uuid'], 'function' => ['required_if:action,create', 'nullable', 'string', 'max:100'],
             'channel' => ['required_unless:action,withdraw', 'nullable', 'in:'.implode(',', array_keys(self::CHANNELS))], 'order' => ['required_if:action,create', 'nullable', ...array_slice(OperatorController::order(), 1)]],
             [...OperatorController::ORDER_MESSAGES, 'order.required_if' => 'Bitte die Referenz des Auftrags angeben.', 'account_id.required_if' => 'Bitte die Person wählen.', 'function.required_if' => 'Bitte die bestätigende Stelle angeben.',
                 'channel.required_unless' => 'Bitte wählen, auf welchem Weg es zur Schule geht.']);
@@ -178,8 +180,15 @@ final class OperatorOrganizationsController extends PortalController
                 if ($account->id === $this->context->account()->id) {
                     throw new ProblemException(403, 'portal_own_account', 'Sich selbst können Sie nicht vorschlagen. Das übernimmt eine andere Person des Betriebs.');
                 }
-                DB::transaction(function () use ($first, $current, $account, $data, $operator, &$issued): void {
-                    ['request' => $request, 'token' => $token] = $first->create($current, $account, (string) $data['function'], (string) $data['channel'], (string) $data['order'], $operator);
+                // Antrag der einzigen Admin-Person (#188): Die Schule hat die Person schon gewählt, der Betrieb vermittelt nur
+                $assignment = ($data['assignment_id'] ?? null) === null ? null
+                    : RoleAssignment::query()->where('organization_id', $current->id)->where('account_id', $account->id)->whereKey($data['assignment_id'])->firstOrFail();
+                if ($assignment?->requested_by === $this->context->account()->id) {
+                    throw new ProblemException(403, 'portal_own_request', 'Den eigenen Antrag kann nur eine andere Person des Betriebs weitergeben.');
+                }
+                DB::transaction(function () use ($first, $current, $account, $assignment, $data, $operator, &$issued): void {
+                    $rest = [(string) $data['function'], (string) $data['channel'], (string) $data['order'], $operator];
+                    ['request' => $request, 'token' => $token] = $assignment === null ? $first->create($current, $account, ...$rest) : $first->createFor($assignment, ...$rest);
                     $this->context->recordOperator('first_admin.create', (string) $current->id, ['request_id' => $request->id, 'account_id' => $request->account_id, 'channel' => $data['channel'], 'order' => $data['order']]);
                     $issued = ['kind' => 'link', 'value' => route('first-admin').'#'.$token];
                 });
@@ -196,7 +205,7 @@ final class OperatorOrganizationsController extends PortalController
             }
             $first->withdraw($open, $operator);
 
-            return 'Antrag zurückgezogen. Der Link gilt nicht mehr.';
+            return 'Link zurückgezogen. Er gilt nicht mehr.';
         });
 
         return $issued === null ? $response : $this->firstAdminPage($current, $issued);
@@ -209,7 +218,9 @@ final class OperatorOrganizationsController extends PortalController
         $admins = $this->admins()[$o->id] ?? 0;
         // Namen der Schule nur, solange der Betrieb jemanden vorschlagen muss, und mit Eintrag bei der Schule (VS12)
         $choose = $open === null && $admins === 0;
-        if ($choose) {
+        $waiting = $open === null && $admins > 0 ? RoleAssignment::query()->where('organization_id', $o->id)->where('function_role', 'org_admin')->where('state', RoleAssignment::REQUESTED)
+            ->whereNotNull('requested_by')->with('account')->orderBy('created_at')->get()->reject(fn (RoleAssignment $a): bool => app(RoleAssignments::class)->hasApprover($a)) : collect();
+        if ($choose || $waiting->isNotEmpty()) {
             $this->context->recordOperator('first_admin.members_viewed', (string) $o->id);
         }
 
@@ -217,15 +228,22 @@ final class OperatorOrganizationsController extends PortalController
             'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $admins],
             'members' => ! $choose ? [] : Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->where('account_id', '!=', $this->context->account()->id)->with('account')->get()
                 ->map(fn (Membership $m): array => ['value' => $m->account_id, 'label' => self::name($m->account)])->sortBy('label')->values()->all(),
+            'waiting' => $waiting->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'account_id' => $a->account_id, 'person' => self::name($a->account), 'requested_at' => PortalDates::show($a->created_at),
+                'requested_by' => $this->requester($a), 'own' => in_array($this->context->account()->id, [$a->account_id, $a->requested_by], true)])->values()->all(),
             'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at)],
             'channels' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(self::CHANNELS), self::CHANNELS),
             'issued' => $issued,
         ]);
     }
 
+    private function requester(RoleAssignment $assignment): string
+    {
+        return self::name(Account::query()->find($assignment->requested_by));
+    }
+
     private function openRequest(Organization $o): ?FirstAdminRequest
     {
-        return FirstAdminRequest::query()->where('organization_id', $o->id)->where('state', FirstAdminRequest::OPEN)->where('expires_at', '>', now())->with('account')->first();
+        return FirstAdminRequest::pending()->where('organization_id', $o->id)->with('account')->first();
     }
 
     /** @return array{name: string, canton?: ?string} */

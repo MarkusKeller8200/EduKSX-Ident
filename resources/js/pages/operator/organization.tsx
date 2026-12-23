@@ -47,6 +47,10 @@ export default function OrganizationPage({ organization, aliases, cantons }: Pro
                         <Link href={`${base}/erste-admin-person`} className={buttonClasses()}>
                             Erste Admin-Person einsetzen
                         </Link>
+                    ) : organization.admins === 1 ? (
+                        <Link href={`${base}/erste-admin-person`} className={buttonClasses({ variant: 'outline' })}>
+                            Zweite Admin-Person bestätigen lassen
+                        </Link>
                     ) : null
                 }
             />

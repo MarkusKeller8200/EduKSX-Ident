@@ -157,6 +157,51 @@ final class RoleAssignments
         });
     }
 
+    /**
+     * Antrag auf `org_admin` durch die vorgesetzte Stelle der Schule genehmigen (#188; Genehmigung nach E26 mit dem Verfahren
+     * aus E54), nur wenn an der Schule niemand sonst genehmigen kann. Die Stelle hat kein Konto, darum bleibt `approved_by` leer.
+     */
+    public function approveByBody(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($assignment, $order, $operator): RoleAssignment {
+            $this->holdConfiguration();
+            Account::query()->whereKey($assignment->account_id)->sharedLock()->first();   // gegen eine gleichzeitige Kontosperre
+            Membership::query()->where('organization_id', $assignment->organization_id)->where('account_id', $assignment->account_id)->lockForUpdate()->get();
+            $current = RoleAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            $this->assertNeedsBody($current);
+            $current->forceFill(['state' => RoleAssignment::ACTIVE, 'decided_at' => Carbon::now(), 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
+
+            return $current;
+        });
+    }
+
+    /** Darf die vorgesetzte Stelle diesen Antrag bestätigen? */
+    public function assertNeedsBody(RoleAssignment $assignment): void
+    {
+        $this->assertState($assignment, [RoleAssignment::REQUESTED]);
+        if ($assignment->function_role !== 'org_admin' || $assignment->requested_by === null || $assignment->requested_by === $assignment->account_id) {
+            $this->refuse('Die vorgesetzte Stelle bestätigt nur Anträge auf «org_admin», die eine andere Person der Schule gestellt hat.');
+        }
+        if ($this->hasApprover($assignment)) {
+            $this->refuse('An der Schule kann eine andere Person diesen Antrag genehmigen (E26).');
+        }
+        $this->assertMember($assignment->organization, $assignment->account, 'Das vorgesehene Konto');
+        if (DB::table('account_locks')->where('account_id', $assignment->account_id)->exists()) {
+            $this->refuse('Das vorgesehene Konto ist gesperrt.');
+        }
+        $this->fail($this->ruleProblems($assignment, $assignment->account, $assignment->organization));
+    }
+
+    /** Gibt es an der Schule jemanden, der diesen Antrag genehmigen kann (E26), ausser der beantragenden und der begünstigten Person? */
+    public function hasApprover(RoleAssignment $assignment): bool
+    {
+        return $this->effectiveQuery((string) $assignment->organization_id)->whereIn('function_role', ReviewCycle::APPROVING_ROLES)
+            ->whereNotIn('account_id', array_filter([$assignment->account_id, $assignment->requested_by]))
+            ->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->get()
+            ->contains(fn (RoleAssignment $a): bool => array_keys($a->scopes) === ['organization']
+                && in_array(AccessAdministration::APPROVALS_APPROVE, AccessAdministration::rights($a->function_role), true));
+    }
+
     public function reject(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
     {
         $this->assertState($assignment, [RoleAssignment::REQUESTED]);

@@ -448,7 +448,7 @@ es dort nur «Seite nicht gefunden».
 | 3 | Betreiberpersonen in `IDENT_PORTAL_OPERATORS` als `Kürzel:Konto-ID`, durch Komma getrennt. Doppelte Kürzel oder Konten gelten nicht. Wer den Betrieb verlässt, kommt am selben Tag aus der Liste; das wirkt mit dem Neustart | Offen |
 | 4 | Im Betreiberbereich die Angaben zur Betreiberin für Impressum und Datenschutz erfassen | Offen |
 | 5 | Je Schule: Datenschutzhinweis mit Fassung, Vertrag über das Bearbeiten im Auftrag, Zustimmung der Schule als Referenz und Information der Mitglieder (VS16), erst dann «Portal freischalten» | Offen |
-| 6 | Hat die Schule keine Admin-Person: im Betreiberbereich «Erste Admin-Person» (E54). Mit nur einer Admin-Person kann im Portal niemand eine zweite genehmigen; diese erste Genehmigung erfasst der Betrieb auf Auftrag mit `ident:assign approve` | Offen |
+| 6 | Hat die Schule keine Admin-Person: im Betreiberbereich «Erste Admin-Person» (E54). Mit nur einer Admin-Person kann im Portal niemand eine zweite genehmigen: Die Admin-Person beantragt sie bei «Personen», danach im Betreiberbereich «Zweite Admin-Person bestätigen lassen» (oder `ident:first-admin create --assignment=<Antrag>`). Die vorgesetzte Stelle der Schule bestätigt mit Link und Code auf zwei Wegen; der Betrieb vermittelt nur und genehmigt nicht (Rollenkonzept E26) | Offen |
 
 ### 16b. Laufender Betrieb
 

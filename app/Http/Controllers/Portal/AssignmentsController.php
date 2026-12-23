@@ -63,7 +63,7 @@ final class AssignmentsController extends PortalController
     }
 
     /** Offene Anträge: Rollen und Änderungen der Zuordnung. */
-    public function requests(): Response
+    public function requests(RoleAssignments $assignments): Response
     {
         $id = $this->context->organizationId();
         $me = $this->context->account()->id;
@@ -73,7 +73,7 @@ final class AssignmentsController extends PortalController
 
         return Inertia::render('school/requests', [
             'requests' => $open->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'person' => self::name($a->account), 'membership' => $members[$a->account_id] ?? null,
-                'requested_at' => PortalDates::show($a->created_at), 'blocked' => $a->requested_by === $me ? 'own' : ($a->account_id === $me ? 'self' : null),
+                'requested_at' => PortalDates::show($a->created_at), 'blocked' => $a->requested_by === $me ? ($a->function_role === 'org_admin' && ! $assignments->hasApprover($a) ? 'nobody' : 'own') : ($a->account_id === $me ? 'self' : null),
                 'effects' => $this->roles->effects($a->function_role, $id)])->all(),
             'configurations' => AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->with('module')->orderBy('created_at')->get()
                 ->map(fn (AccessConfiguration $c): array => ['id' => $c->id, 'module' => $c->module->module_key, 'name' => $modules[$c->module->module_key] ?? $c->module->module_key,

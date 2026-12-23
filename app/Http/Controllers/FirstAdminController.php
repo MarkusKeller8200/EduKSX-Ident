@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Access\FirstAdmin;
+use App\Models\Account;
 use App\Models\FirstAdminRequest;
 use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Problem\ProblemException;
@@ -53,7 +54,7 @@ final class FirstAdminController
         }
         $decision = $request->input('decision');
         if ($decision === 'confirm' && ! $request->boolean('independent')) {
-            return $this->decision($open, $ticket, 'Bitte bestätigen Sie, dass Sie nicht selbst die vorgesehene Person sind.', 422);
+            return $this->decision($open, $ticket, 'Bitte bestätigen Sie, dass Sie nicht selbst die vorgesehene oder die beantragende Person sind.', 422);
         }
         if (! in_array($decision, ['confirm', 'reject'], true)) {
             return $this->decision($open, $ticket, 'Bitte wählen Sie Bestätigen oder Ablehnen.', 422);
@@ -70,7 +71,16 @@ final class FirstAdminController
     private function decision(FirstAdminRequest $open, string $ticket, ?string $error = null, int $status = 200): Response
     {
         return $this->page(['step' => 'decide', 'ticket' => $ticket, 'organization' => $open->organization->name, 'order' => $open->order_reference,
-            'function' => $open->confirming_function, 'person' => FirstAdmin::personOf($open->account) ?? 'nicht mehr bekannt, bitte ablehnen', 'error' => $error], $status);
+            'function' => $open->confirming_function, 'requestedBy' => $this->requester($open), 'person' => FirstAdmin::personOf($open->account) ?? 'nicht mehr bekannt, bitte ablehnen', 'error' => $error], $status);
+    }
+
+    /** Wer die Admin-Person beantragt hat; null bei der Erstbesetzung durch den Betrieb. */
+    private function requester(FirstAdminRequest $open): ?string
+    {
+        $id = $open->assignment?->requested_by;
+        $account = $id === null ? null : Account::query()->find($id);
+
+        return $account === null ? null : FirstAdmin::personOf($account);
     }
 
     /** @param  array<string, mixed>  $data */

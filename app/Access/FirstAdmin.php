@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * vorgesehenes Konto und die von der Schule benannte bestätigende Stelle. Sie erhält Link und Einmalcode über getrennte
  * Kanäle (Baustein «Zugang ohne Konto» des Core); erst ihre Bestätigung macht die Zuweisung wirksam. Der Antrag gilt 14
  * Tage und lässt sich einmal entscheiden. Dasselbe gilt, wenn eine Organisation keinen wirksamen Organisations-Admin
- * mehr hat (E48). Ident verschickt nichts und kennt keine Adresse.
+ * mehr hat (E48), und für einen Antrag auf `org_admin`, den an der Schule niemand sonst genehmigen kann (#188). Ident verschickt nichts und kennt keine Adresse.
  */
 final class FirstAdmin
 {
@@ -35,24 +35,44 @@ final class FirstAdmin
      */
     public function create(Organization $organization, Account $account, string $function, string $channel, string $order, string $operator): array
     {
+        return $this->issue($organization, $account, null, $function, $channel, $order, $operator);
+    }
+
+    /**
+     * Offenen Antrag auf `org_admin` bestätigen lassen, wenn an der Schule niemand sonst genehmigen kann (#188). Der Betrieb
+     * vermittelt nur Link und Code; er wählt die Person nicht aus und genehmigt nicht (E26).
+     *
+     * @return array{request: FirstAdminRequest, token: string}
+     */
+    public function createFor(RoleAssignment $assignment, string $function, string $channel, string $order, string $operator): array
+    {
+        return $this->issue($assignment->organization, $assignment->account, $assignment, $function, $channel, $order, $operator);
+    }
+
+    /** @return array{request: FirstAdminRequest, token: string} */
+    private function issue(Organization $organization, Account $account, ?RoleAssignment $assignment, string $function, string $channel, string $order, string $operator): array
+    {
         $function = trim($function);
         if (preg_match('/^[\p{L}][\p{L} ()\/.-]{1,99}$/u', $function) !== 1) {
             $this->refuse('Die bestätigende Stelle als Funktion angeben, nie mit Namen (2–100 Zeichen), z. B. «Präsidium der Schulpflege».');
         }
         $this->assertChannel($channel);
 
-        return DB::transaction(function () use ($organization, $account, $function, $channel, $order, $operator): array {
+        return DB::transaction(function () use ($organization, $account, $assignment, $function, $channel, $order, $operator): array {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->first();
-            $this->assignments->assertFirstAdmin($organization, $account);
+            $assignment === null ? $this->assignments->assertFirstAdmin($organization, $account) : $this->assignments->assertNeedsBody($assignment);
             if (self::personOf($account) === null) {
                 $this->refuse('Zum Konto ist weder Name noch E-Mail-Adresse bekannt; die Schule könnte die Person nicht erkennen.');
             }
-            if (FirstAdminRequest::query()->where('organization_id', $organization->id)->where('state', FirstAdminRequest::OPEN)->exists()) {
+            if (FirstAdminRequest::pending()->where('organization_id', $organization->id)->exists()) {
                 $this->refuse('Für diese Organisation ist schon ein Antrag offen; zuerst zurückziehen (withdraw).');
+            }
+            foreach (FirstAdminRequest::query()->where('organization_id', $organization->id)->where('state', FirstAdminRequest::OPEN)->get() as $old) {   // abgelaufen oder anders erledigt
+                $this->close($old, FirstAdminRequest::EXPIRED, $operator);
             }
             $expires = Carbon::now()->addDays(self::DAYS);
             $access = GuestAccess::issue((string) $organization->id, self::PURPOSE, null, [], $expires, null, $channel, singleUse: true);
-            $request = FirstAdminRequest::query()->create(['organization_id' => $organization->id, 'account_id' => $account->id, 'confirming_function' => $function,
+            $request = FirstAdminRequest::query()->create(['organization_id' => $organization->id, 'account_id' => $account->id, 'assignment_id' => $assignment?->id, 'confirming_function' => $function,
                 'guest_access_id' => $access['id'], 'state' => FirstAdminRequest::OPEN, 'expires_at' => $expires, 'order_reference' => $order, 'operator' => $operator]);
 
             return ['request' => $request, 'token' => $access['token']];
@@ -89,8 +109,7 @@ final class FirstAdmin
     public function forSession(?GuestSession $session): ?FirstAdminRequest
     {
         return $session === null || $session->purpose !== self::PURPOSE ? null
-            : FirstAdminRequest::query()->where('guest_access_id', $session->accessId)->where('organization_id', $session->organizationId)
-                ->where('state', FirstAdminRequest::OPEN)->where('expires_at', '>', Carbon::now())->first();
+            : FirstAdminRequest::pending()->where('guest_access_id', $session->accessId)->where('organization_id', $session->organizationId)->first();
     }
 
     /** Entscheid der bestätigenden Stelle; die Bestätigung macht die Zuweisung in derselben Transaktion wirksam. */
@@ -99,7 +118,12 @@ final class FirstAdmin
         return DB::transaction(function () use ($request, $confirmed): ?RoleAssignment {
             Organization::query()->whereKey($request->organization_id)->lockForUpdate()->first();
             $current = $this->open($request);
-            $assignment = $confirmed ? $this->assignments->installFirstAdmin($current->organization, $current->account, $current->order_reference, OperatorLog::CONFIRMING) : null;
+            $requested = $current->assignment;
+            $assignment = match (true) {
+                $requested === null => $confirmed ? $this->assignments->installFirstAdmin($current->organization, $current->account, $current->order_reference, OperatorLog::CONFIRMING) : null,
+                $confirmed => $this->assignments->approveByBody($requested, $current->order_reference, OperatorLog::CONFIRMING),
+                default => $this->assignments->reject($requested, $current->order_reference, OperatorLog::CONFIRMING),
+            };
             $this->close($current, $confirmed ? FirstAdminRequest::CONFIRMED : FirstAdminRequest::REJECTED, OperatorLog::CONFIRMING, ['assignment_id' => $assignment?->id]);
 
             return $assignment;

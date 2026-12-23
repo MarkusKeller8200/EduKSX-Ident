@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Access\AccessRegister;
+use App\Access\FirstAdmin;
+use App\Access\RoleAssignments;
+use App\Membership\Memberships;
 use App\Models\Account;
+use App\Models\FirstAdminRequest;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\PlatformAssignment;
@@ -11,6 +15,7 @@ use App\Models\RoleAssignment;
 use App\Portal\InfoPages;
 use App\Portal\PortalOperators;
 use App\Portal\PortalSitemap;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
@@ -92,6 +97,66 @@ class PortalOperatorTest extends TestCase
         $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->has('members', 1));
         $this->post($url, ['action' => 'create', 'account_id' => $this->anna->id, 'function' => 'Präsidium der Schulpflege', 'channel' => 'mail', 'order' => 'A-4'])->assertSessionHas('error');
         $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('request', null));
+    }
+
+    public function test_the_school_confirms_the_second_admin_when_nobody_else_can(): void
+    {
+        $carla = $this->staff('carla', 'Carla Beispiel', $this->schuleB);
+        $doris = $this->staff('doris', 'Doris Muster', $this->schuleB);
+        $this->install($carla, 'org_admin', $this->schuleB);
+        $this->schuleB->update(['portal_enabled_at' => now(), 'privacy_notice_url' => 'https://schule-b.example/datenschutz', 'privacy_notice_version' => '2026-12']);
+        $this->signIn($carla, $this->schuleB);
+        $person = Membership::query()->where('account_id', $doris->id)->sole()->id;
+        $this->post("/portal/schule/personen/{$person}/rollen", ['role' => 'org_admin'])->assertSessionHas('success');
+        $assignment = RoleAssignment::query()->where('account_id', $doris->id)->sole();
+        $this->assertSame(RoleAssignment::REQUESTED, $assignment->state);
+        $this->page('/portal/schule/antraege', 'school/requests', fn (AssertableInertia $p) => $p->where('requests.0.blocked', 'nobody'));
+
+        $this->flushSession();
+        $this->operator($this->anna);
+        $url = "/portal/betrieb/schulen/{$this->schuleB->id}/erste-admin-person";
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('members', [])->where('waiting.0.person', 'Doris Muster')->where('waiting.0.requested_by', 'Carla Beispiel'));
+        $data = ['action' => 'create', 'account_id' => $doris->id, 'assignment_id' => $assignment->id, 'function' => 'Schulpräsidium', 'channel' => 'mail', 'order' => 'B-1'];
+        $this->post($url, [...$data, 'assignment_id' => null])->assertSessionHas('error');   // Erstbesetzung gibt es hier nicht
+        $this->post("/portal/betrieb/schulen/{$this->schuleA->id}/erste-admin-person", $data)->assertSessionHas('error');
+        $link = $this->post($url, $data)->assertOk()->inertiaProps('issued')['value'];
+        $code = $this->post($url, ['action' => 'code', 'channel' => 'phone'])->assertOk()->inertiaProps('issued')['value'];
+        $this->flushSession();
+        $page = $this->post('/bestaetigung', ['key' => explode('#', $link)[1], 'code' => $code])->assertOk()->assertSee('Doris Muster')->assertSee('Carla Beispiel');
+        $this->assertSame(1, preg_match('/name="ticket" value="([^"]+)"/', (string) $page->getContent(), $m));
+        $this->post('/bestaetigung/entscheid', ['ticket' => html_entity_decode($m[1] ?? ''), 'decision' => 'confirm', 'independent' => '1'])->assertOk();
+        $assignment->refresh();
+        $this->assertSame([RoleAssignment::ACTIVE, null, 'bestaetigende-stelle', 'B-1'], [$assignment->state, $assignment->approved_by, $assignment->operator, $assignment->order_reference]);
+        $this->assertDatabaseHas('security_events', ['action' => 'ident.first_admin.confirmed', 'organization_id' => $this->schuleB->id, 'actor_type' => 'guest']);
+        app(Memberships::class)->reconcileOrgRoles();
+        $this->assertSame('admin', Membership::query()->find($person)?->org_role);
+    }
+
+    public function test_the_body_does_not_replace_an_approver_of_the_school(): void
+    {
+        $doris = $this->staff('doris', 'Doris Muster', $this->schuleA);
+        $request = fn (): RoleAssignment => app(RoleAssignments::class)->request($this->schuleA, $doris, 'org_admin', ['organization' => (string) $this->schuleA->id],
+            now()->toDateTimeImmutable(), null, null, $this->anna, 'SCH-1', 'portal', true);
+        $assignment = $request();
+        $first = app(FirstAdmin::class);
+        try {
+            $first->createFor($assignment, 'Schulpräsidium', 'mail', 'B-1', 'op-a');
+            $this->fail('Beat kann genehmigen');
+        } catch (ProblemException $e) {
+            $this->assertStringContainsString('andere Person', $e->getMessage());
+        }
+        // Beat fällt aus: jetzt darf die vorgesetzte Stelle; lehnt sie ab, ist auch der Antrag erledigt
+        RoleAssignment::query()->where('account_id', $this->beat->id)->update(['state' => RoleAssignment::SUSPENDED]);
+        $body = $first->createFor($assignment, 'Schulpräsidium', 'mail', 'B-1', 'op-a')['request'];
+        $first->decide($body, false);
+        $this->assertSame(RoleAssignment::REJECTED, $assignment->refresh()->state);
+        // zieht die Schule den Antrag zurück, gilt der Link nicht mehr und blockiert keinen neuen
+        $second = $request();
+        $body = $first->createFor($second, 'Schulpräsidium', 'mail', 'B-2', 'op-a')['request'];
+        app(RoleAssignments::class)->reject($second, 'x', 'portal');
+        $this->assertFalse(FirstAdminRequest::pending()->exists());
+        $first->createFor($request(), 'Schulpräsidium', 'mail', 'B-3', 'op-a');
+        $this->assertSame(FirstAdminRequest::EXPIRED, $body->refresh()->state);
     }
 
     public function test_module_release_with_new_platform_rights_needs_two_operators(): void

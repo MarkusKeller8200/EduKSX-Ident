@@ -14,25 +14,32 @@ import type { Option, Shared } from '@/types';
 type Props = {
     organization: { id: string; name: string; admins: number };
     members: Option[];
+    /** Anträge der einzigen Admin-Person, die an der Schule niemand sonst genehmigen kann */
+    waiting: { id: string; account_id: string; person: string; requested_at: string | null; requested_by: string; own: boolean }[];
     request: { person: string; function: string; expires_at: string | null } | null;
     channels: Option[];
     issued: { kind: 'link' | 'code'; value: string } | null;
 };
 
-/** Erste Admin-Person: Der Betrieb beantragt, eine Stelle der Schule bestätigt mit Link und Code auf zwei verschiedenen Wegen. */
-export default function FirstAdmin({ organization, members, request, channels, issued }: Props) {
+/** Admin-Person bestätigen: die erste, oder die zweite, solange sonst niemand genehmigen kann. Der Betrieb vermittelt, eine Stelle der Schule bestätigt mit Link und Code auf zwei verschiedenen Wegen. */
+export default function FirstAdmin({ organization, members, waiting, request, channels, issued }: Props) {
     const { errors } = usePage<Shared>().props;
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const url = `/portal/betrieb/schulen/${organization.id}/erste-admin-person`;
     const [person, setPerson] = useState<string | null>(null);
+    const eligible = waiting.filter((item) => !item.own);
+    const [chosen, setChosen] = useState(eligible.length === 1 ? eligible[0].id : '');
+    const second = organization.admins > 0;
+    const title = second ? 'Zweite Admin-Person' : 'Erste Admin-Person';
+    const picked = waiting.find((item) => item.id === chosen);
     const [position, setPosition] = useState('');
     const [channel, setChannel] = useState('');
     const [codeChannel, setCodeChannel] = useState('');
     const [order, setOrder] = useState('');
     const create = (event: FormEvent): void => {
         event.preventDefault();
-        void send(url, { action: 'create', account_id: person, function: position, channel, order });
+        void send(url, { action: 'create', account_id: second ? (picked?.account_id ?? null) : person, assignment_id: second ? chosen : null, function: position, channel, order });
     };
     const code = (event: FormEvent): void => {
         event.preventDefault();
@@ -49,9 +56,9 @@ export default function FirstAdmin({ organization, members, request, channels, i
     );
 
     return (
-        <Layout title="Erste Admin-Person" changes={organization.admins === 0}>
-            <PageBand title="Erste Admin-Person" back={{ href: `/portal/betrieb/schulen/${organization.id}`, label: organization.name }}>
-                Die Schule bestätigt selbst, wer sie verwaltet. Dafür erhält eine vorgesetzte Stelle einen Link und einen Code, auf zwei verschiedenen Wegen.
+        <Layout title={title} changes={!second || request !== null || eligible.length > 0}>
+            <PageBand title={title} back={{ href: `/portal/betrieb/schulen/${organization.id}`, label: organization.name }}>
+                {second ? 'Solange eine Schule nur eine Admin-Person hat, kann dort niemand die zweite genehmigen.' : 'Die Schule bestätigt selbst, wer sie verwaltet.'} Dafür erhält eine vorgesetzte Stelle einen Link und einen Code, auf zwei verschiedenen Wegen.
             </PageBand>
             {issued ? (
                 <Alert variant="success" title={issued.kind === 'link' ? 'Link für die bestätigende Stelle' : 'Code für die bestätigende Stelle'} announce>
@@ -61,9 +68,7 @@ export default function FirstAdmin({ organization, members, request, channels, i
                     </div>
                 </Alert>
             ) : null}
-            {organization.admins > 0 ? (
-                <Alert variant="info">Diese Schule hat schon eine Admin-Person. Weitere beantragt die Schule selbst bei «Personen».</Alert>
-            ) : request ? (
+            {request ? (
                 <PageSection title="Offene Bestätigung" columns={1}>
                     <dl className="grid gap-3 text-sm sm:grid-cols-3">
                         <div>
@@ -88,21 +93,39 @@ export default function FirstAdmin({ organization, members, request, channels, i
                         </Button>
                     </form>
                     <div>
-                        <StepButton variant="outline" url={url} data={{ action: 'withdraw' }} confirm={{ title: 'Antrag zurückziehen?', text: 'Link und Code gelten danach nicht mehr.', label: 'Zurückziehen' }}>
-                            Antrag zurückziehen
+                        <StepButton variant="outline" url={url} data={{ action: 'withdraw' }} confirm={{ title: 'Link zurückziehen?', text: 'Link und Code gelten danach nicht mehr.', label: 'Zurückziehen' }}>
+                            Link zurückziehen
                         </StepButton>
                     </div>
                 </PageSection>
-            ) : members.length === 0 ? (
+            ) : second && eligible.length === 0 ? (
+                <Alert variant="info" title="Kein Antrag, der eine Bestätigung braucht">
+                    {waiting.length > 0
+                        ? 'Ein Antrag betrifft Sie selbst. Weitergeben kann ihn nur eine andere Person des Betriebs.'
+                        : 'Die Admin-Person der Schule beantragt eine zweite bei «Personen». Kann dort sonst niemand genehmigen, erscheint der Antrag hier.'}
+                </Alert>
+            ) : !second && members.length === 0 ? (
                 <Alert variant="warning" title="Noch keine bestätigte Person">
                     Die vorgesehene Person muss zuerst zur Schule gehören; Ihr eigenes Konto zählt nicht. Sie meldet sich einmal an; danach bestätigt der Betrieb die Zugehörigkeit im Auftrag der Schule auf der Befehlszeile.
                 </Alert>
             ) : (
                 <form onSubmit={create}>
                     <PageSection title="Bestätigung vorbereiten">
-                        <Field label="Vorgesehene Person" hint="Bestätigtes Mitglied der Schule" required error={errors.account_id}>
-                            <Combobox options={members} value={person} onChange={setPerson} placeholder="Person suchen" emptyText="Niemand gefunden" />
-                        </Field>
+                        {second ? (
+                            <Field label="Antrag" hint={picked ? `Beantragt von ${picked.requested_by} am ${day(picked.requested_at)}` : 'Mit dem Auftrag der Schule vergleichen'} required error={errors.assignment_id}>
+                                <NativeSelect value={chosen} placeholder="Bitte wählen" onChange={(e) => setChosen(e.target.value)}>
+                                    {eligible.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.person}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </Field>
+                        ) : (
+                            <Field label="Vorgesehene Person" hint="Bestätigtes Mitglied der Schule" required error={errors.account_id}>
+                                <Combobox options={members} value={person} onChange={setPerson} placeholder="Person suchen" emptyText="Niemand gefunden" />
+                            </Field>
+                        )}
                         <Field label="Bestätigende Stelle" hint="Funktion, kein Name, z. B. Schulpräsidium" required error={errors.function}>
                             <Input value={position} maxLength={100} onChange={(e) => setPosition(e.target.value)} />
                         </Field>
@@ -113,7 +136,7 @@ export default function FirstAdmin({ organization, members, request, channels, i
                             <Input value={order} maxLength={100} onChange={(e) => setOrder(e.target.value)} />
                         </Field>
                         <div className="sm:col-span-2">
-                            <Button type="submit" loading={busy} disabled={!fresh || person === null || position.trim() === '' || channel === '' || order.trim() === ''}>
+                            <Button type="submit" loading={busy} disabled={!fresh || (second ? chosen === '' : person === null) || position.trim() === '' || channel === '' || order.trim() === ''}>
                                 Link erstellen
                             </Button>
                         </div>

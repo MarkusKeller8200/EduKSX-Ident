@@ -10,13 +10,14 @@ import { day } from '@/lib/format';
 import { RIGHTS, useRights } from '@/lib/rights';
 import type { Assignment, Effect } from '@/types';
 
-type Request = Assignment & { person: string; membership: string | null; requested_at: string | null; blocked: 'own' | 'self' | null; effects: Effect[] };
+type Request = Assignment & { person: string; membership: string | null; requested_at: string | null; blocked: 'own' | 'nobody' | 'self' | null; effects: Effect[] };
 type Configuration = { id: string; module: string; name: string; version: number; requested_by: string; own: boolean };
 
-const REASONS = { own: 'Diesen Antrag haben Sie gestellt. Genehmigen muss eine andere Person.', self: 'Der Antrag betrifft Sie selbst. Entscheiden muss eine andere Person.' };
+const REASONS = { own: 'Diesen Antrag haben Sie gestellt. Genehmigen muss eine andere Person.', nobody: 'An Ihrer Schule kann sonst niemand genehmigen. Geben Sie dem Betrieb einen schriftlichen Auftrag: Er schickt der vorgesetzten Stelle, zum Beispiel dem Schulpräsidium, einen Link und einen Code zum Bestätigen.', self: 'Der Antrag betrifft Sie selbst. Entscheiden muss eine andere Person.' };
 
 export default function Requests({ requests, configurations }: { requests: Request[]; configurations: Configuration[] }) {
     const { may } = useRights();
+    const mine = (item: Request): boolean => item.blocked === 'own' || item.blocked === 'nobody';
 
     return (
         <Layout title="Anträge" changes={requests.length > 0}>
@@ -57,15 +58,15 @@ export default function Requests({ requests, configurations }: { requests: Reque
                                                         Genehmigen
                                                     </StepButton>
                                                 ) : null}
-                                                {item.blocked === 'own' || (item.blocked === null && may(RIGHTS.approve)) ? (
+                                                {mine(item) || (item.blocked === null && may(RIGHTS.approve)) ? (
                                                     <StepButton
                                                         size="sm"
                                                         variant="outline"
                                                         url={`/portal/schule/zuweisungen/${item.id}/reject`}
                                                         about={`${item.label}, ${item.person}`}
-                                                        confirm={item.blocked === 'own' ? undefined : { title: 'Antrag ablehnen?', text: `${item.person} erhält die Rolle «${item.label}» nicht. Ein neuer Antrag ist jederzeit möglich.`, label: 'Ablehnen' }}
+                                                        confirm={mine(item) ? undefined : { title: 'Antrag ablehnen?', text: `${item.person} erhält die Rolle «${item.label}» nicht. Ein neuer Antrag ist jederzeit möglich.`, label: 'Ablehnen' }}
                                                     >
-                                                        {item.blocked === 'own' ? 'Antrag zurückziehen' : 'Ablehnen'}
+                                                        {mine(item) ? 'Antrag zurückziehen' : 'Ablehnen'}
                                                     </StepButton>
                                                 ) : null}
                                             </div>

@@ -7,6 +7,7 @@ use App\Access\RoleAssignments;
 use App\Models\Account;
 use App\Models\FirstAdminRequest;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -18,6 +19,8 @@ use Illuminate\Support\Str;
  *
  *     php artisan ident:first-admin create --org=<ID> --account=<Konto-ID> --function="Präsidium der Schulpflege" \
  *         --channel=letter --order=SCH-2026-17      (zeigt den Link einmal; Kanal 1)
+ *     php artisan ident:first-admin create --assignment=<Antrag auf org_admin> --function=… --channel=… --order=…
+ *         (nur eine Admin-Person: Die vorgesetzte Stelle bestätigt den Antrag der Schule, #188)
  *     php artisan ident:first-admin code <Antrag> --channel=phone    (zeigt den Code einmal; Kanal 2, kurz gültig)
  *     php artisan ident:first-admin withdraw <Antrag>
  *     php artisan ident:first-admin list [--org=<ID>]
@@ -28,7 +31,7 @@ final class ManageFirstAdmin extends Command
     use RequiresOperator;
 
     protected $signature = 'ident:first-admin {action : create, code, withdraw, list, maintain} {request? : ID des Antrags}
-        {--org= : Organisation} {--account= : vorgesehenes Konto} {--function= : bestätigende Stelle als Funktion, nie ein Name}
+        {--org= : Organisation} {--account= : vorgesehenes Konto} {--assignment= : offener Antrag auf org_admin statt --org und --account} {--function= : bestätigende Stelle als Funktion, nie ein Name}
         {--channel= : Kanal der Zustellung (mail, sms, letter, in_person, phone)}
         {--order= : Referenz des schriftlichen Auftrags der Schule} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
@@ -67,8 +70,10 @@ final class ManageFirstAdmin extends Command
         if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
             return $this->reject('--order fehlt: Referenz des schriftlichen Auftrags der Schule (1–100 Zeichen, keine Namen).');
         }
-        ['request' => $request, 'token' => $token] = $first->create(Organization::query()->findOrFail($this->uuid($this->option('org'))),
-            Account::query()->findOrFail($this->uuid($this->option('account'))), (string) $this->option('function'), (string) $this->option('channel'), $order, (string) $this->operatorId);
+        $rest = [(string) $this->option('function'), (string) $this->option('channel'), $order, (string) $this->operatorId];
+        ['request' => $request, 'token' => $token] = is_string($this->option('assignment'))
+            ? $first->createFor(RoleAssignment::query()->findOrFail($this->uuid($this->option('assignment'))), ...$rest)
+            : $first->create(Organization::query()->findOrFail($this->uuid($this->option('org'))), Account::query()->findOrFail($this->uuid($this->option('account'))), ...$rest);
         $this->audit('first_admin.create', (string) $request->organization_id, ['request_id' => $request->id, 'account_id' => $request->account_id,
             'channel' => $this->option('channel'), 'order' => $order]);
         $this->info("Antrag {$request->id}, gültig bis {$request->expires_at->format('Y-m-d H:i')} UTC.");

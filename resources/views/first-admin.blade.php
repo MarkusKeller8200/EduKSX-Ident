@@ -53,12 +53,15 @@
             <dl>
                 <dt>Schule</dt><dd>{{ $organization }}</dd>
                 <dt>Vorgesehene Person</dt><dd>{{ $person }}</dd>
+                @if ($requestedBy !== null)
+                    <dt>Beantragt von der Schule durch</dt><dd>{{ $requestedBy }}</dd>
+                @endif
                 <dt>Referenz des Auftrags</dt><dd>{{ $order }}</dd>
                 <dt>Bestätigende Stelle</dt><dd>{{ $function }}</dd>
             </dl>
             <form method="post" action="{{ route('first-admin.decide') }}">
                 <input type="hidden" name="ticket" value="{{ $ticket }}">
-                <label class="check"><input type="checkbox" name="independent" value="1"> Ich handle für die bestätigende Stelle und bin nicht selbst die vorgesehene Person.</label>
+                <label class="check"><input type="checkbox" name="independent" value="1"> Ich handle für die bestätigende Stelle und bin weder die vorgesehene noch die beantragende Person.</label>
                 <div class="actions">
                     <button type="submit" name="decision" value="confirm">Bestätigen</button>
                     <button type="submit" name="decision" value="reject" class="secondary">Ablehnen</button>
