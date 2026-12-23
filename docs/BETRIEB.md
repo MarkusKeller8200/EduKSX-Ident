@@ -242,6 +242,7 @@ Betreiberbefehle und `ident:history` verweigern bis zum Anwenden, und Ereignisse
 | Punkt | Vorgehen | Status |
 | --- | --- | --- |
 | Einschalten | `IDENT_ACCOUNTS_STATUS_ENABLED=true`, erst wenn das Löschregister verschlüsselt und getrennt gesichert ist (§10, Operation #214). Ausgeschaltet antwortet der Endpunkt nach der Prüfung des Tokens mit 503 | Offen |
+| Ausnahme für test | Entscheid Projektverantwortliche:r vom 23.12.2026: Auf test darf der Abgleich schon vor der getrennten Sicherung eingeschaltet sein, weil dort nur erfundene Personen liegen. Die Ausnahme endet, sobald dort echte Personendaten liegen, spätestens vor prod. Auf prod bleibt Operation #214 Voraussetzung | In Arbeit |
 | Instanz und Token | §9: Instanz mit Scope `ident:accounts.status` und den Organisationen anlegen, Token beim Modul ablegen | Im Test |
 | Proxy | Inhalt von Anfrage und Antwort **nicht** protokollieren (nur Methode, Pfad, Status, Dauer); Vorgabe für Operation #212 | Offen |
 | Begrenzung | je Instanz und Stunde höchstens `max(10, 2 × ⌈Bestand/500⌉)` Aufrufe und `max(500, 2 × Bestand)` Paare, sonst 429 mit `Retry-After` | Im Test |
