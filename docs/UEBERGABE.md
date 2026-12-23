@@ -22,7 +22,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.3; Mei
 |---|---|---|---|
 | #36 | 0.4.0 | Im Test | Testliste auf test mit einem angebundenen Modul; [Plan](plan/PLAN-36-zuweisungen-2026-12.md) |
 | #118, #130 | 0.4.0 | Im Test | Pflicht ist ab Werk nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md) |
-| #29 | 0.4.0 | Im Test | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
+| #29 | 0.4.0 | Erledigt 🟢 | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
