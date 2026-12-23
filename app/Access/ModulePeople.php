@@ -25,7 +25,7 @@ final class ModulePeople
         if ($manifest === null || ! self::connected($module, $organization->id)) {
             return null;
         }
-        $published = $this->access->published($module, $organization->id);
+        $published = OrganizationAccess::usable($module, $this->access->published($module, $organization->id));
 
         return new ModuleScope($module, $organization, $manifest, OrganizationAccess::apply($manifest, $published, $this->access->roles($organization->id)), $published);
     }

@@ -3,6 +3,7 @@
 namespace App\Instances;
 
 use App\Audit\OperatorLog;
+use App\Models\AccessConfiguration;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
@@ -60,6 +61,10 @@ final class AccountForms
             self::assertOneForm($i, $form, $i->organizationIds());
             $i->forceFill(['account_form' => $form, ...self::closed()])->save();
             ConnectedModule::query()->whereKey($i->module_id)->update(['account_form' => $form]);
+            if ($form === ModuleInstance::FORM_ACCOUNT) {
+                // ohne Schule beim Konto keine Vergabe im Modul (#183, VM8); zurück braucht es eine neue Freigabe der Schule
+                AccessConfiguration::query()->where('module_id', $i->module_id)->whereNotNull('assignable_release')->update(['assignable_release' => null]);
+            }
         });
     }
 

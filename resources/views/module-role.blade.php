@@ -71,6 +71,9 @@
             @if ($request)
                 <p class="note">Das ist ein Antrag. Er gilt erst, wenn die Rechteverwaltung Ihrer Schule zustimmt.</p>
             @endif
+            @if ($stays)
+                <p class="note">Die Person hat diese Rolle auch aus ihrer Funktion an der Schule. Sie behält sie darum. Soll sie ruhen, setzen Sie die Rolle aus.</p>
+            @endif
             <form method="post" action="{{ route('module-role.decide', ['step' => $row->id], false) }}">
                 <input type="hidden" name="token" value="{{ $token }}">
                 <div class="actions">

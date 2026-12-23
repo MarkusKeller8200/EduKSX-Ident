@@ -19,7 +19,8 @@ use DateTimeImmutable;
  * - Eine ausgesetzte Rolle fällt aus allen Einträgen, gleich woher sie stammt. Das gilt immer, auch wenn die Vergabe im
  *   Modul abgeschaltet ist oder das Modul den Schlüssel im Manifest nicht (mehr) führt.
  * - Die neuen Angaben (`origin`, `suspended`) stehen nur in Tokens für Module, deren freigegebenes Manifest den Schlüssel
- *   führt: Ein älterer Core wiese das ganze Token ab.
+ *   führt: Ein älterer Core wiese das ganze Token ab. `suspended` steht dort auch bei abgeschalteter Vergabe, sonst
+ *   könnte sich eine Person mit lauter ausgesetzten Rollen nicht mehr anmelden (VM11).
  * - Eine Modulzuweisung zählt nur, solange die Schule die Rolle freigibt, unabhängig vom letzten Abgleich.
  */
 final class ModuleRoleClaims
@@ -41,10 +42,10 @@ final class ModuleRoleClaims
         $entries = array_values(array_filter($entries, fn (array $entry): bool => ! $suspensions->has((string) $entry['role'])));
         $ids = AssignmentTokenIds::map(array_values(array_unique(array_map(fn (array $entry): string => (string) $entry['assignment'], $entries))), $module->module_key);
         $entries = array_map(fn (array $entry): array => [...$entry, 'assignment' => $ids[strtolower((string) $entry['assignment'])]], $entries);
-        if (! AssignableRoles::shown($manifest)) {
+        if (AssignableRoles::marked($manifest) === null) {
             return ['entries' => $entries, 'suspended' => []];
         }
-        $own = $released === [] ? [] : ModuleAssignment::query()->where($key)->where('state', ModuleAssignment::ACTIVE)->whereIn('role', $released)
+        $own = $released === [] || ! AssignableRoles::enabled() ? [] : ModuleAssignment::query()->where($key)->where('state', ModuleAssignment::ACTIVE)->whereIn('role', $released)
             ->where('valid_from', '<=', $now)->where('valid_until', '>', $now)->orderBy('role')->get();
         foreach ($own as $assignment) {
             $held[$assignment->role] = true;

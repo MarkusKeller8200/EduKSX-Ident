@@ -7,6 +7,7 @@ use App\Models\ConnectedModule;
 use App\Models\ModuleAccessManifest;
 use App\Models\ModuleAssignment;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
 use Carbon\CarbonInterface;
 use EduKSX\Core\Data\Actor;
@@ -153,7 +154,8 @@ final class ModuleRoles
         return new GranterFacts($this->reviewPending($scope),
             DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereNull('sighted_at')->exists()
                 || ModuleAssignment::query()->where($key)->where('granted_by', $actorId)->where('state', ModuleAssignment::REQUESTED)->exists()
-                || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->exists(),
+                || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->exists()
+                || array_any(app(AssignmentReview::class)->due($scope->organization->id), fn (RoleAssignment $a): bool => strtolower($a->account_id) === strtolower($actorId)),   // ihre eigene Funktion wird gerade überprüft (VS9)
             DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereIn('kind', ['suspended', 'suspend_requested'])
                 ->where('created_at', '>=', Carbon::now(AssignmentReview::ZONE)->startOfDay()->utc())->count());
     }
@@ -180,6 +182,9 @@ final class ModuleRoles
         $this->managed($request, $by, $order, $operator, function (ModuleScope $scope, ModulePerson $approver, ModulePerson $person, ModuleAssignment|RoleSuspension $row) use ($by): string {
             if (! $approver->decides($scope, self::WAITING_DAYS)) {
                 self::no('no_authority', 'Bestätigen kann nur eine genehmigende Stelle der Schule (org_admin, governance.data_owner, board.president), die es seit mindestens 7 Tagen ist (VM5, MX22).');
+            }
+            if ($approver->granting($scope) !== null) {
+                self::no('not_independent', 'Wer in diesem Modul selbst vergeben darf, bestätigt nichts: Die Verwaltung des Moduls ist nicht unter sich (VM5).');
             }
             if ($row instanceof ModuleAssignment && $row->state === ModuleAssignment::RESTING) {
                 if ($row->granted_by !== null && ($row->granted_by === $by->id || isset($approver->traces[ModulePeople::grantedBy($scope->organization->id, $row->granted_by)]))) {
@@ -259,7 +264,7 @@ final class ModuleRoles
                 self::no('no_authority', 'Sichten kann eine genehmigende Stelle, Informationssicherheit oder Datenschutz der Schule, die in diesem Modul nicht selbst vergeben darf (VM13).');
             }
             $count = DB::table('module_role_acts')->where('organization_id', $organization->id)->where('module_id', $module->id)->whereNull('sighted_at')
-                ->where('account_id', '!=', $by->id)->where(fn ($q) => $q->whereNull('actor_id')->orWhere('actor_id', '!=', $by->id))
+                ->where(fn ($q) => $q->whereNull('account_id')->orWhere('account_id', '!=', $by->id))->where(fn ($q) => $q->whereNull('actor_id')->orWhere('actor_id', '!=', $by->id))
                 ->update(['sighted_at' => Carbon::now(), 'sighted_by' => $by->id]);
             SecurityLog::step('ident.module_role.sighted', null, 'ok', $organization->id,
                 ['module' => $module->module_key, 'count' => $count, 'order' => $order], "Betreiber {$operator}", new Actor('account', $by->id));
@@ -470,6 +475,16 @@ final class ModuleRoles
         $this->changes->hold(strtolower($organization->id), $module->module_key);
         $scope = $this->people->scope($module->refresh(), $organization)
             ?? throw self::unavailable();
+        // Abgelaufenes zuerst beenden, nicht erst im nächsten Lauf: Sonst belegte es den Platz einer neuen Zeile
+        $due = ['organization_id' => $organization->id, 'module_id' => $module->id];
+        foreach (ModuleAssignment::query()->where($due)->whereIn('account_id', $accountIds)->whereIn('state', [ModuleAssignment::REQUESTED, ...ModuleAssignment::RUNNING])->where('valid_until', '<=', Carbon::now())->orderBy('id')->get() as $row) {
+            $this->finish($row, 'expired', $module->module_key);
+            $this->log($scope, 'ended', $row->account_id, $row->role, Actor::system(), ['cause' => 'expired']);
+        }
+        foreach (RoleSuspension::query()->where($due)->whereIn('account_id', $accountIds)->whereIn('state', [RoleSuspension::REQUESTED, RoleSuspension::ACTIVE])->where('until', '<=', Carbon::now())->orderBy('id')->get() as $row) {
+            $row->forceFill(['state' => $row->state === RoleSuspension::ACTIVE ? RoleSuspension::ENDED : RoleSuspension::REJECTED, 'ended_at' => Carbon::now(), 'end_reason' => 'expired'])->save();
+            $this->log($scope, 'suspension_ended', $row->account_id, $row->role, Actor::system(), ['cause' => 'expired']);
+        }
 
         return [$scope, $this->people->load($scope, $accountIds)];
     }

@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Instances\AccountForms;
 use App\Models\AccessConfiguration;
 use App\Models\ConnectedModule;
 use App\Models\OrganizationRole;
@@ -54,7 +55,7 @@ final class OrganizationAccess
         if ($manifest === null) {
             return null;
         }
-        $published = $this->published($module, $organizationId);
+        $published = self::usable($module, $this->published($module, $organizationId));
 
         return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
             'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published),
@@ -166,6 +167,19 @@ final class OrganizationAccess
     {
         return AccessConfiguration::query()->where('organization_id', strtolower($organizationId))->where('module_id', $module->id)
             ->where('state', AccessConfiguration::PUBLISHED)->first();
+    }
+
+    /**
+     * Freigegebene Version, wie sie für die Vergabe im Modul zählt: Führt das Modul die Schule nicht beim Konto, gilt keine
+     * Freigabe der Vergabe (#183, VM8), auch wenn die gespeicherte Version noch eine nennt.
+     */
+    public static function usable(ConnectedModule $module, ?AccessConfiguration $published): ?AccessConfiguration
+    {
+        if ($published === null || $published->assignable_release === null || AccountForms::knowsSchool($module)) {
+            return $published;
+        }
+
+        return (clone $published)->forceFill(['assignable_release' => null]);
     }
 
     /**

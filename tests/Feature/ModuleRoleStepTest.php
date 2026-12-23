@@ -141,15 +141,17 @@ final class ModuleRoleStepTest extends TestCase
     {
         $body = ['organization_id' => $this->schuleA->id, 'actor' => '902', 'subjects' => ['903']];
         $this->api('people', [...$body, 'actor' => '903'])->assertForbidden();
+        $this->assertSame($this->teacher->id, json_decode((string) DB::table(SecurityLog::table())->where('action', 'ident.module_role_access')->latest('id')->value('details'), true)['claimed_actor'] ?? null);
         $this->api('people', [...$body, 'actor' => 'unbekannt'])->assertForbidden();
         $this->api('people', [...$body, 'organization_id' => $this->schuleB->id])->assertNotFound();
         $this->api('people', [...$body, 'subjects' => []])->assertUnprocessable();
         $this->api('people', [...$body, 'subjects' => array_map(strval(...), range(1, 101))])->assertUnprocessable();
         $this->api('people', $body, $this->stateToken)->assertForbidden();
         config(['ident.module_roles.people_per_day' => 100]);
-        $this->api('people', [...$body, 'subjects' => array_map(strval(...), range(1, 99))])->assertOk();
-        $this->api('people', [...$body, 'subjects' => ['1', '2', '903']])->assertOk();
-        $this->api('people', [...$body, 'subjects' => ['neu-1', 'neu-2']])->assertTooManyRequests();
+        $this->api('people', [...$body, 'subjects' => array_map(strval(...), range(1, 96))])->assertOk();
+        $this->api('people', [...$body, 'subjects' => ['1', '2', '903']])->assertOk();   // heute schon gezählt
+        $this->api('people', [...$body, 'subjects' => ['neu-1', 'neu-2', 'neu-3']])->assertTooManyRequests();
+        $this->api('people', $body)->assertOk();   // wer schon gezählt ist, bleibt abfragbar
         config(['ident.module_roles.enabled' => false]);
         $this->api('people', $body)->assertStatus(503);
     }

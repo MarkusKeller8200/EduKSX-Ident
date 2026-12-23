@@ -1757,7 +1757,7 @@
             "type": "string",
             "maxLength": 500,
             "pattern": "^/(?!/)",
-            "description": "Pfad im Modul; die Adresse des Moduls kennt Ident."
+            "description": "Pfad im Modul; die Adresse des Moduls kennt Ident. Keine Personendaten im Pfad oder in der Abfrage: Er steht in Adressen und bis 24 Stunden in Ident."
           }
         }
       },

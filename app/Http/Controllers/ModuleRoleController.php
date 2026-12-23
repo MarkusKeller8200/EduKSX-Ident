@@ -97,7 +97,7 @@ final class ModuleRoleController
         return $this->page(['view' => 'confirm', 'row' => $row, 'token' => self::formToken($row, $browser), 'request' => $outcome === 'requested',
             'school' => $row->organization->name, 'module' => self::moduleName($row), 'person' => $row->account->display_name ?? $row->account->email ?? 'Person ohne hinterlegten Namen',
             'role' => $row->role, 'abilities' => $this->abilities($row), 'until' => $row->until === null ? null : Carbon::createFromFormat('!Y-m-d', $row->until)?->format('d.m.Y'),
-            'reason' => $row->reason === null ? null : RoleSuspension::REASONS[$row->reason] ?? null, 'title' => self::title($row->action)]);
+            'reason' => $row->reason === null ? null : RoleSuspension::REASONS[$row->reason] ?? null, 'title' => self::title($row->action), 'stays' => $row->action === ModuleRoles::REVOKE && $this->fromFunction($row)]);
     }
 
     /**
@@ -108,6 +108,15 @@ final class ModuleRoleController
     private function abilities(ModuleRoleStep $row): array
     {
         return app(ModulePeople::class)->scope($row->instance->module, $row->organization)?->labels($row->role) ?? [];
+    }
+
+    /** Hat die Person die Rolle auch aus ihrer Funktion? Dann bleibt sie nach dem Entziehen. */
+    private function fromFunction(ModuleRoleStep $row): bool
+    {
+        $people = app(ModulePeople::class);
+        $scope = $people->scope($row->instance->module, $row->organization);
+
+        return $scope !== null && $row->account_id !== null && isset($people->load($scope, [$row->account_id])[strtolower($row->account_id)]->fromFunctions[$row->role]);
     }
 
     private function result(ModuleRoleStep $row): Response

@@ -2,7 +2,7 @@
 
 namespace App\Access;
 
-use App\Instances\AccountForms;
+use App\Models\AccessConfiguration;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleAccessManifest;
@@ -28,6 +28,9 @@ final class ModuleRoleUpkeep
 
     public const KEEP_DAYS = 30;
 
+    /** Ungesichtete Schritte nennen Personen höchstens so viele Monate. */
+    public const ACT_MONTHS = 12;
+
     public function __construct(private readonly ModulePeople $people, private readonly ModuleRoles $roles, private readonly AccessChanges $changes) {}
 
     /**
@@ -45,12 +48,13 @@ final class ModuleRoleUpkeep
             if ($assignments->isEmpty() && $suspensions->isEmpty()) {
                 return 0;
             }
-            $scope = AccountForms::knowsSchool($module) ? $this->people->scope($module, $organization) : null;
+            $scope = $this->people->scope($module, $organization);
+            $connected = ModulePeople::connected($module, $organization->id);
             $people = $scope === null ? [] : $this->people->load($scope, [...array_values($assignments->pluck('account_id')->all()), ...array_values($assignments->pluck('granted_by')->filter()->all()),
                 ...array_values($suspensions->pluck('account_id')->all()), ...array_values($suspensions->pluck('suspended_by')->filter()->all())]);
             $changed = 0;
             foreach ($assignments as $row) {
-                $reason = $this->assignmentEnds($scope, $people, $row);
+                $reason = $this->assignmentEnds($connected, $scope, $people, $row);
                 if ($reason !== null) {
                     $this->roles->finish($row, $reason, $module->module_key);
                 } elseif ($scope !== null && $row->state === ModuleAssignment::ACTIVE && ! $row->second_person && $scope->needsSecond($row->role)) {
@@ -79,6 +83,11 @@ final class ModuleRoleUpkeep
     /** Zugehörigkeit zur Schule endet: alles des Kontos an dieser Schule endet mit (VM6). Innerhalb der Transaktion des Aufrufers. */
     public function endMembership(string $accountId, string $organizationId): void
     {
+        // zuerst der Sperrstand jedes Moduls der Schule, wie bei jedem Schritt: Eine gleichzeitige Vergabe wartet und sieht danach das Ende
+        foreach (ConnectedModule::query()->whereIn('id', DB::table('module_instances')->join('module_instance_organizations', 'module_instance_organizations.instance_id', '=', 'module_instances.id')
+            ->where('module_instance_organizations.organization_id', strtolower($organizationId))->select('module_instances.module_id'))->orderBy('module_key')->pluck('module_key') as $key) {
+            $this->changes->hold(strtolower($organizationId), $key);
+        }
         $open = [
             ...ModuleAssignment::query()->with(['module', 'organization'])->where(['account_id' => $accountId, 'organization_id' => $organizationId])
                 ->whereIn('state', [ModuleAssignment::REQUESTED, ...ModuleAssignment::RUNNING])->orderBy('id')->lockForUpdate()->get()->all(),
@@ -115,8 +124,11 @@ final class ModuleRoleUpkeep
         $limit = Carbon::now()->subDays(self::KEEP_DAYS);
         $deleted = ModuleAssignment::query()->where('ended_at', '<', $limit)->delete() + RoleSuspension::query()->where('ended_at', '<', $limit)->delete()
             + DB::table('module_role_acts')->where('sighted_at', '<', $limit)->delete()
-            + DB::table('module_role_steps')->where('created_at', '<', Carbon::now()->subDay())->delete()
-            + DB::table('module_role_traces')->where('noted_on', '<', Carbon::now()->subMonths(ModulePeople::TRACE_MONTHS)->toDateString())->delete();
+            + DB::table('module_role_traces')->where('noted_on', '<', Carbon::now()->subMonths(ModulePeople::TRACE_MONTHS)->toDateString())->delete()
+            + DB::table('module_role_steps')->where('created_at', '<', Carbon::now()->subDay())->delete();
+        // nie gesichtet: nach 12 Monaten ohne Personen, der Schritt sperrt die Vergabe weiter (VM13)
+        DB::table('module_role_acts')->whereNull('sighted_at')->whereNotNull('account_id')->where('created_at', '<', Carbon::now()->subMonths(self::ACT_MONTHS))
+            ->update(['account_id' => null, 'actor_id' => null]);
 
         return ['changed' => $changed, 'deleted' => $deleted];
     }
@@ -155,9 +167,14 @@ final class ModuleRoleUpkeep
      */
     public function privilegedSince(Account $account, string $organizationId): ?CarbonInterface
     {
+        if (! AssignableRoles::enabled()) {
+            return null;
+        }
         $since = [];
         $organization = null;
-        foreach (ConnectedModule::query()->active()->get() as $module) {
+        // läuft bei jedem Token: nur Module, für die die Schule etwas freigegeben hat
+        $released = AccessConfiguration::query()->where('organization_id', strtolower($organizationId))->where('state', AccessConfiguration::PUBLISHED)->whereNotNull('assignable_release')->pluck('module_id')->all();
+        foreach ($released === [] ? [] : ConnectedModule::query()->active()->whereKey($released)->get() as $module) {
             $scope = $this->people->scope($module, $organization ??= Organization::query()->findOrFail($organizationId));
             if ($scope === null || $scope->assignable() === []) {
                 continue;
@@ -174,14 +191,15 @@ final class ModuleRoleUpkeep
     }
 
     /** @param  array<string, ModulePerson>  $people */
-    private function assignmentEnds(?ModuleScope $scope, array $people, ModuleAssignment $row): ?string
+    private function assignmentEnds(bool $connected, ?ModuleScope $scope, array $people, ModuleAssignment $row): ?string
     {
         $person = $people[strtolower($row->account_id)] ?? null;
         $request = $row->state === ModuleAssignment::REQUESTED;
 
         return match (true) {
             $row->valid_until <= Carbon::now() => 'expired',
-            $scope === null || $person === null => 'module_ended',
+            ! $connected => 'module_ended',
+            $scope === null || $person === null => null,   // Modul abgeschaltet oder ohne Manifest: gibt schon jetzt kein Recht, kann aber wiederkommen
             ! in_array($row->role, $scope->assignable(), true) => 'release_ended',
             ! $person->member => 'membership_ended',
             $person->excluded => 'not_eligible',
@@ -198,11 +216,11 @@ final class ModuleRoleUpkeep
 
         return match (true) {
             $row->until <= Carbon::now() => 'expired',
-            $scope === null => 'module_ended',
-            // eine laufende Aussetzung endet nur, wenn die Rolle selbst nicht mehr aussetzbar ist (VM11 b), nie weil die Schule die Vergabe zurücknimmt
-            ! AssignableRoles::suspendable($scope->manifest, $scope->published, $row->role) => 'not_suspendable',
-            $request && $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
-            $request && self::requesterLost($scope, $people, $row->suspended_by) => 'requester_lost_right',
+            // eine laufende Aussetzung endet nie, weil sich Modul, Manifest oder Freigabe ändern: Sonst wirkte die Rolle unbemerkt wieder
+            ! $request || $scope === null => null,
+            ! $scope->suspendable($row->role) => 'not_suspendable',
+            $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
+            self::requesterLost($scope, $people, $row->suspended_by) => 'requester_lost_right',
             default => null,
         };
     }

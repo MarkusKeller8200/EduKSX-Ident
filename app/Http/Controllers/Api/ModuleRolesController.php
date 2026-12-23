@@ -53,11 +53,11 @@ final class ModuleRolesController
         }
         $scope = $this->scope($instance, $body['organization_id'] ?? null, $people, 'people');
         /** @var list<string> $subjects */
-        $this->limitPeople($instance, $scope, $subjects);
+        $this->limitPeople($instance, $scope, array_values(array_unique([(string) $body['actor'], ...$subjects])));   // auch die behauptete handelnde Person zählt
         $ids = $this->accounts([(string) $body['actor'], ...$subjects]);
         $data = $directory->for($scope, $ids[(string) $body['actor']] ?? null, array_combine($subjects, array_map(fn (string $s): ?string => $ids[$s] ?? null, $subjects)));
         if ($data === null) {
-            $this->fail($instance, 'people', $scope->organization->id, 'no_right', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'));
+            $this->fail($instance, 'people', $scope->organization->id, 'no_right', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'), ['claimed_actor' => $ids[(string) $body['actor']] ?? null]);
         }
         $this->log($instance, 'people', $scope->organization->id, 'ok', ['count' => count($subjects), 'claimed_actor' => $ids[(string) $body['actor']] ?? null]);
 
@@ -136,12 +136,16 @@ final class ModuleRolesController
     private function limitPeople(ModuleInstance $instance, ModuleScope $scope, array $subjects): void
     {
         $key = "ident-module-roles-people:{$instance->id}:{$scope->organization->id}:".now()->format('Ymd');
-        $new = 0;
-        foreach ($subjects as $subject) {
-            $new += Cache::add($key.':'.hash_hmac('sha256', $subject, (string) config('app.key')), 1, 86400) ? 1 : 0;
+        $new = array_filter(array_map(fn (string $subject): string => $key.':'.hash_hmac('sha256', $subject, (string) config('app.key')), $subjects), fn (string $entry): bool => ! Cache::has($entry));
+        if ($new === []) {
+            return;   // heute schon gezählt
         }
-        if (RateLimiter::increment($key, 86400, $new) > max(self::MAX_SUBJECTS, (int) config('ident.module_roles.people_per_day', 1000))) {
+        if (RateLimiter::attempts($key) + count($new) > max(self::MAX_SUBJECTS + 1, (int) config('ident.module_roles.people_per_day', 1000))) {
             $this->tooMany($instance, 'people', $key);
+        }
+        RateLimiter::increment($key, 86400, count($new));
+        foreach ($new as $entry) {
+            Cache::put($entry, 1, 86400);
         }
     }
 
@@ -170,9 +174,10 @@ final class ModuleRolesController
         return is_string($value) && mb_strlen($value) <= 255 && preg_match(self::SUBJECT, $value) === 1;
     }
 
-    private function fail(ModuleInstance $instance, string $call, ?string $organizationId, string $outcome, ProblemException $e): never
+    /** @param  array<string, mixed>  $details */
+    private function fail(ModuleInstance $instance, string $call, ?string $organizationId, string $outcome, ProblemException $e, array $details = []): never
     {
-        $this->log($instance, $call, $organizationId, $outcome);
+        $this->log($instance, $call, $organizationId, $outcome, $details);
 
         throw $e;
     }

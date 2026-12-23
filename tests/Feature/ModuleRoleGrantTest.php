@@ -7,15 +7,18 @@ use App\Access\AssignableRoles;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleUpkeep;
 use App\Access\RoleAssignments;
+use App\Instances\AccountForms;
 use App\Membership\Memberships;
 use App\Models\AccessConfiguration;
 use App\Models\Membership;
 use App\Models\ModuleAssignment;
+use App\Models\ModuleInstance;
 use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
 use App\Passkeys\PasskeyDuty;
 use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\SecurityLog;
+use EduKSX\Core\Security\SecurityRetention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -326,11 +329,11 @@ final class ModuleRoleGrantTest extends TestCase
         $this->assertEmpty(array_diff($before, $revoked), 'jede Kennung im Umlauf ist entwertet');
         $this->assertNotContains($token['modules']['glossary'][0]['assignment'], $revoked);
 
-        // auch ohne den Schalter und ohne den Schlüssel bleibt die Rolle ausgesetzt, nur die neuen Felder fehlen
+        // auch ohne den Schalter bleibt die Rolle ausgesetzt, und die Person sieht das weiter
         config(['ident.module_roles.enabled' => false]);
         $token = $this->token($this->teacher);
         $this->assertSame(['reader'], array_column($token['modules']['glossary'], 'role'));
-        $this->assertArrayNotHasKey('suspended', $token);
+        $this->assertSame(['editor'], array_column($token['suspended'] ?? [], 'role'));
         config(['ident.module_roles.enabled' => true]);
 
         $this->travel(10)->days();
@@ -437,10 +440,10 @@ final class ModuleRoleGrantTest extends TestCase
         $this->artisan('ident:module-role', ['action' => 'approve', ...$base, '--order' => self::ORDER])->expectsOutputToContain('Bestätigt')->assertSuccessful();
         $this->artisan('ident:module-role', ['action' => 'resume', ...$base, '--order' => self::ORDER])->expectsOutputToContain('revoke')->assertFailed();
         $place = ['--org' => $this->schuleA->id, '--module' => 'glossary', '--operator' => 'test-op'];
-        $this->artisan('ident:module-role', ['action' => 'list', ...$place])->expectsOutputToContain($id)->assertSuccessful();
-        $this->artisan('ident:module-role', ['action' => 'acts', ...$place])->expectsOutputToContain('requested')->assertSuccessful();
+        $this->artisan('ident:module-role', ['action' => 'list', ...$place, '--order' => self::ORDER])->expectsOutputToContain($id)->assertSuccessful();
+        $this->artisan('ident:module-role', ['action' => 'acts', ...$place, '--order' => self::ORDER])->expectsOutputToContain('requested')->assertSuccessful();
         $this->artisan('ident:module-role', ['action' => 'sight', ...$place, '--by' => $this->owner->id, '--order' => self::ORDER])->expectsOutputToContain('1 Schritte')->assertSuccessful();
-        $this->artisan('ident:module-role', ['action' => 'person', '--account' => $free->id, '--operator' => 'test-op', '--order' => self::ORDER])
+        $this->artisan('ident:module-role', ['action' => 'person', '--org' => $this->schuleA->id, '--account' => $free->id, '--operator' => 'test-op', '--order' => self::ORDER])
             ->expectsOutputToContain('im Modul vergeben')->doesntExpectOutputToContain($this->granter->id)->assertSuccessful();
         $this->artisan('ident:module-role', ['action' => 'revoke', ...$base, '--order' => self::ORDER])->expectsOutputToContain('Entzogen')->assertSuccessful();
         $this->artisan('ident:module-role', ['action' => 'maintain', '--operator' => 'planer'])->assertSuccessful();
@@ -471,5 +474,132 @@ final class ModuleRoleGrantTest extends TestCase
         $this->step('suspend', $this->teacher, 'editor', 5);
         $this->granter->delete();
         $this->assertNull($this->suspension($this->teacher)->suspended_by);
+    }
+
+    // --- Befunde der Prüfung vom 23.12.2026 ---
+
+    /** Die Verwaltung des Moduls ist nie unter sich (VM5): Auch `org_admin` mit dem Recht zu vergeben bestätigt nichts. */
+    public function test_a_granter_never_confirms_as_second_person(): void
+    {
+        $this->publish($this->draft(['editor', 'lead'], ['administration.clerk', 'org_admin']));
+        $free = $this->person('960', $this->schuleA);
+        $this->assertSame('requested', $this->step('assign', $free, 'lead'));
+        $this->assertSame('requested', $this->step('suspend', $this->teacher, 'editor', 60));
+        foreach ([$this->assignment($free, 'lead'), $this->suspension($this->teacher)] as $request) {
+            $this->denied(fn () => app(ModuleRoles::class)->approve($request, $this->admin, self::ORDER, 'test-op'), 'not_independent');
+        }
+        app(ModuleRoles::class)->approve($this->assignment($free, 'lead'), $this->owner, self::ORDER, 'test-op');
+        $this->assertSame(['lead'], $this->roles($free));
+    }
+
+    public function test_suspension_outlives_changes_of_module_and_manifest(): void
+    {
+        $this->release();
+        $free = $this->person('961', $this->schuleA);
+        $this->step('assign', $free, 'editor', 100);
+        $this->step('suspend', $this->teacher, 'editor', 20);
+        $upkeep = app(ModuleRoleUpkeep::class);
+
+        $this->glossary->forceFill(['active' => false])->save();   // Wartung
+        $upkeep->maintain();
+        $this->glossary->forceFill(['active' => true])->save();
+        $this->assertSame(['reader'], $this->roles($this->teacher));
+        $this->assertSame(['editor'], $this->roles($free), 'die Vergabe kommt nach der Wartung wieder');
+
+        $access = self::manifest();   // die Rolle erhält ein Recht, das nie aussetzbar wäre
+        $access['abilities']['terms.edit']['approval'] = true;
+        $access['abilities']['terms.edit']['step_up'] = true;
+        $this->update($access);
+        $upkeep->maintain();
+        $this->assertSame(RoleSuspension::ACTIVE, $this->suspension($this->teacher)->state);
+        $this->assertNotContains('editor', $this->roles($this->teacher));
+    }
+
+    public function test_everything_ends_when_the_module_leaves_the_school(): void
+    {
+        $this->release();
+        $free = $this->person('962', $this->schuleA);
+        $this->step('assign', $free, 'editor', 100);
+        $this->step('suspend', $this->teacher, 'editor', 20);
+        DB::table('module_instance_organizations')->where('organization_id', $this->schuleA->id)->delete();
+        app(ModuleRoleUpkeep::class)->maintain();
+        $this->assertSame('module_ended', $this->assignment($free)->end_reason);
+        $this->assertSame(RoleSuspension::ACTIVE, $this->suspension($this->teacher)->state, 'eine Aussetzung endet nur mit ihrer Frist oder durch Aufheben');
+    }
+
+    public function test_switching_to_accounts_without_school_ends_the_release_at_once(): void
+    {
+        $this->release();
+        $free = $this->person('963', $this->schuleA);
+        $this->step('assign', $free, 'editor', 100);
+        $this->step('suspend', $this->teacher, 'editor', 20);
+        $forms = app(AccountForms::class);
+        $instance = ModuleInstance::query()->where('module_id', $this->glossary->id)->firstOrFail();
+        $forms->request($instance, ModuleInstance::FORM_ACCOUNT, false, $this->admin, 'test-op');
+        $forms->approve($instance->refresh(), $this->owner, 'test-zwei');
+        $this->glossary->refresh();
+        $this->assertSame([], $this->roles($free), 'ohne Abgleich, sofort');
+        $this->assertSame(['reader'], $this->roles($this->teacher));
+        $this->denied(fn () => $this->step('assign', $free, 'editor', 50), 'no_right');
+        $this->assertNull(AccessConfiguration::query()->where('organization_id', $this->schuleA->id)->where('state', AccessConfiguration::PUBLISHED)->firstOrFail()->assignable_release);
+        app(ModuleRoles::class)->withdraw($this->suspension($this->teacher), $this->owner, self::ORDER, 'test-op');
+        $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
+    }
+
+    public function test_expired_rows_do_not_block_a_new_step(): void
+    {
+        $this->release();
+        $free = $this->person('964', $this->schuleA);
+        $this->step('assign', $free, 'editor', 5);
+        $this->step('suspend', $this->teacher, 'editor', 5);
+        $this->travel(6)->days();   // der Lauf alle 5 Minuten war noch nicht da
+        $this->assertSame('assigned', $this->step('assign', $free, 'editor', 5));
+        $this->assertSame('requested', $this->step('suspend', $this->teacher, 'editor', 5));
+        $this->assertSame(1, ModuleAssignment::query()->where('account_id', $free->id)->where('end_reason', 'expired')->count());
+    }
+
+    public function test_person_with_only_suspended_roles_signs_in_even_when_granting_is_switched_off(): void
+    {
+        $this->release();
+        $clerk = $this->person('965', $this->schuleA);
+        $this->give($clerk, 'pedagogy.teacher', $this->admin);
+        $this->step('suspend', $clerk, 'editor', 20);
+        $this->step('suspend', $clerk, 'reader', 20);
+        config(['ident.module_roles.enabled' => false]);
+        $token = $this->token($clerk);
+        $this->assertSame([], $token['modules']['glossary'] ?? null);
+        $this->assertSame(['editor', 'reader'], array_column($token['suspended'] ?? [], 'role'));
+    }
+
+    public function test_log_keeps_decisions_five_years_and_unsighted_acts_name_nobody_after_one(): void
+    {
+        $this->release();
+        $free = $this->person('966', $this->schuleA);
+        $this->step('assign', $free, 'editor', 100);
+        $this->travel(13)->months();
+        app(ModuleRoleUpkeep::class)->maintain();
+        $act = DB::table('module_role_acts')->sole();
+        $this->assertNull($act->account_id);
+        $this->assertNull($act->actor_id);
+        $this->denied(fn () => $this->step('suspend', $this->teacher, 'editor'), 'review_pending');
+        $this->assertSame(1, app(ModuleRoles::class)->sight($this->glossary, $this->schuleA, $this->owner, self::ORDER, 'test-op'));
+
+        $log = fn (): int => DB::table(SecurityLog::table())->where('action', 'ident.module_role.assigned')->count();
+        SecurityRetention::run();
+        $this->assertSame(1, $log());
+        $this->travel(48)->months();
+        SecurityRetention::run();
+        $this->assertSame(0, $log());
+    }
+
+    public function test_information_for_a_person_is_limited_to_the_school(): void
+    {
+        $this->release();
+        $free = $this->person('967', $this->schuleA);
+        $this->step('assign', $free, 'editor', 100);
+        $base = ['action' => 'person', '--account' => $free->id, '--operator' => 'test-op', '--order' => self::ORDER];
+        $this->artisan('ident:module-role', $base)->assertFailed();
+        $this->artisan('ident:module-role', [...$base, '--org' => $this->schuleB->id])->doesntExpectOutputToContain('im Modul vergeben')->assertSuccessful();
+        $this->artisan('ident:module-role', ['action' => 'list', '--org' => $this->schuleA->id, '--module' => 'glossary', '--operator' => 'test-op'])->expectsOutputToContain('--order fehlt')->assertFailed();
     }
 }

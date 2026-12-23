@@ -93,7 +93,7 @@ return new class extends Migration
             $t->uuid('id')->primary();
             $t->foreignUuid('organization_id')->constrained('organizations')->cascadeOnDelete();
             $t->foreignUuid('module_id')->constrained('modules')->cascadeOnDelete();
-            $t->foreignUuid('account_id')->constrained('accounts')->cascadeOnDelete();
+            $t->foreignUuid('account_id')->nullable()->constrained('accounts')->cascadeOnDelete();   // leer nach 12 Monaten ohne Sichtung
             $t->foreignUuid('actor_id')->nullable()->constrained('accounts')->nullOnDelete();
             $t->string('role', 100);
             $t->string('kind', 20);

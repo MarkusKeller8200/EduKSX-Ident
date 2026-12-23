@@ -108,7 +108,8 @@ final class ModuleRoleSteps
 
             return $this->roles->preview($step->action, $module, $step->organization, $actor, $person, $step->role, $step->until, $step->reason);
         } catch (ModuleRoleRefused $e) {
-            $step->forceFill(['outcome' => $e->outcome])->save();
+            ModuleRoleStep::query()->whereKey($step->id)->whereNull('outcome')->update(['outcome' => $e->outcome]);   // nie über einen inzwischen bestätigten Ausgang
+            $step->refresh();
 
             return null;
         }

@@ -22,12 +22,12 @@ use Illuminate\Support\Str;
  * schriftlichen Auftrag (HI12); `--by` nennt das Konto der Person, die in der Schule entschieden hat. Vergeben und
  * aussetzen kann der Befehl bewusst nicht: Das geht nur im Modul mit dem Beleg der handelnden Person.
  *
- *     php artisan ident:module-role list --org=<ID> --module=registry [--account=<Konto-ID>]     (protokolliert)
+ *     php artisan ident:module-role list --org=<ID> --module=registry --order=… [--account=<Konto-ID>]     (protokolliert)
  *     php artisan ident:module-role approve|reject <ID> --by=<Konto-ID> --order=SCH-2027-3    (Antrag oder ruhende Zuweisung)
  *     php artisan ident:module-role revoke|resume <ID> --by=<Konto-ID> --order=…              (Zuweisung bzw. Aussetzung)
- *     php artisan ident:module-role acts --org=<ID> --module=registry                          (zu sichten; protokolliert)
+ *     php artisan ident:module-role acts --org=<ID> --module=registry --order=…                (zu sichten; protokolliert)
  *     php artisan ident:module-role sight --org=<ID> --module=registry --by=<Konto-ID> --order=…
- *     php artisan ident:module-role person --account=<Konto-ID> --order=…    (Auskunft an die Person, ohne handelnde Konten)
+ *     php artisan ident:module-role person --org=<ID> --account=<Konto-ID> --order=…    (Auskunft dieser Schule an die Person, nie mit handelnden Konten)
  *     php artisan ident:module-role maintain                                 (alle 5 Minuten: Abläufe, Ende, Fristen)
  */
 final class ManageModuleRoles extends Command
@@ -55,9 +55,6 @@ final class ManageModuleRoles extends Command
             return self::SUCCESS;
         }
         try {
-            if ($action === 'list' || $action === 'acts') {
-                return $action === 'list' ? $this->list() : $this->acts();
-            }
             $order = (string) $this->option('order');
             if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
                 return $this->reject('--order fehlt: Referenz des schriftlichen Auftrags (1–100 Zeichen, keine Namen).');
@@ -65,6 +62,8 @@ final class ManageModuleRoles extends Command
 
             return match ($action) {
                 'approve', 'reject', 'revoke', 'resume' => $this->decide($roles, $action, $order),
+                'list' => $this->list($order),
+                'acts' => $this->acts($order),
                 'sight' => $this->sight($roles, $order),
                 'person' => $this->person($order),
                 default => $this->reject("Unbekannte Aktion «{$action}»."),
@@ -100,7 +99,7 @@ final class ManageModuleRoles extends Command
         return self::SUCCESS;
     }
 
-    private function list(): int
+    private function list(string $order): int
     {
         [$organization, $module] = $this->place();
         $account = $this->option('account') === null ? null : $this->account('account');
@@ -113,17 +112,17 @@ final class ManageModuleRoles extends Command
         if (! AssignableRoles::enabled()) {
             $this->line('Die Vergabe im Modul ist in dieser Installation abgeschaltet (IDENT_MODULE_ROLES); Aussetzungen gelten trotzdem.');
         }
-        $this->audit('module_role.list', $organization->id, ['module' => $module->module_key, 'account_id' => $account?->id]);   // zeigt Konto-IDs
+        $this->audit('module_role.list', $organization->id, ['module' => $module->module_key, 'account_id' => $account?->id, 'order' => $order]);   // zeigt Konto-IDs
 
         return self::SUCCESS;
     }
 
-    private function acts(): int
+    private function acts(string $order): int
     {
         [$organization, $module] = $this->place();
         $rows = DB::table('module_role_acts')->where('organization_id', $organization->id)->where('module_id', $module->id)->whereNull('sighted_at')->orderBy('created_at')->get();
-        $this->table(['Zeit (UTC)', 'Schritt', 'Rolle', 'Konto', 'Gehandelt hat'], $rows->map(fn (object $r): array => [$r->created_at, $r->kind, $r->role, $r->account_id, $r->actor_id ?? '–'])->all());
-        $this->audit('module_role.acts', $organization->id, ['module' => $module->module_key, 'count' => $rows->count()]);
+        $this->table(['Zeit (UTC)', 'Schritt', 'Rolle', 'Konto', 'Gehandelt hat'], $rows->map(fn (object $r): array => [$r->created_at, $r->kind, $r->role, $r->account_id ?? '–', $r->actor_id ?? '–'])->all());
+        $this->audit('module_role.acts', $organization->id, ['module' => $module->module_key, 'count' => $rows->count(), 'order' => $order]);
 
         return self::SUCCESS;
     }
@@ -140,17 +139,19 @@ final class ManageModuleRoles extends Command
         return self::SUCCESS;
     }
 
-    /** Auskunft an die betroffene Person (VM12, VM15): was gilt, seit wann, bis wann und warum; handelnde Personen nur auf eigene Nachfrage der Schule. */
+    /** Auskunft an die betroffene Person (VM12, VM15): was gilt, seit wann, bis wann und warum; nur die Angaben dieser Schule, nie eine handelnde Person. */
     private function person(string $order): int
     {
+        $organization = Organization::query()->findOrFail($this->uuid($this->option('org')));
         $account = $this->account('account');
+        $key = ['account_id' => $account->id, 'organization_id' => $organization->id];
         $this->table(['Schule', 'Modul', 'Rolle', 'Was', 'Zustand', 'Seit', 'Bis und mit', 'Grund'], [
-            ...ModuleAssignment::query()->with(['organization', 'module'])->where('account_id', $account->id)->orderBy('created_at')->get()
+            ...ModuleAssignment::query()->with(['organization', 'module'])->where($key)->orderBy('created_at')->get()
                 ->map(fn (ModuleAssignment $a): array => [$a->organization->name, $a->module->module_key, $a->role, 'im Modul vergeben', $a->state, $a->valid_from?->format('Y-m-d') ?? '–', ModuleRoles::day($a->valid_until), '–'])->all(),
-            ...RoleSuspension::query()->with(['organization', 'module'])->where('account_id', $account->id)->orderBy('created_at')->get()
+            ...RoleSuspension::query()->with(['organization', 'module'])->where($key)->orderBy('created_at')->get()
                 ->map(fn (RoleSuspension $s): array => [$s->organization->name, $s->module->module_key, $s->role, 'ausgesetzt', $s->state, $s->since?->format('Y-m-d') ?? '–', ModuleRoles::day($s->until), RoleSuspension::REASONS[$s->reason] ?? $s->reason])->all(),
         ]);
-        $this->audit('module_role.person', null, ['account_id' => $account->id, 'order' => $order]);
+        $this->audit('module_role.person', $organization->id, ['account_id' => $account->id, 'order' => $order]);
 
         return self::SUCCESS;
     }
