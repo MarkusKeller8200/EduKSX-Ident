@@ -98,16 +98,20 @@ final class ClaimsController
         $manifest = $module === null ? null : $v2->manifestFor($module);
         $passkey = $this->passkey($request, $account, $module, $duty, $states);
         if ($module !== null && $manifest !== null) {
+            $platform = $account === null ? null : $v2->platform($account, $module, Carbon::now()->toDateTimeImmutable());
             try {
                 $c = $account === null ? ['eduksx_orgs' => []] : $v2->build($account, $module, $requested, Carbon::now()->toDateTimeImmutable());
             } catch (TokenRefused $e) {
-                return $this->refused($e, $account, (string) $client);
+                // eine Plattformrolle gilt ohne Organisation (E61): Token nur mit ihr, nie bei gesperrtem Konto
+                if ($platform === null || ! $e->withoutOrganization()) {
+                    return $this->refused($e, $account, (string) $client);
+                }
+                $c = ['eduksx_orgs' => []];
             }
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
                 $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];
             }
-            $platform = $account === null ? null : $v2->platform($account, $module, Carbon::now()->toDateTimeImmutable());
             if ($platform !== null) {
                 $out[] = ['key' => 'eduksx_platform', 'value' => $platform];
             }

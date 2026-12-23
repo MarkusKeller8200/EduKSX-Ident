@@ -23,7 +23,7 @@ Ident hat keine Oberfläche (E55): Betreiberbefehle auf schriftlichen Auftrag.
 | Z5 | Kein Umweg | Solange eine Zuordnung aktiv oder beantragt ist, lehnen `ident:instance configure --client`, `assign`, `unassign` und `remove` ab; kein Modul kann den Client übernehmen, auch später nicht. Fällt Organisation, Instanz oder Modul weg, bleibt der Eintrag bestehen und sperrt | Im Test |
 | Z6 | Ausstellung mit Zuordnung | Die Zuordnung entscheidet allein nach der Client-ID, vor der Suche nach Modul und Manifest. Es gilt nur die zugeordnete Organisation, ein anderer Scope wird abgelehnt. Ohne bestätigte Zugehörigkeit, ohne Eintrag für dieses Modul, bei gesperrtem Konto, inaktivem Modul oder fehlendem Manifest kein Token. Auch eine Plattformrolle hilft nicht (OA4 wörtlich) | Im Test |
 | Z7 | Datenminimierung | `eduksx_orgs` nennt bei einer Zuordnung nur diese Organisation: Die Schule erfährt nichts über andere Schulen der Person | Im Test |
-| Z8 | Ausstellung ohne Zuordnung | Es zählen nur Organisationen, in denen die Person für dieses Modul mindestens einen Eintrag hat. Bei genau einer gilt diese. Bei mehreren ohne Scope kein Token, bis Teil B die Wahl bringt | Im Test |
+| Z8 | Ausstellung ohne Zuordnung | Es zählen nur Organisationen, in denen die Person für dieses Modul mindestens einen Eintrag hat. Bei genau einer gilt diese. Bei mehreren ohne Scope kein Token, bis Teil B die Wahl bringt. Eine Plattformrolle gilt ohne Organisation (E61): Wer eine hat, erhält dann ein Token nur mit ihr | Im Test |
 | Z9 | Jedes Mal prüfen | Zitadel fragt bei jeder Ausstellung und Erneuerung; die Brücke speichert nichts zwischen | Im Test |
 | Z10 | Meldung | immer gleich, ohne Grund und ohne Organisation: «Die Anmeldung ist mit diesem Konto nicht möglich. Bitte wenden Sie sich an die zuständige Stelle dieser Installation.» Die Person sieht sie im Modul, weil die Anmeldeseite schon zurückgeleitet hat | Im Test |
 | Z11 | Protokoll | jeder Schritt der Zuordnung mit IDs; abgelehnte Ausstellungen je Konto, Client und Grund höchstens einmal je Stunde, mit Konto-ID, Client und Grund, ohne Namen und ohne Organisation (sonst sähe eine Schule Versuche fremder Personen); 1 Jahr | Im Test |
@@ -46,8 +46,12 @@ der Frist (Z12), Abgleich nach einer Rücksicherung und Restrisiko (BETRIEB §9a
 
 | Auflage | Status |
 | --- | --- |
-| `interruptOnError` für beide Aufrufe und bei der Erneuerung auf test belegen, vor dem Produktivbetrieb | Offen |
+| `interruptOnError` und `application.client_id` für beide Aufrufe und bei der Erneuerung auf test belegen, vor dem Produktivbetrieb | Offen |
 | Ausnahmen von OA4 im Architektur-Repository beschliessen und befristen | Offen |
+
+Prüfung des Codes (23.12.2026): Code «nicht bereit» wegen der Plattformrolle bei mehreren Schulen, behoben; Datenschutz
+«mit Auflagen», übernommen. Bekannte Folge: Wer im Glossary an zwei Schulen Zuweisungen hat, kann sich über Ident erst
+mit #146 wieder anmelden. Heute betrifft das niemanden (Ident läuft nicht produktiv).
 
 ## Nicht enthalten
 

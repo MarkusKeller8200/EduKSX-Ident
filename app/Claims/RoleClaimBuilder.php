@@ -71,7 +71,10 @@ final class RoleClaimBuilder
         } else {
             $roles = $assigned !== [] ? array_first($assigned) : (count($orgs) === 1 ? array_first($claims) : null);
         }
-        if ($roles !== null && $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
+        if ($roles !== null) {
+            if (! $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
+                throw new TokenRefused('claim_invalid');
+            }
             $out['eduksx_roles'] = $roles;
         }
 
@@ -89,7 +92,7 @@ final class RoleClaimBuilder
     {
         $module = $binding->module;
         $id = $binding->organization_id === null ? null : strtolower($binding->organization_id);
-        if ($binding->state !== ClientBinding::ACTIVE || $module === null || $id === null) {
+        if ($binding->state !== ClientBinding::ACTIVE || $module === null || $id === null || $binding->instance_id === null) {
             throw new TokenRefused('binding_ended');
         }
         if ($this->manifestFor($module) === null) {

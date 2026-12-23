@@ -164,6 +164,13 @@ final class ClientBindingsTest extends TestCase
         $this->artisan('ident:instance', ['action' => 'remove', 'instance' => 'inst-a', ...$op])->expectsConfirmation('Instanz «inst-a» entfernen und alle Tokens widerrufen?', 'yes')->assertSuccessful();
         $this->assertSame(['refused' => true], $this->token('910'), 'nie zurück auf Version 1');
 
+        // ein abgelehnter neuer Antrag gibt die Anwendung nicht frei
+        $again = $this->installation('inst-a1', self::CLIENT, $this->schuleA);
+        $bindings = app(ClientBindings::class);
+        $bindings->reject($bindings->request($again, $this->first, self::ORDER, 'op-eins'), self::ORDER, 'op-zwei');
+        $this->assertSame(['refused' => true], $this->token('910'));
+        $again->forceFill(['oidc_client_id' => null])->save();
+
         // dieselbe Schule darf ihre Anwendung mit zweiter Person wieder in Betrieb nehmen
         $this->installation('inst-a2', self::CLIENT, $this->schuleA);
         $this->bind('inst-a2');
@@ -177,6 +184,12 @@ final class ClientBindingsTest extends TestCase
         $this->assertNull(ClientBinding::query()->sole()->organization_id);
         $this->person('910', $this->schuleA);
         $this->assertSame(['refused' => true], $this->token('910', 'client-schule-b'));
+
+        // auch das ID-Token und ein entferntes Modul
+        $this->bind('inst-a');
+        $this->claims(['function' => 'function/preuserinfo', 'user' => ['id' => '910'], 'application' => ['client_id' => self::CLIENT]])->assertOk()->assertJsonPath('forwardedStatusCode', 403);
+        DB::table('client_bindings')->where('client_id', self::CLIENT)->update(['module_id' => null]);
+        $this->assertSame(['refused' => true], $this->token('910'));
     }
 
     public function test_the_binding_needs_an_own_application_and_exactly_one_organization(): void

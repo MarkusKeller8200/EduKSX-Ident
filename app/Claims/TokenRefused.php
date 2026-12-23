@@ -16,4 +16,10 @@ final class TokenRefused extends RuntimeException
     {
         parent::__construct(self::MESSAGE);
     }
+
+    /** Fehlt nur die Organisation? Dann darf eine Plattformrolle allein ein Token tragen (E61). */
+    public function withoutOrganization(): bool
+    {
+        return in_array($this->reason, ['several', 'no_assignment'], true);
+    }
 }
