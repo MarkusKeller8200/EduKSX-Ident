@@ -169,7 +169,7 @@ sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und A
   Tickets, Chats oder Protokollen. Status: Offen.
 - Namen, Bezeichnungen und Zweck nur technisch, keine Namen von Personen. Status: Im Test.
 - Jeder Schritt steht im Sicherheitsprotokoll (Kürzel der Betreiberperson) und im Audit der Servicekonten
-  (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht, mit den gesperrten Servicekonten entfernter Instanzen
+  (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs; zugelassene höchstens einmal je Instanz und Stunde als `service.used`). Audit nach 365 Tagen gelöscht, mit den gesperrten Servicekonten entfernter Instanzen
   (`prune-audit`, täglich 03:50 UTC; Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.
 
 ## 9a. Anwendung fest einer Organisation zuordnen (#162, KONZEPT-ANMELDUNG §4b OA2)
