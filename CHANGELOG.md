@@ -9,9 +9,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Geändert
 - **eduksx/core auf `^0.11`** (v0.11.0, #149): Das geplante Aufräumen nach Frist (Sicherheitsprotokoll, Protokollpakete,
   Sicherungen) und das Beenden des befristeten Debug laufen wieder; mit 0.10 brachen die Befehle ab (Core #401). Beim ersten Lauf entfernen sie
-  alles, was inzwischen fällig ist. Referenzen auf Konten im Sicherheitsprotokoll tragen neu ein Salz je Eintrag, das beim
-  Vergessen des Kontos geleert wird. Migrationen `2026_12_23_030000`, `030100` und `030200`: nur neue, leere Spalten; `030200` beendet
-  Sitzungen, die mit einem Zugangscode allein begonnen haben (Ident stellt keine solchen Codes aus).
+  alles, was inzwischen fällig ist. Referenzen auf Konten im Sicherheitsprotokoll tragen neu ein Salz je Eintrag, das mit
+  dem Eintrag nach Frist geleert wird; eine Kontolöschung lässt die Einträge wie bisher bis zum Ablauf der Frist stehen.
+  Migrationen `2026_12_23_030000`, `030100` und `030200`: neue, leere Spalten und ein Index; `030200` beendet Sitzungen,
+  die mit einem Zugangscode allein begonnen haben (Ident stellt keine solchen Codes aus). **Kein Weg zurück auf Core
+  0.10** (bis 0.4.0-beta.2) mit derselben Datenbank: Prüfung und Leeren des Sicherheitsprotokolls schlagen dort fehl.
 - **eduksx/core auf `^0.10`** (v0.10.0): Das Sicherheitsprotokoll erhält die Spalten für leerbare Angaben
   (Migration `2026_12_19_000100`, DB-Standard A7a Regel 10): nur neue, leere Spalten, abwärtsverträglich.
 - **Basis-Images mit Digest (#119):** PHP, Composer und Node im `Dockerfile` sind auf einen Digest festgelegt. Dependabot
