@@ -13,8 +13,8 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Me
   Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.10** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177 und #180; sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.8) plus `'ident.hold_' => 'holds'`
-  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0-beta.8 (23.12.2026, ohne Abweichung); erneut mit der fertigen Core 0.12.0.
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.12) plus `'ident.hold_' => 'holds'`
+  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0-beta.12 (23.12.2026, ohne Abweichung); erneut mit der fertigen Core 0.12.0.
 
 **Offene Issues und ihr Status**
 
