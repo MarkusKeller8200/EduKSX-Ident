@@ -43,7 +43,7 @@ return [
         // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
         // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
         'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing',
-            'ident:access.module_roles'],   // ändert selbst nie eine Zuweisung: Das verlangt den Passkey der Person (#183)
+            'ident:access.module_roles'],   // ändert selbst nie eine Zuweisung: Das verlangt den Passkey der Person; nur das Abholen eines Ausgangs steht nicht eigens im Protokoll, der Schritt selbst schon (#183)
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],

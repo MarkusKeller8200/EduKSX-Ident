@@ -58,6 +58,7 @@ Nachträge aus der Umsetzung und der Prüfung vom 23.12.2026:
 | W18 | Frist im Protokoll | Entscheide 5 Jahre ab dem Eintrag, nicht ab dem Ende des Kontos | Im Test |
 | W19 | Rolle auf der Bestätigungsseite | Schlüssel der Rolle und die Bezeichnungen ihrer Rechte, weil Manifeste keine Namen für Rollen führen | Im Test |
 | W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Vorläufig bestätigt in VM23 b | Im Test |
+| W21 | Rolle, die erst die Schule einer Funktion der Governance zuordnet (VM3, VM11 a) | Aus einer solchen Funktion stammend lässt sie sich bei dieser Person nicht aussetzen. Vergebbar bleibt sie: Sie gibt nur fachliche Rechte, und VM3 schliesst Rollen nach dem Manifest aus | Im Test |
 
 Aus VM22 dazugekommen:
 

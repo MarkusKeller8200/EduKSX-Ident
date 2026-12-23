@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
 use Carbon\CarbonInterface;
+use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Data\Actor;
 use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Support\Carbon;
@@ -320,6 +321,11 @@ final class ModuleRoles
         }
         if (! isset($person->fromFunctions[$role]) && ($person->running[$role]->state ?? null) !== ModuleAssignment::ACTIVE) {
             self::changed('Die Person hat diese Rolle nicht.');
+        }
+        $own = CustomRole::of($scope->access);
+        if (array_any($person->fromFunctions[$role] ?? [], fn (RoleAssignment $a): bool => AccessRole::isGovernance($a->function_role, $own))) {
+            // auch, wenn erst die Schule die Rolle dieser Funktion zugeordnet hat: Die Verwaltung eines Moduls schränkt die Aufsicht nie ein
+            self::no('governance', 'Diese Rolle stammt aus einer Funktion der Governance und lässt sich nicht im Modul aussetzen (VM11).');
         }
         if (isset($person->suspensions[$role]) || isset($person->suspensionRequests[$role])) {
             self::changed('Diese Rolle ist schon ausgesetzt, oder es ist ein Antrag offen.');

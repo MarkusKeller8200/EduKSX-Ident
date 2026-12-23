@@ -372,6 +372,18 @@ final class ModuleRoleGrantTest extends TestCase
         $this->assertSame(['editor'], $this->roles($free));
     }
 
+    public function test_role_given_to_a_governance_function_by_the_school_is_not_suspended_there(): void
+    {
+        $officer = $this->person('932', $this->schuleA);
+        $this->give($officer, 'governance.data_protection_officer', $this->admin);
+        $this->publish(app(AccessConfigurations::class)->draft($this->schuleA, $this->glossary, ['governance.data_protection_officer' => ['editor']], false, $this->admin, self::ORDER, 'test-op', null,
+            ['roles' => ['editor'], 'granters' => ['administration.clerk'], 'task' => 'Fachbegriffe pflegen', 'confirmed' => true]));
+        $this->assertSame(['editor'], $this->roles($officer));
+        $this->denied(fn () => $this->step('suspend', $officer, 'editor'), 'governance');
+        $this->assertSame(['editor'], $this->roles($officer));
+        $this->assertSame('suspended', $this->step('suspend', $this->teacher, 'editor'));
+    }
+
     public function test_limits_of_suspending(): void
     {
         $this->release();
