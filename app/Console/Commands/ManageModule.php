@@ -152,7 +152,7 @@ final class ManageModule extends Command
     }
 
     /**
-     * Neue geschützte Rechte einer Plattformrolle (#173, FS9): nur ein Antrag, eine zweite Person bestätigt.
+     * Neue geschützte Rechte oder neue fachliche Kennzeichnung einer Plattformrolle (#173, #177, FS9): nur ein Antrag, eine zweite Person bestätigt.
      *
      * @param  array<string, list<string>>  $gains
      */
@@ -165,7 +165,7 @@ final class ManageModule extends Command
         if ($by === null || $order === null) {
             return $this->reject('Das braucht eine zweite Person: --by=<Konto> und --order=<Referenz> angeben (FS9).');
         }
-        $details = ['module' => $module->module_key, 'fingerprint' => $fingerprint, 'by' => $by->id, 'order' => $order, 'roles' => array_keys($gains)];
+        $details = ['module' => $module->module_key, 'fingerprint' => $fingerprint, 'by' => $by->id, 'order' => $order, 'roles' => array_keys($gains), 'marked' => AccessRegister::marked($gains)];
         try {
             app(AccessRegister::class)->request($module, $fingerprint, $by, (string) $this->operatorId);
         } catch (ProblemException $e) {
@@ -190,7 +190,11 @@ final class ManageModule extends Command
         $event = $confirm ? 'module.access_approved' : 'module.access_rejected';
         $details = ['module' => $module->module_key, 'fingerprint' => preg_match('/^[0-9a-f]{64}$/', $fingerprint) === 1 ? $fingerprint : null, 'by' => $by?->id, 'order' => $order];
         try {
-            $by !== null && $confirm ? app(AccessRegister::class)->confirm($module, $fingerprint, $by, (string) $this->operatorId) : app(AccessRegister::class)->reject($module, $fingerprint);
+            if ($by !== null && $confirm) {
+                $details += app(AccessRegister::class)->confirm($module, $fingerprint, $by, (string) $this->operatorId);
+            } else {
+                app(AccessRegister::class)->reject($module, $fingerprint);
+            }
         } catch (ProblemException $e) {
             $this->audit($event, null, [...$details, 'result' => 'denied']);
 

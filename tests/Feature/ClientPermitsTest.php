@@ -89,6 +89,21 @@ final class ClientPermitsTest extends TestCase
             DB::table('security_events')->where('action', 'like', 'ident.client_permit%')->orderBy('id')->pluck('action')->all());
     }
 
+    public function test_the_log_names_both_people_and_the_reason_for_removal(): void
+    {
+        [$first, $second] = [$this->person('952'), $this->person('953')];
+        $this->assertSame(0, $this->permit('allow', ClientPermit::LINK_EMAIL, options: ['--by' => $first->id]));
+        $this->assertSame(0, $this->permit('confirm', ClientPermit::LINK_EMAIL, options: ['--by' => $second->id, '--operator' => 'op-2']));
+        $this->assertSame(1, $this->permit('withdraw', ClientPermit::LINK_EMAIL), 'ohne Grund');
+        $this->assertSame(1, $this->permit('withdraw', ClientPermit::LINK_EMAIL, options: ['--reason' => 'Frau Muster wollte das']), 'kein freier Text');
+        $this->assertSame(0, $this->permit('withdraw', ClientPermit::LINK_EMAIL, options: ['--reason' => 'feature_off']));
+
+        $log = fn (string $action): array => json_decode((string) DB::table('security_events')->where('action', "ident.client_permit.{$action}")->orderByDesc('id')->value('details'), true);
+        $this->assertSame([$first->id, 'op-1', $second->id, self::ORDER], [$log('allowed')['requested_by'], $log('allowed')['requested_operator'], $log('allowed')['by'], $log('allowed')['order']]);
+        $this->assertSame('feature_off', $log('withdrawn')['reason']);
+        $this->assertSame(1, $this->permit('confirm', ClientPermit::LINK_EMAIL, options: ['--by' => $second->id, '--operator' => 'op-2']), 'wieder setzen: neuer Antrag');
+    }
+
     public function test_login_only_keeps_its_form_without_a_manifest(): void
     {
         $this->connectModule('codex')->forceFill(['oidc_client_id' => 'client-codex'])->save();
@@ -157,7 +172,7 @@ final class ClientPermitsTest extends TestCase
         $bindings->approve($bindings->request($instance, $this->person('930'), self::ORDER, 'op-1'), $this->person('931'), self::ORDER, 'op-2');
         $this->assertSame(1, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('942')->id]), 'feste Organisation: nur mit Zustimmung der Schule');
         $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
-        $this->assertDatabaseHas('security_events', ['action' => 'ident.client_permit.withdrawn']);
+        $this->assertStringContainsString('"reason":"binding"', str_replace(' ', '', (string) DB::table('security_events')->where('action', 'ident.client_permit.withdrawn')->value('details')));
         $this->assertSame(1, $this->permit('allow', client: 'client-a'));
         $this->assertSame(0, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('945')->id, '--school-consent' => true]));
         $this->assertSame(0, $this->permit('confirm', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('946')->id, '--operator' => 'op-2']));

@@ -78,6 +78,7 @@ final class ManageClientBindings extends Command
         $this->info("Zuordnung {$result->id}: {$result->state}.".match ($result->state) {
             ClientBinding::REQUESTED => ' Wartet auf die zweite Person (approve, anderes Konto und anderes Kürzel).',
             ClientBinding::ENDED => ' Die Anwendung erhält kein Token mehr; ausgestellte laufen nach höchstens 5 Minuten ab.',
+            ClientBinding::ACTIVE => ' Vermerke dieser Anwendung (ident:client) sind aufgehoben; hatte sie «link_email», jetzt der Stelle melden, die das Modul verantwortet (BETRIEB §9b).',
             default => '',
         });
 

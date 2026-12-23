@@ -124,6 +124,40 @@ final class PlatformGainsTest extends TestCase
         $this->assertSame(0, $this->step('approve-access', $new, null, 'op-1'), 'niemand hat die neue Rolle');
     }
 
+    public function test_a_functional_mark_needs_a_second_person_without_the_role(): void
+    {
+        $before = $this->current();
+        $marked = $this->record([...$this->manifest(), 'functional_platform_roles' => ['support']]);
+        $this->assertSame(1, $this->step('approve-access', $marked, null, 'op-1'));
+        $this->assertSame(0, $this->step('approve-access', $marked, $this->holder, 'op-1'), 'beantragen darf auch, wer die Rolle hat (FS9 a)');
+        $this->assertSame(0, $this->step('reject-access', $marked, $this->second, 'op-2'));
+        $this->assertSame(0, $this->step('approve-access', $marked, $this->first, 'op-1'));
+        $this->assertSame(1, $this->step('confirm-access', $marked, $this->holder, 'op-3'), 'hat die Rolle');
+        $this->assertSame($before, $this->current());
+        $this->assertSame(0, $this->step('confirm-access', $marked, $this->second, 'op-2'));
+        $this->assertSame($marked, $this->current());
+        $details = json_decode((string) DB::table('security_events')->where('action', 'ident.module.access_approved')->orderByDesc('id')->value('details'), true);
+        $this->assertSame([$this->first->id, 'op-1', $this->second->id, ['support'], ['support']], [$details['requested_by'], $details['requested_operator'], $details['by'], $details['roles'], $details['marked']]);
+
+        $this->assertSame(0, $this->step('approve-access', $this->record($this->manifest()), null, 'op-1'), 'ohne Kennzeichnung: strenger, sofort');
+    }
+
+    public function test_a_new_functional_role_with_protected_rights_needs_a_second_person(): void
+    {
+        $access = $this->manifest();
+        $access['roles'] += ['moderation' => ['tickets.write']];
+        $plain = $this->record($access);
+        $release = ModuleAccessManifest::query()->where('fingerprint', $plain)->sole();
+        $this->assertSame([], app(AccessRegister::class)->platformGains($this->glossary, $release), 'nicht fachlich: Vergabe mit zwei Personen (E41)');
+
+        $new = $this->record([...$access, 'functional_platform_roles' => ['moderation']]);
+        $release = ModuleAccessManifest::query()->where('fingerprint', $new)->sole();
+        $this->assertSame(['moderation' => ['tickets.write']], app(AccessRegister::class)->platformGains($this->glossary, $release));
+        $this->assertSame(1, $this->step('approve-access', $new, null, 'op-1'));
+        $this->approveBoth($new);
+        $this->assertSame($new, $this->current());
+    }
+
     public function test_requests_end_with_time_rejection_or_another_version(): void
     {
         $new = $this->record($this->manifest(['tickets.read', 'tickets.write'], ['approval' => true]));

@@ -29,6 +29,9 @@ final class AccessRegister
     /** Anträge ohne Entscheid verfallen. */
     public const REQUEST_DAYS = 30;
 
+    /** Kein Recht, sondern: Die Rolle ist neu als fachlich gekennzeichnet (E87, E88). */
+    public const MARKED = 'neu als fachlich gekennzeichnet';
+
     /** Zuweisungen, die eine neue Fassung mit Rechten versorgen könnte. */
     private const LIVE = [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED];
 
@@ -75,7 +78,7 @@ final class AccessRegister
         DB::transaction(function () use ($module, $release, $operator) {
             $this->lock($module);
             if ($this->platformGains($module, $release) !== []) {
-                $this->refuse('Mit dieser Fassung gewinnt eine Plattformrolle geschützte Rechte; das braucht einen Antrag und eine zweite Person des Betriebs (FS9).');
+                $this->refuse('Mit dieser Fassung gewinnt eine Plattformrolle geschützte Rechte oder ist neu als fachlich gekennzeichnet; das braucht einen Antrag und eine zweite Person des Betriebs (FS9).');
             }
             $this->publish($module, $release, $operator);
         });
@@ -97,10 +100,14 @@ final class AccessRegister
         });
     }
 
-    /** Zweite Person: anderes Konto und Kürzel, ohne eine Plattformrolle, die dadurch Rechte gewinnt. */
-    public function confirm(ConnectedModule $module, string $fingerprint, Account $by, string $operator): void
+    /**
+     * Zweite Person: anderes Konto und Kürzel, ohne eine Plattformrolle, die dadurch gewinnt.
+     *
+     * @return array{requested_by: string, requested_operator: ?string, roles: list<string>, marked: list<string>} für das Protokoll
+     */
+    public function confirm(ConnectedModule $module, string $fingerprint, Account $by, string $operator): array
     {
-        $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): void {
+        return $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): array {
             ActingAccount::assert($by, 'invalid_access_manifest');
             $this->assertNoSpecial($release);
             if ($release->requested_at === null || $release->requested_at < Carbon::now()->subDays(self::REQUEST_DAYS)) {
@@ -115,11 +122,15 @@ final class AccessRegister
             if ($by->id === $release->requested_by || OperatorLog::same($operator, $release->requested_operator)) {
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (FS9).');
             }
-            $gaining = array_keys($this->platformGains($module, $release));
+            $gains = $this->platformGains($module, $release);
+            $gaining = array_keys($gains);
             if (PlatformAssignment::query()->where('module_id', $module->id)->where('account_id', $by->id)->whereIn('role', $gaining)->whereIn('state', self::LIVE)->exists()) {
                 $this->refuse('Dieses Konto hat eine Plattformrolle, die mit der Fassung Rechte gewinnt, und bestätigt sie darum nicht (FS9).');
             }
+            $request = ['requested_by' => $release->requested_by, 'requested_operator' => $release->requested_operator, 'roles' => $gaining, 'marked' => self::marked($gains)];
             $this->publish($module, $release, $operator);
+
+            return $request;
         });
     }
 
@@ -150,8 +161,9 @@ final class AccessRegister
     /**
      * Geschützte Rechte (Freigabe, nicht `normal`, `sensitive`), die eine Plattformrolle gegenüber der wirksamen Fassung
      * gewinnt; auch, wenn ein bestehendes Recht so eingestuft oder sonst geändert wird. Eine Rolle, die es noch nicht gab
-     * und die niemand hat, gewinnt nichts: Ihre Vergabe verlangt selbst zwei Personen (E41) oder bei fachlichen Plattformrollen die Sichtung
-     * durch eine zweite (E88).
+     * und die niemand hat, gewinnt nichts, weil ihre Vergabe selbst zwei Personen verlangt (E41). Eine fachliche vergibt
+     * dagegen eine Person (E88): Sie zählt darum schon, wenn sie neu ein geschütztes Recht bringt, und eine bestehende
+     * Rolle, wenn sie neu als fachlich gekennzeichnet ist (#177, FS9 b); dann steht {@see MARKED} in der Liste.
      *
      * @return array<string, list<string>>
      */
@@ -161,19 +173,32 @@ final class AccessRegister
         [$before, $after] = [ManifestRelease::snapshot($previous->access ?? []), ManifestRelease::snapshot($release->access)];
         $known = PlatformManifest::roles($previous->access ?? []);
         $held = PlatformAssignment::query()->where('module_id', $module->id)->whereIn('state', self::LIVE)->distinct()->pluck('role')->all();
+        $light = array_diff(PlatformManifest::lightRoles($release->access), PlatformManifest::lightRoles($previous->access ?? []));
         $out = [];
         foreach (PlatformManifest::roles($release->access) as $role) {
-            if (! in_array($role, $known, true) && ! in_array($role, $held, true)) {
+            [$existing, $marked] = [in_array($role, $known, true) || in_array($role, $held, true), in_array($role, $light, true)];
+            if (! $existing && ! $marked) {
                 continue;
             }
             $gained = array_filter(array_keys(array_diff_assoc($after[$role] ?? [], $before[$role] ?? [])),
                 fn (string $ability): bool => AccessConfigurations::isProtected($release->access, $ability));
-            if ($gained !== []) {
-                $out[$role] = array_values($gained);
+            if ($gained !== [] || ($existing && $marked)) {
+                $out[$role] = [...array_values($gained), ...($existing && $marked ? [self::MARKED] : [])];
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Rollen, die neu als fachlich gekennzeichnet sind, für das Protokoll (FS9 b).
+     *
+     * @param  array<string, list<string>>  $gains
+     * @return list<string>
+     */
+    public static function marked(array $gains): array
+    {
+        return array_keys(array_filter($gains, fn (array $abilities): bool => in_array(self::MARKED, $abilities, true)));
     }
 
     private function find(ConnectedModule $module, string $fingerprint): ?ModuleAccessManifest
@@ -187,12 +212,18 @@ final class AccessRegister
         ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
-    /** @param  callable(ModuleAccessManifest): void  $step */
-    private function step(ConnectedModule $module, string $fingerprint, callable $step): void
+    /**
+     * @template T
+     *
+     * @param  callable(ModuleAccessManifest): T  $step
+     * @return T
+     */
+    private function step(ConnectedModule $module, string $fingerprint, callable $step): mixed
     {
-        DB::transaction(function () use ($module, $fingerprint, $step): void {
+        return DB::transaction(function () use ($module, $fingerprint, $step): mixed {
             $this->lock($module);
-            $step($this->find($module, $fingerprint) ?? $this->refuse('Diese Fassung kennt das Register nicht.'));
+
+            return $step($this->find($module, $fingerprint) ?? $this->refuse('Diese Fassung kennt das Register nicht.'));
         });
     }
 
