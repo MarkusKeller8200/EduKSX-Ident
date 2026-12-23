@@ -214,6 +214,6 @@ class PortalPeopleTest extends TestCase
 
     private function membership($account): Membership
     {
-        return Membership::query()->where('account_id', $account->id)->orderBy('created_at')->firstOrFail();
+        return Membership::query()->where('account_id', $account->id)->where('organization_id', $this->schuleA->id)->sole();
     }
 }
