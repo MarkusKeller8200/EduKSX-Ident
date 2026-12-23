@@ -16,7 +16,7 @@ welche Rollen sie in den Modulen hat:
 | Antwort `RetrieveIdentityProviderIntent` (Login V2) | `POST /api/v1/zitadel/edulog-intent` | Edulog-Attribute abbilden, Lernende und unbekannte Rolle abweisen, Vorschläge anlegen |
 | Ereignisse `user.removed`, `user.deactivated`, `user.locked`, `user.human.profile.changed` u. a. (`ident.events.zitadel`) | `POST /api/v1/zitadel/events` | Konto löschen bzw. Ereignisse `ident.user.*` an die Module |
 
-Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
+Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin im Portal (bzw. die Plattform mit
 `php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
 geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`. Entziehen und Rollen ändern:
@@ -48,6 +48,10 @@ gescheiterte Lösch- und Entzugsereignisse meldet `ident:events report` täglich
 Ändernde Befehle verlangen das Kürzel der Betreiberperson (`--operator=mk` oder `IDENT_OPERATOR`) und stehen im
 Sicherheitsprotokoll (#77).
 
+**Portal (#150):** Schulen verwalten unter `/portal` Personen, Rollen, Einladungen und die Zuordnung je Modul, der Betrieb
+seine Schulen und Module. Laravel mit Inertia, React und `@eduksx/ui`. Ab Werk aus (`IDENT_PORTAL_ENABLED`); Einrichten
+und Freischalten je Schule: [docs/BETRIEB.md](docs/BETRIEB.md) §16.
+
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
 Die Brücke läuft in zwei Instanzen an derselben Datenbank; der Proxy prüft jede über `GET /health` (nicht `/up`).
@@ -55,7 +59,7 @@ Einzelheiten, Migrationsregel und Verhalten bei Totalausfall: [docs/BETRIEB.md](
 
 ## Entwicklung
 
-PHP 8.5, Composer. `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
+PHP 8.5, Composer, Node 26. `composer install`, `npm ci`, `npm run build` (prüft auch die Typen), `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
 Prüfen: `composer ci:check`; PostgreSQL: `DB_CONNECTION=pgsql DB_DATABASE=… composer test`.
 
 ## Mitmachen

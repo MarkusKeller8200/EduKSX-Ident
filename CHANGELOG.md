@@ -7,6 +7,20 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Portal zum Verwalten (#150, #151, Architektur KONZEPT-IDENT §3b):** Schulen verwalten ihre Personen und Rollen im Browser
+  unter `/portal`: Vorschläge bestätigen, Rollen vergeben, beantragen, genehmigen, aussetzen, entziehen und überprüfen.
+  Verwalten geht nur mit Passkey, jede Änderung mit einer Bestätigung der letzten 10 Minuten, nie am eigenen Konto. Ab
+  Werk aus (`IDENT_PORTAL_ENABLED`) und je Schule erst nach der Freischaltung (BETRIEB §16). Migration
+  `2026_12_24_000000`: neue Tabelle `invitations`, neue leere Spalten an `organizations` und `accounts`.
+- **Rollen importieren (#186):** Liste aus Excel als CSV, Spalten frei zuordnen, Vorschau je Zeile. Die Datei bleibt im Browser.
+- **Eigene Rollen und Zuordnung je Modul (#187):** erstellen, umbenennen, archivieren, als Liste einlesen; Änderungen an der
+  Zuordnung zeigen vor dem Veröffentlichen, wie viele Personen betroffen sind.
+- **Einladungen (#152):** Link je Person, einmal sichtbar und 14 Tage gültig. Den Versand übernimmt vorerst die Schule (#192).
+- **Betreiberbereich (#188):** Schulen, Freischaltung, erste Admin-Person, Module, Plattformrollen und Kontosuche. Zugang nur
+  für Konten in `IDENT_PORTAL_OPERATORS`.
+- **Sicherheitsprotokoll und Handlungen des Betriebs im Portal (#189), Pflichtseiten und Hilfe (#190).**
+- **Konten nach abgelehntem Vorschlag:** Kommt ein Konto in 30 Tagen zu keiner Schule, löscht es der tägliche Lauf von
+  `ident:accounts prune-unlinked`. Konten mit einer Zugehörigkeit, Zuweisung oder Plattformrolle sind nie betroffen.
 - **Anwendungen ohne Eintrag (#174, Architektur KONZEPT-ANMELDUNG §4b OA10):** Eine Anwendung, die in Zitadel, aber nicht im
   Modulverzeichnis steht, erhält kein Token. Ausgenommen sind nur die Anwendungen des Anmeldedienstes selbst
   (`ident:login-client`, Aufnehmen und Entfernen mit zweiter Person), nie mit Organisationen oder Rollen.
@@ -46,6 +60,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Rolle in der Organisation folgt der Zuweisung (#150, #103):** Bei Schulen mit Portal führt `ident:assign prune` alle fünf
+  Minuten nach, ob eine Person Organisations-Admin ist (Beginn, Ablauf, Sperre). Über Befehle entstandene Admin-Rollen bleiben.
 - **Zugangsrolle im Manifest gekennzeichnet (#180, Architektur KONZEPT-ROLLEN §8j GR1, Core #493):** Zugangsrolle ist nur noch
   die Modulrolle, die das Manifest mit `access_role` nennt; «ohne Rechte» genügt nicht mehr. Jede andere Rolle ohne Rechte
   ist nur für Funktionen der Governance zulässig, sonst weist Ident das Manifest ab. Eine schon genehmigte Fassung ohne

@@ -94,7 +94,7 @@ ENV IDENT_BUILD=$IDENT_BUILD \
     IDENT_BUILD_DATE=$IDENT_BUILD_DATE
 
 # Die Brücke führt keine Sitzungen (nur API und eine statische Startseite) und versendet keine Mails: «array» speichert
-# nichts, auch keine IP-Adressen oder Mailinhalte (Datenminimierung).
+# nichts, auch keine IP-Adressen oder Mailinhalte (Datenminimierung). Das Portal (#150) setzt seine Sitzung selbst, wenn es ein ist.
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \

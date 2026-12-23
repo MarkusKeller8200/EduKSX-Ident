@@ -7,7 +7,7 @@ return [
     'issuer' => env('IDENT_ISSUER', 'http://localhost:8090'),
 
     /*
-    | Startseite (#112): reine Informationsseite ohne Funktion, ohne Cookies und ohne Skripte (E55).
+    | Startseite (#112): reine Informationsseite ohne Funktion, ohne Cookies und ohne Skripte.
     | Linkziel und -text je Umgebung (test: Testumgebung, prod: EduKSX-Homepage).
     */
     'home' => [

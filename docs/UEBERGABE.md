@@ -40,6 +40,10 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.9; Mei
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
+| #150, #151, #152 | 0.7.0 | In Arbeit | Portal für Schulen: gebaut, ab Werk aus, im Entwurfs-PR; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
+| #186–#190 | 0.7.0 | In Arbeit | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: im selben PR |
+| #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
+| #192, #193, #194 | 0.8.0 | `triage` | Einladungen per Mail und Sammelversand; gemeinsamer Baustein aus Core und UI; Konten beim Anmeldedienst löschen |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig |
 | #110, #112 | – | Im Test | Startseite auf test prüfen |
@@ -50,6 +54,10 @@ Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/P
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 **Hinweise für die Arbeit**
+- Portal: Rechte nur über `App\Portal\PortalContext`, Schritte über `attempt()` im Controller, jede neue Seite in
+  `PortalSitemap`. Tests mit `Tests\Support\PortalFixtures`; sie brauchen keine gebauten Dateien. Oberfläche:
+  `npm run build` prüft Typen und baut.
+- `resources/css/app.css` und `resources/js/app.js` stammen aus dem Laravel-Gerüst und sind unbenutzt; löschen nur nach Rückfrage.
 - Tests schliessen Module mit `connectModule()` (tests/TestCase.php) an; ohne angeschlossenes Modul weist die
   Bestätigung Rollen ab (#12). TestCase ersetzt die Namensauflösung des SSRF-Schutzes.
 - Ereignisse nur über `App\Outbox\IdentEvents` innerhalb der Transaktion der Änderung auslösen.
@@ -63,6 +71,14 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 23.12.2026 (abends) – Portal (#150–#152, #186–#190)
+
+| Punkt | Status |
+|---|---|
+| Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, Entwurfs-PR | Im Test |
+| Fragenliste mit den selbst getroffenen Entscheiden durchgehen | Offen |
+| Erprobung auf test (#191) | Offen |
 
 ### Sitzung 23.12.2026 – Dienste nach KONZEPT-ROLLEN §8i (#132)
 

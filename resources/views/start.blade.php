@@ -38,7 +38,7 @@
     </a>
 
     <h1>EduKSX Ident</h1>
-    <p>Dieser Dienst verbindet die Anmeldung mit den Anwendungen von EduKSX. Er hat keine eigene Oberfläche.</p>
+    <p>Dieser Dienst verbindet die Anmeldung mit den Anwendungen von EduKSX. @if (config('ident.portal.enabled'))Schulen verwalten ihre Personen und Rollen im <a href="/portal">Portal</a>.@else Er hat keine eigene Oberfläche.@endif</p>
 
     @if ($tiles !== [])
         <ul aria-label="Anwendungen">
