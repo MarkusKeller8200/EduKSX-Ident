@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
  *     php artisan ident:client allow <Client-ID> login_only --order=<Referenz>
  *     php artisan ident:client allow <Client-ID> link_email --by=<Konto> --order=<Referenz> [--school-consent]   (Antrag)
  *     php artisan ident:client confirm <Client-ID> link_email --by=<anderes Konto> --order=<Referenz>
- *     php artisan ident:client withdraw <Client-ID> <Vermerk> --order=<Referenz>
+ *     php artisan ident:client withdraw <Client-ID> login_only --order=<Referenz>
+ *     php artisan ident:client withdraw <Client-ID> link_email --reason=<Grund> --order=<Referenz>   (eine Person genügt)
  *     php artisan ident:client list
  */
 final class ManageClientPermits extends Command
@@ -26,7 +27,11 @@ final class ManageClientPermits extends Command
     protected $signature = 'ident:client {action : allow, confirm, withdraw, list}
         {client? : Client-ID der Anwendung in Zitadel} {kind? : login_only oder link_email}
         {--by= : Handelndes Konto (link_email)} {--school-consent : Die Schule hat zugestimmt (link_email bei fester Organisation)}
+        {--reason= : Grund beim Entfernen von link_email (feature_off, order, school, incident, mistake)}
         {--order= : Referenz des Auftrags} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
+
+    /** Gründe beim Entfernen: feste Werte statt Text, damit keine Angaben zu Personen ins Protokoll gelangen (FA8). */
+    private const REASONS = ['feature_off', 'order', 'school', 'incident', 'mistake'];
 
     protected $description = 'Vermerke je Anwendung: nur Anmeldung, Adresse beim Verknüpfen';
 
@@ -49,10 +54,17 @@ final class ManageClientPermits extends Command
         $id = $this->option('by');
         $by = is_string($id) && Str::isUuid($id) ? Account::query()->find($id) : null;
         $details = ['client_id' => $client, 'kind' => $kind, 'by' => $by?->id, 'order' => $order];
+        if ($action === 'withdraw' && $kind === ClientPermit::LINK_EMAIL) {
+            $reason = $this->option('reason');
+            if (! in_array($reason, self::REASONS, true)) {
+                return $this->reject('--reason fehlt oder ist ungültig: '.implode(', ', self::REASONS).'.');
+            }
+            $details['reason'] = $reason;
+        }
         try {
             $changed = match ($action) {
                 'allow' => $permits->set($client, $kind, $order, (string) $this->operatorId, $by, (bool) $this->option('school-consent'))->wasRecentlyCreated,
-                'confirm' => $this->confirmed($permits, $client, $kind, $by),
+                'confirm' => $this->confirmed($permits, $client, $kind, $by, $details),
                 'withdraw' => $permits->remove($client, $kind),
                 default => null,
             };
@@ -74,18 +86,20 @@ final class ManageClientPermits extends Command
         $this->info(match (true) {
             ! $changed => 'Nichts zu ändern.',
             $action === 'allow' && $kind === ClientPermit::LINK_EMAIL => 'Beantragt; der Vermerk gilt erst, wenn eine zweite Person ihn bestätigt (confirm, anderes Konto und anderes Kürzel).',
+            $action === 'withdraw' && $kind === ClientPermit::LINK_EMAIL => 'Entfernt; gilt ab dem nächsten Token. Bitte jetzt der Stelle melden, die das Modul verantwortet: Sie schaltet die Anzeige beim Verknüpfen aus (BETRIEB §9b).',
             default => 'Vermerk geändert; er gilt ab dem nächsten Token.',
         });
 
         return self::SUCCESS;
     }
 
-    private function confirmed(ClientPermits $permits, string $client, string $kind, ?Account $by): bool
+    /** @param  array<string, mixed>  $details  um den Antrag ergänzt: Das Protokoll nennt beide Personen (FA8) */
+    private function confirmed(ClientPermits $permits, string $client, string $kind, ?Account $by, array &$details): bool
     {
         if ($by === null) {
             throw new ProblemException(422, 'invalid_client_permit', 'Konto nicht gefunden: --by=<ID>.');
         }
-        $permits->confirm($client, $kind, $by, (string) $this->operatorId);
+        $details += $permits->confirm($client, $kind, $by, (string) $this->operatorId);
 
         return true;
     }

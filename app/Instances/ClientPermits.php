@@ -53,10 +53,14 @@ final class ClientPermits
         });
     }
 
-    /** Zweite Person: anderes Konto und anderes Kürzel; erst danach wirkt der Vermerk. */
-    public function confirm(string $clientId, string $kind, Account $by, string $operator): void
+    /**
+     * Zweite Person: anderes Konto und anderes Kürzel; erst danach wirkt der Vermerk.
+     *
+     * @return array{requested_by: string, requested_operator: ?string} für das Protokoll
+     */
+    public function confirm(string $clientId, string $kind, Account $by, string $operator): array
     {
-        DB::transaction(function () use ($clientId, $kind, $by, $operator): void {
+        return DB::transaction(function () use ($clientId, $kind, $by, $operator): array {
             ActingAccount::assert($by, 'invalid_client_permit');
             $permit = ClientPermit::query()->where('client_id', $clientId)->where('kind', $kind)->where('state', ClientPermit::REQUESTED)->lockForUpdate()->first()
                 ?? $this->refuse('Für diese Anwendung ist kein Antrag offen.');
@@ -69,7 +73,10 @@ final class ClientPermits
             if (! $permit->school_consent && ClientBindings::forClient($clientId) !== null) {
                 $this->refuse('Die Anwendung gehört inzwischen fest zu einer Schule; bitte mit deren Zustimmung neu beantragen (FA8).');
             }
+            $request = ['requested_by' => $permit->requested_by, 'requested_operator' => $permit->requested_operator];
             $permit->forceFill(['state' => ClientPermit::ACTIVE, 'operator' => $operator, 'requested_by' => null, 'requested_operator' => null])->save();
+
+            return $request;
         });
     }
 

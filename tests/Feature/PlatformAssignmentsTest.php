@@ -56,7 +56,15 @@ final class PlatformAssignmentsTest extends TestCase
         $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
         $register = app(AccessRegister::class);
         $this->assertSame([], $register->record($this->glossary));
-        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
+        $fingerprint = AccessManifest::fingerprint($access);
+        if (! in_array('moderation', $access['functional_platform_roles'] ?? [], true)) {
+            $this->assertTrue($register->approve($this->glossary, $fingerprint, 'test-op'));
+
+            return;
+        }
+        // neue fachliche Plattformrolle: zweite Person (#177, FS9 b)
+        $register->request($this->glossary, $fingerprint, $this->person('manifest-1'), 'op-1');
+        $register->confirm($this->glossary, $fingerprint, $this->person('manifest-2'), 'op-2');
     }
 
     private function until(string $offset = '+6 months'): DateTimeImmutable

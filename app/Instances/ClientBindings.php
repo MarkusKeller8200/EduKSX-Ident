@@ -78,7 +78,7 @@ final class ClientBindings
             // «nur Anmeldung» und feste Organisation schliessen sich aus; die E-Mail-Adresse braucht dann die Zustimmung der Schule (#170, FA8)
             foreach (ClientPermit::query()->where('client_id', $b->client_id)->get() as $permit) {
                 $permit->delete();
-                OperatorLog::record($operator, 'client_permit.withdrawn', null, ['client_id' => $b->client_id, 'kind' => $permit->kind, 'order' => $order]);
+                OperatorLog::record($operator, 'client_permit.withdrawn', null, ['client_id' => $b->client_id, 'kind' => $permit->kind, 'order' => $order, 'reason' => 'binding']);
             }
             $b->forceFill(['state' => ClientBinding::ACTIVE, 'approved_by' => $by->id, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();
         });
