@@ -45,18 +45,18 @@ final class ClientPermits
             }
         }
 
-        return DB::transaction(function () use ($clientId, $kind, $order, $operator, $by): ClientPermit {
+        return DB::transaction(function () use ($clientId, $kind, $order, $operator, $by, $schoolConsent): ClientPermit {
             $by === null || ActingAccount::assert($by, 'invalid_client_permit');
 
             return ClientPermit::query()->firstOrCreate(['client_id' => $clientId, 'kind' => $kind], ['order_reference' => $order, 'operator' => $operator,
-                ...($kind === ClientPermit::LINK_EMAIL ? ['state' => ClientPermit::REQUESTED, 'requested_by' => $by?->id, 'requested_operator' => $operator] : [])]);
+                ...($kind === ClientPermit::LINK_EMAIL ? ['state' => ClientPermit::REQUESTED, 'requested_by' => $by?->id, 'requested_operator' => $operator, 'school_consent' => $schoolConsent] : [])]);
         });
     }
 
     /** Zweite Person: anderes Konto und anderes Kürzel; erst danach wirkt der Vermerk. */
-    public function confirm(string $clientId, string $kind, Account $by, string $order, string $operator): void
+    public function confirm(string $clientId, string $kind, Account $by, string $operator): void
     {
-        DB::transaction(function () use ($clientId, $kind, $by, $order, $operator): void {
+        DB::transaction(function () use ($clientId, $kind, $by, $operator): void {
             ActingAccount::assert($by, 'invalid_client_permit');
             $permit = ClientPermit::query()->where('client_id', $clientId)->where('kind', $kind)->where('state', ClientPermit::REQUESTED)->lockForUpdate()->first()
                 ?? $this->refuse('Für diese Anwendung ist kein Antrag offen.');
@@ -66,14 +66,25 @@ final class ClientPermits
             if ($by->id === $permit->requested_by || OperatorLog::same($operator, $permit->requested_operator)) {
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (FA8).');
             }
-            $permit->forceFill(['state' => ClientPermit::ACTIVE, 'order_reference' => $order, 'operator' => $operator, 'requested_by' => null, 'requested_operator' => null])->save();
+            if (! $permit->school_consent && ClientBindings::forClient($clientId) !== null) {
+                $this->refuse('Die Anwendung gehört inzwischen fest zu einer Schule; bitte mit deren Zustimmung neu beantragen (FA8).');
+            }
+            $permit->forceFill(['state' => ClientPermit::ACTIVE, 'operator' => $operator, 'requested_by' => null, 'requested_operator' => null])->save();
         });
     }
 
     /** Verfallene Anträge löschen (täglich). */
     public function expire(): int
     {
-        return ClientPermit::query()->where('state', ClientPermit::REQUESTED)->where('created_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->delete();
+        $expired = 0;
+        foreach (ClientPermit::query()->where('state', ClientPermit::REQUESTED)->where('created_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->get() as $permit) {
+            if (ClientPermit::query()->whereKey($permit->id)->where('state', ClientPermit::REQUESTED)->delete() > 0) {
+                OperatorLog::record('planer', 'client_permit.expired', null, ['client_id' => $permit->client_id, 'kind' => $permit->kind]);
+                $expired++;
+            }
+        }
+
+        return $expired;
     }
 
     /** false, wenn es den Vermerk nicht gab. */

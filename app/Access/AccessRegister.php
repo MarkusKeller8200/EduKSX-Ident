@@ -136,13 +136,22 @@ final class AccessRegister
     /** Verfallene Anträge leeren (täglich); gibt deren Anzahl zurück. */
     public function expire(): int
     {
-        return ModuleAccessManifest::query()->where('requested_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->update(self::closed());
+        $expired = 0;
+        foreach (ModuleAccessManifest::query()->where('requested_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->get(['id', 'module_id', 'fingerprint', 'requested_at']) as $release) {
+            if (ModuleAccessManifest::query()->whereKey($release->id)->where('requested_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->update(self::closed()) > 0) {
+                OperatorLog::record('planer', 'module.access_expired', null, ['module_id' => $release->module_id, 'fingerprint' => $release->fingerprint]);
+                $expired++;
+            }
+        }
+
+        return $expired;
     }
 
     /**
      * Geschützte Rechte (Freigabe, nicht `normal`, `sensitive`), die eine Plattformrolle gegenüber der wirksamen Fassung
      * gewinnt; auch, wenn ein bestehendes Recht so eingestuft oder sonst geändert wird. Eine Rolle, die es noch nicht gab
-     * und die niemand hat, gewinnt nichts: Ihre Vergabe verlangt selbst zwei Personen (E41).
+     * und die niemand hat, gewinnt nichts: Ihre Vergabe verlangt selbst zwei Personen (E41) oder bei fachlichen Plattformrollen die Sichtung
+     * durch eine zweite (E88).
      *
      * @return array<string, list<string>>
      */

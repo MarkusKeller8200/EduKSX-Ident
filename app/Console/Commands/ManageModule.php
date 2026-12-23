@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
  *     php artisan ident:module list | show glossary | refresh [glossary]
  *     php artisan ident:module rotate-key glossary | finish-rotation glossary
  *     php artisan ident:module approve-access glossary --fingerprint=<Fassung> [--by=<Konto> --order=<Referenz>]
- *     php artisan ident:module confirm-access | reject-access glossary --fingerprint=<Fassung> --by=<anderes Konto> --order=<Referenz>   (#173)
+ *     php artisan ident:module confirm-access glossary --fingerprint=<Fassung> --by=<anderes Konto> --order=<Referenz>   (#173)
+ *     php artisan ident:module reject-access glossary --fingerprint=<Fassung> --order=<Referenz> [--by=<Konto>]
  *     php artisan ident:module deactivate glossary | activate glossary
  */
 final class ManageModule extends Command

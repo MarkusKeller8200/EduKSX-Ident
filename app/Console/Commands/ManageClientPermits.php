@@ -34,8 +34,8 @@ final class ManageClientPermits extends Command
     {
         $action = (string) $this->argument('action');
         if ($action === 'list') {
-            $this->table(['Anwendung', 'Vermerk', 'Zustand', 'Seit', 'Auftrag'], ClientPermit::query()->orderBy('client_id')->orderBy('kind')->get()
-                ->map(fn (ClientPermit $p) => [$p->client_id, $p->kind, $p->state === ClientPermit::ACTIVE ? 'gilt' : 'wartet auf die zweite Person', $p->created_at?->format('Y-m-d') ?? '–', $p->order_reference])->all());
+            $this->table(['Anwendung', 'Vermerk', 'Zustand', 'Zustimmung der Schule', 'Seit', 'Auftrag'], ClientPermit::query()->orderBy('client_id')->orderBy('kind')->get()
+                ->map(fn (ClientPermit $p) => [$p->client_id, $p->kind, $p->state === ClientPermit::ACTIVE ? 'gilt' : 'wartet auf die zweite Person', $p->school_consent ? 'ja' : '–', $p->created_at?->format('Y-m-d') ?? '–', $p->order_reference])->all());
 
             return self::SUCCESS;
         }
@@ -52,13 +52,13 @@ final class ManageClientPermits extends Command
         try {
             $changed = match ($action) {
                 'allow' => $permits->set($client, $kind, $order, (string) $this->operatorId, $by, (bool) $this->option('school-consent'))->wasRecentlyCreated,
-                'confirm' => $this->confirmed($permits, $client, $kind, $by, $order),
+                'confirm' => $this->confirmed($permits, $client, $kind, $by),
                 'withdraw' => $permits->remove($client, $kind),
                 default => null,
             };
         } catch (ProblemException $e) {
-            if ($action === 'confirm') {
-                $this->audit('client_permit.allowed', null, [...$details, 'result' => 'denied']);
+            if ($action !== 'withdraw' && $kind === ClientPermit::LINK_EMAIL) {
+                $this->audit('client_permit.'.($action === 'confirm' ? 'allowed' : 'requested'), null, [...$details, 'result' => 'denied']);
             }
 
             return $this->reject($e->getMessage());
@@ -80,12 +80,12 @@ final class ManageClientPermits extends Command
         return self::SUCCESS;
     }
 
-    private function confirmed(ClientPermits $permits, string $client, string $kind, ?Account $by, string $order): bool
+    private function confirmed(ClientPermits $permits, string $client, string $kind, ?Account $by): bool
     {
         if ($by === null) {
             throw new ProblemException(422, 'invalid_client_permit', 'Konto nicht gefunden: --by=<ID>.');
         }
-        $permits->confirm($client, $kind, $by, $order, (string) $this->operatorId);
+        $permits->confirm($client, $kind, $by, (string) $this->operatorId);
 
         return true;
     }

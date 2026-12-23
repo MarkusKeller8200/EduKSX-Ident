@@ -10,7 +10,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Zweite Person bei neuen Plattformrechten (#173, Architektur KONZEPT-ROLLEN §8k FS9):** Gewinnt eine Plattformrolle durch
   eine neue Fassung des Manifests geschützte Rechte, beantragt `ident:module approve-access` die Fassung nur noch; eine
   zweite Person ohne diese Rolle bestätigt mit `confirm-access`. Weniger Rechte gelten weiter sofort. Migration
-  `2026_12_23_090000`: neue, leere Spalten in zwei Tabellen.
+  `2026_12_23_090000`: neue Spalten in zwei Tabellen; Vermerke `link_email` aus 0.4.0-beta.6 fallen weg.
 - **Bestandsabgleich je Konto ohne Organisation (#169, Architektur KONZEPT-BESTANDSABGLEICH BA17):** Eine Instanz fragt
   entweder mit oder ohne `organization_id`. Die Form ohne Organisation ist für Installationen gedacht, die beim Konto keine
   Schule speichern; der Betrieb schaltet sie je Instanz frei (`ident:instance form`, zweite Person bestätigt mit

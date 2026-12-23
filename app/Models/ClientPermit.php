@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $order_reference
  * @property string $operator
  * @property string $state
+ * @property bool $school_consent Zustimmung der Schule zu `link_email` bei fester Organisation (FA8)
  * @property ?string $requested_by
  * @property ?string $requested_operator
  * @property ?Carbon $created_at
@@ -37,4 +38,9 @@ class ClientPermit extends Model
     public const KINDS = [self::LOGIN_ONLY, self::LINK_EMAIL];
 
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['school_consent' => 'boolean'];
+    }
 }

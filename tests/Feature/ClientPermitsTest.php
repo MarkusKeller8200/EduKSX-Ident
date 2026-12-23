@@ -145,6 +145,11 @@ final class ClientPermitsTest extends TestCase
         $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
         $this->assertDatabaseHas('security_events', ['action' => 'ident.client_permit.withdrawn']);
         $this->assertSame(1, $this->permit('allow', client: 'client-a'));
+        $this->assertSame(0, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('945')->id, '--school-consent' => true]));
+        $this->assertSame(0, $this->permit('confirm', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('946')->id, '--operator' => 'op-2']));
+        $this->assertTrue(ClientPermit::query()->sole()->school_consent);
+        ClientPermit::query()->update(['state' => ClientPermit::REQUESTED, 'requested_by' => $this->person('947')->id, 'school_consent' => false]);
+        $this->assertSame(1, $this->permit('confirm', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('948')->id, '--operator' => 'op-2']), 'inzwischen feste Organisation');
     }
 
     public function test_name_and_address_only_where_the_school_released_the_access_role(): void
