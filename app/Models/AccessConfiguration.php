@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $state
  * @property array<string, list<string>> $content
  * @property array<string, array<string, string>> $released
+ * @property ?array{role: string, for: list<string>, task: string, order: string} $access_release Freigabe der Zugangsrolle (#161, GR3); null = keine
  * @property bool $accepts_update
  * @property bool $needs_approval
  * @property ?string $binding
@@ -57,7 +58,7 @@ class AccessConfiguration extends Model
 
     protected function casts(): array
     {
-        return ['version' => 'integer', 'base_version' => 'integer', 'content' => 'array', 'released' => 'array',
+        return ['version' => 'integer', 'base_version' => 'integer', 'content' => 'array', 'released' => 'array', 'access_release' => 'array',
             'accepts_update' => 'boolean', 'needs_approval' => 'boolean', 'approved_at' => 'datetime',
             'published_at' => 'datetime', 'ended_at' => 'datetime'];
     }

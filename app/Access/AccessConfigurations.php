@@ -49,13 +49,15 @@ final class AccessConfigurations
      * Entwurf auf der Basis der veröffentlichten Version.
      *
      * @param  array<string, list<string>|null>  $changes  Funktionsrolle → Modulrollen; [] = keine, null = zurück zur Vorlage
+     * @param  array{for: list<string>, task: string, confirmed: bool}|null  $access  Freigabe der Zugangsrolle (#161, GR3): Funktionsrollen,
+     *                                                                                Aufgabe der Schule, Bestätigung; null = wie bisher, leere Liste = keine
      * @param  bool  $acceptUpdate  wartende Änderungen der Vorlage und der Elternrollen übernehmen (E74)
      */
-    public function draft(Organization $organization, ConnectedModule $module, array $changes, bool $acceptUpdate, Account $requestedBy, string $order, string $operator): AccessConfiguration
+    public function draft(Organization $organization, ConnectedModule $module, array $changes, bool $acceptUpdate, Account $requestedBy, string $order, string $operator, ?array $access = null): AccessConfiguration
     {
         $this->assertMember($organization->id, $requestedBy, 'Das beantragende Konto');
 
-        return DB::transaction(function () use ($organization, $module, $changes, $acceptUpdate, $requestedBy, $order, $operator) {
+        return DB::transaction(function () use ($organization, $module, $changes, $acceptUpdate, $requestedBy, $order, $operator, $access) {
             $manifest = $this->manifest($module);
             $rows = $this->hold($organization->id, $module);
             $published = $rows->firstWhere('state', AccessConfiguration::PUBLISHED);
@@ -69,12 +71,13 @@ final class AccessConfigurations
             }
             ksort($content);
             $this->assertValid($manifest->access, $organization->id, $content);
+            $release = $access === null ? $published?->access_release : $this->release($manifest->access, $organization->id, $published, $access, $order);
 
             return AccessConfiguration::query()->create([
                 'organization_id' => $organization->id, 'module_id' => $module->id,
                 'version' => ((int) $rows->max('version')) + 1, 'base_version' => $published->version ?? 0,
-                'state' => AccessConfiguration::DRAFT, 'content' => $content,
-                'released' => $published === null || $acceptUpdate ? ManifestRelease::snapshot($manifest->access) : $published->released,
+                'state' => AccessConfiguration::DRAFT, 'content' => $content, 'access_release' => $release,
+                'released' => $published === null || $acceptUpdate ? AccessRole::snapshot($manifest->access) : $published->released,
                 'accepts_update' => $acceptUpdate, 'needs_approval' => true, 'requested_by' => $requestedBy->id,
                 'order_reference' => $order, 'operator' => $operator,
             ]);
@@ -85,7 +88,7 @@ final class AccessConfigurations
      * Entwurf prüfen und die Wirkung berechnen (R31): Welche Rolle gewinnt oder verliert welche Rechte, und braucht es
      * eine zweite Person?
      *
-     * @return array{roles: array<string, array{gained: list<string>, lost: list<string>}>, updates: array<string, list<string>>, approval: bool}
+     * @return array{roles: array<string, array{gained: list<string>, lost: list<string>}>, updates: array<string, list<string>>, access: array{gained: list<string>, lost: list<string>}, approval: bool}
      */
     public function validate(AccessConfiguration $configuration, string $order, string $operator): array
     {
@@ -191,10 +194,32 @@ final class AccessConfigurations
             $before[$organizationId] = [$this->access->for($module, $organizationId) ?? [], $this->access->version($module, $organizationId)];
         }
         $activate();
+        $this->withdrawAccess($module);
         foreach ($before as $organizationId => [$access, $version]) {
             if ($version !== null) {
                 $this->announce($module, $organizationId, $access, $version);
             }
+        }
+    }
+
+    /**
+     * Was das Modul nicht mehr vorschlägt, aus den Freigaben der Zugangsrolle streichen: Schlägt es das später wieder vor,
+     * braucht es eine neue Freigabe der Schule (#161, GR3). Offene Entwürfe ebenso.
+     */
+    private function withdrawAccess(ConnectedModule $module): void
+    {
+        $manifest = $this->register->current($module)->access ?? [];
+        $rows = AccessConfiguration::query()->where('module_id', $module->id)->whereNotNull('access_release')
+            ->whereIn('state', [AccessConfiguration::PUBLISHED, ...AccessConfiguration::OPEN])->orderBy('id')->lockForUpdate()->get();
+        foreach ($rows as $row) {
+            $release = $row->access_release;
+            $kept = AccessRole::released($manifest, $row, $this->access->roles($row->organization_id));
+            $gone = array_values(array_diff($release['for'] ?? [], $kept));
+            if ($release === null || $gone === []) {
+                continue;
+            }
+            $row->forceFill(['access_release' => $kept === [] ? null : [...$release, 'for' => $kept]])->save();
+            OperatorLog::record('planer', 'access_config.access_withdrawn', $row->organization_id, ['configuration_id' => $row->id, 'version' => $row->version, 'roles' => $gone]);
         }
     }
 
@@ -241,7 +266,7 @@ final class AccessConfigurations
         $published = $this->access->published($module, $organizationId);
         $current = $this->register->current($module);
 
-        return $published === null || $current === null ? [] : ManifestRelease::pending($current->access, $published->released);
+        return $published === null || $current === null ? [] : AccessRole::withoutProposal(ManifestRelease::pending($current->access, $published->released), $current->access);
     }
 
     /** @param  array<string, mixed>  $manifest */
@@ -254,7 +279,7 @@ final class AccessConfigurations
         $now = Carbon::now();
         AccessConfiguration::query()->create([
             'organization_id' => $organizationId, 'module_id' => $module->id, 'version' => ((int) $rows->max('version')) + 1,
-            'base_version' => 0, 'state' => AccessConfiguration::PUBLISHED, 'content' => [], 'released' => ManifestRelease::snapshot($manifest),
+            'base_version' => 0, 'state' => AccessConfiguration::PUBLISHED, 'content' => [], 'released' => AccessRole::snapshot($manifest),
             'accepts_update' => false, 'needs_approval' => false, 'published_at' => $now, 'order_reference' => 'baseline', 'operator' => 'planer',
         ]);
         OperatorLog::record('planer', 'access_config.baseline', $organizationId, ['module' => $module->module_key]);
@@ -286,7 +311,7 @@ final class AccessConfigurations
     }
 
     /**
-     * @return array{roles: array<string, array{gained: list<string>, lost: list<string>}>, updates: array<string, list<string>>, approval: bool}
+     * @return array{roles: array<string, array{gained: list<string>, lost: list<string>}>, updates: array<string, list<string>>, access: array{gained: list<string>, lost: list<string>}, approval: bool}
      */
     private function impact(AccessConfiguration $configuration, ModuleAccessManifest $manifest): array
     {
@@ -298,7 +323,8 @@ final class AccessConfigurations
             // übernommene Rechte innerhalb einer Modulrolle zählen als Gewinn, auch für die Unabhängigkeit (R15)
             $before['roles'] = ManifestRelease::filter($manifest->access, $published->released)['roles'] ?? [];
         }
-        $updates = $published === null || ! $configuration->accepts_update ? [] : ManifestRelease::pending($manifest->access, $published->released);
+        $updates = $published === null || ! $configuration->accepts_update ? []
+            : AccessRole::withoutProposal(ManifestRelease::pending($manifest->access, $published->released), $manifest->access);
         $defined = is_array($manifest->access['abilities'] ?? null) ? $manifest->access['abilities'] : [];
         $protected = function (string $key) use ($defined): bool {
             $ability = is_array($defined[$key] ?? null) ? $defined[$key] : [];
@@ -321,9 +347,13 @@ final class AccessConfigurations
                 $approval = $approval || array_filter($gained, $protected) !== [] || ($gained !== [] && isset($own[$role]));
             }
         }
-        $approval = $approval || $configuration->requested_by === null || $this->holdsGaining($configuration->organization_id, $configuration->requested_by, $roles);
+        // neue Funktionsrollen mit Zugangsrolle: Personen erhalten damit ein Konto im Modul, darum immer zu zweit (GR3)
+        $had = AccessRole::released($manifest->access, $published, $own);
+        $has = AccessRole::released($manifest->access, $configuration, $own);
+        $access = ['gained' => array_values(array_diff($has, $had)), 'lost' => array_values(array_diff($had, $has))];
+        $approval = $approval || $access['gained'] !== [] || $configuration->requested_by === null || $this->holdsGaining($configuration->organization_id, $configuration->requested_by, $roles);
 
-        return ['roles' => $roles, 'updates' => $updates, 'approval' => $approval];
+        return ['roles' => $roles, 'updates' => $updates, 'access' => $access, 'approval' => $approval];
     }
 
     /** @param  array<string, array{gained: list<string>, lost: list<string>}>  $roles */
@@ -365,7 +395,16 @@ final class AccessConfigurations
         $own = $this->access->roles($organizationId);
         $problems = RoleMapping::problems([...$manifest, CustomRole::MANIFEST_KEY => $own], $content);
         $moduleRoles = is_array($manifest['roles'] ?? null) ? $manifest['roles'] : [];
+        $accessRoles = AccessRole::names($manifest);
+        $governanceOnly = AccessRole::governanceOnly($manifest);
         foreach ($content as $role => $assigned) {
+            if (array_intersect($accessRoles, $assigned) !== []) {
+                $problems[] = "Rolle «{$role}»: Die Zugangsrolle steht nie in der Zuordnung; sie hat eine eigene Freigabe (GR3).";
+            }
+            $outside = array_intersect($governanceOnly, $assigned);
+            if ($outside !== [] && ! AccessRole::isGovernance($role, $own)) {
+                $problems[] = "Rolle «{$role}»: ".implode(', ', $outside).' hat keine Rechte und ist nur für Funktionen der Governance zulässig (GR1).';
+            }
             // auch abgeleitete Rollen: Halt und eingeschränkte Bearbeitung nie an Verwaltung oder ICT (A7, E84 f)
             if (OrganizationAccess::neverSpecial($role, $own)
                 && AccessRegister::grantsSpecial(['roles' => $moduleRoles, 'function_roles' => [$role => $assigned], CustomRole::MANIFEST_KEY => $own], $role)) {
@@ -375,6 +414,41 @@ final class AccessConfigurations
         if ($problems !== []) {
             $this->refuse(implode(' ', array_values(array_unique($problems))));
         }
+    }
+
+    /**
+     * Freigabe der Zugangsrolle (GR3). Eine Erweiterung verlangt die Aufgabe der Schule und ihre Bestätigung, dass der
+     * Datenschutzhinweis das Modul nennt, die Mitarbeitenden informiert sind und keine der Rollen an Lernende geht (GR7).
+     *
+     * @param  array<string, mixed>  $manifest
+     * @param  array{for: list<string>, task: string, confirmed: bool}  $access
+     * @return array{role: string, for: list<string>, task: string, order: string}|null
+     */
+    private function release(array $manifest, string $organizationId, ?AccessConfiguration $published, array $access, string $order): ?array
+    {
+        $for = array_values(array_unique($access['for']));
+        if ($for === []) {
+            return null;
+        }
+        $name = AccessRole::name($manifest) ?? $this->refuse('Dieses Modul führt keine Zugangsrolle (GR1).');
+        $own = $this->access->roles($organizationId);
+        foreach ($for as $role) {
+            if (! AccessRole::releasable($manifest, $role, $own)) {
+                $this->refuse("Rolle «{$role}»: Das Modul schlägt dafür keine Zugangsrolle vor (GR2, GR3).");
+            }
+        }
+        sort($for);
+        $before = $published?->access_release;
+        $task = trim($access['task']);
+        if (array_diff($for, AccessRole::released($manifest, $published, $own)) === [] && $before !== null) {
+            return [...$before, 'for' => $for];   // nur weniger: keine neue Bestätigung nötig
+        }
+        if (! $access['confirmed'] || $task === '' || mb_strlen($task) > 200) {
+            $this->refuse('Eine neue Freigabe der Zugangsrolle nennt die Aufgabe der Schule (1–200 Zeichen, keine Namen) und ihre Bestätigung: '
+                .'Datenschutzhinweis nennt das Modul, Mitarbeitende sind informiert, keine der Rollen geht an Lernende (GR3, GR7).');
+        }
+
+        return ['role' => $name, 'for' => $for, 'task' => $task, 'order' => $order];
     }
 
     /**

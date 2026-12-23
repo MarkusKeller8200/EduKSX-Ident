@@ -97,7 +97,7 @@ class AppServiceProvider extends ServiceProvider
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,
             // Anpassung durch die Schule (#36 T6): Zuordnung je Modul und eigene Rollen; Personenbezug nur über handelnde Konten
             'access_configurations' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'version' => $i, 'base_version' => $i,
-                'state' => $i, 'content' => $i, 'released' => $i, 'accepts_update' => $i, 'needs_approval' => $i, 'binding' => $i,
+                'state' => $i, 'content' => $i, 'released' => $i, 'access_release' => $i, 'accepts_update' => $i, 'needs_approval' => $i, 'binding' => $i,
                 'requested_by' => $i, 'approved_by' => $i, 'approved_at' => $i, 'published_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             'custom_roles' => ['id' => $i, 'organization_id' => $i, 'role_key' => $i, 'parent' => $i, 'name' => $i, 'requested_by' => $i,

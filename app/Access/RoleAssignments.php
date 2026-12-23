@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
 use App\Models\Organization;
+use App\Models\OrganizationRole;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use EduKSX\Core\Access\AccessAdministration;
@@ -283,7 +284,9 @@ final class RoleAssignments
         foreach ($this->access->all((string) $assignment->organization_id) as $module => $access) {
             $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
             foreach (CustomRole::sources($assignment->function_role, CustomRole::of($access), CustomRole::cut($access)) as $source) {
-                if (($mapping[$source] ?? []) !== []) {
+                // die Zugangsrolle wird nie vererbt (#161)
+                $given = $source === $assignment->function_role ? ($mapping[$source] ?? []) : array_diff((array) ($mapping[$source] ?? []), (array) ($access[AccessRole::KEY] ?? []));
+                if ($given !== []) {
                     $out[] = $module;
                     break;
                 }
@@ -319,7 +322,32 @@ final class RoleAssignments
     {
         $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
 
-        return LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping, CustomRole::of($access), CustomRole::cut($access));
+        $entries = LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping, CustomRole::of($access), CustomRole::cut($access));
+        $accessRoles = (array) ($access[AccessRole::KEY] ?? []);
+        $excluded = null;
+
+        return array_values(array_filter($entries, function (array $entry) use ($assignment, $accessRoles, &$excluded): bool {
+            if (! in_array($entry['role'], $accessRoles, true)) {
+                return true;
+            }
+
+            return $entry['inherited'] === false && ! ($excluded ??= $this->pupilOrGuardian($assignment));
+        }));
+    }
+
+    /**
+     * Führt Ident die Person in dieser Organisation auch als Lernende oder Erziehungsberechtigte (GR2, GR7)? Es zählen
+     * auch beantragte, gesperrte und künftige Zuweisungen und archivierte eigene Rollen: im Zweifel keine Zugangsrolle.
+     */
+    private function pupilOrGuardian(RoleAssignment $assignment): bool
+    {
+        /** @var array<string, string> $own */
+        $own = OrganizationRole::query()->where('organization_id', $assignment->organization_id)->pluck('parent', 'role_key')->all();
+        $roles = RoleAssignment::query()->where('organization_id', $assignment->organization_id)->where('account_id', $assignment->account_id)
+            ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', Carbon::now()))->distinct()->pluck('function_role');
+
+        return $roles->contains(fn (string $role): bool => in_array(explode('.', CustomRole::base($role, $own) ?? $role)[0], AccessRole::EXCLUDED_AREAS, true));
     }
 
     /**

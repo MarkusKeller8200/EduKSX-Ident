@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Access\AccessConfigurations;
+use App\Access\AccessRegister;
+use App\Access\AccessRole;
 use App\Access\OrganizationAccess;
 use App\Access\OrganizationRoles;
 use App\Access\RoleAssignments;
@@ -23,6 +25,8 @@ use Illuminate\Support\Str;
  *     php artisan ident:access-config show --org=<ID> --module=glossary
  *     php artisan ident:access-config draft --org=<ID> --module=glossary --map=pedagogy.teacher=reader,editor \
  *         --map=pedagogy.intern= [--template=pedagogy.teacher] [--accept-update] --requested-by=<Konto-ID> --order=…
+ *     php artisan ident:access-config draft --org=<ID> --module=glossary --access=pedagogy.teacher --access-task="…" --access-confirmed \
+ *         --requested-by=<Konto-ID> --order=…      (Zugangsrolle, #161; --no-access wählt sie ab)
  *     php artisan ident:access-config validate|submit|reject|publish <Version-ID> --order=…
  *     php artisan ident:access-config approve <Version-ID> --approved-by=<anderes Konto> --order=…
  *     php artisan ident:access-config role-create --org=<ID> --role=org.pedagogy.cycle3_head --parent=pedagogy.teacher \
@@ -37,6 +41,9 @@ final class ManageConfigurations extends Command
     protected $signature = 'ident:access-config {action : show, draft, validate, submit, approve, reject, publish, role-create, role-rename, role-archive, maintain}
         {configuration? : ID der Version} {--org= : Organisation} {--module= : Modulschlüssel}
         {--map=* : Funktionsrolle=Modulrolle,Modulrolle (leer = keine)} {--template=* : Funktionsrolle zurück auf die Vorlage}
+        {--access=* : Funktionsrolle, die die Zugangsrolle des Moduls erhält; ersetzt die bisherige Auswahl (GR3)}
+        {--no-access : Zugangsrolle für alle Funktionsrollen abwählen} {--access-task= : Aufgabe der Schule, der das Modul dient (keine Namen)}
+        {--access-confirmed : Schule bestätigt: Datenschutzhinweis nennt das Modul, Mitarbeitende informiert, keine der Rollen geht an Lernende}
         {--accept-update : wartende Änderungen eines Updates übernehmen (E74)}
         {--role= : eigene Rolle org.<bereich>.<rolle>} {--parent= : Elternrolle} {--name= : Anzeigename der Rolle}
         {--requested-by= : beantragendes Konto} {--approved-by= : genehmigendes Konto}
@@ -90,8 +97,14 @@ final class ManageConfigurations extends Command
             foreach ((array) $this->option('template') as $role) {
                 $changes[(string) $role] = null;
             }
+            $for = array_values(array_map(strval(...), (array) $this->option('access')));
+            if ($for !== [] && $this->option('no-access')) {
+                return $this->reject('Entweder --access oder --no-access angeben.');
+            }
+            $release = $for === [] && ! $this->option('no-access') ? null
+                : ['for' => $for, 'task' => (string) $this->option('access-task'), 'confirmed' => (bool) $this->option('access-confirmed')];
             $configuration = $configurations->draft($this->organization(), $this->module(), $changes, (bool) $this->option('accept-update'),
-                $this->account('requested-by'), $order, $operator);
+                $this->account('requested-by'), $order, $operator, $release);
         } else {
             $configuration = AccessConfiguration::query()->findOrFail($this->uuid((string) $this->argument('configuration')));
             $impact = match ($action) {
@@ -103,15 +116,21 @@ final class ManageConfigurations extends Command
                 default => throw new ProblemException(422, 'invalid_configuration', "Unbekannte Aktion «{$action}»."),
             };
             $configuration->refresh();
+            $release = $configuration->access_release;
+            if ($release !== null && in_array($action, ['submit', 'approve', 'publish'], true)) {
+                $this->line("Zugangsrolle «{$release['role']}» für: ".implode(', ', $release['for']).". Aufgabe der Schule: {$release['task']}");
+            }
             if (is_array($impact)) {
                 $this->table(['Rolle', 'gewinnt', 'verliert'], array_map(fn (string $role, array $change) => [$role, implode(', ', $change['gained']) ?: '–',
                     implode(', ', $change['lost']) ?: '–'], array_keys($impact['roles']), $impact['roles']));
                 $this->updates($impact['updates']);
+                $this->accessImpact($impact['access'], $configuration);
                 $this->line($impact['approval'] ? 'Braucht eine zweite Person: submit, dann approve --approved-by=…' : 'Ohne zweite Person veröffentlichbar.');
             }
         }
         $this->audit("access_config.{$action}", $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version,
-            'state' => $configuration->state, 'requested_by' => $configuration->requested_by, 'approved_by' => $configuration->approved_by, 'order' => $order]);
+            'state' => $configuration->state, 'requested_by' => $configuration->requested_by, 'approved_by' => $configuration->approved_by,
+            'access_role_for' => $configuration->access_release['for'] ?? [], 'order' => $order]);
         $this->info("Version {$configuration->version} ({$configuration->id}): {$configuration->state}.");
 
         return self::SUCCESS;
@@ -153,6 +172,12 @@ final class ManageConfigurations extends Command
         $custom = $access->published($module, $organization->id)->content ?? [];
         $this->table(['Funktionsrolle', 'Modulrollen', 'Zuordnung'], array_map(fn (int|string $role) => [$role, implode(', ', (array) $effective['function_roles'][$role]) ?: '–',
             array_key_exists($role, $custom) ? 'Schule' : 'Vorlage'], array_keys($effective['function_roles'])));
+        $manifest = app(AccessRegister::class)->current($module)->access ?? [];
+        if (($name = AccessRole::name($manifest)) !== null) {
+            $released = AccessRole::released($manifest, $access->published($module, $organization->id), $access->roles($organization->id));
+            $this->line("Zugangsrolle «{$name}» (Konto im Modul, keine Rechte): vorgeschlagen für ".(implode(', ', AccessRole::proposed($manifest)) ?: '–')
+                .'; von der Schule freigegeben für '.(implode(', ', $released) ?: '– (niemand)'));
+        }
         foreach (OrganizationRole::query()->where('organization_id', $organization->id)->orderBy('role_key')->get() as $role) {
             $this->line("Eigene Rolle {$role->role_key} (von {$role->parent}): {$role->name}".($role->archived_at !== null ? ' – archiviert' : ''));
         }
@@ -163,6 +188,21 @@ final class ManageConfigurations extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** @param  array{gained: list<string>, lost: list<string>}  $access */
+    private function accessImpact(array $access, AccessConfiguration $configuration): void
+    {
+        if ($access['gained'] !== []) {
+            $this->warn('Zugangsrolle neu für: '.implode(', ', $access['gained']).'. Diese Personen erhalten bei ihrer ersten Anmeldung ein Konto im Modul.');
+            $this->line('Aufgabe der Schule: '.($configuration->access_release['task'] ?? '–'));
+            $this->line('Bei der Anmeldung erhält das Modul: Vorname, Name und Kennung des Kontos, je nach Anmeldung die E-Mail-Adresse, die Schulen der Person, '
+                .'die dieses Modul nutzen, und je Rolle Kennung, Funktionsrolle, Geltungsbereich und Ende der Zuweisung.');
+            $this->line('Davon speichern darf es nur Name, Kennung, Zeitpunkte und, wenn sein Steckbrief einen Zweck nennt, die E-Mail-Adresse (GR6).');
+        }
+        if ($access['lost'] !== []) {
+            $this->warn('Zugangsrolle entfällt für: '.implode(', ', $access['lost']).'. Das Modul lässt die Konten ruhen und löscht sie nach seiner Frist (GR8).');
+        }
     }
 
     /** @param  array<string, list<string>>  $updates */

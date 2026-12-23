@@ -6,6 +6,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Zugangsrolle eines Moduls (#161, Architektur KONZEPT-ROLLEN §8j, RO27):** Ein Modul darf eine Modulrolle ohne Rechte
+  führen (im Glossary `member`), damit Mitarbeitende bei der ersten Anmeldung ein Konto erhalten. Ident gibt sie nur aus,
+  wenn die Schule sie je Funktionsrolle freigegeben hat (`ident:access-config draft --access=…`, immer mit zweiter
+  Person), nie für Lernende und Erziehungsberechtigte, nie vererbt und nie als Teil eines Updates. Manifeste mit mehr als
+  einer Zugangsrolle oder mit der Zugangsrolle ausserhalb der Mitarbeitenden weist Ident ab. Migration
+  `2026_12_23_040000`: eine neue, leere Spalte.
+
 ### Geändert
 - **eduksx/core auf `^0.11`** (v0.11.0, #149): Das geplante Aufräumen nach Frist (Sicherheitsprotokoll, Protokollpakete,
   Sicherungen) und das Beenden des befristeten Debug laufen wieder; mit 0.10 brachen die Befehle ab (Core #401). Beim ersten Lauf entfernen sie

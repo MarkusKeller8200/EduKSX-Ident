@@ -19,6 +19,7 @@ use EduKSX\Core\Access\RoleMapping;
  *   Elternrolle, wartet das auf die Freigabe der Schule (E74). Entferntes ist sofort weg.
  * - Ein neues Recht INNERHALB einer Modulrolle kann Ident nicht zurückhalten: Der Claim nennt nur die Modulrolle, die
  *   Rechte dahinter kennt das Modul. Für die Frage «sensibel?» zählt darum immer das ganze freigegebene Manifest.
+ * - Die Zugangsrolle des Moduls ({@see AccessRole}) gilt nur, wo die Schule sie eigens freigegeben hat (#161, GR3).
  * - Die eingeschränkte Bearbeitung und der Halt gehen nie an `org_admin` und `ict.system_admin` oder eine davon
  *   abgeleitete Rolle, auch nicht, wenn eine Modulrolle das Recht erst mit einem Update erhält (A7, E84 f).
  */
@@ -86,6 +87,9 @@ final class OrganizationAccess
     public static function versionOf(array $manifest, string $fingerprint, AccessConfiguration $published): string
     {
         $access = self::apply($manifest, $published, []);
+        if (($published->access_release['for'] ?? []) !== []) {
+            return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle freigegeben ist (#161)
+        }
         $same = RoleMapping::fingerprint($access['function_roles']) === RoleMapping::fingerprint(self::apply($manifest, null, [])['function_roles'])
             && CustomRole::cut($access) === [];
 
@@ -121,6 +125,13 @@ final class OrganizationAccess
      */
     public static function apply(array $manifest, ?AccessConfiguration $configuration, array $roles): array
     {
+        // Zugangsrolle (#161): am vollen Manifest bestimmen; der Filter unten leert auch Rollen, deren Rechte noch warten
+        $accessRoles = AccessRole::names($manifest);
+        $governanceOnly = AccessRole::governanceOnly($manifest);
+        $released = AccessRole::released($manifest, $configuration, $roles);
+        if ($accessRoles !== []) {
+            $manifest[AccessRole::KEY] = $accessRoles;   // nur dann: die Bindung offener Entwürfe anderer Module bleibt gleich
+        }
         $manifest[CustomRole::MANIFEST_KEY] = $roles;
         $manifest[CustomRole::CUT_KEY] = [];
         $content = [];
@@ -133,9 +144,15 @@ final class OrganizationAccess
         $mapping = [];
         foreach (RoleMapping::effective($manifest, $content) as $role => $assigned) {
             $never = self::neverSpecial($role, $roles);
+            $blocked = AccessRole::isGovernance($role, $roles) ? $accessRoles : [...$accessRoles, ...$governanceOnly];
             $mapping[$role] = array_values(array_filter($assigned, fn (string $moduleRole): bool => array_key_exists($moduleRole, $moduleRoles)
+                && ! in_array($moduleRole, $blocked, true)
                 && ! ($never && self::special((array) $moduleRoles[$moduleRole]))));
         }
+        foreach ($released as $role) {
+            $mapping[$role] = [...$mapping[$role] ?? [], ...$accessRoles];
+        }
+        ksort($mapping);
         $manifest['function_roles'] = $mapping;
 
         return $manifest;
