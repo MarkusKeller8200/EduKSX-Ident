@@ -196,8 +196,10 @@ zwei Minuten).
 
 **Solange nicht angewendet:** `/health` meldet `fail` (503), der Proxy schickt keine Anfragen. Die API antwortet mit 503
 (auch der Zitadel-Webhook; ob Zitadel `user.removed` dann wiederholt, ist ZU PRÜFEN auf test, §7). Der Zeitplan ruht ausser
-`tick` (die Aufgaben von eduksx/core ohne Personendaten aus Ident laufen weiter). Betreiberbefehle und `ident:history`
-verweigern, und Ereignisse an die Module warten.
+`tick` und den Aufgaben von eduksx/core. Dazu gehört um 02:10 (UTC) das Leeren des Sicherheitsprotokolls nach Frist, das
+sich nicht rückgängig machen lässt: Nach dem Zurückspielen einer Sicherung den Planer zuerst angehalten lassen, das
+Löschregister von Hand anwenden (unten), seither gesetzte Halte erneut setzen (§12) und erst dann den Planer starten.
+Betreiberbefehle und `ident:history` verweigern bis zum Anwenden, und Ereignisse an die Module warten.
 
 **Anwenden** (automatisch über `tick` innert einer Minute, von Hand `ident:deletion-register apply --operator=<Kürzel>`):
 

@@ -34,10 +34,9 @@ final class CoreScheduleTest extends TestCase
 
                 continue;
             }
-            // im selben Prozess statt über die Konsole, sonst sieht der Test die Abfragen nicht. Core 0.10 übergibt die
-            // Schalter mit Wert und bricht daran ab (Core #401); die Ersetzung entfällt mit Core 0.11 (#149)
+            // im selben Prozess statt über die Konsole, sonst sieht der Test die Abfragen nicht.
             $command = (string) preg_replace("/^.*?artisan['\"]?\s+/", '', $event->command);
-            $this->assertSame(0, Artisan::call(str_replace("='1'", '', $command)), $command);
+            $this->assertSame(0, Artisan::call($command), $command);
         }
 
         $this->assertContains('settings', $tables);
