@@ -160,6 +160,9 @@ return [
         // Einladungen (EL3, SL3): Gültigkeit in Tagen; Obergrenze je Organisation in 24 Stunden (darüber braucht es eine zweite Person, #192)
         'invitation_days' => 14,
         'invitations_per_day' => 50,
+        // Mails (#192): Einladungen verschicken und Betroffene über ihre Zugehörigkeit informieren. Braucht MAIL_* mit SMTP über TLS und einen
+        // Vertrag mit dem Mailanbieter (EL12). Ab Werk aus: Dann gibt die Schule den Link selbst weiter
+        'mail' => (bool) env('IDENT_PORTAL_MAIL', false),
         // Nennt der Anbieter der Anmeldung die Adresse verlässlich als bestätigt (EL6)? Vorgabe nein: Dann wartet die Zugehörigkeit auf die Schule
         'trust_verified_email' => (bool) env('IDENT_PORTAL_TRUST_VERIFIED_EMAIL', false),
     ],

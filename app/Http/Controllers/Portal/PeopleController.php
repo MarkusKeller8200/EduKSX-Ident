@@ -10,6 +10,7 @@ use App\Models\Membership;
 use App\Models\RoleAssignment;
 use App\Portal\PortalAssignments;
 use App\Portal\PortalDates;
+use App\Portal\PortalMail;
 use App\Portal\PortalRoles;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
@@ -111,7 +112,7 @@ final class PeopleController extends PortalController
         $data = $request->validate(['staff' => ['accepted'], 'admin' => ['boolean']], ['staff.accepted' => 'Bitte bestätigen, dass die Person an der Schule arbeitet.']);
 
         return $this->attempt('member.confirm', function () use ($current, $memberships, $assignments, $data): string {
-            return DB::transaction(function () use ($current, $memberships, $assignments, $data): string {
+            $message = DB::transaction(function () use ($current, $memberships, $assignments, $data): string {
                 if ($current->status === Membership::CONFIRMED) {
                     throw new ProblemException(409, 'already_confirmed', 'Diese Zugehörigkeit ist schon bestätigt.');
                 }
@@ -127,6 +128,9 @@ final class PeopleController extends PortalController
 
                 return 'Zugehörigkeit bestätigt. Rollen vergeben Sie weiter unten.';
             });
+            PortalMail::membership($this->context->organization(), $current->account, PortalMail::CONFIRMED);
+
+            return $message;
         });
     }
 
@@ -134,11 +138,15 @@ final class PeopleController extends PortalController
     {
         $current = $this->own(Membership::class, $membership);
 
-        return $this->attempt('member.reject', function () use ($current, $memberships): string {
+        $account = $current->account;
+
+        return $this->attempt('member.reject', function () use ($current, $memberships, $account): string {
             DB::transaction(function () use ($current, $memberships): void {
                 $memberships->discard($current, $this->context->account());
                 $this->context->record('member.rejected', ['type' => 'membership', 'id' => (string) $current->id], ['account_id' => $current->account_id]);
             });
+
+            PortalMail::membership($this->context->organization(), $account, PortalMail::REJECTED);
 
             return 'Vorschlag abgelehnt und gelöscht.';
         }, route('portal.people'));
@@ -153,6 +161,8 @@ final class PeopleController extends PortalController
                 $memberships->revoke($current, $this->context->account());
                 $this->context->record('member.revoked', ['type' => 'membership', 'id' => (string) $current->id], ['account_id' => $current->account_id]);
             });
+
+            PortalMail::membership($this->context->organization(), $current->account, PortalMail::REVOKED);
 
             return 'Zugehörigkeit entzogen. Alle Rollen dieser Person an Ihrer Schule sind beendet.';
         });

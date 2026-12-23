@@ -20,8 +20,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Einladungen (#152, KONZEPT-IDENT EL1–EL13, SL1–SL3). Ident verschickt noch keine Mails (EL12, #192): Die Admin-Person
- * erhält den Link genau einmal und gibt ihn selbst weiter. Der Schlüssel steht im Link hinter «#» und erreicht so weder
+ * Einladungen (#152, KONZEPT-IDENT EL1–EL13, SL1–SL3). Die Admin-Person erhält den Link genau einmal und gibt
+ * ihn selbst weiter, oder Ident verschickt ihn ({@see PortalMail}, EL12, #192). Der Schlüssel steht im Link hinter «#» und erreicht so weder
  * Zugriffsprotokolle noch fremde Seiten.
  */
 final class PortalInvitations

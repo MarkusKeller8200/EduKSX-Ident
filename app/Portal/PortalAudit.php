@@ -40,6 +40,7 @@ final class PortalAudit
         'ident.portal.config.reject' => 'Zuordnung abgelehnt',
         'ident.portal.config.discard' => 'Entwurf verworfen',
         'ident.portal.invitation.created' => 'Einladung erstellt',
+        'ident.portal.invitation.mailed' => 'Einladungen per Mail verschickt',
         'ident.portal.invitation.withdrawn' => 'Einladung zurückgezogen',
         'ident.portal.invitation.accepted' => 'Einladung angenommen',
         'ident.portal.invitation.declined' => 'Einladung abgelehnt',

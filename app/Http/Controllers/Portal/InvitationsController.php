@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Models\Invitation;
 use App\Portal\PortalDates;
 use App\Portal\PortalInvitations;
+use App\Portal\PortalMail;
 use App\Portal\PortalSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ final class InvitationsController extends PortalController
     /** Antwort ohne Weiterleitung: So stehen die Links nie in der Sitzung, und Neuladen zeigt sie nicht nochmals. */
     public function store(Request $request, PortalInvitations $invitations): Response|RedirectResponse
     {
-        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:5000'], 'staff' => ['accepted']],
+        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:5000'], 'staff' => ['accepted'], 'mail' => ['boolean']],
             ['addresses.required' => 'Bitte mindestens eine E-Mail-Adresse angeben.', 'addresses.max' => 'Höchstens 500 Adressen auf einmal.',
                 'staff.accepted' => 'Bitte bestätigen, dass alle Personen an der Schule arbeiten.']);
         $result = null;
@@ -32,7 +33,18 @@ final class InvitationsController extends PortalController
             return null;
         });
 
-        return $result === null ? $response : $this->list($result);
+        if ($result === null) {
+            return $response;
+        }
+        if (($data['mail'] ?? false) && PortalMail::available() && $result['created'] !== []) {
+            // erst nach dem Speichern: Wer eine Mail erhält, hat auch eine gültige Einladung
+            $sent = PortalMail::invitations($this->context->organization(), $result['created']);
+            $this->context->record('invitation.mailed', null, ['sent' => count($sent), 'failed' => count($result['created']) - count($sent)], $sent === [] ? 'failed' : 'ok');
+            // der Link einer verschickten Einladung steht nirgends mehr
+            $result = [...$result, 'sent' => $sent, 'failed' => count($sent) < count($result['created']), 'created' => array_values(array_filter($result['created'], fn (array $c): bool => ! in_array($c['email'], $sent, true)))];
+        }
+
+        return $this->list($result);
     }
 
     public function withdraw(string $invitation, PortalInvitations $invitations): RedirectResponse
@@ -46,7 +58,7 @@ final class InvitationsController extends PortalController
         });
     }
 
-    /** @param  array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>}|null  $issued */
+    /** @param  array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>, sent?: list<string>, failed?: bool}|null  $issued */
     private function list(?array $issued): Response
     {
         $organization = $this->context->organization();
@@ -60,7 +72,8 @@ final class InvitationsController extends PortalController
                 'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at)])->values()->all(),
             'ended' => $ended->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
                 'person' => $i->accepted_by === null ? null : $this->actor($i->accepted_by), 'ended_at' => PortalDates::show($i->decided_at ?? $i->expires_at)])->values()->all(),
-            'issued' => $issued,
+            'issued' => $issued === null ? null : ['sent' => [], 'failed' => false, ...$issued],
+            'mail' => PortalMail::available(),
             'limit' => $limit,
             'free' => max(0, $limit - Invitation::query()->where('organization_id', $organization->id)->where('created_at', '>', now()->subDay())->count()),
             'days' => (int) config('ident.portal.invitation_days', 14),

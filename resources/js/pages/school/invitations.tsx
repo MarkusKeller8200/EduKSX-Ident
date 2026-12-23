@@ -16,8 +16,10 @@ import { useSend } from '@/lib/send';
 type Props = {
     open: { id: string; email: string; invited_by: string; created_at: string | null; expires_at: string | null }[];
     ended: { id: string; state: string; person: string | null; ended_at: string | null }[];
-    issued: { created: { email: string; link: string }[]; skipped: { email: string; reason: string }[] } | null;
+    issued: { created: { email: string; link: string }[]; skipped: { email: string; reason: string }[]; sent: string[]; failed: boolean } | null;
     limit: number;
+    /** Verschickt Ident die Einladungen selbst? */
+    mail: boolean;
     free: number;
     days: number;
     keepDays: number;
@@ -31,7 +33,7 @@ const ENDED: Record<string, { label: string; variant: BadgeVariant }> = {
     expired: { label: 'Abgelaufen', variant: 'outline' },
 };
 
-export default function Invitations({ open, ended, issued: latest, limit, free, days, keepDays, notice }: Props) {
+export default function Invitations({ open, ended, issued: latest, limit, mail, free, days, keepDays, notice }: Props) {
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const [text, setText] = useState('');
@@ -44,11 +46,13 @@ export default function Invitations({ open, ended, issued: latest, limit, free, 
     }
     const created = links.filter((item) => open.some((row) => row.email === item.email));
     const skipped = latest?.skipped ?? [];
+    const sent = latest?.sent ?? [];
     const [staff, setStaff] = useState(false);
+    const [byMail, setByMail] = useState(mail);
     const addresses = [...new Set(text.split(/[\s,;]+/).map((value) => value.replace(/^<|>$/g, '').trim()).filter((value) => value.includes('@')))];
     const submit = (event: FormEvent): void => {
         event.preventDefault();
-        void send('/portal/schule/einladungen', { addresses, staff }, {
+        void send('/portal/schule/einladungen', { addresses, staff, mail: mail && byMail }, {
             keep: true,
             onDone: () => {
                 setText('');
@@ -60,8 +64,18 @@ export default function Invitations({ open, ended, issued: latest, limit, free, 
     return (
         <Layout title="Einladungen" changes>
             <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen bestätigen Sie die Person unter «Personen» und geben ihr Rollen.</PageBand>
-            {created.length > 0 || skipped.length > 0 ? (
-                <PageSection title="Neue Links" panel={false}>
+            {created.length > 0 || skipped.length > 0 || sent.length > 0 ? (
+                <PageSection title={created.length > 0 ? 'Neue Links' : 'Ergebnis'} panel={false}>
+                    {sent.length > 0 ? (
+                        <Alert variant="success" title={`${count(sent.length, 'Einladung', 'Einladungen')} per Mail verschickt`} announce>
+                            Kommt eine Mail nicht an, ziehen Sie die Einladung zurück und laden die Person nochmals ein.
+                        </Alert>
+                    ) : null}
+                    {latest?.failed ? (
+                        <Alert variant="warning" title="Nicht alle Mails gingen weg">
+                            Geben Sie die Links unten bitte selbst weiter.
+                        </Alert>
+                    ) : null}
                     {created.length > 0 ? (
                         <>
                             <Alert variant="success" title={`${count(created.length, 'Einladung', 'Einladungen')} erstellt`} announce>
@@ -129,6 +143,7 @@ export default function Invitations({ open, ended, issued: latest, limit, free, 
                             <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
                         </Field>
                         <Checkbox label="Alle diese Personen arbeiten an unserer Schule." checked={staff} onChange={(e) => setStaff(e.target.checked)} />
+                        {mail ? <Checkbox label="Links gleich per Mail verschicken" checked={byMail} onChange={(e) => setByMail(e.target.checked)} /> : null}
                         <div>
                             <Button type="submit" loading={busy} disabled={!fresh || addresses.length === 0 || !staff}>
                                 {addresses.length > 1 ? `${addresses.length} Einladungen erstellen` : 'Einladung erstellen'}

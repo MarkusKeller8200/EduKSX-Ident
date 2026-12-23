@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PortalMessageMail;
 use App\Models\Account;
 use App\Models\Invitation;
 use App\Models\Membership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
@@ -47,6 +49,49 @@ class PortalInvitationsTest extends TestCase
         $row = [...$old->getAttributes(), 'state' => Invitation::WITHDRAWN, 'email' => null, 'email_hash' => null, 'token_hash' => null, 'created_at' => now()->addMinute()];
         Invitation::query()->insert(array_map(fn (int $i): array => [...$row, 'id' => (string) Str::uuid7()], range(1, 501)));
         $this->page('/portal/schule/einladungen', 'school/invitations', fn (AssertableInertia $p) => $p->has('open', 1)->has('ended', 500));
+    }
+
+    public function test_invitations_and_notices_go_by_mail_only_when_set_up(): void
+    {
+        Mail::fake();
+        $this->signIn($this->anna);
+        $data = ['staff' => true, 'mail' => true, 'addresses' => ['a@schule.example', 'b@schule.example']];
+        // ohne echten Versandweg bleibt es beim Link, auch wenn der Schalter an ist: ein Protokoll darf den Link nie enthalten
+        config(['ident.portal.mail' => true, 'mail.default' => 'log', 'mail.from.address' => 'ident@betrieb.example']);
+        $this->page('/portal/schule/einladungen', 'school/invitations', fn (AssertableInertia $p) => $p->where('mail', false));
+        $this->assertCount(1, $this->post('/portal/schule/einladungen', [...$data, 'addresses' => ['x@schule.example']])->assertOk()->inertiaProps('issued')['created']);
+        Mail::assertNothingSent();
+
+        config(['mail.default' => 'smtp']);
+        $issued = $this->post('/portal/schule/einladungen', $data)->assertOk()->inertiaProps('issued');
+        $this->assertSame([['a@schule.example', 'b@schule.example'], [], false], [$issued['sent'], $issued['created'], $issued['failed']]);
+        Mail::assertSent(PortalMessageMail::class, function (PortalMessageMail $mail): bool {
+            $text = $mail->render();
+            $this->assertStringContainsString('/portal/einladung#', $text);
+            $this->assertStringContainsString('https://schule-a.example/datenschutz', $text);
+            $this->assertStringNotContainsString('Anna Admin', $text);
+
+            return $mail->hasTo('a@schule.example') && $mail->hasSubject('Einladung: Schule Rollen A');
+        });
+        Mail::assertSentCount(2);
+        $this->assertTrue($this->audited('ident.portal.invitation.mailed'));
+
+        // Betroffene erfahren, was mit ihrer Zugehörigkeit geschieht (VS11)
+        $member = Membership::query()->where('account_id', $this->staff('carla', 'Carla Beispiel', $this->schuleA)->id)->sole();
+        $this->post("/portal/schule/personen/{$member->id}/entziehen")->assertSessionHas('success');
+        $this->post("/portal/schule/personen/{$member->id}/bestaetigen", ['staff' => true])->assertSessionHas('success');
+        foreach (['Zugehörigkeit beendet', 'Zugehörigkeit bestätigt'] as $subject) {
+            Mail::assertSent(PortalMessageMail::class, fn (PortalMessageMail $mail): bool => $mail->hasTo('carla@schule.example') && $mail->hasSubject("{$subject}: Schule Rollen A"));
+        }
+    }
+
+    public function test_a_failed_mail_leaves_the_link(): void
+    {
+        config(['ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.from.address' => 'ident@betrieb.example']);
+        $this->signIn($this->anna);
+        $issued = $this->post('/portal/schule/einladungen', ['staff' => true, 'mail' => true, 'addresses' => ['a@schule.example', 'b@schule.example']])->assertOk()->inertiaProps('issued');
+        $this->assertSame([[], true, 2], [$issued['sent'], $issued['failed'], count($issued['created'])]);
+        $this->assertTrue($this->audited('ident.portal.invitation.mailed', 'failed'));
     }
 
     public function test_limits_and_declaration(): void
