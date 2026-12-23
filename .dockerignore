@@ -13,3 +13,4 @@ database/*.sqlite
 .env
 docs
 tests
+compose.yaml
