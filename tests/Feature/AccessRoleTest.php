@@ -346,6 +346,14 @@ final class AccessRoleTest extends TestCase
         $this->assertSame(['reader'], $this->roles('985'));
         $this->assertSame([], $this->roles('986'));
         $this->refused(fn () => $this->draft(['pedagogy.teacher']), 'keine Zugangsrolle');
+        $this->assertSame([], app(AccessConfigurations::class)->waiting($this->glossary, (string) $this->schuleA->id), 'wartet nicht auf die Übernahme');
+        $this->artisan('ident:access-config', ['action' => 'show', '--org' => $this->schuleA->id, '--module' => 'glossary'])->expectsOutputToContain('ruht')->assertSuccessful();
+        try {
+            app(AccessRegister::class)->approve($this->glossary, AccessManifest::fingerprint($old), 'test-op');
+            $this->fail('Eine ältere Fassung ohne Kennzeichnung ist nicht mehr zu genehmigen.');
+        } catch (ProblemException $e) {
+            $this->assertStringContainsString('nicht mehr gültig', $e->getMessage());
+        }
         $this->assertArrayNotHasKey('operations.caretaker/member', AccessRole::snapshot($old)['@template'], 'gilt nie als freigegeben');
 
         $this->update($marked);

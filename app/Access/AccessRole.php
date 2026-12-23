@@ -146,10 +146,8 @@ final class AccessRole
      */
     public static function snapshot(array $manifest): array
     {
-        $empty = [...self::names($manifest), ...self::governanceOnly($manifest)];
         $snapshot = ManifestRelease::snapshot($manifest);
-        $snapshot[ManifestRelease::TEMPLATE] = array_filter($snapshot[ManifestRelease::TEMPLATE] ?? [],
-            fn (string $item): bool => str_starts_with($item, 'governance.') || ! in_array(substr($item, (int) strrpos($item, '/') + 1), $empty, true), ARRAY_FILTER_USE_KEY);
+        $snapshot[ManifestRelease::TEMPLATE] = array_filter($snapshot[ManifestRelease::TEMPLATE] ?? [], self::ordinary($manifest), ARRAY_FILTER_USE_KEY);
 
         return $snapshot;
     }
@@ -164,12 +162,24 @@ final class AccessRole
      */
     public static function withoutProposal(array $updates, array $manifest): array
     {
-        $names = self::names($manifest);
-        $template = array_values(array_filter($updates[ManifestRelease::TEMPLATE] ?? [],
-            fn (string $item): bool => ! in_array(substr($item, (int) strrpos($item, '/') + 1), $names, true)));
+        $template = array_values(array_filter($updates[ManifestRelease::TEMPLATE] ?? [], self::ordinary($manifest)));
         unset($updates[ManifestRelease::TEMPLATE]);
 
         return $template === [] ? $updates : [ManifestRelease::TEMPLATE => $template, ...$updates];
+    }
+
+    /**
+     * Einträge der Vorlage («Funktionsrolle/Modulrolle»), die mit einem Update warten und gelten: alle ausser Rollen ohne
+     * Rechte ausserhalb der Governance.
+     *
+     * @param  array<array-key, mixed>  $manifest
+     * @return callable(string): bool
+     */
+    private static function ordinary(array $manifest): callable
+    {
+        $empty = [...self::names($manifest), ...self::governanceOnly($manifest)];
+
+        return fn (string $item): bool => str_starts_with($item, 'governance.') || ! in_array(substr($item, (int) strrpos($item, '/') + 1), $empty, true);
     }
 
     /**

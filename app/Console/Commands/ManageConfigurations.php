@@ -178,6 +178,10 @@ final class ManageConfigurations extends Command
             $this->line("Zugangsrolle «{$name}» (Konto im Modul, keine Rechte): vorgeschlagen für ".(implode(', ', AccessRole::proposed($manifest)) ?: '–')
                 .'; von der Schule freigegeben für '.(implode(', ', $released) ?: '– (niemand)'));
         }
+        $stored = $access->published($module, $organization->id)?->access_release;
+        if ($name === null && $stored !== null) {
+            $this->line("Zugangsrolle «{$stored['role']}»: von der Schule freigegeben für ".implode(', ', $stored['for']).'; ruht, weil die wirksame Fassung des Moduls sie nicht kennzeichnet (access_role).');
+        }
         foreach (OrganizationRole::query()->where('organization_id', $organization->id)->orderBy('role_key')->get() as $role) {
             $this->line("Eigene Rolle {$role->role_key} (von {$role->parent}): {$role->name}".($role->archived_at !== null ? ' – archiviert' : ''));
         }
