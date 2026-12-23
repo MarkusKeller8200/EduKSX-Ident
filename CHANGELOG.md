@@ -46,6 +46,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **«Nur Anmeldung» ohne Berechtigungsmanifest (#170, OA4 c):** Auch ein Modul ohne freigegebenes Manifest erhält mit dem
+  Vermerk nur das Token ohne Rollen und Organisationen, nie Claim Version 1.
 - **Ohne Zuweisung kein Token (#170, OA4, OA7):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn die Person
   dort keine Rolle hat oder Ident sie nicht kennt, ausser die Anwendung ist als «nur Anmeldung» vermerkt; Lernende,
   Erziehungsberechtigte und in Ident unbekannte Personen erhalten auch dann keines. `eduksx_orgs` nennt nur noch die Organisation des Tokens. **Vor dem

@@ -68,11 +68,7 @@ final class RoleClaimBuilder
                 throw new TokenRefused(count($requested) === 1 ? 'no_assignment' : 'several');
             }
         } elseif ($assigned === [] && $loginOnly) {
-            if ($this->assignments->isPupilOrGuardian($account)) {
-                throw new TokenRefused('excluded_group');
-            }
-
-            return ['eduksx_orgs' => []];
+            return $this->loginOnly($account);
         } else {
             $roles = count($assigned) === 1 ? array_first($assigned) : throw new TokenRefused($assigned === [] ? 'no_assignment' : 'several');
         }
@@ -82,6 +78,24 @@ final class RoleClaimBuilder
         }
 
         return ['eduksx_orgs' => [$organization], 'eduksx_roles' => $roles];
+    }
+
+    /**
+     * Die eine Form «nur Anmeldung» (OA4 c): leeres `eduksx_orgs`, weder `eduksx_roles` noch `eduksx_platform`.
+     *
+     * @return array{eduksx_orgs: array{}}
+     */
+    public function loginOnly(?Account $account): array
+    {
+        if ($account === null) {
+            throw new TokenRefused('unknown_account');
+        }
+        $this->assertUnlocked($account);
+        if ($this->assignments->isPupilOrGuardian($account)) {
+            throw new TokenRefused('excluded_group');
+        }
+
+        return ['eduksx_orgs' => []];
     }
 
     /**

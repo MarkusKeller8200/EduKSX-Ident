@@ -89,6 +89,20 @@ final class ClientPermitsTest extends TestCase
             DB::table('security_events')->where('action', 'like', 'ident.client_permit%')->orderBy('id')->pluck('action')->all());
     }
 
+    public function test_login_only_keeps_its_form_without_a_manifest(): void
+    {
+        $this->connectModule('codex')->forceFill(['oidc_client_id' => 'client-codex'])->save();
+        $this->person('950', $this->schuleA);
+        $this->assertArrayHasKey('eduksx_roles', $this->token('950', client: 'client-codex') ?? [], 'ohne Vermerk Version 1');
+
+        $this->assertSame(0, $this->permit('allow', client: 'client-codex'));
+        $claims = $this->token('950', client: 'client-codex') ?? [];
+        $this->assertSame([], $claims['eduksx_orgs']);
+        $this->assertArrayNotHasKey('eduksx_roles', $claims);
+        $this->assertNull($this->token('951', client: 'client-codex'), 'kein Konto in Ident');
+        $this->assertSame('unknown_account', $this->reason());
+    }
+
     public function test_login_only_works_with_several_schools_or_none_but_not_without_an_account(): void
     {
         $this->permit('allow');

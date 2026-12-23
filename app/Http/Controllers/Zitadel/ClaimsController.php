@@ -156,6 +156,9 @@ final class ClaimsController
                     throw new TokenRefused('module_unavailable');   // nie ein Token ohne Rollen (OA4)
                 }
                 $profile->assert($userinfo, $module, (string) $client, null);
+                if (ClientPermits::has((string) $client, ClientPermit::LOGIN_ONLY)) {   // auch ohne Manifest nie Version 1
+                    return response()->json(['append_claims' => [['key' => 'eduksx_orgs', 'value' => $v2->loginOnly($account)['eduksx_orgs']], ...$passkey]]);
+                }
             } catch (TokenRefused $e) {
                 return $this->refused($e, $account, (string) $client);
             }
