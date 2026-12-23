@@ -38,6 +38,9 @@ return [
             'ident:access.staffing' => 'Besetzung als Stufe (POST /api/v1/access/staffing, #102)',
         ],
         'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate']],
+        // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
+        // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
+        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],
@@ -119,7 +122,7 @@ return [
 
     /*
     | Sicherheitsprotokoll (Core-Baustein). `mergeConfigFrom` mischt nur die oberste Ebene: Darum steht hier der ganze
-    | Block mit den Vorgaben des Core (Stand eduksx/core v0.12.0-beta.8). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
+    | Block mit den Vorgaben des Core (Stand eduksx/core v0.12.0-beta.12). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
     | zur Kategorie `holds` und bleiben, solange ihr Halt läuft, danach die Frist (DB-Standard A7a Regel 8, DB-E25).
     */
     'security_log' => [
