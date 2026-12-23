@@ -215,6 +215,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Behoben
 - **Meldungen des Planers (#144):** Was geplante Befehle protokollieren, auch für den Morgenbericht, steht wieder im
   Protokoll des Containers. Laravel verwarf es bisher.
+- **Tabelle `settings` (#147):** Der Zeitplan von `eduksx/core` liest sie jede Minute, in Ident fehlte sie, und die
+  Datenbank meldete es bei jedem Lauf. Migration `2026_12_23_020000`: nur eine neue, leere Tabelle.
 
 - **Modulrollen streng (#12):** `ident:confirm` und die Bestätigung nehmen nur noch Rollen an, deren Modul im
   Modulverzeichnis angeschlossen ist und die im Steckbrief stehen; Modulschlüssel und Rolle müssen den Mustern von

@@ -24,6 +24,9 @@
 > Nachtrag 22.12.2026: Etappe 3 (#36) mit T5 bis T8 vollständig gebaut, dazu Passkey-Pflicht mit Merkmal, Ausnahmen und
 > Stand je Instanz (#118, #130, ab Werk aus). Offen: Erprobung mit Zitadel auf test, Konzept-Nachträge. Vorabversion 0.4.0-beta.1 für test.
 
+> Nachtrag 23.12.2026: Vorabversion 0.4.0-beta.2 für test mit Zugriffstoken für Dienste (#132), Meldungen des Planers
+> im Protokoll (#144) und der Tabelle `settings` für den Zeitplan des Core (#147).
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
