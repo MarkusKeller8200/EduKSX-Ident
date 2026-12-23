@@ -71,6 +71,7 @@ final class PortalAudit
         'ident.first_admin.rejected' => 'Admin-Person durch die vorgesetzte Stelle abgelehnt',
         'ident.first_admin.expired' => 'Bestätigung einer Admin-Person abgelaufen',
         'ident.assignment.list' => 'Zuweisungen angesehen',
+        'ident.assignment.admins' => 'Admin-Rollen verglichen',
         'ident.assignment.request' => 'Rolle vergeben oder beantragt',
         'ident.assignment.approve' => 'Rolle genehmigt',
         'ident.assignment.reject' => 'Antrag abgelehnt',

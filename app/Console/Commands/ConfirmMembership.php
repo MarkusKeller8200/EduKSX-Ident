@@ -14,7 +14,7 @@ final class ConfirmMembership extends Command
 {
     use ParsesModuleRoles, RequiresOperator;
 
-    protected $signature = 'ident:confirm {membership} {--role=* : modul:rolle} {--admin : als Organisations-Admin} {--reject} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
+    protected $signature = 'ident:confirm {membership} {--role=* : modul:rolle} {--admin : als Organisations-Admin (nur Schulen ohne Portal)} {--reject} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Zugehörigkeit bestätigen (mit Modulrollen) oder ablehnen – Entscheid der Plattform';
 
@@ -30,6 +30,12 @@ final class ConfirmMembership extends Command
             $this->info('Abgelehnt.');
 
             return self::SUCCESS;
+        }
+        // Mit Portal führt allein die Zuweisung (#103): sonst wäre jemand Admin, den die Schule nie bestätigt hat (E54)
+        if ($this->option('admin') && $m->organization?->privacy_notice_version !== null) {
+            $this->error('Diese Schule hat das Portal: ohne --admin bestätigen. Die Admin-Rolle vergibt die Schule dort selbst; hat sie keine Admin-Person, mit ident:first-admin.');
+
+            return self::FAILURE;
         }
         $roles = $this->parseModuleRoles((array) $this->option('role'));
         if ($roles === null) {

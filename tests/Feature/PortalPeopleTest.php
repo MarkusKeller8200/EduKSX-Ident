@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -232,6 +233,23 @@ class PortalPeopleTest extends TestCase
         $this->membership($this->beat)->update(['org_role' => 'admin', 'admin_since' => now()]);
         $run();
         $this->assertSame('admin', $role());
+    }
+
+    public function test_old_admin_roles_are_reported_and_no_longer_created_beside_the_portal(): void
+    {
+        $old = $this->staff('alt', 'Alma Alt', $this->schuleB);
+        $membership = $this->membership($old, $this->schuleB);
+        $this->artisan('ident:confirm', ['membership' => $membership->id, '--admin' => true, '--operator' => 'op-1'])->assertSuccessful();   // ohne Portal wie bisher
+        $this->artisan('ident:assign', ['action' => 'admins', '--operator' => 'op-1'])->expectsOutputToContain('ohne Zuweisung')->assertSuccessful();
+        $this->assertSame([['organization_id' => $this->schuleB->id, 'account_id' => $old->id, 'gap' => 'role_only']], app(Memberships::class)->adminGaps());
+        $this->assertSame([], app(Memberships::class)->adminGaps($this->schuleA->id));
+        $this->install($old, 'org_admin', $this->schuleB);
+        $membership->refresh()->update(['org_role' => 'member']);
+        $this->assertSame('assignment_only', app(Memberships::class)->adminGaps()[0]['gap']);
+
+        $new = $this->membership($this->staff('neu', 'Nora Neu', $this->schuleA));
+        $this->artisan('ident:confirm', ['membership' => $new->id, '--admin' => true, '--operator' => 'op-1'])->expectsOutputToContain('ident:first-admin')->assertFailed();
+        $this->assertSame('member', $new->refresh()->org_role);
     }
 
     public function test_reviews(): void

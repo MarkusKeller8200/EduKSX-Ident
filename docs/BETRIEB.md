@@ -358,7 +358,7 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Grosser Sperrstand | Mehr als 10 000 Einträge: Teilstand mit der Version des letzten Eintrags (der Core holt weiter ab); ein zu grosser vollständiger Stand ergibt 503 und das Protokoll `ident.access_state.too_large` (Fehler) – dann Plattformbetrieb | Im Test |
 | Token ohne Rollen | Nur bei «nur Anmeldung» (§9b); sonst gibt es ohne eindeutige Schule, ohne Rolle und bei abgeschaltetem Modul kein Token | Im Test |
 | Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
-| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Abgleich folgt (#103) | Offen |
+| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Bei Schulen mit Portal führt allein die Zuweisung `org_admin`; `ident:confirm --admin` gibt es dort nicht mehr. `ident:assign admins --operator=<Kürzel>` zeigt, wo alte Admin-Rolle und Zuweisung nicht übereinstimmen, mit dem nächsten Schritt; es stellt nichts um, weil die Schule ihre Admin-Personen selbst bestätigt (#103, E54) | Im Test |
 
 ## 14. Halt-Recht, Besetzung und Meldeaufträge (#95, #102)
 

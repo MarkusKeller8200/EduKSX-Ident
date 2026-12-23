@@ -303,6 +303,29 @@ final class Memberships
     }
 
     /**
+     * Wo die alte Admin-Rolle der Zugehörigkeit und die wirksame Zuweisung `org_admin` nicht übereinstimmen (#103).
+     *
+     * @return list<array{organization_id: string, account_id: string, gap: 'role_only'|'assignment_only'}>
+     */
+    public function adminGaps(?string $organizationId = null): array
+    {
+        $now = now();
+        $holders = RoleAssignment::query()->where('function_role', 'org_admin')->where('state', RoleAssignment::ACTIVE)->where('valid_from', '<=', $now)
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now))->when($organizationId !== null, fn ($q) => $q->where('organization_id', $organizationId))
+            ->get()->filter(fn (RoleAssignment $a): bool => array_keys($a->scopes) === ['organization'])->keyBy(fn (RoleAssignment $a): string => "{$a->organization_id}|{$a->account_id}");
+        $out = [];
+        foreach (Membership::query()->where('status', Membership::CONFIRMED)->when($organizationId !== null, fn ($q) => $q->where('organization_id', $organizationId))
+            ->orderBy('organization_id')->orderBy('id')->lazy() as $m) {
+            $holds = $holders->has("{$m->organization_id}|{$m->account_id}");
+            if ($holds !== ($m->org_role === 'admin')) {
+                $out[] = ['organization_id' => $m->organization_id, 'account_id' => $m->account_id, 'gap' => $holds ? 'assignment_only' : 'role_only'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Alle fünf Minuten: Beginn, Ablauf und automatische Sperre der Zuweisung `org_admin` in der Rolle der Organisation
      * nachführen (#150); im Portal löst sie keinen Schritt aus. Nur für Organisationen, die das Portal erhalten haben,
      * und nie für eine Admin-Rolle, die ohne Zuweisung oder erst nach deren Ende über einen Befehl entstanden ist (#103).

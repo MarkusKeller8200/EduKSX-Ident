@@ -31,13 +31,14 @@ use Illuminate\Support\Str;
  *     php artisan ident:assign due --org=<ID>             (noch zu bestätigen; protokolliert)
  *     php artisan ident:assign review-run                 (täglich: erinnern, Versäumtes sperren oder melden)
  *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]   (mit Kürzel, wird protokolliert)
+ *     php artisan ident:assign admins [--org=<ID>]        (alte Admin-Rolle ohne Zuweisung und umgekehrt, #103; ändert nichts)
  *     php artisan ident:assign prune      (Verlauf des Sperrstands und abgelaufene Zuweisungen bereinigen)
  */
 final class ManageAssignments extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, review, due, review-run, list, prune}
+    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, review, due, review-run, list, admins, prune}
         {assignment? : ID der Zuweisung (approve, reject, suspend, resume, revoke, review)}
         {--org= : Organisation} {--account= : Konto, das die Rolle erhält} {--role= : Funktionsrolle}
         {--scope=* : Geltungsbereich typ:id (je Typ einer)} {--from= : Beginn (UTC, ISO 8601; sonst jetzt)}
@@ -56,6 +57,9 @@ final class ManageAssignments extends Command
         }
         if ($this->operator() === null) {
             return self::INVALID;
+        }
+        if ($action === 'admins') {
+            return $this->admins();
         }
         if ($action === 'prune') {
             $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
@@ -186,6 +190,25 @@ final class ManageAssignments extends Command
             $a->valid_until?->format('Y-m-d\TH:i\Z') ?? '–', $a->state,
         ])->all());
         $this->audit($due ? 'assignment.due' : 'assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs
+
+        return self::SUCCESS;
+    }
+
+    /** Bericht statt Umstellung: Wer eine Schule verwaltet, bestätigt immer die Schule selbst (E26, E54), auch bei alten Admin-Rollen. */
+    private function admins(): int
+    {
+        $org = is_string($this->option('org')) && $this->option('org') !== '' ? $this->option('org') : null;
+        if ($org !== null && ! Str::isUuid($org)) {
+            return $this->reject('--org als UUID angeben.');
+        }
+        $gaps = app(Memberships::class)->adminGaps($org === null ? null : strtolower($org));
+        $this->audit('assignment.admins', $org === null ? null : strtolower($org), ['count' => count($gaps)]);   // zeigt Konto-IDs
+        $this->table(['Organisation', 'Konto', 'Befund'], array_map(fn (array $g): array => [$g['organization_id'], $g['account_id'],
+            $g['gap'] === 'role_only' ? 'Admin nur über die Zugehörigkeit, ohne Zuweisung' : 'Zuweisung ohne Admin in der Zugehörigkeit'], $gaps));
+        if ($gaps !== []) {
+            $this->line('Ohne Zuweisung: Die Schule vergibt «Organisations-Admin» im Portal; hat sie keine Admin-Person, mit ident:first-admin. Soll die Person nicht mehr verwalten: ident:revoke oder neu bestätigen ohne --admin.');
+            $this->line('Zuweisung ohne Admin: gleicht sich bei Schulen mit Portal alle fünf Minuten an, sonst die Zuweisung mit ident:assign revoke beenden.');
+        }
 
         return self::SUCCESS;
     }
