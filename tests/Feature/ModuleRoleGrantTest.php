@@ -68,6 +68,7 @@ final class ModuleRoleGrantTest extends TestCase
             'Dienst' => [['actors' => ['service']]],
             'Rechteverwaltung' => [['category' => 'access']],
             'Kontrolle' => [['category' => 'governance']],
+            'Schutzklasse des Systems' => [['protection' => 'system']],
             'schützenswert' => [['sensitive' => true, 'protection' => 'privileged']],
             'nicht für die ganze Schule' => [['scope_types' => ['class']]],
         ];
@@ -91,6 +92,9 @@ final class ModuleRoleGrantTest extends TestCase
         $access['function_roles']['governance.data_owner'] = ['audit'];
         $this->assertNotNull(AssignableRoles::excluded($access, 'member'));
         $this->assertNotNull(AssignableRoles::excluded($access, 'audit'));
+        $this->assertNull(AssignableRoles::excluded($access, 'editor'));
+        $access['function_roles']['governance.data_owner'][] = 'editor';   // auch gemischt zugeordnet
+        $this->assertNotNull(AssignableRoles::excluded($access, 'editor'));
         foreach (['governance.security_officer', 'governance.data_protection_officer', 'pupil.student', 'provider.it_admin', 'board.president', 'unbekannt'] as $role) {
             $this->assertFalse(AssignableRoles::mayGrant($role, []), $role);
         }
@@ -145,7 +149,7 @@ final class ModuleRoleGrantTest extends TestCase
     public function test_ordinary_role_is_effective_at_once_and_appears_with_its_origin(): void
     {
         $this->release();
-        $this->assertSame(['reader'], $this->roles($this->owner));
+        $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
         $caretaker = $this->person('911', $this->schuleA);
         $this->assertSame([], $this->token($caretaker), 'ohne Zuweisung kein Token');
 
@@ -383,6 +387,7 @@ final class ModuleRoleGrantTest extends TestCase
         $this->assertSame('requested', $this->step('suspend', $this->teacher, 'editor', 60));
         $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
         // wer den offenen Antrag bestätigen könnte, dem setzt die antragstellende Person nichts aus (VM11 d)
+        $this->give($this->owner, 'pedagogy.teacher', $this->admin);
         $this->denied(fn () => $this->step('suspend', $this->owner, 'reader'), 'involved');
         app(ModuleRoles::class)->approve($this->suspension($this->teacher), $this->owner, self::ORDER, 'test-op');
         $this->assertSame(['reader'], $this->roles($this->teacher));

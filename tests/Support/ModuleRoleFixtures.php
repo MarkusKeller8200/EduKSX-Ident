@@ -62,7 +62,6 @@ trait ModuleRoleFixtures
         $access['roles'] += ['editor' => ['terms.read', 'terms.edit'], 'lead' => ['terms.publish']];
         $access['function_roles']['pedagogy.teacher'] = ['reader', 'editor'];
         $access['function_roles']['administration.clerk'] = ['reader'];
-        $access['function_roles']['governance.data_owner'] = ['reader'];
 
         return $assignable === null ? $access : [...$access, 'assignable_roles' => $assignable];
     }

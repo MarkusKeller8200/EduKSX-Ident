@@ -8,6 +8,7 @@ use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Access\ManifestRelease;
 use EduKSX\Core\Access\RoleCatalog;
+use Illuminate\Support\Str;
 
 /**
  * Welche Rollen eines Moduls lassen sich im Modul vergeben oder aussetzen (#183; Architektur KONZEPT-ROLLEN §8m VM3, VM4,
@@ -114,12 +115,12 @@ final class AssignableRoles
             $problem = match (true) {
                 $ability === null => 'ein Recht ist unbekannt',
                 AccessManifest::context($manifest, (string) $key) !== 'organization' => 'Recht der Plattform',
-                ($ability['category'] ?? null) !== 'functional' => 'kein fachliches Recht',
+                ($ability['category'] ?? null) !== 'functional' || ($ability['protection'] ?? 'system') === 'system' => 'kein fachliches Recht',
                 ! in_array('person', (array) ($ability['actors'] ?? []), true) => 'Recht nur für Dienste',
                 ($ability['sensitive'] ?? true) !== false => 'besonders schützenswerte Angaben',
                 ($ability[AccessManifest::ELEVATED] ?? false) !== false || str_ends_with((string) $key, AccessManifest::PROTECTED_SUFFIX) => 'geschützte Feldgruppe',
                 AccessManifest::restrictsProcessing((string) $key) => 'eingeschränkte Bearbeitung',
-                str_starts_with((string) $key, 'access.') || str_starts_with((string) $key, 'audit.') || str_starts_with((string) $key, 'backups.') || str_starts_with((string) $key, 'security.') => 'Rechteverwaltung, Protokoll oder Sicherung',
+                Str::startsWith((string) $key, ['access.', 'audit.', 'backups.', 'security.', 'security_log.']) => 'Rechteverwaltung, Protokoll oder Sicherung',
                 ! in_array('organization', (array) ($ability['scope_types'] ?? []), true) => 'gilt nicht für die ganze Organisation',
                 default => null,
             };
@@ -127,14 +128,11 @@ final class AssignableRoles
                 return $problem.(is_string($key) ? " («{$key}»)" : '');
             }
         }
-        $sources = [];
+        // eine einzige Zuordnung genügt: auch eine Rolle, die daneben andere Funktionen erhalten (RU5; ebenso der Core)
         foreach (is_array($manifest['function_roles'] ?? null) ? $manifest['function_roles'] : [] as $functionRole => $moduleRoles) {
-            if (in_array($role, (array) $moduleRoles, true)) {
-                $sources[] = (string) $functionRole;
+            if (in_array($role, (array) $moduleRoles, true) && AccessRole::isGovernance((string) $functionRole, CustomRole::of($manifest))) {
+                return 'Rolle einer Funktion der Governance';
             }
-        }
-        if ($sources !== [] && array_filter($sources, fn (string $source): bool => ! str_starts_with($source, 'governance.')) === []) {
-            return 'Rolle einer Funktion der Governance';
         }
 
         return null;

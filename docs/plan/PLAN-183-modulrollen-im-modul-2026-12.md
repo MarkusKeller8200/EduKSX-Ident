@@ -9,7 +9,7 @@ fertigen 0.4.0. Gegenstücke: EduKSX-Core #509, EduKSX-UI (Baustein `RoleAssignm
 | Nr. | Teil | Inhalt | Konzept | Status |
 | --- | --- | --- | --- | --- |
 | M1 | Schlüssel im Manifest | `access.assignable_roles` annehmen und prüfen, auch solange der eingebundene Core ihn nicht kennt. Eine unbekannte oder ausgeschlossene Rolle weist das ganze Manifest ab. Im Modus der Plattform unzulässig | VM3, VM18 | Im Test |
-| M2 | Ausgeschlossene Rollen | Zugangsrolle, Rollen ohne Rechte, Plattformrollen, jede Rolle mit einem Recht, das nicht fachlich ist (`category` ungleich `functional`), das keine Person ausüben darf, `sensitive` oder `elevated` ist, zur eingeschränkten Bearbeitung oder zum Halt gehört | VM3 | Im Test |
+| M2 | Ausgeschlossene Rollen | Zugangsrolle, Rollen ohne Rechte, Plattformrollen, jede Rolle mit einem Recht, das nicht fachlich ist (`category` ungleich `functional`), das keine Person ausüben darf, `sensitive` oder `elevated` ist, zur eingeschränkten Bearbeitung oder zum Halt gehört, und jede Rolle, die eine Funktion der Governance erhält, auch wenn andere sie ebenfalls erhalten (RU5, wie im Core) | VM3 | Im Test |
 | M3 | Freigabe der Schule | Teil der Berechtigungskonfiguration je Schule und Modul (`ident:access-config`), mit zweiter Person: vergebbare Rollen und Funktionsrollen mit dem Recht zu vergeben. Wer dieses Recht hat oder damit erhält, genehmigt nicht. Ab Werk leer | VM3, VM4, VM16, VM19 | Im Test |
 | M4 | Bestand | Tabellen `module_assignments`, `role_suspensions`, `module_role_acts` (für die Sichtung), `module_role_traces` (für die Fristen von 12 Monaten) | VM2, VM10, VM13 | Im Test |
 | M5 | Regeln der Vergabe | nie an sich selbst, nie an Personen mit dem Recht zu vergeben, nie an Lernende und Erziehungsberechtigte, höchstens 12 Monate, zweite Person bei `privileged` oder Freigabe | VM4 bis VM6 | Im Test |
@@ -95,6 +95,7 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | Punkt | Wer | Status |
 | --- | --- | --- |
 | Core mit #509 im Modul: Token lesen (`origin`, `suspended`), Anmeldung auch, wenn alle Rollen ausgesetzt sind, Seite der Vergabe | EduKSX-Core | Offen |
+| Core mit #506 auch in Ident, bevor ein Modul `overview_roles` (§8l RU5) in sein Manifest aufnimmt: Der heute eingebundene Core weist den Schlüssel ab | Ident, mit der Core-Fassung 0.13.0 | Offen |
 | Anwendung «Ident-Bestätigung» in Zitadel (BETRIEB §9d) | Betrieb mit projektverantwortlicher Person | Offen |
 | Erprobung auf test: Bestätigung mit Passkey, sofortige Wirkung im Modul, Ausgesetztes nie im Zugriffstoken und nie nach einem Token-Austausch, Lebensdauer des Zugriffstokens (VM22 l), keine Sperre des Kontos durch eine entwertete Kennung (VM22 h) | Ident mit projektverantwortlicher Person | Offen |
 | Mailweg (EL12) für die Mitteilung an die Person | EduKSX-Architektur | Offen |
