@@ -26,10 +26,10 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.9; Mei
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
-| #180 | 0.4.0 | Im Test | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test zuerst Ident, dann das Glossary. Die fertige 0.4.0 braucht die fertige Core 0.12.0 |
-| #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test, sobald das Glossary `member` im Manifest führt. Ansicht im Portal: #150 |
+| #180 | 0.4.0 | Im Test | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test seit 23.12.2026 mit dem Glossary. Die fertige 0.4.0 braucht die fertige Core 0.12.0 |
+| #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test seit 23.12.2026 mit dem Glossary belegt, Testliste noch abzuhaken. Ansicht im Portal: #150 |
 | #162 | 0.4.0 | Im Test | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; auf test `interruptOnError` belegen |
-| #174 | 0.4.0 | Im Test | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen, dass die Verwaltung von Zitadel erreichbar bleibt (BETRIEB §9c) |
+| #174 | 0.4.0 | Im Test | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen: Anmeldung beider Konten der Verwaltung bei gefüllter Liste und der Rückweg nach KONZEPT-ANMELDUNG PP16 (BETRIEB §9c) |
 | #173 | 0.4.0 | Im Test | Neue geschützte Rechte einer Plattformrolle nur mit zweiter Person (FS9). |
 | #177 | 0.4.0 | Im Test | Zweite Person auch bei neuen oder neu gekennzeichneten fachlichen Plattformrollen (FS9 b); Protokoll zum Vermerk `link_email` mit beiden Personen und Grund (FA8). Eine fachliche Rolle nur mit normalen Rechten gibt es nicht: Der Core verlangt für Plattformrechte mindestens `privileged` (E65) |
 | #170 | 0.4.0 | Im Test | Ohne Rolle kein Token, ausser «nur Anmeldung» (`ident:client`, BETRIEB §9b). Der Vermerk «Wahl entfallen» kommt mit der Wahl der Schule (#146). `link_email` mit zweiter Person (FA8) |
@@ -37,6 +37,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.9; Mei
 | #168 | 0.4.0 | Im Test | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen |
 | #166 | 0.4.0 | Im Test | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11) |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
+| #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
