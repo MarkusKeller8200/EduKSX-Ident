@@ -46,7 +46,7 @@ final class AccessRegister
         if (! is_array($access)) {
             return [];
         }
-        $problems = [...AccessManifest::problems($access), ...AccessRole::problems($access)];
+        $problems = AccessManifest::problems($access);
         if ($problems !== []) {
             return $problems;
         }
@@ -74,7 +74,7 @@ final class AccessRegister
         if ($release === null) {
             return false;
         }
-        $this->assertNoSpecial($release);
+        $this->assertAllowed($release);
         DB::transaction(function () use ($module, $release, $operator) {
             $this->lock($module);
             if ($this->platformGains($module, $release) !== []) {
@@ -91,7 +91,7 @@ final class AccessRegister
     {
         $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): void {
             ActingAccount::assert($by, 'invalid_access_manifest');
-            $this->assertNoSpecial($release);
+            $this->assertAllowed($release);
             if ($release->requested_at !== null) {
                 $this->refuse('Für diese Fassung ist schon ein Antrag offen.');
             }
@@ -109,7 +109,7 @@ final class AccessRegister
     {
         return $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): array {
             ActingAccount::assert($by, 'invalid_access_manifest');
-            $this->assertNoSpecial($release);
+            $this->assertAllowed($release);
             if ($release->requested_at === null || $release->requested_at < Carbon::now()->subDays(self::REQUEST_DAYS)) {
                 $this->refuse('Für diese Fassung ist kein Antrag offen.');
             }
@@ -238,8 +238,13 @@ final class AccessRegister
         throw new ProblemException(422, 'invalid_access_manifest', $message);
     }
 
-    private function assertNoSpecial(ModuleAccessManifest $release): void
+    /** Auch eine früher erfasste Fassung muss den heutigen Regeln genügen, z. B. der Kennzeichnung der Zugangsrolle (#180). */
+    private function assertAllowed(ModuleAccessManifest $release): void
     {
+        $problems = AccessManifest::problems($release->access);
+        if ($problems !== []) {
+            $this->refuse('Diese Fassung ist nicht mehr gültig: '.implode(' ', $problems));
+        }
         foreach (RoleAssignments::NEVER_FOR_SPECIAL as $role) {
             if (self::grantsSpecial($release->access, $role)) {
                 throw new ProblemException(422, 'invalid_access_manifest',

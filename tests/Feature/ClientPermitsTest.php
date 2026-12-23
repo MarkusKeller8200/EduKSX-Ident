@@ -237,6 +237,7 @@ final class ClientPermitsTest extends TestCase
     {
         $access = self::access();
         $access['roles']['member'] = [];
+        $access['access_role'] = 'member';
         $access['function_roles']['pedagogy.teacher'][] = 'member';
         $this->approveAccess($access);
         $service = app(AccessConfigurations::class);

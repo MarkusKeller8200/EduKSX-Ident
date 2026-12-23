@@ -3,6 +3,7 @@
 namespace App\Access;
 
 use App\Models\AccessConfiguration;
+use EduKSX\Core\Access\AccessRole as MarkedRole;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Access\ManifestRelease;
 use EduKSX\Core\Access\RoleCatalog;
@@ -11,9 +12,9 @@ use EduKSX\Core\Access\RoleCatalog;
  * Zugangsrolle eines Moduls (#161; Architektur KONZEPT-ROLLEN §8j, RO27, GR1 bis GR4, GR7) als reine Regeln: die eine
  * Modulrolle ohne ein einziges Recht, die im Modul nur das Konto bei der ersten Anmeldung begründet.
  *
- * - Höchstens eine je Modul; erkannt am Manifest, weil sie dort keine Rechte hat (GR1). Keine Zugangsrolle ist eine Rolle
- *   ohne Rechte, die das Modul nur für Funktionen der Governance vorsieht: Sie bringt die Funktion ins Token, damit der
- *   Core das Recht auf den Halt gibt (z. B. `audit_hold` der Registry).
+ * - Höchstens eine je Modul; nur die, die das Manifest mit `access_role` kennzeichnet (GR1, #180). Der Core prüft die Angabe.
+ *   Jede andere Rolle ohne Rechte ist nur für Funktionen der Governance zulässig: Sie bringt die Funktion ins Token, damit
+ *   der Core das Recht auf den Halt gibt (z. B. `audit_hold` der Registry).
  * - Nur aus Funktionsrollen der Mitarbeitenden (Gruppe `staff` des Katalogs und davon abgeleitete eigene Rollen), nie
  *   für Lernende, Erziehungsberechtigte, Behörden, Externe oder `org_admin` allein (GR2).
  * - Der Vorschlag des Moduls wirkt nie von selbst, auch nicht als Ausgangsstand einer neuen Schule: Es gilt nur, was die
@@ -22,34 +23,28 @@ use EduKSX\Core\Access\RoleCatalog;
  */
 final class AccessRole
 {
-    /** Schlüssel im Manifest der Organisation: Namen der Modulrollen ohne Rechte. */
+    /** Schlüssel im Manifest der Organisation: die Zugangsrolle als Liste (nicht `access_role` aus dem Steckbrief). */
     public const KEY = 'access_roles';
 
     /** Bereiche, deren Personen in derselben Organisation nie eine Zugangsrolle erhalten (GR2, GR7). */
     public const EXCLUDED_AREAS = ['pupil', 'parent'];
 
     /**
-     * Modulrollen ohne ein einziges Recht, ausser denen allein für die Governance.
+     * Die im Manifest gekennzeichnete Zugangsrolle als Liste, leer ohne. Eine ältere, schon genehmigte Fassung ohne
+     * Kennzeichnung hat keine.
      *
      * @param  array<array-key, mixed>  $manifest  Manifest des Moduls, vor dem Filter auf den freigegebenen Stand
      * @return list<string>
      */
     public static function names(array $manifest): array
     {
-        $names = [];
-        foreach (self::table($manifest, 'roles') as $role => $abilities) {
-            $for = array_keys(array_filter(self::table($manifest, 'function_roles'), fn (mixed $given): bool => in_array((string) $role, (array) $given, true)));
-            $governance = $for !== [] && array_filter($for, fn (int|string $functionRole): bool => ! str_starts_with((string) $functionRole, 'governance.')) === [];
-            if ($abilities === [] && ! $governance) {
-                $names[] = (string) $role;
-            }
-        }
+        $name = self::name($manifest);
 
-        return $names;
+        return $name === null ? [] : [$name];
     }
 
     /**
-     * Modulrollen ohne Rechte, die das Modul allein für die Governance vorsieht. Auch eine Schule darf sie nur dort zuordnen,
+     * Alle anderen Modulrollen ohne Rechte: nur für die Governance zulässig (GR1). Auch eine Schule darf sie nur dort zuordnen,
      * sonst käme eine Person ohne Freigabe nach GR3 zu einem Eintrag im Token.
      *
      * @param  array<array-key, mixed>  $manifest
@@ -75,28 +70,7 @@ final class AccessRole
     /** @param  array<array-key, mixed>  $manifest */
     public static function name(array $manifest): ?string
     {
-        $names = self::names($manifest);
-
-        return count($names) === 1 ? $names[0] : null;
-    }
-
-    /**
-     * Verstösse eines neuen Manifests gegen GR1 und GR2.
-     *
-     * @param  array<array-key, mixed>  $manifest
-     * @return list<string>
-     */
-    public static function problems(array $manifest): array
-    {
-        $names = self::names($manifest);
-        $problems = count($names) > 1 ? ['access.roles: Höchstens eine Modulrolle ohne Rechte (Zugangsrolle, GR1): '.implode(', ', $names).'.'] : [];
-        foreach (self::table($manifest, 'function_roles') as $functionRole => $moduleRoles) {
-            if (array_intersect($names, (array) $moduleRoles) !== [] && ! self::eligible((string) $functionRole, [])) {
-                $problems[] = "function_roles «{$functionRole}»: Die Zugangsrolle ist nur für Mitarbeitende zulässig (GR2).";
-            }
-        }
-
-        return $problems;
+        return MarkedRole::name($manifest);
     }
 
     /**
@@ -164,17 +138,16 @@ final class AccessRole
 
     /**
      * Freigegebener Stand des Manifests ({@see ManifestRelease::snapshot()}) ohne die Zugangsrolle: Erhält sie später ein
-     * Recht, ist sie eine gewöhnliche Modulrolle und wartet als neue auf die Schule (E74).
+     * Recht, ist sie eine gewöhnliche Modulrolle und wartet als neue auf die Schule (E74). Dasselbe gilt für eine Rolle ohne
+     * Rechte ausserhalb der Governance, die in einer Fassung aus der Zeit vor der Kennzeichnung noch steht.
      *
      * @param  array<array-key, mixed>  $manifest
      * @return array<string, array<string, string>>
      */
     public static function snapshot(array $manifest): array
     {
-        $names = self::names($manifest);
         $snapshot = ManifestRelease::snapshot($manifest);
-        $snapshot[ManifestRelease::TEMPLATE] = array_filter($snapshot[ManifestRelease::TEMPLATE] ?? [],
-            fn (string $item): bool => ! in_array(substr($item, (int) strrpos($item, '/') + 1), $names, true), ARRAY_FILTER_USE_KEY);
+        $snapshot[ManifestRelease::TEMPLATE] = array_filter($snapshot[ManifestRelease::TEMPLATE] ?? [], self::ordinary($manifest), ARRAY_FILTER_USE_KEY);
 
         return $snapshot;
     }
@@ -189,12 +162,24 @@ final class AccessRole
      */
     public static function withoutProposal(array $updates, array $manifest): array
     {
-        $names = self::names($manifest);
-        $template = array_values(array_filter($updates[ManifestRelease::TEMPLATE] ?? [],
-            fn (string $item): bool => ! in_array(substr($item, (int) strrpos($item, '/') + 1), $names, true)));
+        $template = array_values(array_filter($updates[ManifestRelease::TEMPLATE] ?? [], self::ordinary($manifest)));
         unset($updates[ManifestRelease::TEMPLATE]);
 
         return $template === [] ? $updates : [ManifestRelease::TEMPLATE => $template, ...$updates];
+    }
+
+    /**
+     * Einträge der Vorlage («Funktionsrolle/Modulrolle»), die mit einem Update warten und gelten: alle ausser Rollen ohne
+     * Rechte ausserhalb der Governance.
+     *
+     * @param  array<array-key, mixed>  $manifest
+     * @return callable(string): bool
+     */
+    private static function ordinary(array $manifest): callable
+    {
+        $empty = [...self::names($manifest), ...self::governanceOnly($manifest)];
+
+        return fn (string $item): bool => str_starts_with($item, 'governance.') || ! in_array(substr($item, (int) strrpos($item, '/') + 1), $empty, true);
     }
 
     /**

@@ -30,7 +30,8 @@
 > 0.4.0-beta.5 mit dem freigegebenen Stand der Rechte (#166) und dem Beginn einer Zuweisung (#168)
 > und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170),
 > danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173),
-> 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174), 0.4.0-beta.9 mit der zweiten Person bei fachlichen Plattformrollen (#177).
+> 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174), 0.4.0-beta.9 mit der zweiten Person bei fachlichen Plattformrollen (#177)
+> und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180).
 
 ## Umgesetzt
 
