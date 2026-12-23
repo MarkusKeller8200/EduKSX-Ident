@@ -50,9 +50,13 @@
             <script src="{{ asset('js/first-admin.js') }}" defer></script>
         @elseif ($step === 'decide')
             <p>Diese Person soll die Rechte dieser Schule in EduKSX verwalten. Bitte vergleichen Sie die Angaben mit dem schriftlichen Auftrag und lehnen Sie ab, wenn etwas nicht stimmt.</p>
+            @if ($involved)
+                <p class="error">Die vorgesehene oder die beantragende Person hat selbst das Schulpräsidium. Bestätigen darf dann nur eine andere vorgesetzte Stelle.</p>
+            @endif
             <dl>
                 <dt>Schule</dt><dd>{{ $organization }}</dd>
-                <dt>Vorgesehene Person</dt><dd>{{ $person }}</dd>
+                <dt>Vorgesehene Person</dt><dd>{{ $person }}<br><span class="hint">{{ $traits }}</span></dd>
+                <dt>Gilt</dt><dd>{{ $period }}</dd>
                 @if ($requestedBy !== null)
                     <dt>Beantragt von der Schule durch</dt><dd>{{ $requestedBy }}</dd>
                 @endif
@@ -68,7 +72,7 @@
                 </div>
             </form>
         @elseif ($result === 'confirmed')
-            <p role="status">Vielen Dank. Die Person ist jetzt Organisations-Admin Ihrer Schule. Sie können dieses Fenster schliessen.</p>
+            <p role="status">Vielen Dank. Die Person ist {{ $from === null ? 'jetzt' : 'ab '.$from }} Organisations-Admin Ihrer Schule. Sie können dieses Fenster schliessen.</p>
         @elseif ($result === 'rejected')
             <p role="status">Sie haben abgelehnt. Es wurden keine Rechte vergeben. Der Plattformbetrieb meldet sich bei Ihrer Schule.</p>
         @else

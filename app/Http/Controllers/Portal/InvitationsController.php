@@ -58,7 +58,7 @@ final class InvitationsController extends PortalController
         });
     }
 
-    /** @param  array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>, sent?: list<string>, failed?: bool}|null  $issued */
+    /** @param  array{created: list<array{id: string, email: string, link: string}>, skipped: list<array{email: string, reason: string}>, sent?: list<string>, failed?: bool}|null  $issued */
     private function list(?array $issued): Response
     {
         $organization = $this->context->organization();

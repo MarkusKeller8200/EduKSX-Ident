@@ -42,7 +42,11 @@ final class ConfirmMembership extends Command
             return self::INVALID;
         }
         try {
-            $memberships->confirm($m, null, $roles, $this->option('admin') ? 'admin' : null);
+            $role = $this->option('admin') ? 'admin' : null;
+            if ($m->organization?->privacy_notice_version !== null) {   // auch ein Vorschlag aus Edulog als Admin zählt hier nicht
+                $role = $m->account !== null && $memberships->holdsOrgAdmin($m->account, $m->organization_id) ? 'admin' : 'member';
+            }
+            $memberships->confirm($m, null, $roles, $role);
         } catch (ProblemException $e) {
             $this->error($e->getMessage());
 

@@ -5,8 +5,10 @@ namespace App\Access;
 use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\FirstAdminRequest;
+use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
+use App\Portal\PortalOperators;
 use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Access\GuestSession;
 use EduKSX\Core\Problem\ProblemException;
@@ -52,6 +54,12 @@ final class FirstAdmin
     /** @return array{request: FirstAdminRequest, token: string} */
     private function issue(Organization $organization, Account $account, ?RoleAssignment $assignment, string $function, string $channel, string $order, string $operator): array
     {
+        // gilt auch auf der Befehlszeile: Niemand vom Betrieb bringt sich selbst oder den eigenen Antrag voran
+        foreach (array_filter([(string) $account->id, $assignment?->requested_by]) as $id) {
+            if (OperatorLog::same($operator, PortalOperators::all()[strtolower($id)] ?? null)) {
+                $this->refuse('Der Vorschlag betrifft Ihr eigenes Konto oder Ihren eigenen Antrag. Das übernimmt eine andere Person des Betriebs.');
+            }
+        }
         $function = trim($function);
         if (preg_match('/^[\p{L}][\p{L} ()\/.-]{1,99}$/u', $function) !== 1) {
             $this->refuse('Die bestätigende Stelle als Funktion angeben, nie mit Namen (2–100 Zeichen), z. B. «Präsidium der Schulpflege».');
@@ -105,6 +113,22 @@ final class FirstAdmin
         return null;
     }
 
+    /**
+     * Woran sich ein Zweitkonto unter fremdem Namen erkennen lässt: Adresse, Weg der Anmeldung und ob die Adresse zur Einladung
+     * passte. Nur für die Entscheidung über eine Admin-Person.
+     */
+    public static function traits(Account $account, string $organizationId): string
+    {
+        $match = Invitation::query()->where('organization_id', $organizationId)->where('accepted_by', $account->id)->latest('decided_at')->value('address_match');
+
+        return implode(', ', array_filter([$account->email ?? 'ohne E-Mail-Adresse', $account->edulog_tech_id !== null ? 'Anmeldung mit Edulog' : 'Anmeldung mit Konto bei Ident',
+            match ($match) {
+                Invitation::OTHER_ADDRESS => 'Achtung: andere Adresse als eingeladen',
+                Invitation::UNVERIFIED_ADDRESS => 'Achtung: Adresse nicht bestätigt',
+                default => null,
+            }]));
+    }
+
     /** Offener Antrag zur Sitzung der bestätigenden Stelle; null, wenn er nicht mehr entschieden werden kann. */
     public function forSession(?GuestSession $session): ?FirstAdminRequest
     {
@@ -125,6 +149,9 @@ final class FirstAdmin
                 default => $this->assignments->reject($requested, $current->order_reference, OperatorLog::CONFIRMING),
             };
             $this->close($current, $confirmed ? FirstAdminRequest::CONFIRMED : FirstAdminRequest::REJECTED, OperatorLog::CONFIRMING, ['assignment_id' => $assignment?->id]);
+            if ($confirmed) {
+                $current->forceFill(['assignment_id' => $assignment?->id])->save();   // damit die Schule sieht, wer bestätigt hat
+            }
 
             return $assignment;
         });

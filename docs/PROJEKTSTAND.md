@@ -71,7 +71,7 @@
   nachvollziehbar), #78 (Bindung an die geprüfte Adresse hinter einem Proxy) – alle `triage`
 - Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
   Ereignisse aus `ident.events.zitadel` abonnieren
-- Portal auf test erproben (#191), Einladungen per Mail (#192), gemeinsamer Baustein (#193), Konten beim Anmeldedienst löschen (#194)
+- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Konten beim Anmeldedienst löschen (#194)
 
 ## Technik
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Access\AccessRegister;
+use App\Access\AccountAccess;
 use App\Access\FirstAdmin;
 use App\Access\RoleAssignments;
 use App\Membership\Memberships;
@@ -122,7 +123,7 @@ class PortalOperatorTest extends TestCase
         $link = $this->post($url, $data)->assertOk()->inertiaProps('issued')['value'];
         $code = $this->post($url, ['action' => 'code', 'channel' => 'phone'])->assertOk()->inertiaProps('issued')['value'];
         $this->flushSession();
-        $page = $this->post('/bestaetigung', ['key' => explode('#', $link)[1], 'code' => $code])->assertOk()->assertSee('Doris Muster')->assertSee('Carla Beispiel');
+        $page = $this->post('/bestaetigung', ['key' => explode('#', $link)[1], 'code' => $code])->assertOk()->assertSee('Doris Muster')->assertSee('Carla Beispiel')->assertSee('doris@schule.example')->assertSee('ab sofort, unbefristet');
         $this->assertSame(1, preg_match('/name="ticket" value="([^"]+)"/', (string) $page->getContent(), $m));
         $this->post('/bestaetigung/entscheid', ['ticket' => html_entity_decode($m[1] ?? ''), 'decision' => 'confirm', 'independent' => '1'])->assertOk();
         $assignment->refresh();
@@ -130,6 +131,8 @@ class PortalOperatorTest extends TestCase
         $this->assertDatabaseHas('security_events', ['action' => 'ident.first_admin.confirmed', 'organization_id' => $this->schuleB->id, 'actor_type' => 'guest']);
         app(Memberships::class)->reconcileOrgRoles();
         $this->assertSame('admin', Membership::query()->find($person)?->org_role);
+        $this->signIn($carla, $this->schuleB);
+        $this->page("/portal/schule/personen/{$person}", 'school/person', fn (AssertableInertia $p) => $p->where('assignments.0.approved_by', 'der vorgesetzten Stelle'));
     }
 
     public function test_the_body_does_not_replace_an_approver_of_the_school(): void
@@ -157,6 +160,37 @@ class PortalOperatorTest extends TestCase
         $this->assertFalse(FirstAdminRequest::pending()->exists());
         $first->createFor($request(), 'Schulpräsidium', 'mail', 'B-3', 'op-a');
         $this->assertSame(FirstAdminRequest::EXPIRED, $body->refresh()->state);
+    }
+
+    public function test_the_body_confirms_only_requests_that_still_count(): void
+    {
+        $doris = $this->staff('doris', 'Doris Muster', $this->schuleA);
+        RoleAssignment::query()->where('account_id', $this->beat->id)->update(['state' => RoleAssignment::SUSPENDED]);
+        $assignments = app(RoleAssignments::class);
+        $assignment = $assignments->request($this->schuleA, $doris, 'org_admin', ['organization' => (string) $this->schuleA->id],
+            now()->toDateTimeImmutable(), now()->addDays(5)->toDateTimeImmutable(), null, $this->anna, 'SCH-1', 'portal', true);
+        $this->assertTrue($assignments->needsBody($assignment));
+        $this->assertFalse($assignments->bodyInvolved($assignment));
+        $this->install($doris, 'board.president');
+        $this->assertTrue($assignments->bodyInvolved($assignment), 'das Präsidium bestätigt sich nicht selbst');
+
+        // niemand vom Betrieb bringt den eigenen Antrag voran, auch nicht auf der Befehlszeile
+        $this->operators("op-a:{$this->anna->id}");
+        $create = fn (string $operator) => $this->artisan('ident:first-admin', ['action' => 'create', '--assignment' => $assignment->id, '--function' => 'Schulpflege', '--channel' => 'mail', '--order' => 'B-1', '--operator' => $operator]);
+        $create('op-a')->expectsOutputToContain('eigenes Konto')->assertFailed();
+        // genehmigen auf der Befehlszeile darf nur, wer es an der Schule darf
+        $other = $this->staff('emil', 'Emil Mitglied', $this->schuleA);
+        $this->artisan('ident:assign', ['action' => 'approve', 'assignment' => $assignment->id, '--approved-by' => $other->id, '--order' => 'B-1', '--operator' => 'op-b'])->expectsOutputToContain('nicht genehmigen')->assertFailed();
+
+        // das Konto der beantragenden Person wird gesperrt: Der Betreiberbereich zeigt den Weg zur Erstbesetzung
+        app(AccountAccess::class)->lock($this->anna, 'deactivated');
+        $this->assertFalse($assignments->needsBody($assignment));
+        $olga = $this->staff('olga', 'Olga Betrieb', $this->schuleB);
+        $this->operator($olga);
+        $this->page("/portal/betrieb/schulen/{$this->schuleA->id}/erste-admin-person", 'operator/first-admin', fn (AssertableInertia $p) => $p->where('organization.admins', 0)->where('waiting', [])->has('members'));
+        app(AccountAccess::class)->unlock($this->anna, 'deactivated');
+        $this->travel(6)->days();
+        $this->assertFalse($assignments->needsBody($assignment), 'letzter Tag vorbei');
     }
 
     public function test_module_release_with_new_platform_rights_needs_two_operators(): void

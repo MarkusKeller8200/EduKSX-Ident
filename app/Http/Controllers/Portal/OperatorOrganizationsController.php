@@ -17,6 +17,7 @@ use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,7 +45,7 @@ final class OperatorOrganizationsController extends PortalController
     private function admins(): array
     {
         return RoleAssignment::query()->where('function_role', 'org_admin')->where('state', RoleAssignment::ACTIVE)->where('valid_from', '<=', now())
-            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->selectRaw('organization_id, count(distinct account_id) as n')->groupBy('organization_id')->pluck('n', 'organization_id')->all();
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->selectRaw('organization_id, count(distinct account_id) as n')->groupBy('organization_id')->pluck('n', 'organization_id')->all();
     }
 
     public function store(Request $request, IdentEvents $events): RedirectResponse
@@ -73,7 +74,7 @@ final class OperatorOrganizationsController extends PortalController
         return Inertia::render('operator/organization', [
             'organization' => ['id' => $o->id, 'name' => $o->name, 'canton' => $o->canton, 'enabled_at' => PortalDates::show($o->portal_enabled_at), 'notice_url' => $o->privacy_notice_url,
                 'notice_version' => $o->privacy_notice_version, 'members' => Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->count(),
-                'admins' => $this->admins()[$o->id] ?? 0],
+                'admins' => $this->admins()[$o->id] ?? 0, 'waiting' => $this->openRequest($o)?->assignment_id !== null || $this->waiting($o)->isNotEmpty()],
             'aliases' => $o->aliases->sortBy('alias')->map(fn (OrganizationAlias $a): array => ['id' => $a->id, 'alias' => $a->alias])->values()->all(),
             'cantons' => self::CANTONS,
         ]);
@@ -218,9 +219,8 @@ final class OperatorOrganizationsController extends PortalController
         $admins = $this->admins()[$o->id] ?? 0;
         // Namen der Schule nur, solange der Betrieb jemanden vorschlagen muss, und mit Eintrag bei der Schule (VS12)
         $choose = $open === null && $admins === 0;
-        $waiting = $open === null && $admins > 0 ? RoleAssignment::query()->where('organization_id', $o->id)->where('function_role', 'org_admin')->where('state', RoleAssignment::REQUESTED)
-            ->whereNotNull('requested_by')->with('account')->orderBy('created_at')->get()->reject(fn (RoleAssignment $a): bool => app(RoleAssignments::class)->hasApprover($a)) : collect();
-        if ($choose || $waiting->isNotEmpty()) {
+        $waiting = $open === null && $admins > 0 ? $this->waiting($o) : collect();
+        if ($choose || $open !== null || $waiting->isNotEmpty()) {
             $this->context->recordOperator('first_admin.members_viewed', (string) $o->id);
         }
 
@@ -228,12 +228,20 @@ final class OperatorOrganizationsController extends PortalController
             'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $admins],
             'members' => ! $choose ? [] : Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->where('account_id', '!=', $this->context->account()->id)->with('account')->get()
                 ->map(fn (Membership $m): array => ['value' => $m->account_id, 'label' => self::name($m->account)])->sortBy('label')->values()->all(),
-            'waiting' => $waiting->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'account_id' => $a->account_id, 'person' => self::name($a->account), 'requested_at' => PortalDates::show($a->created_at),
+            'waiting' => $waiting->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'account_id' => $a->account_id, 'person' => self::name($a->account),
+                'traits' => FirstAdmin::traits($a->account, (string) $o->id), 'involved' => app(RoleAssignments::class)->bodyInvolved($a), 'requested_at' => PortalDates::show($a->created_at),
                 'requested_by' => $this->requester($a), 'own' => in_array($this->context->account()->id, [$a->account_id, $a->requested_by], true)])->values()->all(),
             'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at)],
             'channels' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(self::CHANNELS), self::CHANNELS),
             'issued' => $issued,
         ]);
+    }
+
+    /** @return Collection<int, RoleAssignment> Anträge auf `org_admin`, die an der Schule niemand sonst genehmigen kann */
+    private function waiting(Organization $o): Collection
+    {
+        return RoleAssignment::query()->where('organization_id', $o->id)->where('function_role', 'org_admin')->where('state', RoleAssignment::REQUESTED)
+            ->with(['account', 'organization'])->orderBy('created_at')->get()->filter(fn (RoleAssignment $a): bool => app(RoleAssignments::class)->needsBody($a))->values();
     }
 
     private function requester(RoleAssignment $assignment): string

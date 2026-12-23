@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Models\Account;
+use App\Models\FirstAdminRequest;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
 use App\Modules\ModuleRejected;
@@ -76,11 +77,13 @@ abstract class PortalController
     protected function assignment(RoleAssignment $a): array
     {
         $organization = (string) $a->organization_id;
+        $body = $a->approved_by === null && $a->function_role === 'org_admin' && $a->state !== RoleAssignment::REQUESTED
+            && FirstAdminRequest::query()->where('assignment_id', $a->id)->where('state', FirstAdminRequest::CONFIRMED)->exists();
         $school = $a->operator === PortalOperators::SCHOOL;
 
         return ['id' => $a->id, 'role' => $a->function_role, 'label' => $this->roles->label($a->function_role, $organization), 'state' => $a->state,
             'scope' => self::scope($a->scopes), 'from' => PortalDates::show($a->valid_from), 'until' => PortalDates::lastDay($a->valid_until),
-            'requested_by' => $this->actor($a->requested_by, $school), 'approved_by' => $a->approved_by === null ? null : $this->actor($a->approved_by, $school),
+            'requested_by' => $this->actor($a->requested_by, $school), 'approved_by' => $body ? 'der vorgesetzten Stelle' : ($a->approved_by === null ? null : $this->actor($a->approved_by, $school)),
             'own_request' => $a->requested_by === $this->context->account()->id, 'future' => $a->valid_from > now(),
             'expired' => $a->valid_until !== null && $a->valid_until <= now(), 'reviewed' => PortalDates::show($a->reviewed_at), 'by_operator' => ! $school, 'basis' => $a->basis];
     }

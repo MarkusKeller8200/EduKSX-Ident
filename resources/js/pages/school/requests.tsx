@@ -13,7 +13,7 @@ import type { Assignment, Effect } from '@/types';
 type Request = Assignment & { person: string; membership: string | null; requested_at: string | null; blocked: 'own' | 'nobody' | 'self' | null; effects: Effect[] };
 type Configuration = { id: string; module: string; name: string; version: number; requested_by: string; own: boolean };
 
-const REASONS = { own: 'Diesen Antrag haben Sie gestellt. Genehmigen muss eine andere Person.', nobody: 'An Ihrer Schule kann sonst niemand genehmigen. Geben Sie dem Betrieb einen schriftlichen Auftrag: Er schickt der vorgesetzten Stelle, zum Beispiel dem Schulpräsidium, einen Link und einen Code zum Bestätigen.', self: 'Der Antrag betrifft Sie selbst. Entscheiden muss eine andere Person.' };
+const REASONS = { own: 'Diesen Antrag haben Sie gestellt. Genehmigen muss eine andere Person.', nobody: 'An Ihrer Schule kann sonst niemand genehmigen. Geben Sie dem Betrieb einen schriftlichen Auftrag: Er schickt der vorgesetzten Stelle, zum Beispiel dem Schulpräsidium, einen Link und einen Code zum Bestätigen. Diese Stelle darf weder Sie noch die vorgesehene Person sein.', self: 'Der Antrag betrifft Sie selbst. Entscheiden muss eine andere Person.' };
 
 export default function Requests({ requests, configurations }: { requests: Request[]; configurations: Configuration[] }) {
     const { may } = useRights();

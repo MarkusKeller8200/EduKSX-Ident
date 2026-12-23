@@ -16,7 +16,7 @@ import { useSend } from '@/lib/send';
 type Props = {
     open: { id: string; email: string; invited_by: string; created_at: string | null; expires_at: string | null }[];
     ended: { id: string; state: string; person: string | null; ended_at: string | null }[];
-    issued: { created: { email: string; link: string }[]; skipped: { email: string; reason: string }[]; sent: string[]; failed: boolean } | null;
+    issued: { created: { id: string; email: string; link: string }[]; skipped: { email: string; reason: string }[]; sent: string[]; failed: boolean } | null;
     limit: number;
     /** Verschickt Ident die Einladungen selbst? */
     mail: boolean;
@@ -44,7 +44,7 @@ export default function Invitations({ open, ended, issued: latest, limit, mail, 
         setShown(latest);
         setLinks([...latest.created, ...links]);
     }
-    const created = links.filter((item) => open.some((row) => row.email === item.email));
+    const created = links.filter((item) => open.some((row) => row.id === item.id));
     const skipped = latest?.skipped ?? [];
     const sent = latest?.sent ?? [];
     const [staff, setStaff] = useState(false);
@@ -83,7 +83,7 @@ export default function Invitations({ open, ended, issued: latest, limit, mail, 
                             </Alert>
                             <ul className="flex flex-col gap-3">
                                 {created.map((item) => (
-                                    <li key={item.email} className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3">
+                                    <li key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3">
                                         <span className="font-medium wrap-anywhere">{item.email}</span>
                                         <CopyField value={item.link} about={`Link für ${item.email}`} />
                                     </li>

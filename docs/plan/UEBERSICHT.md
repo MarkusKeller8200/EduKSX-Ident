@@ -21,7 +21,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 | [PLAN-118-130 Passkey-Pflicht](PLAN-118-130-passkey-pflicht-2026-12.md) | 0 | 9 | 0 | 0 | Erprobung T1–T3, T8 auf test; Lernende, Aufforderung in der Frist |
 | [PLAN-132 Zugriffstoken für Dienste](PLAN-132-dienste-zugriffstoken-2026-12.md) | 1 | 15 | 0 | 6 | Aufruf auf test; Zielmodule müssen Scopes nennen; drei Punkte beim Core |
 | [PLAN-162 Organisation je Anwendung](PLAN-162-organisation-je-anwendung-2026-12.md) | 0 | 14 | 0 | 6 | Abbruch in Zitadel auf test belegen; Ausnahmen von OA4 im Architektur-Repository |
-| [PLAN-150 Portal](PLAN-150-portal-2026-12.md) | 0 | 18 | 3 | 8 | Erprobung mit Zitadel auf test (#191), Mailversand (#192), Entscheide der Fragenliste |
+| [PLAN-150 Portal](PLAN-150-portal-2026-12.md) | 0 | 32 | 5 | 8 | Erprobung mit Zitadel auf test (#191), Mailversand einschalten (#192), Entscheide der Fragenliste |
 
 ## Fortführung
 

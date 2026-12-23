@@ -8,6 +8,7 @@ use App\Models\Organization;
 use EduKSX\Core\Mail\MailLog;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 /**
@@ -23,7 +24,11 @@ final class PortalMail
 
     public const REVOKED = 'revoked';
 
-    private const TRANSPORTS = ['smtp', 'sendmail'];
+    /** Nur SMTP mit TLS (`require_tls`): Ein lokales Sendmail legt Mails in eine Warteschlange. */
+    private const TRANSPORTS = ['smtp'];
+
+    /** Nach so vielen Sekunden endet der Versand; die übrigen Links gibt die Schule selbst weiter. */
+    private const SECONDS = 20;
 
     /** Eingeschaltet und mit echtem Versandweg und Absender eingerichtet? */
     public static function available(): bool
@@ -35,16 +40,17 @@ final class PortalMail
     }
 
     /**
-     * Links an die eingeladenen Personen schicken. Nach dem ersten Fehler bricht der Versand ab, statt bei jeder Adresse zu
-     * warten; was nicht wegging, gibt die Schule selbst weiter.
+     * Links an die eingeladenen Personen schicken. Eine abgewiesene Adresse hält die übrigen nicht auf. Ist der
+     * Server nicht erreichbar oder zu langsam, endet der Versand; was nicht wegging, gibt die Schule selbst weiter.
      *
-     * @param  list<array{email: string, link: string}>  $created
+     * @param  list<array{id: string, email: string, link: string}>  $created
      * @return list<string> Adressen, an die die Mail wegging
      */
     public static function invitations(Organization $organization, array $created): array
     {
         $days = (int) config('ident.portal.invitation_days', 14);
         $sent = [];
+        $end = microtime(true) + self::SECONDS;
         foreach ($created as $item) {
             $mail = new PortalMessageMail('Einladung', $organization->name, [
                 "{$organization->name} lädt Sie als Mitarbeiterin oder Mitarbeiter ein.",
@@ -53,10 +59,13 @@ final class PortalMail
                 ...($organization->privacy_notice_url === null ? [] : ["Was mit Ihren Daten geschieht, lesen Sie im Datenschutzhinweis der Schule:\n{$organization->privacy_notice_url}"]),
                 'Erwarten Sie keine Einladung? Dann ignorieren Sie diese Mail oder fragen Sie bei der Schule nach. Ohne Ihre Annahme entsteht kein Konto.',
             ]);
-            if (! self::send($item['email'], $mail)) {
+            $result = microtime(true) < $end ? self::send($item['email'], $mail) : null;
+            if ($result === null) {
                 break;
             }
-            $sent[] = $item['email'];
+            if ($result) {
+                $sent[] = $item['email'];
+            }
         }
 
         return $sent;
@@ -77,7 +86,8 @@ final class PortalMail
         self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Stimmt das nicht, melden Sie sich bitte bei der Schule.']));
     }
 
-    private static function send(#[\SensitiveParameter] string $address, PortalMessageMail $mail): bool
+    /** true = versendet, false = diese Adresse abgewiesen, null = Server nicht erreichbar oder Anmeldung gescheitert */
+    private static function send(#[\SensitiveParameter] string $address, PortalMessageMail $mail): ?bool
     {
         try {
             Mail::to($address)->send($mail);
@@ -86,7 +96,7 @@ final class PortalMail
         } catch (Throwable $e) {
             Log::warning('Mail des Portals nicht versendet', ['kind' => MailLog::errorKind($e)]);   // nie Adresse oder Meldung des Servers
 
-            return false;
+            return $e instanceof UnexpectedResponseException && $e->getCode() >= 450 && $e->getCode() !== 530 && $e->getCode() !== 535 ? false : null;
         }
     }
 }

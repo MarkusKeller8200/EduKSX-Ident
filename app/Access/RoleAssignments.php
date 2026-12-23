@@ -182,6 +182,13 @@ final class RoleAssignments
         if ($assignment->function_role !== 'org_admin' || $assignment->requested_by === null || $assignment->requested_by === $assignment->account_id) {
             $this->refuse('Die vorgesetzte Stelle bestätigt nur Anträge auf «org_admin», die eine andere Person der Schule gestellt hat.');
         }
+        if ($assignment->valid_until !== null && $assignment->valid_until <= Carbon::now()) {
+            $this->refuse('Der letzte Tag des Antrags ist vorbei; er muss neu gestellt werden.');
+        }
+        // übernommenes oder nicht mehr befugtes Konto: Sein Antrag zählt nicht mehr
+        if (! $this->holdsRight((string) $assignment->organization_id, $assignment->requested_by, AccessAdministration::ASSIGNMENTS_CREATE)) {
+            $this->refuse('Die beantragende Person verwaltet die Schule nicht mehr; der Antrag muss neu gestellt werden.');
+        }
         if ($this->hasApprover($assignment)) {
             $this->refuse('An der Schule kann eine andere Person diesen Antrag genehmigen (E26).');
         }
@@ -190,6 +197,36 @@ final class RoleAssignments
             $this->refuse('Das vorgesehene Konto ist gesperrt.');
         }
         $this->fail($this->ruleProblems($assignment, $assignment->account, $assignment->organization));
+    }
+
+    public function needsBody(RoleAssignment $assignment): bool
+    {
+        try {
+            $this->assertNeedsBody($assignment);
+        } catch (ProblemException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Hat die beantragende oder die begünstigte Person selbst das Schulpräsidium? Dann muss eine andere Stelle bestätigen. */
+    public function bodyInvolved(RoleAssignment $assignment): bool
+    {
+        $parents = $this->access->roles((string) $assignment->organization_id);
+
+        return RoleAssignment::query()->where('organization_id', $assignment->organization_id)->whereIn('account_id', array_filter([$assignment->account_id, $assignment->requested_by]))
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->get()
+            ->contains(fn (RoleAssignment $a): bool => CustomRole::base($a->function_role, $parents) === self::PRESIDENT);
+    }
+
+    /** Hat das Konto ein Recht der Rechteverwaltung jetzt wirksam für die ganze Organisation? */
+    public function holdsRight(string $organizationId, string $accountId, string $right): bool
+    {
+        return ! DB::table('account_locks')->where('account_id', $accountId)->exists()
+            && Membership::query()->where('organization_id', $organizationId)->where('account_id', $accountId)->where('status', Membership::CONFIRMED)->exists()
+            && $this->effectiveQuery($organizationId)->where('account_id', $accountId)->get()
+                ->contains(fn (RoleAssignment $a): bool => array_keys($a->scopes) === ['organization'] && in_array($right, AccessAdministration::rights($a->function_role), true));
     }
 
     /** Gibt es an der Schule jemanden, der diesen Antrag genehmigen kann (E26), ausser der beantragenden und der begünstigten Person? */

@@ -15,9 +15,17 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Rollen importieren (#186):** Liste aus Excel als CSV, Spalten frei zuordnen, Vorschau je Zeile. Die Datei bleibt im Browser.
 - **Eigene Rollen und Zuordnung je Modul (#187):** erstellen, umbenennen, archivieren, als Liste einlesen; Änderungen an der
   Zuordnung zeigen vor dem Veröffentlichen, wie viele Personen betroffen sind.
-- **Einladungen (#152):** Link je Person, einmal sichtbar und 14 Tage gültig. Den Versand übernimmt vorerst die Schule (#192).
+- **Einladungen (#152):** Link je Person, einmal sichtbar und 14 Tage gültig. Den Link gibt die Schule weiter;
+  mit `IDENT_PORTAL_MAIL` verschickt ihn Ident über SMTP mit TLS und informiert Betroffene über Bestätigung, Ablehnung und
+  Entzug (#192). Ab Werk aus, vorher Vertrag mit dem Mailanbieter (BETRIEB §16b).
 - **Betreiberbereich (#188):** Schulen, Freischaltung, erste Admin-Person, Module, Plattformrollen und Kontosuche. Zugang nur
   für Konten in `IDENT_PORTAL_OPERATORS`.
+- **Zweite Admin-Person (#188, Rollenkonzept E26):** Kann an einer Schule niemand sonst den Antrag genehmigen, bestätigt die
+  vorgesetzte Stelle mit Link und Code; der Betrieb vermittelt nur. Migration `2026_12_24_010000`: neue Spalte
+  `first_admin_requests.assignment_id`.
+- **Alte Admin-Rollen (#103):** `ident:assign admins` zeigt, wo Admin-Rolle der Zugehörigkeit und Zuweisung `org_admin` nicht
+  übereinstimmen. Bei Schulen mit Portal führt allein die Zuweisung: `ident:confirm` macht dort niemanden zum Admin, auch nicht
+  nach einem Vorschlag aus Edulog, und `ident:assign approve` verlangt für `org_admin` das Recht zum Genehmigen.
 - **Sicherheitsprotokoll und Handlungen des Betriebs im Portal (#189), Pflichtseiten und Hilfe (#190).**
 - **Konten nach abgelehntem Vorschlag:** Kommt ein Konto in 30 Tagen zu keiner Schule, löscht es der tägliche Lauf von
   `ident:accounts prune-unlinked`. Konten mit einer Zugehörigkeit, Zuweisung oder Plattformrolle sind nie betroffen.

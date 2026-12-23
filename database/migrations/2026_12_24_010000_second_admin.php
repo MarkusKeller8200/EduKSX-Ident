@@ -22,6 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('first_admin_requests', function (Blueprint $t) {
+            $t->dropIndex(['assignment_id']);
             $t->dropConstrainedForeignId('assignment_id');
         });
     }

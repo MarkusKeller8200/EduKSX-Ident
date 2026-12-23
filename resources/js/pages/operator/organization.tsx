@@ -10,7 +10,7 @@ import { useRights } from '@/lib/rights';
 import { useSend } from '@/lib/send';
 import type { Shared } from '@/types';
 
-type Organization = { id: string; name: string; canton: string | null; enabled_at: string | null; notice_url: string | null; notice_version: string | null; members: number; admins: number };
+type Organization = { id: string; name: string; canton: string | null; enabled_at: string | null; notice_url: string | null; notice_version: string | null; members: number; admins: number; waiting: boolean };
 type Props = { organization: Organization; aliases: { id: string; alias: string }[]; cantons: string[] };
 
 export default function OrganizationPage({ organization, aliases, cantons }: Props) {
@@ -47,7 +47,7 @@ export default function OrganizationPage({ organization, aliases, cantons }: Pro
                         <Link href={`${base}/erste-admin-person`} className={buttonClasses()}>
                             Erste Admin-Person einsetzen
                         </Link>
-                    ) : organization.admins === 1 ? (
+                    ) : organization.admins === 1 || organization.waiting ? (
                         <Link href={`${base}/erste-admin-person`} className={buttonClasses({ variant: 'outline' })}>
                             Zweite Admin-Person bestätigen lassen
                         </Link>

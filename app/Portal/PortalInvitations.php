@@ -39,7 +39,7 @@ final class PortalInvitations
      * Einladungen aussprechen; der Klartext des Links steht nur in dieser Antwort.
      *
      * @param  list<string>  $addresses
-     * @return array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>}
+     * @return array{created: list<array{id: string, email: string, link: string}>, skipped: list<array{email: string, reason: string}>}
      */
     public function invite(array $addresses): array
     {
@@ -78,7 +78,7 @@ final class PortalInvitations
                     'token_hash' => hash('sha256', $token), 'state' => Invitation::OPEN, 'invited_by' => $this->context->account()->id, 'notice_version' => $version,
                     'expires_at' => Carbon::now()->addDays((int) config('ident.portal.invitation_days', 14))]);
                 $this->context->record('invitation.created', ['type' => 'invitation', 'id' => (string) $invitation->id], ['staff_declared' => true]);
-                $created[] = ['email' => $email, 'link' => route('portal.invitation').'#'.$token];
+                $created[] = ['id' => (string) $invitation->id, 'email' => $email, 'link' => route('portal.invitation').'#'.$token];
             }
 
             return ['created' => $created, 'skipped' => $skipped];

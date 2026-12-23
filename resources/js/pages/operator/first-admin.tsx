@@ -15,7 +15,7 @@ type Props = {
     organization: { id: string; name: string; admins: number };
     members: Option[];
     /** Anträge der einzigen Admin-Person, die an der Schule niemand sonst genehmigen kann */
-    waiting: { id: string; account_id: string; person: string; requested_at: string | null; requested_by: string; own: boolean }[];
+    waiting: { id: string; account_id: string; person: string; traits: string; involved: boolean; requested_at: string | null; requested_by: string; own: boolean }[];
     request: { person: string; function: string; expires_at: string | null } | null;
     channels: Option[];
     issued: { kind: 'link' | 'code'; value: string } | null;
@@ -135,6 +135,12 @@ export default function FirstAdmin({ organization, members, waiting, request, ch
                         <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>
                             <Input value={order} maxLength={100} onChange={(e) => setOrder(e.target.value)} />
                         </Field>
+                        {second && picked ? (
+                            <Alert variant={picked.involved || picked.traits.includes('Achtung') ? 'warning' : 'info'} title={picked.person} className="sm:col-span-2">
+                                {picked.traits}. Vergleichen Sie das mit dem Auftrag der Schule.
+                                {picked.involved ? ' Die vorgesehene oder die beantragende Person hat selbst das Schulpräsidium: Bestätigen muss eine andere vorgesetzte Stelle.' : ''}
+                            </Alert>
+                        ) : null}
                         <div className="sm:col-span-2">
                             <Button type="submit" loading={busy} disabled={!fresh || (second ? chosen === '' : person === null) || position.trim() === '' || channel === '' || order.trim() === ''}>
                                 Link erstellen

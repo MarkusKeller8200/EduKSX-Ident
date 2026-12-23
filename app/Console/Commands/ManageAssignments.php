@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
+use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -87,7 +88,7 @@ final class ManageAssignments extends Command
             }
             $result = match ($action) {
                 'request' => $this->requestAssignment($assignments, $order),
-                'approve' => $assignments->approve($this->assignment(), $this->account('approved-by'), $order, (string) $this->operatorId),
+                'approve' => $this->approveAssignment($assignments, $order),
                 'reject' => $assignments->reject($this->assignment(), $order, (string) $this->operatorId),
                 'suspend' => $assignments->suspend($this->assignment(), $order, (string) $this->operatorId),
                 'resume' => $assignments->resume($this->assignment(), $order, (string) $this->operatorId),
@@ -146,6 +147,19 @@ final class ManageAssignments extends Command
         $this->table(['Konto', 'Rolle', 'Zustand'], array_map(fn (RoleAssignment $a) => [$a->account_id, $a->function_role, $a->state], $rows));
 
         return count($rows);
+    }
+
+    private function approveAssignment(RoleAssignments $assignments, string $order): RoleAssignment
+    {
+        $assignment = $this->assignment();
+        $approver = $this->account('approved-by');
+        // Mit Portal genehmigt eine Admin-Person nur, wer das an der Schule darf (E26); sonst bestätigt die vorgesetzte Stelle (#188)
+        if ($assignment->function_role === 'org_admin' && $assignment->organization->privacy_notice_version !== null
+            && ! $assignments->holdsRight((string) $assignment->organization_id, (string) $approver->id, AccessAdministration::APPROVALS_APPROVE)) {
+            throw new ProblemException(422, 'invalid_approver', 'Das genehmigende Konto darf an dieser Schule nicht genehmigen. Kann es dort niemand: ident:first-admin create --assignment=<Antrag>.');
+        }
+
+        return $assignments->approve($assignment, $approver, $order, (string) $this->operatorId);
     }
 
     private function requestAssignment(RoleAssignments $assignments, string $order): RoleAssignment

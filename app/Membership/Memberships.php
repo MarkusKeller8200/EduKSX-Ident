@@ -252,7 +252,7 @@ final class Memberships
         }
     }
 
-    private function holdsOrgAdmin(Account $account, string $organizationId): bool
+    public function holdsOrgAdmin(Account $account, string $organizationId): bool
     {
         foreach ($this->assignments->effective($account, $organizationId) as $assignment) {
             if ($assignment->function_role === 'org_admin' && array_keys($assignment->scopes) === ['organization']) {

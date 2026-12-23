@@ -20,7 +20,9 @@ das Portal aus (`IDENT_PORTAL_ENABLED`) und je Schule zusätzlich gesperrt, bis 
 | P9 | Betreiberbereich (#188) | Schulen, Schreibweisen, Freischaltung, erste Admin-Person, Module freigeben, Plattformrollen, Konto suchen, Angaben zur Betreiberin | Im Test |
 | P10 | Pflichtseiten (#190) | Impressum, Datenschutz, Barrierefreiheit, Hilfe, Neuerungen, Inhaltsübersicht, Fehlerseiten | Im Test |
 | P11 | Konten nach abgelehntem Vorschlag | In Ident nach 30 Tagen gelöscht (`ident:accounts prune-unlinked`), wenn keine Zugehörigkeit, Zuweisung oder Plattformrolle besteht; beim Anmeldedienst löschen: #194 | Im Test |
-| P12 | Versand der Einladungen und Sammelversand mit zweiter Person | Ident verschickt noch keine Mails (#192) | Offen |
+| P12 | Mails (#192) | Einladungen und Mitteilungen über SMTP mit TLS, ab Werk aus; der Link liegt nie in einer Warteschlange oder einem Protokoll. Offen: Vertrag und Absender (EL12), Sammelversand über 50 mit zweiter Person (SL3) | In Arbeit |
+| P14 | Zweite Admin-Person (#188) | Kann an der Schule niemand sonst genehmigen, bestätigt die vorgesetzte Stelle mit Link und Code wie bei der ersten (E26, E54); der Betrieb vermittelt nur | Im Test |
+| P15 | Alte Admin-Rollen (#103) | Bericht `ident:assign admins`; bei Schulen mit Portal führt allein die Zuweisung | Im Test |
 | P13 | Erprobung mit Zitadel auf test | #191; Voraussetzung ist die Anwendung «Portal» in Zitadel | Offen |
 
 ## Datenschutzprüfung der Umsetzung (23.12.2026)
@@ -42,6 +44,27 @@ setzt den Status auf Erledigt.
 | A10 | Hinweis | Fristen und Lücken im Protokoll | Freischaltung und Ablehnung 5 Jahre, jede abgewiesene Importzeile einzeln; Lesezugriffe auf Personen: Entscheid offen | In Arbeit |
 | A11 | Hinweis | Text nach dem Ablehnen ungenau | Text nennt das Konto beim Anmeldedienst | Im Test |
 
+## Zweite Prüfung (23.12.2026, abends)
+
+Fachliche Prüfung des ganzen Portals: 14 Mängel, alle behoben (Datumsfelder, Fortsetzung befristeter Rollen, behaltene Links,
+Meldungen auf Deutsch und weitere). Danach unabhängige Prüfung von P12, P14 und P15 mit 13 Befunden:
+
+| Nr. | Schwere | Auflage | Umsetzung | Status |
+| --- | --- | --- | --- | --- |
+| B1 | blockierend | `ident:confirm` machte einen Edulog-Vorschlag auch bei Schulen mit Portal zum Admin | Dort immer Mitglied, ausser die Zuweisung besteht | Im Test |
+| B2 | vor dem Echtbetrieb | Zweitkonto unter fremdem Namen nicht erkennbar | Adresse, Weg der Anmeldung und Merkmal zur Adresse beim Entscheid | Im Test |
+| B3 | vor dem Echtbetrieb | Eine Betreiberperson kann `org_admin` allein einsetzen | Genehmigen nur mit Recht; eigenes Konto auch auf der Befehlszeile gesperrt; Link und Code durch zwei Personen: Entscheid offen | In Arbeit |
+| B4 | vor dem Echtbetrieb | Schulpräsidium könnte sich selbst bestätigen | Warnung im Betreiberbereich und beim Entscheid | Im Test |
+| B5 | vor dem Echtbetrieb | Antrag eines gesperrten Kontos blieb bestätigbar | Beantragende Person muss beim Entscheid noch befugt sein | Im Test |
+| B6 | vor dem Echtbetrieb | Gesperrte einzige Admin-Person führte in eine Sackgasse | Gesperrte Konten zählen nicht; Weg zur Erstbesetzung offen | Im Test |
+| B7 | vor dem Echtbetrieb | Zurückgezogener Link erschien nach neuer Einladung wieder | Vergleich über die Einladung statt über die Adresse | Im Test |
+| B8 | vor dem Echtbetrieb | Mails fehlten in Verzeichnis und Betriebsanleitung | Ergänzt | Im Test |
+| B9 | Hinweis | Abgelaufener oder künftiger Antrag als wirksam gemeldet | Abgelaufene abgewiesen; Gültigkeit beim Entscheid sichtbar | Im Test |
+| B10 | Hinweis | Eine abgewiesene Adresse hielt den ganzen Versand auf | Nur bei nicht erreichbarem Server Schluss, höchstens 20 Sekunden | Im Test |
+| B11 | Hinweis | Bestätigung der vorgesetzten Stelle auf der Personenseite nicht sichtbar | «genehmigt von der vorgesetzten Stelle» | Im Test |
+| B12 | Hinweis | Name bei offener Bestätigung ohne Eintrag im Protokoll | Jede Ansicht mit Namen protokolliert | Im Test |
+| B13 | Hinweis | Lokales Sendmail galt als Versandweg | Nur SMTP mit TLS | Im Test |
+
 ## Getroffene Wahl
 
 Zu bestätigen anhand der Fragenliste; jede Wahl lässt sich ändern.
@@ -50,6 +73,7 @@ Zu bestätigen anhand der Fragenliste; jede Wahl lässt sich ändern.
 | --- | --- | --- |
 | Eigene Verwaltungsseiten in Ident statt des gemeinsamen Bausteins (VS2, E55) | Im Core und in der UI gibt es ihn noch nicht. Die Seiten sind so getrennt, dass er sie später ersetzt (#193) | Offen |
 | Wer kommt in den Betreiberbereich? | Nur Konten aus `IDENT_PORTAL_OPERATORS` in der Umgebung, nie über das Portal änderbar | Offen |
-| Organisations-Admin und `org_role` (#103) | Im Portal führt die Zuweisung `org_admin`; `org_role` folgt ihr. Über Befehle entstandene Admin-Rollen bleiben | Offen |
+| Organisations-Admin und `org_role` (#103) | Bei Schulen mit Portal führt die Zuweisung `org_admin`; `org_role` folgt ihr. Früher entstandene Admin-Rollen zeigt ein Bericht; umgestellt wird nichts von selbst, weil die Schule ihre Admin-Personen bestätigt | Offen |
+| Schule mit nur einer Admin-Person | Die vorgesetzte Stelle bestätigt die zweite. Eine Genehmigung durch den Betrieb schliesst das Rollenkonzept aus (E26) | Offen |
 | Module anschliessen, Schlüssel wechseln | Bleibt auf der Befehlszeile: Der Schlüssel gehört nie in einen Browser | Offen |
 | Betreiberschritte mit zweiter Person | Wie bei den Befehlen: Plattformrollen und neue geschützte Rechte brauchen zwei Betreiberpersonen | Offen |

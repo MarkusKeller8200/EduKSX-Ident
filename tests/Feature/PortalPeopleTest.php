@@ -250,6 +250,10 @@ class PortalPeopleTest extends TestCase
         $new = $this->membership($this->staff('neu', 'Nora Neu', $this->schuleA));
         $this->artisan('ident:confirm', ['membership' => $new->id, '--admin' => true, '--operator' => 'op-1'])->expectsOutputToContain('ident:first-admin')->assertFailed();
         $this->assertSame('member', $new->refresh()->org_role);
+        // auch ein Vorschlag aus Edulog als Admin wird hier nur Mitglied
+        $new->update(['status' => Membership::PROPOSED, 'org_role' => 'admin', 'source' => 'edulog']);
+        $this->artisan('ident:confirm', ['membership' => $new->id, '--operator' => 'op-1'])->assertSuccessful();
+        $this->assertSame([Membership::CONFIRMED, 'member'], [$new->refresh()->status, $new->org_role]);
     }
 
     public function test_reviews(): void
