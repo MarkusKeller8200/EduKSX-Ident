@@ -31,7 +31,7 @@ final class AccessRegister
         if (! is_array($access)) {
             return [];
         }
-        $problems = AccessManifest::problems($access);
+        $problems = [...AccessManifest::problems($access), ...AccessRole::problems($access)];
         if ($problems !== []) {
             return $problems;
         }
