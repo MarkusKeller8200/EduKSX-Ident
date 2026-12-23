@@ -108,7 +108,7 @@ Von der verantwortlichen Person am 23.12.2026 anhand der Fragenliste getroffen. 
 | Nr. | Frage | Entscheid | Status |
 | --- | --- | --- | --- |
 | 1 | Eigene Verwaltungsseiten in Ident statt des gemeinsamen Bausteins (VS2, E55) | Ja, später umstellen (#193) | Erledigt 🟢 |
-| 2 | Eigene Rollen der Schule | Wie gebaut | Erledigt 🟢 |
+| 2 | Zuordnung je Modul ändern und Protokoll lesen | Wie gebaut: eigene Rollen dafür, Admin-Personen dürfen beides nicht | Erledigt 🟢 |
 | 3 | Schule mit nur einer Admin-Person | Die vorgesetzte Stelle bestätigt die zweite; der Betrieb genehmigt nicht (E26) | Erledigt 🟢 |
 | 4 | Link und Code für die Admin-Person aus zwei Händen | Ja, sobald es zwei Betreiberpersonen gibt; gilt auch für den Befehl | Im Test |
 | 5 | Zugang zum Betreiberbereich | Im Portal, mit zweiter Person. Die ersten zwei stehen in `IDENT_PORTAL_OPERATORS` auf dem Server | Im Test |
@@ -118,7 +118,7 @@ Von der verantwortlichen Person am 23.12.2026 anhand der Fragenliste getroffen. 
 | 9 | Einladungen je Tag (#192) | 50; mehr mit zweiter Person, zusammen mit dem Sammelversand | Offen |
 | 10 | Bestätigter Adresse des Anbieters trauen (EL6) | Nein, bis der Anbieter geprüft ist | Erledigt 🟢 |
 | 11 | Konten beim Anmeldedienst löschen (#194) | Frist nach Klärung mit den Modulen | Offen |
-| 12 | Handlungen des Betriebs | Eine Schule sieht nur, was sie selbst betrifft | Erledigt 🟢 |
+| 12 | Personen in Import und Suche auch über den Namen finden | Ja, nur innerhalb der eigenen Schule | Erledigt 🟢 |
 | 13 | Module anschliessen | Im Portal erfassen; Schlüssel nur mit Befehl, nie im Browser | Im Test |
 | 14 | Unbenutzte Dateien `resources/css/app.css` und `resources/js/app.js` | Gelöscht | Erledigt 🟢 |
 | 15 | Erste Person einer Schule ohne Edulog | Der Betrieb lädt sie im Auftrag der Schule ein; die Admin-Rolle bestätigt die Schule (E54) | Erledigt 🟢 |
