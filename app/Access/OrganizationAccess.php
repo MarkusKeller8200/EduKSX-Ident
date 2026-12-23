@@ -44,7 +44,9 @@ final class OrganizationAccess
      *
      * `released` ist der freigegebene Stand der Rechte zu genau dieser Version (#166, FS2).
      *
-     * @return array{access: array<string, mixed>, version: string, released: array<string, array<string, string>>}|null
+     * `assignable` sind die Rollen, die die Schule für die Vergabe im Modul freigegeben hat (#183, VM19).
+     *
+     * @return array{access: array<string, mixed>, version: string, released: array<string, array<string, string>>, assignable: list<string>}|null
      */
     public function snapshot(ConnectedModule $module, string $organizationId): ?array
     {
@@ -56,7 +58,7 @@ final class OrganizationAccess
 
         return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
             'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published),
-            'released' => self::released($manifest->access, $published)];
+            'released' => self::released($manifest->access, $published), 'assignable' => AssignableRoles::released($manifest->access, $published)];
     }
 
     /**
@@ -92,8 +94,8 @@ final class OrganizationAccess
     public static function versionOf(array $manifest, string $fingerprint, AccessConfiguration $published): string
     {
         $access = self::apply($manifest, $published, []);
-        if (($published->access_release['for'] ?? []) !== []) {
-            return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle freigegeben ist (#161)
+        if (($published->access_release['for'] ?? []) !== [] || ($published->assignable_release['roles'] ?? []) !== []) {
+            return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle (#161) oder die Vergabe im Modul (#183, VM19) freigegeben ist
         }
         $same = RoleMapping::fingerprint($access['function_roles']) === RoleMapping::fingerprint(self::apply($manifest, null, [])['function_roles'])
             && CustomRole::cut($access) === []

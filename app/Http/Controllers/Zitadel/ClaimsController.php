@@ -117,7 +117,7 @@ final class ClaimsController
 
             return response()->json(['append_claims' => [
                 ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
-                ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
+                ['key' => 'eduksx_roles', 'value' => self::roles($request, $c['eduksx_roles'])],
                 ...$this->passkey($request, $account, $binding->module, $duty, $states),
             ]]);
         }
@@ -141,7 +141,7 @@ final class ClaimsController
             }
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
-                $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];
+                $out[] = ['key' => 'eduksx_roles', 'value' => self::roles($request, $c['eduksx_roles'])];
             }
             if ($platform !== null) {
                 $out[] = ['key' => 'eduksx_platform', 'value' => $platform];
@@ -186,6 +186,17 @@ final class ClaimsController
         }
 
         return response()->json(self::REFUSAL);
+    }
+
+    /**
+     * Ausgesetzte Rollen (#183, VM21) nur dort, wo die Person selbst sie sieht (ID-Token), nie im Zugriffstoken.
+     *
+     * @param  array<string, mixed>  $roles
+     * @return array<string, mixed>
+     */
+    private static function roles(Request $request, array $roles): array
+    {
+        return $request->input('function') === self::ID_TOKEN_FUNCTION ? $roles : array_diff_key($roles, ['suspended' => true]);
     }
 
     /** @return list<array{key: string, value: bool}> */

@@ -134,6 +134,7 @@ return [
         ],
         'categories' => [
             'ident.hold_' => 'holds',
+            'ident.module_role.' => 'roles',   // Entscheide 5 Jahre; abgewiesene (`ident.module_role_refused`) 1 Jahr (#183, VM14)
         ],
         'end_actions' => [],
         'max_days' => 3650,

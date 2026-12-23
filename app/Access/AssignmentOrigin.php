@@ -4,6 +4,7 @@ namespace App\Access;
 
 use App\Models\ConnectedModule;
 use App\Models\RoleAssignment;
+use App\Models\RoleSuspension;
 use DateTimeInterface;
 use EduKSX\Core\Access\RoleClaim;
 use EduKSX\Core\Spec\Schemas;
@@ -28,14 +29,17 @@ final class AssignmentOrigin
         $version = (int) DB::table('access_versions')->where('organization_id', $organizationId)
             ->where('module', $module->module_key)->value('security_version');
         $current = $this->access->snapshot($module, $organizationId);
-        $assignment = RoleAssignment::query()->with('account')->whereKey($assignmentId)->where('organization_id', $organizationId)
+        $id = AssignmentTokenIds::resolve($assignmentId, $module->module_key);   // Kennung aus dem Token (#183)
+        $assignment = $id === null ? null : RoleAssignment::query()->with('account')->whereKey($id)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REVOKED])->first();
         $subject = $assignment?->account->subject;
         $now = Carbon::now();
         if ($current === null || $assignment === null || $subject === null || $subject === '' || $assignment->valid_from > $now) {
             return null;
         }
-        $entries = $this->assignments->entriesOf($assignment, $current['access']);
+        $paused = RoleSuspension::query()->where(['organization_id' => $organizationId, 'module_id' => $module->id, 'account_id' => $assignment->account_id])
+            ->where('state', RoleSuspension::ACTIVE)->where('until', '>', $now)->pluck('role')->all();
+        $entries = array_values(array_filter($this->assignments->entriesOf($assignment, $current['access']), fn (array $e): bool => ! in_array($e['role'], $paused, true)));
         if ($entries === []) {
             return null;
         }

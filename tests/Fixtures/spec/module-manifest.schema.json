@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.eduksx.ch/spec/v1/module-manifest.schema.json",
+  "title": "EduKSX S5 – Modul-Steckbrief",
+  "description": "Inhalt von `GET /.well-known/eduksx-module.json` (Plattform S5, API D6). Öffentlich lesbar, ohne Personendaten und ohne Geheimnisse.",
+  "type": "object",
+  "required": [
+    "module",
+    "name",
+    "version",
+    "operation_mode",
+    "api_versions",
+    "standards",
+    "urls"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "manifest_version": {
+      "const": "1",
+      "description": "Version dieses Schemas."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}$",
+      "description": "Modulschlüssel aus dem Modulregister."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Anzeigename (Marketingname, frei)."
+    },
+    "icon": {
+      "$ref": "#/$defs/url",
+      "description": "Symbol für den Modulwechsel (S7), quadratisches SVG; relativ zur Basisadresse des Moduls oder absolut mit https. Optional; ohne Symbol zeigt die Kopfzeile den Namen (Ident #64)."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
+      "description": "Version des Moduls nach SemVer."
+    },
+    "operation_mode": {
+      "enum": [
+        "central",
+        "isolated",
+        "internal"
+      ],
+      "description": "Betriebsart: zentral, isolierte Instanz je Kunde oder intern (Plattform 4.2)."
+    },
+    "api_versions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^v[1-9][0-9]*$"
+      }
+    },
+    "standards": {
+      "type": "object",
+      "required": [
+        "db",
+        "api"
+      ],
+      "additionalProperties": false,
+      "description": "Versionen von DB- und API-Standard, nach denen das Modul arbeitet (DB E5, API D3).",
+      "properties": {
+        "db": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+        },
+        "api": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+        },
+        "core": {
+          "type": "string",
+          "description": "Version von eduksx/core, falls eingebunden."
+        }
+      }
+    },
+    "scopes_offered": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Scopes, die das Modul für seine API vergibt (API C2).",
+      "items": {
+        "$ref": "#/$defs/scope"
+      }
+    },
+    "scopes_required": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Scopes anderer Module, die dieses Modul braucht (Plattform S2).",
+      "items": {
+        "$ref": "#/$defs/scope"
+      }
+    },
+    "roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Modulrollen, die Ident für dieses Modul vergeben kann (Claim eduksx_roles). Das Modul benennt sie selbst; die Standardrollen reader, editor, admin sind keine Pflicht mehr (KONZEPT-ROLLEN RO1 abgelöst, Rollenkonzept im Core E21).",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "abilities": {
+      "type": "array",
+      "description": "Rechte des Moduls nach KONZEPT-ROLLEN RO2 (<ressource>.<aktion>) mit zugeordneter Scope-Aktion.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "scope_action"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+          },
+          "scope_action": {
+            "enum": [
+              "read",
+              "write",
+              "delete",
+              "admin"
+            ]
+          },
+          "sensitive": {
+            "type": "boolean",
+            "description": "Recht auf Felder der Klasse «besonders schützenswert» (RO3)."
+          }
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "description": "Berechtigungsmanifest Schema 2 (Rollenkonzept im Core, «Berechtigungsmanifest», E24; Ident #36): Rechte mit allen Eigenschaften, Modulrollen und die Vorlage der Zuordnung Funktionsrolle → Modulrollen. Freiwillig; fehlt es, gilt das bisherige Modell (E32). Ident liest es aus dem Steckbrief und führt es versioniert als Register der Rechte. Den Inhalt prüft eduksx/core (`Access\\AccessManifest::problems`) streng; dieses Schema prüft nur die Form der obersten Ebene. Keine Personendaten.",
+      "required": [
+        "schema",
+        "mode",
+        "abilities",
+        "roles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": 2
+        },
+        "mode": {
+          "enum": [
+            "organization",
+            "platform",
+            "hybrid"
+          ]
+        },
+        "abilities": {
+          "type": "object",
+          "description": "Recht (<ressource>.<aktion>) → Eigenschaften (R16).",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "roles": {
+          "type": "object",
+          "description": "Modulrolle → Rechte.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "access_role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Zugangsrolle des Moduls (KONZEPT-ROLLEN GR1): genau eine Modulrolle aus `roles` ohne Rechte, nur für Funktionsrollen der Mitarbeitenden. Fehlt die Angabe, führt das Modul keine. Das Schema prüft nur die Form; die Regeln prüft der Core."
+        },
+        "overview_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "description": "Modulrollen, die eine Schule an Personen vergibt und die die Rechteübersicht Mitarbeitenden ausgegraut zeigt, wenn sie sie nicht haben (KONZEPT-ROLLEN RU5). Fehlt die Angabe, erscheint keine. Das Schema prüft nur die Form; die Regeln prüft der Core."
+        },
+        "assignable_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "description": "Modulrollen, die die Verwaltung des Moduls an einer Schule im Modul vergeben, entziehen und aussetzen darf; gespeichert wird in Ident (KONZEPT-ROLLEN §8m VM3, VM18). Fehlt die Angabe, ist keine Rolle im Modul vergebbar. Wirksam wird eine Rolle erst, wenn die Schule sie dafür freigegeben hat (`released.assignable_roles` in spec/v2/access-state). Anders als `overview_roles` zählt die Angabe zum freigegebenen Stand der Rechte (§8k). Das Schema prüft nur die Form; die Regeln prüfen Core und Ident."
+        },
+        "function_roles": {
+          "type": "object",
+          "description": "Vorlage der Zuordnung Funktionsrolle → Modulrollen (fehlt bei mode = platform).",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true
+          }
+        },
+        "functional_platform_roles": {
+          "type": "array",
+          "description": "Plattformrollen der leichten Stufe (E87).",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Angaben zur Anmeldung im Modus mit Ident (KONZEPT-ANMELDUNG §3d, PD1 bis PD12). Freiwillig; fehlt es, kennt das Modul das Merkmal `eduksx_passkey_required` nicht. Angabe über das Modul, nie über ein Konto; keine Fristen, keine Zahlen, keine Personendaten.",
+      "properties": {
+        "passkey_enforcement": {
+          "enum": [
+            "off",
+            "ready",
+            "on"
+          ],
+          "description": "Stand der Durchsetzung der Passkey-Pflicht für Konten aus Ident (PD1): off = das Modul kennt das Merkmal, wertet es aber nicht aus; ready = das Modul verlangt das Merkmal von Ident, setzt aber noch nicht durch; on = das Modul setzt durch (PM6). Ident liefert das Merkmal nur bei ready und on (PD6)."
+        }
+      }
+    },
+    "locales": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "contains": {
+        "const": "de"
+      },
+      "description": "Sprachen der fachlichen Inhalte des Moduls (DB-Standard D1, DB-E16); de ist Pflicht.",
+      "items": {
+        "enum": [
+          "de",
+          "fr",
+          "it",
+          "en"
+        ]
+      }
+    },
+    "events_emitted": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+      }
+    },
+    "events_consumed": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]{1,15}\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+      }
+    },
+    "classification": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "highly_sensitive"
+      ],
+      "description": "Höchste Stufe nach Kanton Zürich (KONZEPT-DATENSCHUTZ-ZH §2): public, internal, confidential. highly_sensitive ist veraltet und gilt als confidential. Pflichtangabe nach KONZEPT-MODULVORLAGE MV5; das Schema verlangt das Feld ab der nächsten Schemaversion."
+    },
+    "urls": {
+      "type": "object",
+      "required": [
+        "up",
+        "health"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "up": {
+          "$ref": "#/$defs/url"
+        },
+        "health": {
+          "$ref": "#/$defs/url"
+        },
+        "metrics": {
+          "$ref": "#/$defs/url"
+        },
+        "openapi": {
+          "$ref": "#/$defs/url"
+        },
+        "docs": {
+          "$ref": "#/$defs/url"
+        },
+        "security_contact": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "data_license": {
+      "type": "string",
+      "description": "SPDX-Kennung bzw. Lizenz öffentlicher Daten, z. B. CC-BY-4.0."
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Plugin-Beschreibung für Gastgeber wie Intranet und Portal (KONZEPT-PLUGINS.md, P3).",
+      "properties": {
+        "elements": {
+          "$ref": "#/$defs/url",
+          "description": "Skript mit den Web-Komponenten, Pfad mit Hauptversion (/ui/v1/)."
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "element",
+              "audience"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "element": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,15}-[a-z0-9-]+$",
+                "description": "Name der Web-Komponente, beginnt mit dem Modulschlüssel."
+              },
+              "audience": {
+                "$ref": "#/$defs/audience"
+              },
+              "scopes": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/scope"
+                }
+              }
+            }
+          }
+        },
+        "menu": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "$ref": "#/$defs/url"
+              }
+            }
+          }
+        },
+        "search": {
+          "type": "object",
+          "required": [
+            "url",
+            "audience"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "\\{query\\}"
+            },
+            "audience": {
+              "$ref": "#/$defs/audience"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scope": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}:[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri-reference",
+      "minLength": 1
+    },
+    "audience": {
+      "enum": [
+        "public",
+        "user"
+      ]
+    }
+  }
+}

@@ -149,4 +149,14 @@ final class AccountForms
     {
         throw new ProblemException(422, 'invalid_account_form', $message);
     }
+
+    /**
+     * Führt das Modul die Schule beim Konto? Mit der Form «je Konto» einer Instanz nicht (BA17); dann ist auch die Vergabe von
+     * Rollen im Modul ausgeschlossen, weil das Modul daraus die Schule je Konto ableiten könnte (#183, KONZEPT-ROLLEN §8m VM8).
+     */
+    public static function knowsSchool(ConnectedModule $module): bool
+    {
+        return $module->account_form !== ModuleInstance::FORM_ACCOUNT
+            && ModuleInstance::query()->where('module_id', $module->id)->where('account_form', ModuleInstance::FORM_ACCOUNT)->doesntExist();
+    }
 }

@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.eduksx.ch/spec/v2/access-state.schema.json",
+  "title": "EduKSX – Sperr- und Sicherheitsversionsstand (Abgleich, Version 2)",
+  "description": "Antwort von Ident auf `GET /api/v1/access/state?organization_id=…&since=…` (Rollenkonzept im Core, docs/KONZEPT-ROLLEN.md, Abschnitt «Abgrenzung Ident und Core», E52, R18, R38). Der Core ruft mit seinem Dienst-Token (S2) mindestens jede Minute ab und hält den Stand lokal. Ein Modul erhält nur den Stand der Organisationen, für die es eingetragen ist, und nur Einträge, die es betreffen. Nur technische IDs, keine Personendaten (SP7). Der lokale Baustein ohne Ident führt dieselbe Struktur. Mit `context` = platform ist es der Stand der Plattform für das Modul (E62), Abruf mit `GET /api/v1/access/state?context=platform`. Mit `released=1` enthält die Antwort zusätzlich den freigegebenen Stand der Rechte (`released`, KONZEPT-ROLLEN §8k, KONZEPT-IDENT IA10).",
+  "type": "object",
+  "required": [
+    "module",
+    "security_version",
+    "configuration_version",
+    "generated_at",
+    "complete",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "context": {
+      "enum": [
+        "organization",
+        "platform"
+      ],
+      "description": "Kontext des Stands (Rollenkonzept im Core, R45, E62): organization (Vorgabe) = Stand einer Organisation, `organization_id` ist Pflicht; platform = Stand der Plattform für dieses Modul, ohne `organization_id`."
+    },
+    "organization_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}$"
+    },
+    "security_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Aktuelle Sicherheitsversion; 0, solange es keine kritische Änderung gab."
+    },
+    "configuration_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Freigegebene Version der Berechtigungskonfiguration (R30); entspricht `eduksx_roles.version` im Claim. Ändert sich mit jeder Freigabe und jedem Widerruf einer Freigabe, auch wenn nur Rechte innerhalb einer Modulrolle betroffen sind (KONZEPT-ROLLEN §8k FS3)."
+    },
+    "released": {
+      "$ref": "#/$defs/released"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "true = `entries` nennt alle heute wirksamen Sperren und Entzüge (vollständiger Stand); false = nur die Änderungen nach `since`."
+    },
+    "since": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sicherheitsversion, nach der die Einträge beginnen; nur bei complete = false."
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "kind",
+        "effect",
+        "id",
+        "security_version",
+        "effective_at"
+      ],
+      "additionalProperties": false,
+      "description": "Ein Eintrag des Sperr- und Sicherheitsversionsstands.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "account",
+            "assignment",
+            "role",
+            "guest_session",
+            "configuration",
+            "module"
+          ],
+          "description": "Worauf sich die Änderung bezieht: Konto, Zuweisung, Funktionsrolle, Gastsitzung, Berechtigungskonfiguration oder Modul."
+        },
+        "effect": {
+          "enum": [
+            "locked",
+            "unlocked",
+            "revoked",
+            "replaced"
+          ],
+          "description": "locked = gesperrt, unlocked = Sperre aufgehoben, revoked = entzogen bzw. entfernt, replaced = neue Konfigurationsversion veröffentlicht."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[^@\\s]+$",
+          "description": "Technische ID: bei account das `sub`, bei assignment die Zuweisungs-ID, bei role der Rollenschlüssel, bei guest_session die Sitzungs-ID, bei configuration die neue Version, bei module der Modulschlüssel."
+        },
+        "security_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Sicherheitsversion, mit der die Änderung wirksam wurde."
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "Zeitpunkt der Wirksamkeit in UTC."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "configuration"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "const": "replaced"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "effect": {
+                "enum": [
+                  "locked",
+                  "unlocked",
+                  "revoked"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "released": {
+      "type": "object",
+      "required": [
+        "roles"
+      ],
+      "additionalProperties": false,
+      "description": "Freigegebener Stand der Rechte für dieses Modul, nur auf Wunsch (`released=1`): bei context = organization der Stand, den die Schule freigegeben hat, bei context = platform die vom Plattformbetrieb genehmigte Fassung. Gehört zur `configuration_version` derselben Antwort. Nur Schlüssel und Fingerabdrücke, keine Personendaten (KONZEPT-ROLLEN §8k FS1). Ein leeres `roles` heisst: nichts ist freigegeben.",
+      "properties": {
+        "roles": {
+          "type": "object",
+          "maxProperties": 200,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "description": "Modulrolle → freigegebene Rechte.",
+          "additionalProperties": {
+            "type": "object",
+            "maxProperties": 2000,
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,3}$",
+              "maxLength": 120
+            },
+            "description": "Recht → Fingerabdruck seiner Eigenschaften (Rollenkonzept im Core, F7; SHA-256, hexadezimal). Ein Recht gilt nur, wenn der Fingerabdruck mit dem Manifest des laufenden Moduls übereinstimmt.",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "assignable_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "description": "Modulrollen, die die Schule für die Vergabe im Modul freigegeben hat (KONZEPT-ROLLEN §8m VM3, VM19). Nur bei context = organization. Fehlt die Angabe oder ist sie leer, ist keine Rolle im Modul vergebbar. Nur Schlüssel von Rollen, keine Personendaten."
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "complete": {
+        "const": false
+      }
+    },
+    "required": [
+      "complete"
+    ]
+  },
+  "then": {
+    "required": [
+      "since"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "since"
+      ]
+    },
+    "properties": {
+      "entries": {
+        "items": {
+          "properties": {
+            "effect": {
+              "enum": [
+                "locked",
+                "revoked"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "context"
+        ],
+        "properties": {
+          "context": {
+            "const": "platform"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "organization_id"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "organization_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "context": {
+            "const": "platform"
+          }
+        },
+        "required": [
+          "context"
+        ]
+      },
+      "then": {
+        "properties": {
+          "released": {
+            "not": {
+              "required": [
+                "assignable_roles"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
