@@ -58,10 +58,11 @@ final class ModuleRolesController
         $this->limitPeople($instance, $scope, array_values(array_unique([(string) $body['actor'], ...$subjects])));   // auch die behauptete handelnde Person zählt
         $ids = $this->accounts([(string) $body['actor'], ...$subjects]);
         $actor = $ids[(string) $body['actor']] ?? null;
-        $data = $directory->for($scope, $actor, array_combine($subjects, array_map(fn (string $s): ?string => $ids[$s] ?? null, $subjects)));
-        // ohne Nachweis der Sitzung (VM22 k) dieselbe Antwort wie ohne Recht; den Unterschied kennt nur das Protokoll
-        if ($data === null || $actor === null || ! $sessions->recent($actor, $scope)) {
-            $this->fail($instance, 'people', $scope->organization->id, $data === null ? 'no_right' : 'no_session', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'), ['claimed_actor' => $actor]);
+        // ohne Nachweis der Sitzung (VM22 k) dieselbe Antwort wie ohne Recht, und zuerst geprüft: Auch die Antwortzeit verrät nicht, wer vergeben darf
+        $recent = $actor !== null && $sessions->recent($actor, $scope);
+        $data = $recent ? $directory->for($scope, $actor, array_combine($subjects, array_map(fn (string $s): ?string => $ids[$s] ?? null, $subjects))) : null;
+        if ($data === null) {
+            $this->fail($instance, 'people', $scope->organization->id, $recent ? 'no_right' : 'no_session', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'), ['claimed_actor' => $actor]);
         }
         $this->log($instance, 'people', $scope->organization->id, 'ok', ['count' => count($subjects), 'claimed_actor' => $actor]);
 

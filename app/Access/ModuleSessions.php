@@ -13,7 +13,7 @@ use Throwable;
 /**
  * Nachweis der Sitzung für die Abfrage der Personen (#183; Architektur KONZEPT-ROLLEN §8m VM22 k): Ident antwortet nur,
  * wenn es der genannten Person für dieses Modul und diese Schule in den letzten {@see MINUTES} Minuten selbst Angaben für
- * ein Token geliefert hat. Das Modul reicht dafür kein Token weiter.
+ * ein Zugriffstoken geliefert hat. Das Modul reicht dafür kein Token weiter.
  *
  * Festgehalten wird nur der letzte Zeitpunkt, nur für Personen, die in diesem Modul vergeben dürfen, ohne Auswertung.
  * Gelöscht wird er mit dem nächsten Lauf nach Ablauf ({@see ModuleRoleUpkeep::maintain()}, alle 5 Minuten).
@@ -26,7 +26,7 @@ final class ModuleSessions
 
     public function __construct(private readonly ModulePeople $people) {}
 
-    /** Nach einer Lieferung von Rollen. Ein Fehler hier verhindert nie eine Anmeldung: Ohne Eintrag bleibt nur die Abfrage geschlossen. */
+    /** Nach einer Lieferung von Rollen für ein Zugriffstoken. Ein Fehler hier verhindert nie eine Anmeldung: Ohne Eintrag bleibt nur die Abfrage geschlossen. */
     public function delivered(Account $account, ConnectedModule $module, string $organizationId): void
     {
         try {

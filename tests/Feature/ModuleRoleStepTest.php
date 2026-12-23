@@ -49,7 +49,7 @@ final class ModuleRoleStepTest extends TestCase
             'order_reference' => self::ORDER, 'operator' => 'test-op']);
         $this->provider->subject = $this->granter->subject;
         $this->provider->amr = ['user', 'mfa'];
-        $this->token($this->granter);   // Lieferung an die handelnde Person: Nachweis der Sitzung (VM22 k)
+        $this->token($this->granter, 'preaccesstoken');   // Lieferung an die handelnde Person: Nachweis der Sitzung (VM22 k)
     }
 
     /** @param  array<string, mixed>  $body */
@@ -115,6 +115,7 @@ final class ModuleRoleStepTest extends TestCase
         $request = ['function' => 'function/preaccesstoken', 'user' => ['id' => '902'], 'application' => ['client_id' => 'client-glossary']];
         $this->claims([...$request, 'actor' => ['user_id' => '903']])->assertOk();   // jemand anderes handelt für die Person
         $this->claims([...$request, 'user' => ['id' => '903']])->assertOk();   // darf nicht vergeben: kein Eintrag
+        $this->claims([...$request, 'function' => 'function/preuserinfo'])->assertOk();   // auch Userinfo und Introspection: kein Beleg
         $this->assertSame(0, DB::table('module_role_sessions')->count());
         $this->claims($request)->assertOk();
         $this->claims($request)->assertOk();

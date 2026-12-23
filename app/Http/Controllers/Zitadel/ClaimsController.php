@@ -193,7 +193,8 @@ final class ClaimsController
 
     /**
      * Ausgesetzte Rollen (#183, VM21, VM22 l) nur dort, wo die Person selbst sie sieht (ID-Token, Userinfo derselben
-     * Anwendung), nie im Zugriffstoken und nie, wenn jemand anderes für die Person handelt (Token-Austausch, `actor`).
+     * Anwendung), nie im Zugriffstoken und nie nach einem Token-Austausch (`actor`). Ein einfach weitergereichtes
+     * Zugriffstoken erkennt Ident nicht: Zitadel fragt dann gleich an. Darum hat das Aussetzen einen eigenen Schalter.
      *
      * @param  array<string, mixed>  $roles
      * @return array<string, mixed>
@@ -204,13 +205,16 @@ final class ClaimsController
     }
 
     /**
-     * Lieferung an diese Person festhalten (#183, VM22 k), ausser jemand anderes handelt für sie.
+     * Lieferung an diese Person festhalten (#183, VM22 k), ausser jemand anderes handelt für sie. Nur das Zugriffstoken zählt:
+     * Zitadel ruft diese Action allein beim Ausstellen auf (Anmeldung, Erneuerung; Typ JWT). `preuserinfo` läuft auch bei
+     * Userinfo und Introspection, die jeder Inhaber eines Tokens auslösen kann (v4.22.1, internal/api/oidc).
      *
      * @param  array<string, mixed>  $roles
      */
     private static function note(Request $request, ModuleSessions $sessions, ?Account $account, ?ConnectedModule $module, array $roles): void
     {
-        if ($account !== null && $module !== null && is_string($roles['organization_id'] ?? null) && $request->input('actor') === null) {
+        if ($account !== null && $module !== null && is_string($roles['organization_id'] ?? null)
+            && $request->input('function') === self::ACCESS_TOKEN_FUNCTION && $request->input('actor') === null) {
             $sessions->delivered($account, $module, $roles['organization_id']);
         }
     }

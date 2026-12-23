@@ -62,8 +62,8 @@ Aus VM22 dazugekommen:
 
 | Nr. | Festlegung | Umsetzung | Status |
 | --- | --- | --- | --- |
-| VM22 k | Nachweis der Sitzung bei der Abfrage der Personen | Ident hält je Person mit dem Recht zu vergeben, Modul und Schule den Zeitpunkt der letzten Lieferung (`module_role_sessions`), nur bei eingeschalteter Vergabe. Älter als 15 Minuten zählt er nicht und wird mit dem nächsten Lauf (alle 5 Minuten) gelöscht. Ohne Nachweis dieselbe Antwort wie ohne Recht | Im Test |
-| VM22 l | Ausgesetzte Rollen nie über ein weitergereichtes Token | nie, wenn Zitadel eine handelnde andere Person meldet (`actor`). Ob das jeden Fall trifft, ist auf test zu belegen; bis dahin bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | In Arbeit |
+| VM22 k | Nachweis der Sitzung bei der Abfrage der Personen | Ident hält je Person mit dem Recht zu vergeben, Modul und Schule den Zeitpunkt der letzten Lieferung für ein Zugriffstoken (`module_role_sessions`; Userinfo und Introspection zählen nicht), nur bei eingeschalteter Vergabe. Älter als 15 Minuten zählt er nicht und wird mit dem nächsten Lauf (alle 5 Minuten) gelöscht. Ohne Nachweis dieselbe Antwort wie ohne Recht | Im Test |
+| VM22 l | Ausgesetzte Rollen nie über ein weitergereichtes Token | nie, wenn Zitadel eine handelnde andere Person meldet (`actor`). Ein einfach weitergereichtes Token erkennt Ident nicht (Quelltext Zitadel 4.22.1: Userinfo fragt gleich an). Ein anderer Weg ist im Architektur-Repository zu entscheiden; bis dahin bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | In Arbeit |
 | VM22 h | Eine entwertete Kennung wirkt im Modul nie als Entzug der Zugangsrolle | Ident vergibt sofort eine neue Kennung. Dass das Modul das Konto weder ruhen lässt noch sperrt und die Sitzung nicht endgültig beendet, ist mit Core #509 auf test zu belegen | Offen |
 | VM22 f | Spur für die Fristen in der Auskunft | `ident:module-role person` nennt Art, Tag und Löschtag, nur aus der auskunftgebenden Schule. Dafür trägt die Spur neu die Art und einen Prüfwert der Schule | Im Test |
 | VM22 j | Befehl statt Schulportal | nur für die Erprobung mit erfundenen Daten; das Protokoll führt Kürzel des Betriebs und Referenz des Auftrags | Im Test |
@@ -84,7 +84,7 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | 7 | Module ohne Schule beim Konto | nie freigebbar; ein Wechsel beendet Freigabe und Abfrage sofort | Im Test |
 | 8 | Unvereinbarkeiten, Mindestbesetzung, Überprüfung | beide hängen an Rechten, die nach M2 nie vergebbar sind; Überprüfung nach VS9: jede Zuweisung endet nach höchstens 12 Monaten, die Schule sichtet jeden Schritt. Eine Ansicht zur Überprüfung kommt mit dem Schulportal (#150) | In Arbeit |
 | 9 | Fristen | Vorgänge 24 Stunden, Beendetes 30 Tage, Anträge 90 Tage, Spur 12 Monate, Protokoll 5 Jahre bzw. 1 Jahr, mit dem Konto sofort | Im Test |
-| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), ein weitergereichtes Token nicht: auf test zu belegen, bis dahin ist das Aussetzen aus | In Arbeit |
+| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), ein weitergereichtes Token nicht. Zitadel unterscheidet das nicht, darum ist das Aussetzen aus, bis ein anderer Weg festgelegt ist | In Arbeit |
 | 11 | Befehl nur auf Auftrag | Auftrag und Kürzel für jeden Schritt und jede Ansicht, dieselben Prüfungen, keine Sichtung von selbst | Im Test |
 | 12 | Auskunft ohne handelnde Personen | nur Angaben der auskunftgebenden Schule | Im Test |
 
@@ -116,7 +116,7 @@ Einzelheiten stehen in [`openapi/ident-v1.json`](../../openapi/ident-v1.json). F
 - Ablauf: Schritt anstossen, Browser zur `url` schicken, Rückkehr auf `return_path` mit `ident_step=<ID>`, Ausgang abholen.
   Die Antwort auf das Anstossen sagt nie, ob der Schritt möglich ist.
 - `actor` ist eine Behauptung des Moduls und gibt nur Einblick, nie eine Änderung. Ident antwortet nur, wenn es dieser Person
-  für das Modul und die Schule in den letzten 15 Minuten Angaben für ein Token geliefert hat. Das Modul erneuert das Token
+  für das Modul und die Schule in den letzten 15 Minuten Angaben für ein Zugriffstoken geliefert hat (Typ JWT nötig). Das Modul erneuert das Token
   also vor der Abfrage, wenn die letzte Erneuerung länger her ist; nach 403 höchstens einmal. Restrisiko: Der Nachweis belegt
   eine Lieferung, nicht das Handeln der Person; ein übernommenes Modul kann das Fenster offen halten, solange die Sitzung besteht.
 - Die Kennung einer Zuweisung im Token wechselt, wenn eine Rolle ausgesetzt oder ruhend gestellt wird. Module dürfen sie nicht
