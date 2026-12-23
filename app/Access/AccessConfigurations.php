@@ -325,12 +325,7 @@ final class AccessConfigurations
         }
         $updates = $published === null || ! $configuration->accepts_update ? []
             : AccessRole::withoutProposal(ManifestRelease::pending($manifest->access, $published->released), $manifest->access);
-        $defined = is_array($manifest->access['abilities'] ?? null) ? $manifest->access['abilities'] : [];
-        $protected = function (string $key) use ($defined): bool {
-            $ability = is_array($defined[$key] ?? null) ? $defined[$key] : [];
-
-            return ($ability['protection'] ?? 'system') !== 'normal' || ($ability['sensitive'] ?? true) !== false || ($ability['approval'] ?? true) !== false;
-        };
+        $protected = fn (string $key): bool => self::isProtected($manifest->access, $key);
         $approval = isset($updates[ManifestRelease::TEMPLATE]) || isset($updates[ManifestRelease::PARENTS]);   // immer zu zweit (E74)
         foreach ($updates as $group => $abilities) {
             $approval = $approval || (! str_starts_with($group, '@') && array_filter($abilities, $protected) !== []);
@@ -354,6 +349,18 @@ final class AccessConfigurations
         $approval = $approval || $access['gained'] !== [] || $configuration->requested_by === null || $this->holdsGaining($configuration->organization_id, $configuration->requested_by, $roles);
 
         return ['roles' => $roles, 'updates' => $updates, 'access' => $access, 'approval' => $approval];
+    }
+
+    /**
+     * Recht mit Freigabe, `sensitive` oder nicht `normal` (R15, FS9); Unklares gilt als geschützt.
+     *
+     * @param  array<string, mixed>  $access
+     */
+    public static function isProtected(array $access, string $key): bool
+    {
+        $ability = is_array($access['abilities'][$key] ?? null) ? $access['abilities'][$key] : [];
+
+        return ($ability['protection'] ?? 'system') !== 'normal' || ($ability['sensitive'] ?? true) !== false || ($ability['approval'] ?? true) !== false;
     }
 
     /** @param  array<string, array{gained: list<string>, lost: list<string>}>  $roles */

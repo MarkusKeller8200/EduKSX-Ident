@@ -28,7 +28,8 @@
 > im Protokoll (#144) und der Tabelle `settings` für den Zeitplan des Core (#147). Danach 0.4.0-beta.3 mit eduksx/core 0.11 (#149),
 > 0.4.0-beta.4 mit Zugangsrolle (#161) und fester Organisation je Anwendung (#162)
 > 0.4.0-beta.5 mit dem freigegebenen Stand der Rechte (#166) und dem Beginn einer Zuweisung (#168)
-> und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170).
+> und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170),
+> danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173).
 
 ## Umgesetzt
 
@@ -49,6 +50,7 @@
 | Zugriffstoken für Dienste mit Art und Rechten (#132) | Im Test | 0.4.0 | Plattform S2, API-Standard C1, Rollenkonzept Core E36, E60, E64 |
 | Freigegebener Stand der Rechte für den Core (#166) | Im Test | 0.4.0 | KONZEPT-ROLLEN §8k (RO28), KONZEPT-IDENT IA10 |
 | Beginn einer Zuweisung im Token (#168) | Im Test | 0.4.0 | KONZEPT-ROLLEN §8h MX22; ab Werk aus |
+| Zweite Person bei neuen Rechten einer Plattformrolle (#173) | Im Test | 0.4.0 | KONZEPT-ROLLEN §8k FS9 |
 | Bestandsabgleich je Konto ohne Organisation (#169) | Im Test | 0.4.0 | KONZEPT-BESTANDSABGLEICH BA17 |
 | «Nur Anmeldung», eine Organisation im Token, Name und Adresse nach Freigabe (#170) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG OA4, OA7, FA8; Vermerk «Wahl entfallen» offen bis zur Wahl der Schule (#146) |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |

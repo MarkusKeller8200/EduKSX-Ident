@@ -3,12 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Access\AccessRegister;
+use App\Access\RoleAssignments;
+use App\Models\Account;
 use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
+use App\Models\ModuleAccessManifest;
 use App\Modules\ModuleDirectory;
 use App\Modules\ModuleRejected;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 /**
  * Modulverzeichnis pflegen (#8):
@@ -16,15 +20,17 @@ use Illuminate\Console\Command;
  *     php artisan ident:module add glossary --url=https://glossary.eduksx.ch [--webhook=…]
  *     php artisan ident:module list | show glossary | refresh [glossary]
  *     php artisan ident:module rotate-key glossary | finish-rotation glossary
+ *     php artisan ident:module approve-access glossary --fingerprint=<Fassung> [--by=<Konto> --order=<Referenz>]
+ *     php artisan ident:module confirm-access | reject-access glossary --fingerprint=<Fassung> --by=<anderes Konto> --order=<Referenz>   (#173)
  *     php artisan ident:module deactivate glossary | activate glossary
  */
 final class ManageModule extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:module {action : add, list, show, refresh, rotate-key, finish-rotation, deactivate, activate, approve-access, set-client}
+    protected $signature = 'ident:module {action : add, list, show, refresh, rotate-key, finish-rotation, deactivate, activate, approve-access, confirm-access, reject-access, set-client}
         {module? : Modulschlüssel aus dem Modulregister} {--url= : Basisadresse (add)} {--webhook= : Webhook-Ziel (add, sonst Basisadresse + Empfangspfad)}
-        {--fingerprint= : Fassung des Berechtigungsmanifests (approve-access)} {--client-id= : Client-ID der Anwendung in Zitadel (set-client)}
+        {--fingerprint= : Fassung des Berechtigungsmanifests (approve-access, confirm-access, reject-access)} {--by= : Handelndes Konto, wenn eine Plattformrolle geschützte Rechte gewinnt} {--order= : Referenz des Auftrags dazu} {--client-id= : Client-ID der Anwendung in Zitadel (set-client)}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR; nicht für list, show, refresh)}';
 
     protected $description = 'Angeschlossene Module mit Steckbrief registrieren, auffrischen, Schlüssel wechseln, (de)aktivieren';
@@ -46,6 +52,7 @@ final class ManageModule extends Command
                 'deactivate' => $this->done($directory->setActive($this->module(), false), 'deactivated', 'Deaktiviert: keine Ereignisse mehr an dieses Modul.'),
                 'activate' => $this->done($directory->setActive($this->module(), true), 'activated', 'Aktiviert.'),
                 'approve-access' => $this->approveAccess(),
+                'confirm-access', 'reject-access' => $this->decideAccess($action === 'confirm-access'),
                 'set-client' => $this->setClient(),
                 default => $this->reject("Unbekannte Aktion «{$action}»."),
             };
@@ -124,9 +131,15 @@ final class ManageModule extends Command
             return $this->reject('--fingerprint fehlt (eine der wartenden Fassungen).');
         }
         try {
-            if (! $register->approve($module, $fingerprint, (string) $this->operatorId)) {
+            $release = ModuleAccessManifest::query()->where('module_id', $module->id)->where('fingerprint', $fingerprint)->first();
+            if ($release === null) {
                 return $this->reject('Diese Fassung kennt das Register nicht.');
             }
+            $gains = $register->platformGains($module, $release);
+            if ($gains !== []) {
+                return $this->requestAccess($module, $fingerprint, $gains);
+            }
+            $register->approve($module, $fingerprint, (string) $this->operatorId);
         } catch (ProblemException $e) {
             return $this->reject($e->getMessage());
         }
@@ -134,6 +147,65 @@ final class ManageModule extends Command
         $this->info("{$module->module_key}: Berechtigungsmanifest {$fingerprint} freigegeben.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Neue geschützte Rechte einer Plattformrolle (#173, FS9): nur ein Antrag, eine zweite Person bestätigt.
+     *
+     * @param  array<string, list<string>>  $gains
+     */
+    private function requestAccess(ConnectedModule $module, string $fingerprint, array $gains): int
+    {
+        foreach ($gains as $role => $abilities) {
+            $this->line("Plattformrolle «{$role}» gewinnt: ".implode(', ', $abilities));
+        }
+        [$by, $order] = $this->acting();
+        if ($by === null || $order === null) {
+            return $this->reject('Das braucht eine zweite Person: --by=<Konto> und --order=<Referenz> angeben (FS9).');
+        }
+        $details = ['module' => $module->module_key, 'fingerprint' => $fingerprint, 'by' => $by->id, 'order' => $order, 'roles' => array_keys($gains)];
+        try {
+            app(AccessRegister::class)->request($module, $fingerprint, $by, (string) $this->operatorId);
+        } catch (ProblemException $e) {
+            $this->audit('module.access_requested', null, [...$details, 'result' => 'denied']);
+
+            throw $e;
+        }
+        $this->audit('module.access_requested', null, $details);
+        $this->info('Beantragt; die Fassung gilt noch nicht. Bestätigen: confirm-access mit anderem Konto und anderem Kürzel, ohne eine dieser Rollen.');
+
+        return self::SUCCESS;
+    }
+
+    private function decideAccess(bool $confirm): int
+    {
+        $module = $this->module();
+        $fingerprint = (string) $this->option('fingerprint');
+        [$by, $order] = $this->acting();
+        if ($order === null || ($confirm && $by === null)) {
+            return $this->reject($confirm ? '--by=<Konto> und --order=<Referenz> fehlen oder sind ungültig.' : '--order=<Referenz> fehlt oder ist ungültig.');
+        }
+        $event = $confirm ? 'module.access_approved' : 'module.access_rejected';
+        $details = ['module' => $module->module_key, 'fingerprint' => preg_match('/^[0-9a-f]{64}$/', $fingerprint) === 1 ? $fingerprint : null, 'by' => $by?->id, 'order' => $order];
+        try {
+            $by !== null && $confirm ? app(AccessRegister::class)->confirm($module, $fingerprint, $by, (string) $this->operatorId) : app(AccessRegister::class)->reject($module, $fingerprint);
+        } catch (ProblemException $e) {
+            $this->audit($event, null, [...$details, 'result' => 'denied']);
+
+            return $this->reject($e->getMessage());
+        }
+        $this->audit($event, null, $details);
+        $this->info($confirm ? 'Bestätigt; die Fassung gilt.' : 'Antrag abgelehnt.');
+
+        return self::SUCCESS;
+    }
+
+    /** @return array{0: ?Account, 1: ?string} handelndes Konto und Auftrag */
+    private function acting(): array
+    {
+        [$id, $order] = [$this->option('by'), (string) $this->option('order')];
+
+        return [is_string($id) && Str::isUuid($id) ? Account::query()->find($id) : null, preg_match(RoleAssignments::REFERENCE, $order) === 1 ? $order : null];
     }
 
     /** Client-ID der Anwendung des Moduls in Zitadel (E22): Anmeldungen damit erhalten Claims für dieses Modul. */

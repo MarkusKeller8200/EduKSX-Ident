@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Access\AccessRegister;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
 use App\Models\Account;
@@ -102,6 +103,7 @@ final class ManagePlatform extends Command
     {
         $r = $platform->run((string) $this->operatorId);
         $deleted = $platform->purge();
+        app(AccessRegister::class)->expire();   // Anträge auf neue Plattformrechte (#173)
         // Morgenbericht: nur Anzahlen, keine Kennungen
         $open = array_filter(['last' => $r['last'], 'requests' => $r['requests'], 'unsighted' => $r['unsighted'], 'reviews' => $r['reviews'], 'suspended' => $r['suspended']]);
         if ($open !== []) {

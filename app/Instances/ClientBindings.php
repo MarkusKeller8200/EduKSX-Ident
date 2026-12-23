@@ -75,9 +75,10 @@ final class ClientBindings
             if ($instance === null || $instance->oidc_client_id !== $b->client_id || $this->organizationOf($instance)->id !== $b->organization_id) {
                 $this->refuse('Die Instanz passt nicht mehr zum Antrag; bitte ablehnen und neu beantragen.');
             }
-            // «nur Anmeldung» und feste Organisation schliessen sich aus (#170)
-            if (ClientPermit::query()->where('client_id', $b->client_id)->where('kind', ClientPermit::LOGIN_ONLY)->delete() > 0) {
-                OperatorLog::record($operator, 'client_permit.withdrawn', null, ['client_id' => $b->client_id, 'kind' => ClientPermit::LOGIN_ONLY, 'order' => $order]);
+            // «nur Anmeldung» und feste Organisation schliessen sich aus; die E-Mail-Adresse braucht dann die Zustimmung der Schule (#170, FA8)
+            foreach (ClientPermit::query()->where('client_id', $b->client_id)->get() as $permit) {
+                $permit->delete();
+                OperatorLog::record($operator, 'client_permit.withdrawn', null, ['client_id' => $b->client_id, 'kind' => $permit->kind, 'order' => $order]);
             }
             $b->forceFill(['state' => ClientBinding::ACTIVE, 'approved_by' => $by->id, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();
         });

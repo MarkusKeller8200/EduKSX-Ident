@@ -31,9 +31,10 @@ final class ClientPermitsTest extends TestCase
         $this->moduleInstance('glossary-permits', 'ident:access.state', $this->schuleA, $this->schuleB);
     }
 
-    private function permit(string $action, string $kind = ClientPermit::LOGIN_ONLY, string $client = 'client-glossary'): int
+    /** @param  array<string, mixed>  $options */
+    private function permit(string $action, string $kind = ClientPermit::LOGIN_ONLY, string $client = 'client-glossary', array $options = []): int
     {
-        return $this->artisan('ident:client', ['action' => $action, 'client' => $client, 'kind' => $kind, '--order' => self::ORDER, '--operator' => 'op-1'])->run();
+        return $this->artisan('ident:client', ['action' => $action, 'client' => $client, 'kind' => $kind, '--order' => self::ORDER, '--operator' => 'op-1', ...$options])->run();
     }
 
     /**
@@ -140,6 +141,7 @@ final class ClientPermitsTest extends TestCase
         $this->assertSame(0, $this->permit('allow', client: 'client-a'));
         $bindings = app(ClientBindings::class);
         $bindings->approve($bindings->request($instance, $this->person('930'), self::ORDER, 'op-1'), $this->person('931'), self::ORDER, 'op-2');
+        $this->assertSame(1, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('942')->id]), 'feste Organisation: nur mit Zustimmung der Schule');
         $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
         $this->assertDatabaseHas('security_events', ['action' => 'ident.client_permit.withdrawn']);
         $this->assertSame(1, $this->permit('allow', client: 'client-a'));
@@ -167,9 +169,28 @@ final class ClientPermitsTest extends TestCase
     {
         $this->teacher('934', $this->schuleA);
         $email = ['email' => 'erika@schule.example', 'email_verified' => true];
-        $this->permit('allow', ClientPermit::LINK_EMAIL);
+        [$first, $second] = [$this->person('940', $this->schuleA), $this->person('941', $this->schuleA)];
+        $confirm = fn (Account $by, string $operator): int => $this->permit('confirm', ClientPermit::LINK_EMAIL, options: ['--by' => $by->id, '--operator' => $operator]);
+        $this->assertSame(1, $this->permit('allow', ClientPermit::LINK_EMAIL), 'ohne Konto');
+        $this->assertSame(1, $confirm($second, 'op-2'), 'kein Antrag');
+        $this->assertSame(0, $this->permit('allow', ClientPermit::LINK_EMAIL, options: ['--by' => $first->id]));
+        $this->assertNull($this->token('934', $email), 'ein Antrag gibt nichts');
+        $this->assertSame(1, $confirm($first, 'op-2'), 'gleiches Konto');
+        $this->assertSame(1, $confirm($second, 'OP-1'), 'gleiches Kürzel');
+        $this->assertSame(0, $confirm($second, 'op-2'));
+        $this->assertNull(ClientPermit::query()->sole()->requested_by);
         $this->assertNotNull($this->token('934', $email));
         $this->assertNull($this->token('934', self::PROFILE), 'nur die Adresse');
+    }
+
+    public function test_old_requests_for_the_address_expire(): void
+    {
+        $this->permit('allow', ClientPermit::LINK_EMAIL, options: ['--by' => $this->person('943')->id]);
+        $this->permit('allow');
+        $this->travel(31)->days();
+        $this->assertSame(1, $this->permit('confirm', ClientPermit::LINK_EMAIL, options: ['--by' => $this->person('944')->id, '--operator' => 'op-2']));
+        $this->artisan('ident:instance', ['action' => 'prune-audit'])->run();
+        $this->assertSame(['login_only'], ClientPermit::query()->pluck('kind')->all());
     }
 
     public function test_applications_outside_the_directory_are_not_affected(): void

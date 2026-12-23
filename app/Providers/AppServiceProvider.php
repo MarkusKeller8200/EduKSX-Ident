@@ -87,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
                 'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'lock_version' => $i] + $timestamps,
             // Register der Rechte (#36, E24): Manifest wie im öffentlichen Steckbrief, Freigabe mit Betreiberkürzel
-            'module_access_manifests' => ['id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
+            'module_access_manifests' => ['requested_by' => $i, 'requested_operator' => $i, 'requested_at' => $i, 'requested_against' => $i, 'id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
             // Zuweisungen (#36): Bezug zur Person nur über die Konto-ID wie bei den Zugehörigkeiten; Grundlage und Auftrag
             // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
@@ -115,7 +115,7 @@ class AppServiceProvider extends ServiceProvider
             'client_bindings' => ['id' => $i, 'client_id' => $i, 'instance_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'bound_organization' => $i,
                 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
-            'client_permits' => ['id' => $i, 'client_id' => $i, 'kind' => $i, 'order_reference' => $i, 'operator' => $i] + $timestamps,
+            'client_permits' => ['id' => $i, 'client_id' => $i, 'kind' => $i, 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'order_reference' => $i, 'operator' => $i] + $timestamps,
             'service_grants' => ['id' => $i, 'name' => $i, 'issuer' => $i, 'subject' => $i, 'module_id' => $i, 'organization_id' => $i, 'scopes' => $i,
                 'state' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'release_reference' => $i,
                 'decided_at' => $i, 'ended_at' => $i, 'purpose' => $i, 'responsible_id' => $i, 'responsible_lost_at' => $i, 'last_issued_on' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
