@@ -8,7 +8,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ### Neu
 - **Lokal in Docker:** `docker compose up -d --build --wait` baut Ident aus dem Quellcode und startet es mit PostgreSQL auf
-  `http://localhost:8081`, mit sichtbarem Portal. Nur für den eigenen Rechner (README «Lokal in Docker»).
+  `http://localhost:8081`, mit sichtbarem Portal; `docker\aktualisieren.ps1` holt vorher den neusten Stand von GitHub. Nur für
+  den eigenen Rechner (README «Lokal in Docker»).
 - **Portal zum Verwalten (#150, #151, Architektur KONZEPT-IDENT §3b):** Schulen verwalten ihre Personen und Rollen im Browser
   unter `/portal`: Vorschläge bestätigen, Rollen vergeben, beantragen, genehmigen, aussetzen, entziehen und überprüfen.
   Verwalten geht nur mit Passkey, jede Änderung mit einer Bestätigung der letzten 10 Minuten, nie am eigenen Konto. Ab

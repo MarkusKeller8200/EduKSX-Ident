@@ -71,7 +71,16 @@ jeder Änderung am Code:
 docker compose up -d --build --wait
 ```
 
-Danach läuft Ident auf <http://localhost:8081> (nur auf diesem Rechner), das Portal unter <http://localhost:8081/portal>.
+Den neusten Stand von GitHub holen, das Image neu bauen und den Container ersetzen, in einem Schritt:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File docker\aktualisieren.ps1
+```
+
+Das Skript bleibt auf dem ausgecheckten Branch, `-Branch main` wechselt. Mit `-Ordner C:\Pfad` klont es in einen neuen
+Ordner. Die Datenbank und eigene Änderungen im Ordner bleiben erhalten.
+
+Danach läuft Ident im Container `eduksx-ident` auf <http://localhost:8081> (nur auf diesem Rechner), das Portal unter <http://localhost:8081/portal>.
 Die Datenbank wird beim Start angelegt und nachgeführt; Schlüssel und Datenbankpasswort entstehen beim ersten Start in
 einem Docker-Volume.
 
