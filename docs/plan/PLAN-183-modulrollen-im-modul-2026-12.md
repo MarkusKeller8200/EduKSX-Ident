@@ -57,6 +57,7 @@ Nachträge aus der Umsetzung und der Prüfung vom 23.12.2026:
 | W17 | Nie gesichtete Schritte | nach 12 Monaten ohne Personen; die Sperre der Vergabe bleibt bis zur Sichtung | Im Test |
 | W18 | Frist im Protokoll | Entscheide 5 Jahre ab dem Eintrag, nicht ab dem Ende des Kontos | Im Test |
 | W19 | Rolle auf der Bestätigungsseite | Schlüssel der Rolle und die Bezeichnungen ihrer Rechte, weil Manifeste keine Namen für Rollen führen | Im Test |
+| W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Enger als das Konzept, ans Architektur-Repository gemeldet | Offen |
 
 Aus VM22 dazugekommen:
 
@@ -121,4 +122,7 @@ Einzelheiten stehen in [`openapi/ident-v1.json`](../../openapi/ident-v1.json). F
   eine Lieferung, nicht das Handeln der Person; ein übernommenes Modul kann das Fenster offen halten, solange die Sitzung besteht.
 - Die Kennung einer Zuweisung im Token wechselt, wenn eine Rolle ausgesetzt oder ruhend gestellt wird. Module dürfen sie nicht
   als dauerhaften Schlüssel verwenden.
-- Die Herkunftsabfrage (`GET /api/v1/access/assignments/{id}`) kennt Modulzuweisungen nicht (404); `origin` im Token genügt.
+- Die Herkunftsabfrage (`GET /api/v1/access/assignments/{id}`) kennt Modulzuweisungen nicht (404). Für eine
+  angemeldete Person genügt `origin` im Token. Ein Hintergrundlauf im Namen einer Person, deren Recht nur aus einer
+  Modulzuweisung stammt, wird so abgewiesen. Ob Ident dort antworten soll, ist im Architektur-Repository zu entscheiden
+  (das Schema verlangt eine Funktionsrolle). Status: Offen.
