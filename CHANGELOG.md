@@ -7,6 +7,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Beginn einer Zuweisung im Token (#168, Architektur KONZEPT-ROLLEN §8h MX22):** Einträge aus Zuweisungen und
+  Plattformrollen tragen `valid_from`, den Tag, seit dem sie ununterbrochen gelten, höchstens 30 Tage zurück. Module
+  prüfen damit die Wartefrist der zweiten Person. Ab Werk aus, je Modul mit `IDENT_VALID_FROM_MODULES`, sobald dessen Core
+  das Feld kennt (BETRIEB §13). Migration `2026_12_23_060000`: je eine neue, leere Spalte in zwei Tabellen.
 - **Feste Organisation je Anwendung (#162, Architektur KONZEPT-ANMELDUNG §4b, OA2, OA4, OA8):** Die Anwendung einer
   Schul-Installation gehört in Ident fest zu einer Organisation und einem Modul (`ident:binding`, Antrag und Bestätigung
   durch zwei Personen). Tokens tragen dann nur diese Organisation; ohne Zuweisung dort gibt es kein Token. Einmal

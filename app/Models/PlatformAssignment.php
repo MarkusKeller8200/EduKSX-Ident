@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string $requested_operator
  * @property ?string $approved_by
  * @property ?Carbon $decided_at
+ * @property ?Carbon $resumed_at
  * @property ?string $sighted_by
  * @property ?Carbon $sighted_at
  * @property ?string $reviewed_by
@@ -53,6 +54,7 @@ class PlatformAssignment extends Model
             'valid_from' => 'immutable_datetime',
             'valid_until' => 'immutable_datetime',
             'decided_at' => 'datetime',
+            'resumed_at' => 'datetime',
             'sighted_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'ended_at' => 'datetime',

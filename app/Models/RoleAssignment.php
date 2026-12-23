@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $requested_by
  * @property ?string $approved_by
  * @property ?Carbon $decided_at
+ * @property ?Carbon $resumed_at
  * @property ?Carbon $ended_at
  * @property ?Carbon $reviewed_at
  * @property ?string $reviewed_by
@@ -61,6 +62,7 @@ class RoleAssignment extends Model
             'valid_from' => 'immutable_datetime',
             'valid_until' => 'immutable_datetime',
             'decided_at' => 'datetime',
+            'resumed_at' => 'datetime',
             'ended_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'review_reported_at' => 'datetime',

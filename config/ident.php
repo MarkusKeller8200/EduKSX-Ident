@@ -183,4 +183,10 @@ return [
         'trial_passed' => (bool) env('IDENT_PASSKEY_TRIAL_PASSED', false),
         'per_client' => (bool) env('IDENT_PASSKEY_PER_CLIENT', false),
     ],
+
+    /*
+    | Beginn einer Zuweisung im Token (`valid_from`, #168; KONZEPT-ROLLEN §8h MX22): Schlüssel der Module, durch Komma
+    | getrennt. Vorgabe leer. Ein Modul erst eintragen, wenn sein Core das Feld kennt, sonst weist es das Token ab.
+    */
+    'valid_from_modules' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('IDENT_VALID_FROM_MODULES', ''))))),
 ];

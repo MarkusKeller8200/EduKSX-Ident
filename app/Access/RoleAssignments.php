@@ -3,6 +3,7 @@
 namespace App\Access;
 
 use App\Audit\OperatorLog;
+use App\Claims\AssignmentStart;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
@@ -171,7 +172,8 @@ final class RoleAssignments
         $this->assertState($assignment, [RoleAssignment::SUSPENDED]);
 
         // kontrolliert entsperrt heisst auch überprüft (E28): sonst sperrte der nächste Lauf sie wieder
-        $assignment->forceFill(['reviewed_at' => Carbon::now(), 'reviewed_by' => null, 'review_reported_at' => null]);
+        // unterbrochen: die Wartefrist der zweiten Person beginnt neu (#168, MX22)
+        $assignment->forceFill(['resumed_at' => Carbon::now(), 'reviewed_at' => Carbon::now(), 'reviewed_by' => null, 'review_reported_at' => null]);
 
         return $this->transition($assignment, RoleAssignment::ACTIVE, 'unlocked', $order, $operator);
     }
@@ -302,11 +304,12 @@ final class RoleAssignments
      * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
      * @return list<array<string, mixed>>
      */
-    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now): array
+    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now, bool $withStart = false): array
     {
         $entries = [];
         foreach ($this->effective($account, $organizationId, $now) as $assignment) {
-            $entries = [...$entries, ...$this->entriesOf($assignment, $access)];
+            $start = $withStart ? [AssignmentStart::KEY => AssignmentStart::day($assignment, $now)] : [];
+            $entries = [...$entries, ...array_map(fn (array $entry): array => [...$entry, ...$start], $this->entriesOf($assignment, $access))];
         }
 
         return $entries;
@@ -367,6 +370,8 @@ final class RoleAssignments
                 OperatorLog::record('planer', 'assignment.expired', (string) $organizationId, ['count' => count($chunk), 'assignment_ids' => $chunk]);
             }
         }
+        // letzte Entsperrung: nur so lange, wie sie im Token zählt (#168)
+        RoleAssignment::query()->where('resumed_at', '<', $at->copy()->subDays(AssignmentStart::MAX_DAYS + 1))->toBase()->update(['resumed_at' => null]);
         $limit = $at->copy()->subYears(max(1, (int) config('ident.assignments.retention_years', 5)));
         $deleted = RoleAssignment::query()->whereNotNull('ended_at')->where('ended_at', '<', $limit)->delete();
         $deleted += RoleAssignment::query()->whereNull('ended_at')->whereNotNull('valid_until')->where('valid_until', '<', $limit)->delete();

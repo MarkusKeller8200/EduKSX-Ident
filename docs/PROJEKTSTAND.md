@@ -46,6 +46,7 @@
 | Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | Im Test (PR 104) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
 | Herkunft, Zuordnung je Schule, Überprüfung, Plattformrollen, erster Organisations-Admin (#36, T5–T8) | Im Test | 0.4.0 | Rollenkonzept Core E14, E24, E25, E28, E41, E53, E54 |
 | Zugriffstoken für Dienste mit Art und Rechten (#132) | Im Test | 0.4.0 | Plattform S2, API-Standard C1, Rollenkonzept Core E36, E60, E64 |
+| Beginn einer Zuweisung im Token (#168) | Im Test | 0.4.0 | KONZEPT-ROLLEN §8h MX22; ab Werk aus |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
