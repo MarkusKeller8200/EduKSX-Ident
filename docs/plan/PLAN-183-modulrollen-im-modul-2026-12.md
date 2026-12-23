@@ -1,6 +1,6 @@
 # Plan: Rollen eines Moduls im Modul vergeben, in Ident speichern (#183)
 
-Stand 24.12.2026. Konzept: EduKSX-Architektur `docs/KONZEPT-ROLLEN.md` §8m (RO30, VM1 bis VM22), Schemas
+Stand 24.12.2026. Konzept: EduKSX-Architektur `docs/KONZEPT-ROLLEN.md` §8m (RO30, VM1 bis VM23), Schemas
 `module-manifest`, `access-state`, `oidc-claims`. Freigabe für 0.5.0: Kachel vom 23.12.2026. Gemergt wird erst nach der
 fertigen 0.4.0. Gegenstücke: EduKSX-Core #509, EduKSX-UI (Baustein `RoleAssignments`).
 
@@ -57,7 +57,7 @@ Nachträge aus der Umsetzung und der Prüfung vom 23.12.2026:
 | W17 | Nie gesichtete Schritte | nach 12 Monaten ohne Personen; die Sperre der Vergabe bleibt bis zur Sichtung | Im Test |
 | W18 | Frist im Protokoll | Entscheide 5 Jahre ab dem Eintrag, nicht ab dem Ende des Kontos | Im Test |
 | W19 | Rolle auf der Bestätigungsseite | Schlüssel der Rolle und die Bezeichnungen ihrer Rechte, weil Manifeste keine Namen für Rollen führen | Im Test |
-| W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Enger als das Konzept, ans Architektur-Repository gemeldet | Offen |
+| W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Vorläufig bestätigt in VM23 b | Im Test |
 
 Aus VM22 dazugekommen:
 
@@ -67,6 +67,7 @@ Aus VM22 dazugekommen:
 | VM22 l | Ausgesetzte Rollen nie im Zugriffstoken und nie nach einem Token-Austausch | Austausch erkennbar an `actor`. Über Userinfo liest sie jeder Inhaber des Zugriffstokens; dieses Restrisiko ist vorläufig angenommen. Bis zur Bestätigung durch die projektverantwortliche Person und zum Beleg auf test bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | Im Test |
 | VM22 h | Eine entwertete Kennung wirkt im Modul nie als Entzug der Zugangsrolle | Ident vergibt sofort eine neue Kennung. Dass das Modul das Konto weder ruhen lässt noch sperrt und die Sitzung nicht endgültig beendet, ist mit Core #509 auf test zu belegen | Offen |
 | VM22 f | Spur für die Fristen in der Auskunft | `ident:module-role person` nennt Art, Tag und Löschtag, nur aus der auskunftgebenden Schule. Dafür trägt die Spur neu die Art und einen Prüfwert der Schule | Im Test |
+| VM23 a | Herkunft einer Modulzuweisung | nur für Module mit dem Schlüssel und bei eingeschalteter Vergabe; nie vergebende Person, Grund, Antrag oder Aussetzung | Im Test |
 | VM22 j | Befehl statt Schulportal | nur für die Erprobung mit erfundenen Daten; das Protokoll führt Kürzel des Betriebs und Referenz des Auftrags | Im Test |
 
 ## Auflagen der Datenschutzprüfung
@@ -99,7 +100,7 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | Mailweg (EL12) für die Mitteilung an die Person | EduKSX-Architektur | Offen |
 | Aufgabe und Rechtsgrundlage der Schule, Fristen, Anhörung, Vorabkontrolle (#22) | projektverantwortliche Person | Offen |
 | Folgenabschätzung und Verzeichnis von Ident und des Moduls | Ident nachgeführt, Modul offen | In Arbeit |
-| Bestätigung von VM22, vor dem Aussetzen auch des Restrisikos zu Userinfo (Wahl W1 bis W19, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person | Offen |
+| Bestätigung von VM22 und VM23, vor dem Aussetzen auch des Restrisikos zu Userinfo (Wahl W1 bis W19, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person | Offen |
 | Schulportal (#150) statt des Befehls, bevor eine echte Schule damit arbeitet (VM22 j) | Ident | Offen |
 
 ## Schnittstelle für Module
@@ -122,7 +123,5 @@ Einzelheiten stehen in [`openapi/ident-v1.json`](../../openapi/ident-v1.json). F
   eine Lieferung, nicht das Handeln der Person; ein übernommenes Modul kann das Fenster offen halten, solange die Sitzung besteht.
 - Die Kennung einer Zuweisung im Token wechselt, wenn eine Rolle ausgesetzt oder ruhend gestellt wird. Module dürfen sie nicht
   als dauerhaften Schlüssel verwenden.
-- Die Herkunftsabfrage (`GET /api/v1/access/assignments/{id}`) kennt Modulzuweisungen nicht (404). Für eine
-  angemeldete Person genügt `origin` im Token. Ein Hintergrundlauf im Namen einer Person, deren Recht nur aus einer
-  Modulzuweisung stammt, wird so abgewiesen. Ob Ident dort antworten soll, ist im Architektur-Repository zu entscheiden
-  (das Schema verlangt eine Funktionsrolle). Status: Offen.
+- Die Herkunftsabfrage (`GET /api/v1/access/assignments/{id}`) nennt eine Modulzuweisung mit `origin` = `module`, ohne
+  Funktionsrolle (VM23 a), für Hintergrundläufe im Namen der Person. Ausgesetzt, ruhend oder unbekannt: gleich 404.

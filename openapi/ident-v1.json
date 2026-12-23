@@ -663,7 +663,7 @@
           "access"
         ],
         "summary": "Herkunft einer Zuweisung für das eigene Modul",
-        "description": "#36 (Rollenkonzept E53, R27; EduKSX-Architektur KONZEPT-IDENT IA1, IA2, IA4, Schema `spec/v2/access-assignment`): Funktionsrolle, Geltungsbereiche, Gültigkeit, Zustand und die Modulrollen, die das anfragende Modul aus der Zuweisung erhält. Das Modul kommt nur aus dem Dienst-Token der Instanz. Unbekannte Zuweisungen, fremde Organisationen, offene Anträge und Zuweisungen ohne Bezug zum Modul erhalten dieselbe Antwort 404. Ohne Namen, Grundlage und Auftragsreferenz. Jeder Abruf steht im Sicherheitsprotokoll. Antwort mit `Cache-Control: no-store`.",
+        "description": "#36 (Rollenkonzept E53, R27; EduKSX-Architektur KONZEPT-IDENT IA1, IA2, IA4, Schema `spec/v2/access-assignment`): Funktionsrolle, Geltungsbereiche, Gültigkeit, Zustand und die Modulrollen, die das anfragende Modul aus der Zuweisung erhält. Das Modul kommt nur aus dem Dienst-Token der Instanz. Unbekannte Zuweisungen, fremde Organisationen, offene Anträge und Zuweisungen ohne Bezug zum Modul erhalten dieselbe Antwort 404. Eine im Modul vergebene Rolle (#183, KONZEPT-ROLLEN §8m VM23) trägt `origin` = `module` und keine Funktionsrolle, nur für Module mit `access.assignable_roles`; eine ausgesetzte ist wie unbekannt. Ohne Namen, Grundlage und Auftragsreferenz. Jeder Abruf steht im Sicherheitsprotokoll. Antwort mit `Cache-Control: no-store`.",
         "security": [
           {
             "serviceToken": []

@@ -23,6 +23,7 @@ use EduKSX\Core\Security\SecurityRetention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ModuleRoleFixtures;
 use Tests\TestCase;
@@ -661,5 +662,54 @@ final class ModuleRoleGrantTest extends TestCase
         DB::table('module_role_traces')->insert(['account_id' => $this->teacher->id, 'kind' => 'granted', 'school' => str_repeat('a', 64), 'fingerprint' => str_repeat('b', 64), 'noted_on' => now()->toDateString()]);
         $this->artisan('ident:module-role', ['action' => 'person', '--org' => $this->schuleA->id, '--account' => $this->teacher->id, '--order' => self::ORDER, '--operator' => 'test-op'])
             ->expectsOutputToContain('Rolle ausgesetzt')->doesntExpectOutputToContain('Rolle im Modul erhalten')->assertSuccessful();
+    }
+
+    public function test_origin_of_a_role_granted_in_the_module(): void
+    {
+        $this->release();
+        $this->step('assign', $this->teacher, 'lead', 30);
+        app(ModuleRoles::class)->approve($this->assignment($this->teacher, 'lead'), $this->owner, self::ORDER, 'test-op');
+        $row = $this->assignment($this->teacher, 'lead');
+        $token = $this->moduleInstance('module-roles-origin', 'ident:access.assignments', $this->schuleA);
+        $get = fn (string $id): TestResponse => $this->getJson("/api/v1/access/assignments/{$id}?organization_id={$this->schuleA->id}", ['Authorization' => "Bearer {$token}"]);
+        $origin = $get($row->token_id)->assertOk()->json();
+        $this->assertMatchesSpec($origin, 'access-assignment');
+        $this->assertSame(['module', 'active', [['role' => 'lead', 'inherited' => false]]], [$origin['origin'], $origin['state'], $origin['entries']]);
+        foreach (['function_role', 'approval'] as $never) {
+            $this->assertArrayNotHasKey($never, $origin);
+        }
+        foreach ([$this->granter->id, $this->owner->id, self::ORDER] as $never) {
+            $this->assertStringNotContainsString($never, (string) json_encode($origin));
+        }
+
+        config(['ident.module_roles.enabled' => false]);
+        $get($row->token_id)->assertNotFound();
+        config(['ident.module_roles.enabled' => true]);
+        $get($row->id)->assertNotFound();   // nur die Kennung aus dem Token
+
+        $this->step('revoke', $this->teacher, 'lead');
+        $ended = $get($row->token_id)->assertOk()->json();
+        $this->assertMatchesSpec($ended, 'access-assignment');
+        $this->assertSame('revoked', $ended['state']);
+    }
+
+    public function test_origin_never_tells_of_a_suspension(): void
+    {
+        $this->release();
+        $person = $this->person('961', $this->schuleA);
+        $this->step('assign', $person, 'editor', 30);
+        $before = $this->assignment($person)->token_id;
+        $token = $this->moduleInstance('module-roles-origin', 'ident:access.assignments', $this->schuleA);
+        $get = fn (string $id): TestResponse => $this->getJson("/api/v1/access/assignments/{$id}?organization_id={$this->schuleA->id}", ['Authorization' => "Bearer {$token}"]);
+        $get($before)->assertOk();
+        $this->step('suspend', $person, 'editor', 5);
+        $unknown = $get('0193a1b2-0000-7000-8000-0000000000ff')->assertNotFound()->json('detail');
+        foreach ([$before, $this->assignment($person)->token_id] as $id) {
+            $this->assertSame($unknown, $get($id)->assertNotFound()->json('detail'));
+        }
+        $this->step('resume', $person, 'editor');
+        $get($this->assignment($person)->token_id)->assertOk();
+        $this->travel(31)->days();
+        $this->assertSame('expired', $get($this->assignment($person)->token_id)->assertOk()->json('state'));
     }
 }
