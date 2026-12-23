@@ -17,15 +17,15 @@ Status: **Erledigt 🟢** = durch Tests belegt, **Im Test** = nur teilweise bele
 | Punkt | Beleg | Status |
 |---|---|---|
 | Ende exakt zum Ablaufzeitpunkt | `RoleAssignmentsTest::test_an_assignment_ends_exactly_at_valid_until`, `…test_requested_and_expired_assignments_never_reach_the_token` | Erledigt 🟢 |
-| Stellvertretung bei sensibler Rolle braucht zweite Person | Sensible Rolle: `RoleAssignmentsTest::test_a_normal_assignment_is_effective_and_a_sensitive_one_needs_a_second_person`. Die vertretene Person (E30) führt Ident nicht als Angabe; dieser Teil ist nicht belegt | Im Test |
+| Stellvertretung bei sensibler Rolle braucht zweite Person | Sensible Rolle: `RoleAssignmentsTest::test_a_normal_assignment_is_effective_and_a_sensitive_one_needs_a_second_person`. Eine Stellvertretung durch die Vergabestelle ist eine Zuweisung nach denselben Regeln (E30). Ein eigener Test mit einer Stellvertretung fehlt; Delegation durch die Inhaberin oder den Inhaber gibt es in Ident nicht | Im Test |
 | Claim nur mit Modulrollen aus der veröffentlichten Zuordnung, mit Zielorganisation und Quellrolle | `RoleAssignmentsTest::test_claim_v2_holds_one_module_and_one_organization_and_passes_the_core`, `AccessConfigurationsTest::test_published_mapping_reaches_token_and_module_with_the_same_version` | Erledigt 🟢 |
 | Sperre wirkt im angebundenen Modul, verlorene Meldung wird beim Abgleich erkannt | Seite Ident: `RoleAssignmentsTest::test_access_state_is_scoped_to_the_instance_and_follows_since`. Wirkung im Modul nur auf test | Im Test |
 | Reguläre Änderung wirkt spätestens nach 5 Minuten | Hängt an der Tokenlaufzeit in Zitadel (BETRIEB); nur auf test | Im Test |
-| Übernahme lokaler Zuweisungen ohne Rechteausweitung, gleiche Entscheidung wie lokal | Gleiche Entscheidung (R44): `RoleAssignmentsTest::test_claim_v2_…`. Für die Übernahme selbst fand sich kein Test | Offen |
+| Übernahme lokaler Zuweisungen ohne Rechteausweitung, gleiche Entscheidung wie lokal | Gleiche Entscheidung (R44): `RoleAssignmentsTest::test_claim_v2_…`. Die Übernahme selbst ist in Ident nicht gebaut (#159, `triage`) | Offen |
 | Bestehende Mitgliedschaften werden migriert | `RoleAssignmentsTest::test_migration_gives_confirmed_admins_org_admin` (Organisations-Admins) | Erledigt 🟢 |
 | Token für Modul A ohne Einträge von Modul B; nur ein Modul und eine Organisation (E22, E23, zwei Punkte) | `RoleAssignmentsTest::test_claim_v2_…` prüft, dass nur das anfragende Modul im Claim steht | Erledigt 🟢 |
 | Person in zwei Organisationen erhält nur die Rollen der angeforderten | Logik: `RoleAssignmentsTest::test_claim_v2_…`. Zitadel gibt den angeforderten Scope nicht an die Brücke weiter; Lösung in #146 | Im Test |
-| Bestätigung eines Edulog-Vorschlags verlangt einen Geltungsbereich | Zuweisungen ohne Geltungsbereich werden abgewiesen (`RoleAssignmentsTest::test_pupil_and_relation_scopes_and_foreign_organization_scope_are_rejected`). `ident:confirm` selbst fragt keinen ab | Offen |
+| Bestätigung eines Edulog-Vorschlags verlangt einen Geltungsbereich | Zuweisungen ohne Geltungsbereich werden abgewiesen (`RoleAssignmentsTest::test_pupil_and_relation_scopes_and_foreign_organization_scope_are_rejected`). Einen Vorschlag für eine Funktionsrolle gibt es in Ident noch nicht, nur für die Zugehörigkeit (#160, `triage`) | Offen |
 | `pupil` und `relation` nie im Token (E45) | derselbe Test: solche Zuweisungen entstehen nicht | Erledigt 🟢 |
 | Plattformrolle mit zweiter Person, höchstens 12 Monate (E41) | `PlatformAssignmentsTest::test_second_person_with_own_account_and_own_operator_id` | Erledigt 🟢 |
 
