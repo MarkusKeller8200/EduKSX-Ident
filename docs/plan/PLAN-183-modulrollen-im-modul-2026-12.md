@@ -63,7 +63,7 @@ Aus VM22 dazugekommen:
 | Nr. | Festlegung | Umsetzung | Status |
 | --- | --- | --- | --- |
 | VM22 k | Nachweis der Sitzung bei der Abfrage der Personen | Ident hält je Person mit dem Recht zu vergeben, Modul und Schule den Zeitpunkt der letzten Lieferung für ein Zugriffstoken (`module_role_sessions`; Userinfo und Introspection zählen nicht), nur bei eingeschalteter Vergabe. Älter als 15 Minuten zählt er nicht und wird mit dem nächsten Lauf (alle 5 Minuten) gelöscht. Ohne Nachweis dieselbe Antwort wie ohne Recht | Im Test |
-| VM22 l | Ausgesetzte Rollen nie über ein weitergereichtes Token | nie, wenn Zitadel eine handelnde andere Person meldet (`actor`). Ein einfach weitergereichtes Token erkennt Ident nicht (Quelltext Zitadel 4.22.1: Userinfo fragt gleich an). Ein anderer Weg ist im Architektur-Repository zu entscheiden; bis dahin bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | In Arbeit |
+| VM22 l | Ausgesetzte Rollen nie im Zugriffstoken und nie nach einem Token-Austausch | Austausch erkennbar an `actor`. Über Userinfo liest sie jeder Inhaber des Zugriffstokens; dieses Restrisiko ist vorläufig angenommen. Bis zur Bestätigung durch die projektverantwortliche Person und zum Beleg auf test bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | Im Test |
 | VM22 h | Eine entwertete Kennung wirkt im Modul nie als Entzug der Zugangsrolle | Ident vergibt sofort eine neue Kennung. Dass das Modul das Konto weder ruhen lässt noch sperrt und die Sitzung nicht endgültig beendet, ist mit Core #509 auf test zu belegen | Offen |
 | VM22 f | Spur für die Fristen in der Auskunft | `ident:module-role person` nennt Art, Tag und Löschtag, nur aus der auskunftgebenden Schule. Dafür trägt die Spur neu die Art und einen Prüfwert der Schule | Im Test |
 | VM22 j | Befehl statt Schulportal | nur für die Erprobung mit erfundenen Daten; das Protokoll führt Kürzel des Betriebs und Referenz des Auftrags | Im Test |
@@ -84,7 +84,7 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | 7 | Module ohne Schule beim Konto | nie freigebbar; ein Wechsel beendet Freigabe und Abfrage sofort | Im Test |
 | 8 | Unvereinbarkeiten, Mindestbesetzung, Überprüfung | beide hängen an Rechten, die nach M2 nie vergebbar sind; Überprüfung nach VS9: jede Zuweisung endet nach höchstens 12 Monaten, die Schule sichtet jeden Schritt. Eine Ansicht zur Überprüfung kommt mit dem Schulportal (#150) | In Arbeit |
 | 9 | Fristen | Vorgänge 24 Stunden, Beendetes 30 Tage, Anträge 90 Tage, Spur 12 Monate, Protokoll 5 Jahre bzw. 1 Jahr, mit dem Konto sofort | Im Test |
-| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), ein weitergereichtes Token nicht. Zitadel unterscheidet das nicht, darum ist das Aussetzen aus, bis ein anderer Weg festgelegt ist | In Arbeit |
+| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), nach einem Token-Austausch fehlt das Feld. Restrisiko vorläufig angenommen, das Aussetzen ist bis zur Bestätigung aus | In Arbeit |
 | 11 | Befehl nur auf Auftrag | Auftrag und Kürzel für jeden Schritt und jede Ansicht, dieselben Prüfungen, keine Sichtung von selbst | Im Test |
 | 12 | Auskunft ohne handelnde Personen | nur Angaben der auskunftgebenden Schule | Im Test |
 
@@ -94,11 +94,11 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | --- | --- | --- |
 | Core mit #509 im Modul: Token lesen (`origin`, `suspended`), Anmeldung auch, wenn alle Rollen ausgesetzt sind, Seite der Vergabe | EduKSX-Core | Offen |
 | Anwendung «Ident-Bestätigung» in Zitadel (BETRIEB §9d) | Betrieb mit projektverantwortlicher Person | Offen |
-| Erprobung auf test: Bestätigung mit Passkey, sofortige Wirkung im Modul, Ausgesetztes nie im Zugriffstoken und nie über ein weitergereichtes Token (VM22 l), keine Sperre des Kontos durch eine entwertete Kennung (VM22 h) | Ident mit projektverantwortlicher Person | Offen |
+| Erprobung auf test: Bestätigung mit Passkey, sofortige Wirkung im Modul, Ausgesetztes nie im Zugriffstoken und nie nach einem Token-Austausch, Lebensdauer des Zugriffstokens (VM22 l), keine Sperre des Kontos durch eine entwertete Kennung (VM22 h) | Ident mit projektverantwortlicher Person | Offen |
 | Mailweg (EL12) für die Mitteilung an die Person | EduKSX-Architektur | Offen |
 | Aufgabe und Rechtsgrundlage der Schule, Fristen, Anhörung, Vorabkontrolle (#22) | projektverantwortliche Person | Offen |
 | Folgenabschätzung und Verzeichnis von Ident und des Moduls | Ident nachgeführt, Modul offen | In Arbeit |
-| Bestätigung von VM22 (Wahl W1 bis W19, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person | Offen |
+| Bestätigung von VM22, vor dem Aussetzen auch des Restrisikos zu Userinfo (Wahl W1 bis W19, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person | Offen |
 | Schulportal (#150) statt des Befehls, bevor eine echte Schule damit arbeitet (VM22 j) | Ident | Offen |
 
 ## Schnittstelle für Module

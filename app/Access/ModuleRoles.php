@@ -512,7 +512,7 @@ final class ModuleRoles
         return $until->toImmutable()->subSecond()->setTimezone(AssignmentReview::ZONE)->format('Y-m-d');
     }
 
-    /** Aussetzen ist eigens einzuschalten (VM22 l): erst wenn belegt ist, dass ein weitergereichtes Token das Ausgesetzte nicht liefert. */
+    /** Aussetzen ist eigens einzuschalten (VM22 l): Das Restrisiko über Userinfo ist zuerst zu bestätigen (BETRIEB §9d). */
     private static function assertSuspending(): void
     {
         if (! AssignableRoles::suspending()) {
