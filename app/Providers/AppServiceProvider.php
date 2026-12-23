@@ -93,7 +93,7 @@ class AppServiceProvider extends ServiceProvider
             // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
             'role_assignments' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
                 'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
-                'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
+                'approved_by' => $i, 'decided_at' => $i, 'resumed_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,
             // Anpassung durch die Schule (#36 T6): Zuordnung je Modul und eigene Rollen; Personenbezug nur über handelnde Konten
             'access_configurations' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'version' => $i, 'base_version' => $i,
@@ -109,7 +109,7 @@ class AppServiceProvider extends ServiceProvider
             // Plattformrollen (#36 T8, E41, E88) und Sperrstand der Plattform (E62), wie oben ohne Organisation
             'platform_assignments' => ['id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'tier' => $i, 'state' => $i,
                 'valid_from' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i,
-                'decided_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
+                'decided_at' => $i, 'resumed_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             // Rechte der Dienste (#132): Dienstkonten sind keine Personen; Personenbezug nur über handelnde Konten, nie ein Geheimnis
             'client_bindings' => ['id' => $i, 'client_id' => $i, 'instance_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'bound_organization' => $i,

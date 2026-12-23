@@ -133,7 +133,7 @@ final class RoleClaimBuilder
             'organization_id' => $organizationId,
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now)],
+            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now, AssignmentStart::enabledFor($module))],
         ];
     }
 
@@ -146,13 +146,13 @@ final class RoleClaimBuilder
     public function platform(Account $account, ConnectedModule $module, DateTimeImmutable $now): ?array
     {
         $manifest = $this->manifestFor($module);
-        $entries = $manifest === null ? [] : $this->platform->entries($account, $module, $manifest->access);
+        $entries = $manifest === null ? [] : $this->platform->entries($account, $module, $manifest->access, AssignmentStart::enabledFor($module) ? $now : null);
         if ($manifest === null || $entries === []) {
             return null;
         }
         $claim = ['version' => $manifest->fingerprint, 'actor' => RoleClaim::PERSON, 'modules' => [$module->module_key => $entries]];
         try {
-            PlatformClaim::read([...self::token($account, $module, $now), 'eduksx_platform' => $claim], $module->module_key, $module->module_key, $now);
+            PlatformClaim::read([...self::token($account, $module, $now), 'eduksx_platform' => [...$claim, 'modules' => AssignmentStart::without($claim['modules'])]], $module->module_key, $module->module_key, $now);
         } catch (InvalidRoleClaim) {
             Log::error('ident.claims.platform_invalid', ['module' => $module->module_key]);
 
@@ -191,7 +191,7 @@ final class RoleClaimBuilder
      */
     private function selfCheck(Account $account, ConnectedModule $module, array $orgs, array $roles, DateTimeImmutable $now): bool
     {
-        $claims = [...self::token($account, $module, $now), 'eduksx_orgs' => $orgs, 'eduksx_roles' => $roles];
+        $claims = [...self::token($account, $module, $now), 'eduksx_orgs' => $orgs, 'eduksx_roles' => [...$roles, 'modules' => AssignmentStart::without((array) $roles['modules'])]];
         try {
             RoleClaim::read($claims, $module->module_key, (string) $roles['organization_id'], $module->module_key, $now);
 

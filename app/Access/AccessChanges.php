@@ -80,9 +80,10 @@ final class AccessChanges
     /**
      * Stand für ein Modul in einer Organisation bzw. der Plattform (null) nach `spec/v2/access-state`.
      *
+     * @param  bool  $released  freigegebenen Stand der Rechte beilegen (#166, IA10)
      * @return array<string, mixed>
      */
-    public function state(?string $organizationId, string $module, ?int $since): array
+    public function state(?string $organizationId, string $module, ?int $since, bool $released = false): array
     {
         $organizationId = $organizationId === null ? null : strtolower($organizationId);
         $changes = self::table('changes', $organizationId);
@@ -111,12 +112,13 @@ final class AccessChanges
                 $current = (int) $rows->max('security_version');
             }
         }
+        $configuration = $this->configuration($organizationId, $module);
         $state = [
             'context' => $organizationId === null ? 'platform' : 'organization',
             ...self::owner($organizationId),
             'module' => $module,
             'security_version' => $current,
-            'configuration_version' => $this->configurationVersion($organizationId, $module),
+            'configuration_version' => $configuration['version'],
             'generated_at' => Carbon::now()->utc()->format('Y-m-d\TH:i:s\Z'),
             'complete' => $complete,
             'entries' => $rows->map(fn (object $r) => [
@@ -127,6 +129,10 @@ final class AccessChanges
         ];
         if (! $complete) {
             $state['since'] = $since;
+        }
+        if ($released) {
+            // leere Gruppen als Objekt, nicht als Liste
+            $state['released'] = ['roles' => (object) array_map(fn (array $abilities): object => (object) $abilities, $configuration['released'])];
         }
 
         return $state;
@@ -178,16 +184,25 @@ final class AccessChanges
         return $removed;
     }
 
-    /** Version der Berechtigungskonfiguration für den Sperrstand (R30); ohne Manifest «none». */
-    private function configurationVersion(?string $organizationId, string $module): string
+    /**
+     * Version der Berechtigungskonfiguration für den Sperrstand (R30; ohne Manifest «none») und der freigegebene Stand
+     * dazu, beides aus demselben Lesevorgang (#166, FS2).
+     *
+     * @return array{version: string, released: array<string, array<string, string>>}
+     */
+    private function configuration(?string $organizationId, string $module): array
     {
         $connected = ConnectedModule::findByKey($module);
-        if ($connected === null) {
-            return 'none';
-        }
+        if ($connected !== null && $organizationId !== null) {
+            $snapshot = $this->access->snapshot($connected, $organizationId);
 
+            return ['version' => $snapshot['version'] ?? 'none', 'released' => $snapshot['released'] ?? []];
+        }
         // Plattformrollen stehen nur im Manifest; keine Schule passt sie an (R45)
-        return ($organizationId === null ? app(AccessRegister::class)->current($connected)?->fingerprint : $this->access->version($connected, $organizationId)) ?? 'none';
+        $manifest = $connected === null ? null : app(AccessRegister::class)->current($connected);
+
+        return $manifest === null ? ['version' => 'none', 'released' => []]
+            : ['version' => $manifest->fingerprint, 'released' => OrganizationAccess::releasedPlatform($manifest->access)];
     }
 
     private function next(?string $organizationId, string $module, Carbon $now): int

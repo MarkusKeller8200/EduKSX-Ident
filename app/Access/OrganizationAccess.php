@@ -17,8 +17,8 @@ use EduKSX\Core\Access\RoleMapping;
  *
  * - Gibt ein Update einer Funktionsrolle in der Vorlage eine weitere Modulrolle oder einer Grundrolle eine andere
  *   Elternrolle, wartet das auf die Freigabe der Schule (E74). Entferntes ist sofort weg.
- * - Ein neues Recht INNERHALB einer Modulrolle kann Ident nicht zurückhalten: Der Claim nennt nur die Modulrolle, die
- *   Rechte dahinter kennt das Modul. Für die Frage «sensibel?» zählt darum immer das ganze freigegebene Manifest.
+ * - Ein neues Recht INNERHALB einer Modulrolle hält der Core im Modul zurück: Der Claim nennt nur die Modulrolle, den
+ *   freigegebenen Stand dazu liefert Ident mit dem Sperrstand (#166, KONZEPT-ROLLEN §8k; {@see released()}). Für die Frage «sensibel?» zählt darum immer das ganze freigegebene Manifest.
  * - Die Zugangsrolle des Moduls ({@see AccessRole}) gilt nur, wo die Schule sie eigens freigegeben hat (#161, GR3).
  * - Die eingeschränkte Bearbeitung und der Halt gehen nie an `org_admin` und `ict.system_admin` oder eine davon
  *   abgeleitete Rolle, auch nicht, wenn eine Modulrolle das Recht erst mit einem Update erhält (A7, E84 f).
@@ -41,7 +41,9 @@ final class OrganizationAccess
      * Inhalt und Version aus demselben Lesevorgang: Wer beides ausgibt (Claim, Herkunft), nimmt sie nur von hier, sonst
      * trüge ein Token bei einer gleichzeitigen Veröffentlichung alte Rollen mit der neuen Version (E56).
      *
-     * @return array{access: array<string, mixed>, version: string}|null
+     * `released` ist der freigegebene Stand der Rechte zu genau dieser Version (#166, FS2).
+     *
+     * @return array{access: array<string, mixed>, version: string, released: array<string, array<string, string>>}|null
      */
     public function snapshot(ConnectedModule $module, string $organizationId): ?array
     {
@@ -52,7 +54,8 @@ final class OrganizationAccess
         $published = $this->published($module, $organizationId);
 
         return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
-            'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published)];
+            'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published),
+            'released' => self::released($manifest->access, $published)];
     }
 
     /**
@@ -75,8 +78,9 @@ final class OrganizationAccess
     }
 
     /**
-     * Version der Berechtigungskonfiguration (R30, E56): Fingerabdruck des Manifests, solange die Vorlage gilt; mit einer
-     * wirksamen Abweichung ein eigener Wert je veröffentlichter Version.
+     * Version der Berechtigungskonfiguration (R30, E56): Fingerabdruck des Manifests, solange die Vorlage gilt und alles
+     * darin freigegeben ist; sonst ein eigener Wert je veröffentlichter Version. Sie ändert sich mit jeder Freigabe, auch
+     * wenn nur Rechte innerhalb einer Modulrolle dazukommen (#166, FS3).
      */
     public function version(ConnectedModule $module, string $organizationId): ?string
     {
@@ -91,9 +95,50 @@ final class OrganizationAccess
             return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle freigegeben ist (#161)
         }
         $same = RoleMapping::fingerprint($access['function_roles']) === RoleMapping::fingerprint(self::apply($manifest, null, [])['function_roles'])
-            && CustomRole::cut($access) === [];
+            && CustomRole::cut($access) === []
+            && self::released($manifest, $published) === self::released($manifest, null);
 
         return $same ? $fingerprint : hash('sha256', $fingerprint.'|'.$published->id);
+    }
+
+    /**
+     * Freigegebener Stand der Schule: Modulrolle → Recht → Fingerabdruck, wie ihn der Core lokal führt (#166, FS1).
+     * Ohne Plattformrollen, die keine Schule freigibt (FS9). Ohne veröffentlichte Version gilt die Vorlage, also alles.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, array<string, string>>
+     */
+    public static function released(array $manifest, ?AccessConfiguration $published): array
+    {
+        $stand = array_diff_key($published->released ?? ManifestRelease::snapshot($manifest), array_flip(PlatformManifest::roles($manifest)));
+
+        return self::sorted(array_filter($stand, fn (string $group): bool => ! str_starts_with($group, '@'), ARRAY_FILTER_USE_KEY));
+    }
+
+    /**
+     * Genehmigte Fassung der Plattformrollen, gleicher Aufbau (#166, FS9).
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, array<string, string>>
+     */
+    public static function releasedPlatform(array $manifest): array
+    {
+        return self::sorted(array_intersect_key(ManifestRelease::snapshot($manifest), array_flip(PlatformManifest::roles($manifest))));
+    }
+
+    /**
+     * @param  array<string, array<string, string>>  $stand
+     * @return array<string, array<string, string>>
+     */
+    private static function sorted(array $stand): array
+    {
+        ksort($stand);
+
+        return array_map(function (array $abilities): array {
+            ksort($abilities);
+
+            return $abilities;
+        }, $stand);
     }
 
     public function published(ConnectedModule $module, string $organizationId): ?AccessConfiguration

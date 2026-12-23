@@ -7,6 +7,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Freigegebener Stand der Rechte (#166, Architektur KONZEPT-IDENT IA10, KONZEPT-ROLLEN §8k):** `GET /api/v1/access/state`
+  liefert mit `released=1` je Modulrolle die freigegebenen Rechte mit Fingerabdruck, für die Plattform die genehmigte
+  Fassung. Der Core kann neue Rechte aus einem Update damit zurückhalten, bis die Schule sie freigibt (Core #468). Ohne
+  den Parameter bleibt die Antwort gleich.
+- **Beginn einer Zuweisung im Token (#168, Architektur KONZEPT-ROLLEN §8h MX22):** Einträge aus Zuweisungen und
+  Plattformrollen tragen `valid_from`, den Tag, seit dem sie ununterbrochen gelten, höchstens 30 Tage zurück. Module
+  prüfen damit die Wartefrist der zweiten Person. Ab Werk aus, je Modul mit `IDENT_VALID_FROM_MODULES`, sobald dessen Core
+  das Feld kennt (BETRIEB §13). Migration `2026_12_23_060000`: je eine neue, leere Spalte in zwei Tabellen.
 - **Feste Organisation je Anwendung (#162, Architektur KONZEPT-ANMELDUNG §4b, OA2, OA4, OA8):** Die Anwendung einer
   Schul-Installation gehört in Ident fest zu einer Organisation und einem Modul (`ident:binding`, Antrag und Bestätigung
   durch zwei Personen). Tokens tragen dann nur diese Organisation; ohne Zuweisung dort gibt es kein Token. Einmal
@@ -20,6 +28,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Konfigurationsversion (#166, FS3):** Sie ändert sich mit jeder Freigabe, auch wenn nur Rechte innerhalb einer
+  Modulrolle dazukommen; bisher blieb sie dann gleich.
 - **Kein Token statt eines Tokens ohne Rollen (#162, OA4):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn
   die Person an mehreren Schulen Zuweisungen für das Modul hat und keine Organisation bestimmt ist, wenn sie an der
   angeforderten keine hat oder wenn ihr Konto gesperrt ist. Zugehörigkeiten ohne Zuweisung zählen nicht mehr. Wer

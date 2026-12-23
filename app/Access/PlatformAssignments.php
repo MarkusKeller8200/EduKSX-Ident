@@ -3,6 +3,7 @@
 namespace App\Access;
 
 use App\Audit\OperatorLog;
+use App\Claims\AssignmentStart;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleAccessManifest;
@@ -131,7 +132,7 @@ final class PlatformAssignments
         return $this->change($assignment, [RoleAssignment::SUSPENDED], $by, function (PlatformAssignment $a, array $access) use ($by, $order, $operator): void {
             $this->assertReviewer($a, $by, $operator);
             $this->assertRole($access, $a->role);
-            $a->forceFill(['state' => RoleAssignment::ACTIVE, 'reviewed_by' => $by->id, 'reviewed_at' => Carbon::now(),
+            $a->forceFill(['state' => RoleAssignment::ACTIVE, 'resumed_at' => Carbon::now(), 'reviewed_by' => $by->id, 'reviewed_at' => Carbon::now(),
                 'order_reference' => $order, 'operator' => $operator])->save();
             $this->record($a, 'unlocked');
         });
@@ -154,15 +155,16 @@ final class PlatformAssignments
      * Manifest noch als Plattformrolle führt.
      *
      * @param  array<string, mixed>  $access
-     * @return list<array{role: string, assignment: string, valid_until: string}>
+     * @return list<array{role: string, assignment: string, valid_until: string, valid_from?: string}>
      */
-    public function entries(Account $account, ConnectedModule $module, array $access): array
+    public function entries(Account $account, ConnectedModule $module, array $access, ?DateTimeImmutable $startAt = null): array
     {
         $roles = PlatformManifest::roles($access);
         $out = [];
         foreach ($this->effective($module)->where('account_id', $account->id)->orderBy('id')->get() as $a) {
             if (in_array($a->role, $roles, true)) {
-                $out[] = ['role' => $a->role, 'assignment' => strtolower($a->id), 'valid_until' => $a->valid_until->utc()->format('Y-m-d\TH:i:s\Z')];
+                $out[] = ['role' => $a->role, 'assignment' => strtolower($a->id), 'valid_until' => $a->valid_until->utc()->format('Y-m-d\TH:i:s\Z'),
+                    ...($startAt === null ? [] : [AssignmentStart::KEY => AssignmentStart::day($a, $startAt)])];
             }
         }
 
@@ -193,6 +195,7 @@ final class PlatformAssignments
     {
         $now = Carbon::now();
         $result = ['expired' => 0, 'suspended' => 0, 'last' => 0, 'requests' => 0, 'unsighted' => 0, 'reviews' => 0];
+        PlatformAssignment::query()->where('resumed_at', '<', $now->copy()->subDays(AssignmentStart::MAX_DAYS + 1))->toBase()->update(['resumed_at' => null]);   // #168
         $rows = PlatformAssignment::query()->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->where(fn ($q) => $q->where('state', RoleAssignment::REQUESTED)->orWhere('valid_until', '>', $now))->orderBy('id')->get();
         foreach ($rows as $row) {
