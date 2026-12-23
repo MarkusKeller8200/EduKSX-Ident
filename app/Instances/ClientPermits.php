@@ -65,7 +65,7 @@ final class ClientPermits
             $permit = ClientPermit::query()->where('client_id', $clientId)->where('kind', $kind)->where('state', ClientPermit::REQUESTED)->lockForUpdate()->first()
                 ?? $this->refuse('Für diese Anwendung ist kein Antrag offen.');
             if ($permit->requested_by === null || $permit->created_at < Carbon::now()->subDays(self::REQUEST_DAYS)) {
-                $this->refuse('Der Antrag ist verfallen oder das antragstellende Konto gibt es nicht mehr; bitte zurückziehen (withdraw) und neu stellen.');
+                $this->refuse('Der Antrag ist verfallen oder das antragstellende Konto gibt es nicht mehr; bitte zurückziehen (withdraw --reason=mistake) und neu stellen.');
             }
             if ($by->id === $permit->requested_by || OperatorLog::same($operator, $permit->requested_operator)) {
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (FA8).');

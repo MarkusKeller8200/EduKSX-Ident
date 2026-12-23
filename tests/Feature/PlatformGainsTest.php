@@ -137,7 +137,7 @@ final class PlatformGainsTest extends TestCase
         $this->assertSame(0, $this->step('confirm-access', $marked, $this->second, 'op-2'));
         $this->assertSame($marked, $this->current());
         $details = json_decode((string) DB::table('security_events')->where('action', 'ident.module.access_approved')->orderByDesc('id')->value('details'), true);
-        $this->assertSame([$this->first->id, 'op-1', $this->second->id, ['support']], [$details['requested_by'], $details['requested_operator'], $details['by'], $details['roles']]);
+        $this->assertSame([$this->first->id, 'op-1', $this->second->id, ['support'], ['support']], [$details['requested_by'], $details['requested_operator'], $details['by'], $details['roles'], $details['marked']]);
 
         $this->assertSame(0, $this->step('approve-access', $this->record($this->manifest()), null, 'op-1'), 'ohne Kennzeichnung: strenger, sofort');
     }

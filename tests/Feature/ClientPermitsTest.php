@@ -172,7 +172,7 @@ final class ClientPermitsTest extends TestCase
         $bindings->approve($bindings->request($instance, $this->person('930'), self::ORDER, 'op-1'), $this->person('931'), self::ORDER, 'op-2');
         $this->assertSame(1, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('942')->id]), 'feste Organisation: nur mit Zustimmung der Schule');
         $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
-        $this->assertDatabaseHas('security_events', ['action' => 'ident.client_permit.withdrawn']);
+        $this->assertStringContainsString('"reason":"binding"', str_replace(' ', '', (string) DB::table('security_events')->where('action', 'ident.client_permit.withdrawn')->value('details')));
         $this->assertSame(1, $this->permit('allow', client: 'client-a'));
         $this->assertSame(0, $this->permit('allow', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('945')->id, '--school-consent' => true]));
         $this->assertSame(0, $this->permit('confirm', ClientPermit::LINK_EMAIL, 'client-a', ['--by' => $this->person('946')->id, '--operator' => 'op-2']));

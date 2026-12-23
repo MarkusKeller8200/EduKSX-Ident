@@ -165,7 +165,7 @@ final class ManageModule extends Command
         if ($by === null || $order === null) {
             return $this->reject('Das braucht eine zweite Person: --by=<Konto> und --order=<Referenz> angeben (FS9).');
         }
-        $details = ['module' => $module->module_key, 'fingerprint' => $fingerprint, 'by' => $by->id, 'order' => $order, 'roles' => array_keys($gains)];
+        $details = ['module' => $module->module_key, 'fingerprint' => $fingerprint, 'by' => $by->id, 'order' => $order, 'roles' => array_keys($gains), 'marked' => AccessRegister::marked($gains)];
         try {
             app(AccessRegister::class)->request($module, $fingerprint, $by, (string) $this->operatorId);
         } catch (ProblemException $e) {

@@ -103,7 +103,7 @@ final class AccessRegister
     /**
      * Zweite Person: anderes Konto und Kürzel, ohne eine Plattformrolle, die dadurch gewinnt.
      *
-     * @return array{requested_by: string, requested_operator: ?string, roles: list<string>} für das Protokoll
+     * @return array{requested_by: string, requested_operator: ?string, roles: list<string>, marked: list<string>} für das Protokoll
      */
     public function confirm(ConnectedModule $module, string $fingerprint, Account $by, string $operator): array
     {
@@ -122,11 +122,12 @@ final class AccessRegister
             if ($by->id === $release->requested_by || OperatorLog::same($operator, $release->requested_operator)) {
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (FS9).');
             }
-            $gaining = array_keys($this->platformGains($module, $release));
+            $gains = $this->platformGains($module, $release);
+            $gaining = array_keys($gains);
             if (PlatformAssignment::query()->where('module_id', $module->id)->where('account_id', $by->id)->whereIn('role', $gaining)->whereIn('state', self::LIVE)->exists()) {
                 $this->refuse('Dieses Konto hat eine Plattformrolle, die mit der Fassung Rechte gewinnt, und bestätigt sie darum nicht (FS9).');
             }
-            $request = ['requested_by' => $release->requested_by, 'requested_operator' => $release->requested_operator, 'roles' => $gaining];
+            $request = ['requested_by' => $release->requested_by, 'requested_operator' => $release->requested_operator, 'roles' => $gaining, 'marked' => self::marked($gains)];
             $this->publish($module, $release, $operator);
 
             return $request;
@@ -187,6 +188,17 @@ final class AccessRegister
         }
 
         return $out;
+    }
+
+    /**
+     * Rollen, die neu als fachlich gekennzeichnet sind, für das Protokoll (FS9 b).
+     *
+     * @param  array<string, list<string>>  $gains
+     * @return list<string>
+     */
+    public static function marked(array $gains): array
+    {
+        return array_keys(array_filter($gains, fn (array $abilities): bool => in_array(self::MARKED, $abilities, true)));
     }
 
     private function find(ConnectedModule $module, string $fingerprint): ?ModuleAccessManifest

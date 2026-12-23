@@ -60,6 +60,7 @@ final class ManageClientPermits extends Command
                 return $this->reject('--reason fehlt oder ist ungültig: '.implode(', ', self::REASONS).'.');
             }
             $details['reason'] = $reason;
+            $active = ClientPermits::has($client, $kind);
         }
         try {
             $changed = match ($action) {
@@ -86,7 +87,7 @@ final class ManageClientPermits extends Command
         $this->info(match (true) {
             ! $changed => 'Nichts zu ändern.',
             $action === 'allow' && $kind === ClientPermit::LINK_EMAIL => 'Beantragt; der Vermerk gilt erst, wenn eine zweite Person ihn bestätigt (confirm, anderes Konto und anderes Kürzel).',
-            $action === 'withdraw' && $kind === ClientPermit::LINK_EMAIL => 'Entfernt; gilt ab dem nächsten Token. Bitte jetzt der Stelle melden, die das Modul verantwortet: Sie schaltet die Anzeige beim Verknüpfen aus (BETRIEB §9b).',
+            $active ?? false => 'Entfernt; gilt ab dem nächsten Token. Bitte jetzt der Stelle melden, die das Modul verantwortet: Sie schaltet die Anzeige beim Verknüpfen aus (BETRIEB §9b).',
             default => 'Vermerk geändert; er gilt ab dem nächsten Token.',
         });
 
