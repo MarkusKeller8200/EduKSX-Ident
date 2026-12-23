@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Access\AccessRegister;
+use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Modules\ModuleDirectory;
 use App\Modules\ModuleRejected;
@@ -146,6 +147,9 @@ final class ManageModule extends Command
         $other = ConnectedModule::query()->where('oidc_client_id', $client)->whereKeyNot($module->id)->first();
         if ($other !== null) {
             return $this->reject("Diese Client-ID gehört schon zu «{$other->module_key}».");
+        }
+        if (ClientBinding::query()->where('client_id', $client)->where('state', '!=', ClientBinding::REJECTED)->exists()) {
+            return $this->reject('Diese Client-ID ist oder war fest einer Organisation zugeordnet (ident:binding list); das Modul braucht eine eigene.');
         }
         $module->forceFill(['oidc_client_id' => $client])->save();
         $this->audit('module.client_set', null, ['module' => $module->module_key]);

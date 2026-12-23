@@ -2,6 +2,7 @@
 
 namespace App\Instances;
 
+use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
@@ -52,7 +53,11 @@ final class ModuleInstances
 
     public function assign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
-        $changed = $instance->organizations()->syncWithoutDetaching([$organization->id => ['created_at' => Carbon::now()]])['attached'] !== [];
+        $changed = DB::transaction(function () use ($instance, $organization): bool {
+            $this->assertFree($instance);
+
+            return $instance->organizations()->syncWithoutDetaching([$organization->id => ['created_at' => Carbon::now()]])['attached'] !== [];
+        });
         if ($changed) {
             $this->log($actor, $instance, 'instance.assigned', $organization);
         }
@@ -62,12 +67,30 @@ final class ModuleInstances
 
     public function unassign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
-        $changed = $instance->organizations()->detach($organization->id) > 0;
+        $changed = DB::transaction(function () use ($instance, $organization): bool {
+            $this->assertFree($instance);
+
+            return $instance->organizations()->detach($organization->id) > 0;
+        });
         if ($changed) {
             $this->log($actor, $instance, 'instance.unassigned', $organization);
         }
 
         return $changed;
+    }
+
+    /**
+     * Anwendung und Organisation einer fest zugeordneten Instanz ändern sich nur über {@see ClientBindings} (#162, OA2);
+     * die Sperre der Zeile hält einen gleichzeitigen Antrag auf.
+     */
+    private function assertFree(ModuleInstance $instance): void
+    {
+        ModuleInstance::query()->whereKey($instance->id)->lockForUpdate()->first(['id']);
+        $binding = ClientBindings::holding($instance);
+        if ($binding !== null) {
+            throw new InvalidArgumentException('Die Anwendung dieser Instanz ist fest zugeordnet oder dafür beantragt. Zuerst '
+                .($binding->state === ClientBinding::ACTIVE ? 'beenden (ident:binding end' : 'ablehnen (ident:binding reject')." {$binding->id}).");
+        }
     }
 
     /** Zuordnung auch im Audit der Servicekonten (Auflage Datenschutz zur Umsetzung, 2), nur mit IDs. */
@@ -94,7 +117,12 @@ final class ModuleInstances
         // neue Adresse: wieder liefern, bis zwei Lesungen dort keinen Bedarf zeigen (PD7); der letzte Stand bleibt für die Meldung (PD9)
         $reset = $baseUrl === $instance->base_url ? [] : ['passkey_delivers' => true, 'passkey_tried_at' => null,
             'passkey_lowered_at' => null, 'passkey_epoch' => null];
-        $instance->forceFill(['base_url' => $baseUrl, 'oidc_client_id' => $clientId, ...$reset])->save();
+        DB::transaction(function () use ($instance, $baseUrl, $clientId, $reset): void {
+            if ($clientId !== $instance->oidc_client_id) {
+                $this->assertFree($instance);
+            }
+            $instance->forceFill(['base_url' => $baseUrl, 'oidc_client_id' => $clientId, ...$reset])->save();
+        });
     }
 
     /**
@@ -125,6 +153,7 @@ final class ModuleInstances
     public function remove(OperatorActor $actor, ModuleInstance $instance): void
     {
         DB::transaction(function () use ($actor, $instance) {
+            $this->assertFree($instance);
             $account = $instance->serviceAccount;
             foreach ($account->tokens()->whereNull('revoked_at')->get() as $token) {
                 $this->accounts->revokeToken($actor, $token);

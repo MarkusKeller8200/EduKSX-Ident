@@ -172,6 +172,24 @@ sieht nur die Organisationen, die ihr hier zugeordnet sind. Tokens, Sperre und A
   (`operator:<Kürzel>`, abgewiesene Zugriffe mit IDs). Audit nach 365 Tagen gelöscht, mit den gesperrten Servicekonten entfernter Instanzen
   (`prune-audit`, täglich 03:50 UTC; Frist OFFEN). Die Zuordnung Kürzel zu Person führt der Betrieb ausserhalb des Repositorys. Status: Offen.
 
+## 9a. Anwendung fest einer Organisation zuordnen (#162, KONZEPT-ANMELDUNG §4b OA2)
+
+Für Installationen, die nur einer Schule dienen (z. B. Registry). Eine solche Installation geht erst mit aktiver
+Zuordnung produktiv. Nur auf schriftlichen Auftrag.
+
+| Schritt | Vorgehen | Status |
+| --- | --- | --- |
+| Vorbereiten | In Zitadel je Schule und Modul eine eigene Anwendung mit eigenem Geheimnis. `ident:instance add` mit genau einer Organisation, dann `ident:instance configure <instanz> --client=<Client-ID>`. Kein Modul darf dieselbe Client-ID führen | Im Test |
+| Beantragen und bestätigen | `ident:binding request <instanz> --by=<Konto> --order=<Referenz>`, danach eine zweite Person mit eigenem Konto und eigenem Kürzel: `ident:binding approve <ID> --by=<Konto> --order=<Referenz>`. Vorher Client-ID und Organisation mit dem Auftrag vergleichen (`ident:binding list`) | Im Test |
+| Voraussetzung in Zitadel | `interruptOnError` ist am Ziel für `preuserinfo` und `preaccesstoken` eingeschaltet. Ohne diese Einstellung stellt Zitadel trotz Ablehnung ein Token ohne Rollen aus. Zitadel muss ausserdem in beiden Aufrufen `application.client_id` mitgeben; fehlt sie, greift keine Zuordnung. Beides vor dem Produktivbetrieb auf test belegen, auch bei der Erneuerung | Offen |
+| Sofort anhalten | `ident:binding end <ID> --order=<Referenz>`, eine Person genügt. Die Anwendung erhält kein Token mehr; ausgestellte laufen nach höchstens 5 Minuten ab. Wieder einschalten nur für dieselbe Schule mit neuem Antrag und zweiter Person | Im Test |
+| Andere Schule | nie umhängen: neue Anwendung mit eigenem Geheimnis und neue Zuordnung. Ident lehnt alles andere ab | Im Test |
+| Nach einer Rücksicherung | Vor der Freigabe `ident:binding list` mit den Aufträgen abgleichen: Zuordnungen seit dem Stand der Sicherung fehlen (die Anwendung wäre frei), beendete könnten wieder aktiv sein. Bis zum Abgleich betroffene Anwendungen in Zitadel sperren | Offen |
+| Ablehnungen nachsehen | Sicherheitsprotokoll, Aktion `ident.token.refused`: Konto-ID, Client-ID und Grund (`no_assignment`, `other_organization`, `several`, `account_locked`, `binding_ended`, `module_unavailable`, `claim_invalid`), höchstens einmal je Stunde. Nur für die Fehlersuche und die Sicherheit, nie zur Auswertung von Verhalten | Im Test |
+
+Restrisiko: Konto und Kürzel der zweiten Person sind Angaben im Befehl; wer Zugriff auf die Datenbank hat, kann sie
+umgehen. Belegt ist der Vorgang durch den Auftrag und das Sicherheitsprotokoll.
+
 ## 10. Löschregister: Schlüssel, Sicherung, Zurückspielen (#84, DB-Standard B3 Nr. 2–4)
 
 Das Löschregister `IDENT_DELETION_REGISTER` hält jede endgültige Löschung eines Kontos fest. Jede Zeile ist mit einem

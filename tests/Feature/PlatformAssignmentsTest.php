@@ -6,8 +6,11 @@ use App\Access\AccessChanges;
 use App\Access\AccessRegister;
 use App\Access\AccountAccess;
 use App\Access\PlatformAssignments;
+use App\Claims\TokenRefused;
 use App\Models\Account;
+use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
+use App\Models\ModuleInstance;
 use App\Models\OutboxEvent;
 use App\Models\PlatformAssignment;
 use App\Models\RoleAssignment;
@@ -117,6 +120,28 @@ final class PlatformAssignmentsTest extends TestCase
         $token = ['iss' => self::ISSUER, 'sub' => '700', 'aud' => 'glossary', 'iat' => now()->timestamp, 'exp' => now()->timestamp + 300, ...$claims];
         $this->assertCount(1, PlatformClaim::read($token, 'glossary', 'glossary')->entries);
         $this->assertArrayNotHasKey('eduksx_platform', $this->tokenOf('701'));
+    }
+
+    public function test_a_platform_role_opens_no_application_bound_to_a_school(): void
+    {
+        $this->hybrid();
+        $this->active($this->person('705', $this->schuleA), 'moderation', $this->person('706'), $this->person('707'));
+        $this->assertArrayHasKey('eduksx_platform', $this->tokenOf('705'));
+        $this->moduleInstance('inst-a', 'ident:access.state', $this->schuleA, $this->schuleB);
+        ClientBinding::query()->create(['client_id' => 'client-schule-a', 'instance_id' => ModuleInstance::query()->sole()->id, 'module_id' => $this->glossary->id, 'organization_id' => $this->schuleA->id,
+            'bound_organization' => $this->schuleA->id, 'state' => ClientBinding::ACTIVE]);
+        $this->claims(['user' => ['id' => '705'], 'application' => ['client_id' => 'client-schule-a']])->assertOk()
+            ->assertExactJson(['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE]);   // OA4
+
+        // ohne Zuordnung und an zwei Schulen: Token nur mit der Plattformrolle (E61), bei gesperrtem Konto keines
+        $both = $this->person('708', $this->schuleA, $this->schuleB);
+        $this->grant($both, 'pedagogy.teacher', $this->person('709', $this->schuleA));
+        $this->grant($both, 'pedagogy.teacher', $this->person('711', $this->schuleB), null, $this->schuleB);
+        $this->assertSame([], $this->tokenOf('708'));
+        $this->active($both, 'moderation', $this->person('712'), $this->person('713'));
+        $this->assertSame(['eduksx_orgs', 'eduksx_platform'], array_keys($this->tokenOf('708')));
+        app(AccountAccess::class)->lock($both, 'locked');
+        $this->assertSame([], $this->tokenOf('708'));
     }
 
     public function test_module_reads_the_state_of_the_platform(): void
