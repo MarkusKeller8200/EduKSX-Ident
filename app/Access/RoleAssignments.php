@@ -72,9 +72,10 @@ final class RoleAssignments
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
      *
      * @param  array<string, string>  $scopes  Typ → ID
+     * @param  bool  $secondPerson  immer als Antrag, auch wenn die Regeln keine zweite Person verlangen (Portal, #151, VS8)
      */
     public function request(Organization $organization, Account $account, string $role, array $scopes,
-        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator): RoleAssignment
+        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator, bool $secondPerson = false): RoleAssignment
     {
         $this->assertMember($organization, $account, 'Das Konto');
         $this->assertMember($organization, $requestedBy, 'Das antragstellende Konto');
@@ -87,7 +88,7 @@ final class RoleAssignments
             'scopes' => $scopes, 'valid_from' => $from, 'valid_until' => $until, 'basis' => $basis,
         ]);
 
-        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator) {
+        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator, $secondPerson) {
             // erst sperren, dann bewerten: eine gleichzeitige Veröffentlichung der Zuordnung ändert, was sensibel ist
             $this->holdConfiguration();
             $this->assertRole($organization, $role);
@@ -97,7 +98,7 @@ final class RoleAssignments
             if ($special && OrganizationAccess::neverSpecial($role, $parents)) {
                 $this->refuse(self::NEVER_MESSAGE);
             }
-            $needsSecond = $special || CustomRole::base($role, $parents) === self::PRESIDENT
+            $needsSecond = $secondPerson || $special || CustomRole::base($role, $parents) === self::PRESIDENT
                 || AssignmentRules::grantProblems($draft->toCore(), (string) $requestedBy->id, null, $this->sensitive($role, (string) $organization->id)) !== [];
             $now = Carbon::now();
             $draft->forceFill([
@@ -110,6 +111,16 @@ final class RoleAssignments
 
             return $draft;
         });
+    }
+
+    /**
+     * Braucht die Vergabe dieser Rolle im Portal eine zweite Person (#151, VS8)? Neben den Regeln oben auch jede Rolle mit
+     * Rechten der Rechteverwaltung: `org_admin`, die Kontrollrollen und die übrigen Rollen der Vorlage.
+     */
+    public function needsSecondPerson(string $role, string $organizationId): bool
+    {
+        return AccessAdministration::rights($role) !== [] || $this->special($role, $organizationId) || $this->sensitive($role, $organizationId)
+            || CustomRole::base($role, $this->access->roles($organizationId)) === self::PRESIDENT;
     }
 
     /** Antrag durch eine unabhängige zweite Person genehmigen (R32, E26, E36). */
@@ -144,6 +155,88 @@ final class RoleAssignments
 
             return $assignment;
         });
+    }
+
+    /**
+     * Antrag auf `org_admin` durch die vorgesetzte Stelle der Schule genehmigen (#188; Genehmigung nach E26 mit dem Verfahren
+     * aus E54), nur wenn an der Schule niemand sonst genehmigen kann. Die Stelle hat kein Konto, darum bleibt `approved_by` leer.
+     */
+    public function approveByBody(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($assignment, $order, $operator): RoleAssignment {
+            $this->holdConfiguration();
+            Account::query()->whereKey($assignment->account_id)->sharedLock()->first();   // gegen eine gleichzeitige Kontosperre
+            Membership::query()->where('organization_id', $assignment->organization_id)->where('account_id', $assignment->account_id)->lockForUpdate()->get();
+            $current = RoleAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            $this->assertNeedsBody($current);
+            $current->forceFill(['state' => RoleAssignment::ACTIVE, 'decided_at' => Carbon::now(), 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
+
+            return $current;
+        });
+    }
+
+    /** Darf die vorgesetzte Stelle diesen Antrag bestätigen? */
+    public function assertNeedsBody(RoleAssignment $assignment): void
+    {
+        $this->assertState($assignment, [RoleAssignment::REQUESTED]);
+        if ($assignment->function_role !== 'org_admin' || $assignment->requested_by === null || $assignment->requested_by === $assignment->account_id) {
+            $this->refuse('Die vorgesetzte Stelle bestätigt nur Anträge auf «org_admin», die eine andere Person der Schule gestellt hat.');
+        }
+        if ($assignment->valid_until !== null && $assignment->valid_until <= Carbon::now()) {
+            $this->refuse('Der letzte Tag des Antrags ist vorbei; er muss neu gestellt werden.');
+        }
+        // übernommenes oder nicht mehr befugtes Konto: Sein Antrag zählt nicht mehr
+        if (! $this->holdsRight((string) $assignment->organization_id, $assignment->requested_by, AccessAdministration::ASSIGNMENTS_CREATE)) {
+            $this->refuse('Die beantragende Person verwaltet die Schule nicht mehr; der Antrag muss neu gestellt werden.');
+        }
+        if ($this->hasApprover($assignment)) {
+            $this->refuse('An der Schule kann eine andere Person diesen Antrag genehmigen (E26).');
+        }
+        $this->assertMember($assignment->organization, $assignment->account, 'Das vorgesehene Konto');
+        if (DB::table('account_locks')->where('account_id', $assignment->account_id)->exists()) {
+            $this->refuse('Das vorgesehene Konto ist gesperrt.');
+        }
+        $this->fail($this->ruleProblems($assignment, $assignment->account, $assignment->organization));
+    }
+
+    public function needsBody(RoleAssignment $assignment): bool
+    {
+        try {
+            $this->assertNeedsBody($assignment);
+        } catch (ProblemException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Hat die beantragende oder die begünstigte Person selbst das Schulpräsidium? Dann muss eine andere Stelle bestätigen. */
+    public function bodyInvolved(RoleAssignment $assignment): bool
+    {
+        $parents = $this->access->roles((string) $assignment->organization_id);
+
+        return RoleAssignment::query()->where('organization_id', $assignment->organization_id)->whereIn('account_id', array_filter([$assignment->account_id, $assignment->requested_by]))
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->get()
+            ->contains(fn (RoleAssignment $a): bool => CustomRole::base($a->function_role, $parents) === self::PRESIDENT);
+    }
+
+    /** Hat das Konto ein Recht der Rechteverwaltung jetzt wirksam für die ganze Organisation? */
+    public function holdsRight(string $organizationId, string $accountId, string $right): bool
+    {
+        return ! DB::table('account_locks')->where('account_id', $accountId)->exists()
+            && Membership::query()->where('organization_id', $organizationId)->where('account_id', $accountId)->where('status', Membership::CONFIRMED)->exists()
+            && $this->effectiveQuery($organizationId)->where('account_id', $accountId)->get()
+                ->contains(fn (RoleAssignment $a): bool => array_keys($a->scopes) === ['organization'] && in_array($right, AccessAdministration::rights($a->function_role), true));
+    }
+
+    /** Gibt es an der Schule jemanden, der diesen Antrag genehmigen kann (E26), ausser der beantragenden und der begünstigten Person? */
+    public function hasApprover(RoleAssignment $assignment): bool
+    {
+        return $this->effectiveQuery((string) $assignment->organization_id)->whereIn('function_role', ReviewCycle::APPROVING_ROLES)
+            ->whereNotIn('account_id', array_filter([$assignment->account_id, $assignment->requested_by]))
+            ->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->get()
+            ->contains(fn (RoleAssignment $a): bool => array_keys($a->scopes) === ['organization']
+                && in_array(AccessAdministration::APPROVALS_APPROVE, AccessAdministration::rights($a->function_role), true));
     }
 
     public function reject(RoleAssignment $assignment, string $order, string $operator): RoleAssignment
@@ -562,12 +655,11 @@ final class RoleAssignments
     public function assertFirstAdmin(Organization $organization, Account $account): RoleAssignment
     {
         $id = strtolower((string) $organization->id);
-        $locked = fn (string $accountId): bool => DB::table('account_locks')->where('account_id', $accountId)->exists();
-        if ($this->effectiveQuery($id)->where('function_role', 'org_admin')->get()->contains(fn (RoleAssignment $a): bool => ! $locked((string) $a->account_id))) {
+        if ($this->hasOrgAdmin($organization)) {
             $this->refuse('Die Organisation hat einen wirksamen Organisations-Admin; weitere vergibt sie selbst (E54).');
         }
         $this->assertMember($organization, $account, 'Das vorgesehene Konto');
-        if ($locked((string) $account->id)) {
+        if (DB::table('account_locks')->where('account_id', $account->id)->exists()) {
             $this->refuse('Das vorgesehene Konto ist gesperrt.');
         }
         $draft = new RoleAssignment(['organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => 'org_admin',
@@ -575,6 +667,13 @@ final class RoleAssignments
         $this->fail($this->ruleProblems($draft, $account, $organization));
 
         return $draft;
+    }
+
+    /** Hat die Organisation einen wirksamen, nicht gesperrten Organisations-Admin? */
+    public function hasOrgAdmin(Organization $organization): bool
+    {
+        return $this->effectiveQuery(strtolower((string) $organization->id))->where('function_role', 'org_admin')
+            ->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->exists();
     }
 
     /** Von der Schule bestätigten ersten Organisations-Admin wirksam setzen ({@see FirstAdmin::decide()}). */

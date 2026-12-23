@@ -358,7 +358,7 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Grosser Sperrstand | Mehr als 10 000 Einträge: Teilstand mit der Version des letzten Eintrags (der Core holt weiter ab); ein zu grosser vollständiger Stand ergibt 503 und das Protokoll `ident.access_state.too_large` (Fehler) – dann Plattformbetrieb | Im Test |
 | Token ohne Rollen | Nur bei «nur Anmeldung» (§9b); sonst gibt es ohne eindeutige Schule, ohne Rolle und bei abgeschaltetem Modul kein Token | Im Test |
 | Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
-| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Abgleich folgt (#103) | Offen |
+| Organisations-Admins | Die Migration macht bestätigte Admins einmalig zu `org_admin`; später über die Zugehörigkeit bestätigte Admins erhalten keine Zuweisung. Bei Schulen mit Portal führt allein die Zuweisung `org_admin`; `ident:confirm --admin` gibt es dort nicht mehr. `ident:assign admins --operator=<Kürzel>` zeigt, wo alte Admin-Rolle und Zuweisung nicht übereinstimmen, mit dem nächsten Schritt; es stellt nichts um, weil die Schule ihre Admin-Personen selbst bestätigt (#103, E54) | Im Test |
 
 ## 14. Halt-Recht, Besetzung und Meldeaufträge (#95, #102)
 
@@ -432,9 +432,40 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
 | Frontend | Build fest nach `package-lock.json` (`npm ci`) | Im Test |
 | Basis-Images | PHP, Composer und Node im `Dockerfile` mit Digest festgelegt (#119). Dependabot schlägt neue Stände wöchentlich vor; nach dem Merge baut `image` neu, `test-freigeben` bringt das Image auf test. Neue PHP- oder Node-Version: eigenes Issue, `Dockerfile`, `composer.json` und `tests.yml` gemeinsam | Erledigt |
-| Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails | Im Test |
+| Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails; Mails des Portals: §16b. Nur das eingeschaltete Portal führt eigene Sitzungen unter `/portal`, verschlüsselt und ohne IP-Adresse (§16) | Im Test |
 
-## 15. Prüfungen auf test
+## 16. Portal (#150)
+
+Verwaltung im Browser unter `/portal`; [Plan](plan/PLAN-150-portal-2026-12.md). Ab Werk aus: Ohne die Schritte 1 bis 3 gibt
+es dort nur «Seite nicht gefunden».
+
+### 16a. Einschalten
+
+| Nr. | Schritt | Status |
+|---|---|---|
+| 1 | In Zitadel eine Web-Anwendung «Portal» anlegen: Authorization Code mit PKCE und Geheimnis, Rücksprung `https://<Ident>/portal/anmelden/rueckkehr`, Ziel nach der Abmeldung `https://<Ident>/portal/anmelden`. Mit `ident:login-client` aufnehmen, sonst erhält sie ab der fertigen 0.4.0 kein Token (§9c). U2F als zweiten Faktor ausschalten: Der Beleg für den Passkey ist sonst nicht eindeutig | Offen |
+| 2 | `IDENT_PORTAL_CLIENT_ID` und `EDUKSX_FEDERATION_PORTAL_SECRET` setzen (das Geheimnis trägt die verantwortliche Person selbst ein), dann `IDENT_PORTAL_ENABLED=true` auf allen Instanzen. `CACHE_STORE` muss die gemeinsame Datenbank sein: Dort liegen die Sitzungen | Offen |
+| 3 | Die ersten zwei Betreiberpersonen in `IDENT_PORTAL_OPERATORS` als `Kürzel:Konto-ID`, durch Komma getrennt. Ohne Edulog gibt es noch kein Konto: `ident:accounts add --subject=<Benutzer-ID in Zitadel>` legt es ohne Rechte an und nennt die Konto-ID. Doppelte Kürzel oder Konten gelten nicht. Weitere nimmt der Betrieb im Portal auf (§16b). Wer den Betrieb verlässt, kommt am selben Tag aus der Liste; das wirkt mit dem Neustart | Offen |
+| 4 | Im Betreiberbereich die Angaben zur Betreiberin für Impressum und Datenschutz erfassen | Offen |
+| 5 | Je Schule: Datenschutzhinweis mit Fassung, Vertrag über das Bearbeiten im Auftrag, Zustimmung der Schule als Referenz und Information der Mitglieder (VS16), erst dann «Portal freischalten» | Offen |
+| 6 | Hat die Schule keine Admin-Person: im Betreiberbereich «Erste Admin-Person» (E54). Gehört noch niemand zur Schule, dort die erste Person mit der Adresse aus dem Auftrag einladen und nach dem Annehmen als Mitglied bestätigen; mit Edulog genügt eine Anmeldung. Die Admin-Rolle entsteht erst mit der Bestätigung der Schule. Mit nur einer Admin-Person kann im Portal niemand eine zweite genehmigen: Die Admin-Person beantragt sie bei «Personen», danach im Betreiberbereich «Zweite Admin-Person bestätigen lassen» (oder `ident:first-admin create --assignment=<Antrag>`). Die vorgesetzte Stelle der Schule bestätigt mit Link und Code auf zwei Wegen; der Betrieb vermittelt nur und genehmigt nicht (Rollenkonzept E26) | Offen |
+
+### 16b. Laufender Betrieb
+
+| Punkt | Vorgehen | Status |
+|---|---|---|
+| Einladungen | `ident:invitation maintain` läuft stündlich: Abgelaufene enden, beendete fallen nach 30 Tagen weg | Im Test |
+| Bestätigte Adresse (EL6) | `IDENT_PORTAL_TRUST_VERIFIED_EMAIL` bleibt aus, bis je Anbieterart feststeht, dass die Adresse verlässlich bestätigt ist. Dann genügt die Annahme mit der eingeladenen Adresse ohne Bestätigung durch die Schule | Offen |
+| Mails (#192) | Ab Werk aus. Vor dem Einschalten: Vertrag über das Bearbeiten im Auftrag mit dem Mailanbieter (EL12) und Absenderadresse festlegen. Dann `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM_ADDRESS`, `APP_URL` (mit https, daraus entstehen die Links) und die Zugangsdaten setzen (trägt die verantwortliche Person selbst ein) und `IDENT_PORTAL_MAIL=true`. Ident verschickt dann Einladungen und informiert Betroffene über Bestätigung, Ablehnung und Entzug. Nur mit TLS (`MAIL_REQUIRE_TLS`, nicht ausschalten); andere Versandwege als SMTP zählen nicht. Geht eine Einladung nicht weg, erscheint ihr Link wie bisher zum Weitergeben | Offen |
+| Sperren | Eine Schule sperren: im Betreiberbereich; offene Einladungen enden dabei. Ganz ausschalten: `IDENT_PORTAL_ENABLED=false`; Rollen und Anmeldung in den Modulen laufen weiter | Im Test |
+| Betreiberpersonen | Im Betreiberbereich «Betreiberpersonen»: Eine beantragt mit Konto, Kürzel und Auftrag, eine zweite genehmigt innert 14 Tagen; nie für das eigene Konto. Vor dem Genehmigen Adresse, Anmeldeweg und Konto-ID mit dem Auftrag vergleichen. Entziehen kann jede allein, es wirkt sofort. Beim Austritt am selben Tag entziehen **und** einen Eintrag in `IDENT_PORTAL_OPERATORS` entfernen: Steht dieselbe Person an beiden Orten, gilt sonst der andere weiter. Der Server geht bei gleichem Konto oder Kürzel vor. Ein im Portal vergebenes Kürzel bleibt nach dem Entzug der Person zugeordnet, solange ihr Konto und der Eintrag bestehen (5 Jahre); Kürzel vom Server nie neu vergeben. Auf dem Server stehen immer zwei Personen. Einmal im Jahr die Liste durchgehen | Im Test |
+| Link und Code der Admin-Person | Ab zwei Betreiberpersonen, die selbst nicht betroffen sind, stellt eine den Link aus und die andere den Code, auch mit `ident:first-admin`. Eine entzogene Person zählt noch 30 Tage mit; fehlt danach eine zweite, trägt sie der Betrieb auf dem Server ein. Mit einer allein bleibt es bei zwei verschiedenen Wegen | Im Test |
+| Modul anschliessen | Im Betreiberbereich «Module der Plattform» erfassen (Adresse; Ident prüft den Steckbrief). Eine falsche Adresse lässt sich bis zum Schlüssel durch nochmaliges Erfassen berichtigen. Dann auf dem Server `ident:module issue-key <modul>`: Der Befehl zeigt die Adresse zur Kontrolle, denn dorthin gehen Ereignisse mit Personendaten; danach den Schlüssel im Modul eintragen und im Portal einschalten. Beim Update zuerst alle Instanzen aktualisieren. Ohne Schlüssel lässt es sich nicht einschalten. `ident:module add` geht weiterhin | Im Test |
+| Befehlszeile | Schlüssel ausstellen und wechseln (§8, `ident:module`), Dienste, Instanzen, Halt und Löschregister bleiben Befehle | Im Test |
+| Konten nach abgelehntem Vorschlag | `ident:accounts prune-unlinked` löscht sie nach `IDENT_UNLINKED_ACCOUNT_DAYS` (30) in Ident. Das Konto beim Anmeldedienst löscht der Betrieb (#194) | Im Test |
+| Zustellung im Browser | Die Seiten setzen eine eigene Content-Security-Policy. Eine Kopfzeile am Proxy darf Skripte derselben Adresse nicht sperren | Im Test |
+
+## 17. Prüfungen auf test
 
 Prüfungstestlisten für Schritte, die nur auf test prüfbar sind, liegen unter [`docs/pruefung/`](pruefung/), zum
 Beispiel [Ausfall der Brücke und Wiederholschutz (#62, #66)](pruefung/PRUEFUNG-62-66-test-2026-12.md).

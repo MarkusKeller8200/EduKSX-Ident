@@ -33,6 +33,9 @@
 > 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174), 0.4.0-beta.9 mit der zweiten Person bei fachlichen Plattformrollen (#177)
 > und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180).
 
+> Nachtrag 23.12.2026 (abends): Portal für Schulen und Betrieb im Entwurfs-PR (#150, #151, #152, #186–#190), ab Werk aus.
+> Offen: Erprobung mit Zitadel auf test (#191), Mailversand (#192), Entscheide der Fragenliste.
+
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
@@ -59,6 +62,7 @@
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
+| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (Entwurfs-PR) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant
@@ -67,9 +71,9 @@
   nachvollziehbar), #78 (Bindung an die geprüfte Adresse hinter einem Proxy) – alle `triage`
 - Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
   Ereignisse aus `ident.events.zitadel` abonnieren
-- Portal für Organisations-Admins (Bestätigen, Rollen, Einladungen); bis dahin `php artisan ident:confirm`
+- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Konten beim Anmeldedienst löschen (#194)
 
 ## Technik
 
-- Laravel 13, PHP 8.5, `eduksx/core`; Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
+- Laravel 13, PHP 8.5, `eduksx/core`; Portal mit Inertia 3, React 19 und `@eduksx/ui` (`routes/portal.php`, `resources/js`). Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
 - Prüfen: `composer ci:check`; PostgreSQL wie im README.

@@ -6,11 +6,13 @@ use App\Access\AccessChanges;
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Access\Staffing;
+use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
+use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,13 +32,14 @@ use Illuminate\Support\Str;
  *     php artisan ident:assign due --org=<ID>             (noch zu bestätigen; protokolliert)
  *     php artisan ident:assign review-run                 (täglich: erinnern, Versäumtes sperren oder melden)
  *     php artisan ident:assign list --org=<ID> [--account=<Konto-ID>]   (mit Kürzel, wird protokolliert)
+ *     php artisan ident:assign admins [--org=<ID>]        (alte Admin-Rolle ohne Zuweisung und umgekehrt, #103; ändert nichts)
  *     php artisan ident:assign prune      (Verlauf des Sperrstands und abgelaufene Zuweisungen bereinigen)
  */
 final class ManageAssignments extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, review, due, review-run, list, prune}
+    protected $signature = 'ident:assign {action : request, approve, reject, suspend, resume, revoke, review, due, review-run, list, admins, prune}
         {assignment? : ID der Zuweisung (approve, reject, suspend, resume, revoke, review)}
         {--org= : Organisation} {--account= : Konto, das die Rolle erhält} {--role= : Funktionsrolle}
         {--scope=* : Geltungsbereich typ:id (je Typ einer)} {--from= : Beginn (UTC, ISO 8601; sonst jetzt)}
@@ -56,9 +59,12 @@ final class ManageAssignments extends Command
         if ($this->operator() === null) {
             return self::INVALID;
         }
+        if ($action === 'admins') {
+            return $this->admins();
+        }
         if ($action === 'prune') {
             $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
-                .app(Staffing::class)->prune().' bereinigt.');
+                .app(Staffing::class)->prune().' bereinigt; Admin-Rollen: '.app(Memberships::class)->reconcileOrgRoles().' nachgeführt.');
 
             return self::SUCCESS;
         }
@@ -82,7 +88,7 @@ final class ManageAssignments extends Command
             }
             $result = match ($action) {
                 'request' => $this->requestAssignment($assignments, $order),
-                'approve' => $assignments->approve($this->assignment(), $this->account('approved-by'), $order, (string) $this->operatorId),
+                'approve' => $this->approveAssignment($assignments, $order),
                 'reject' => $assignments->reject($this->assignment(), $order, (string) $this->operatorId),
                 'suspend' => $assignments->suspend($this->assignment(), $order, (string) $this->operatorId),
                 'resume' => $assignments->resume($this->assignment(), $order, (string) $this->operatorId),
@@ -143,6 +149,19 @@ final class ManageAssignments extends Command
         return count($rows);
     }
 
+    private function approveAssignment(RoleAssignments $assignments, string $order): RoleAssignment
+    {
+        $assignment = $this->assignment();
+        $approver = $this->account('approved-by');
+        // Mit Portal genehmigt eine Admin-Person nur, wer das an der Schule darf (E26); sonst bestätigt die vorgesetzte Stelle (#188)
+        if ($assignment->function_role === 'org_admin' && $assignment->organization->privacy_notice_version !== null
+            && ! $assignments->holdsRight((string) $assignment->organization_id, (string) $approver->id, AccessAdministration::APPROVALS_APPROVE)) {
+            throw new ProblemException(422, 'invalid_approver', 'Das genehmigende Konto darf an dieser Schule nicht genehmigen. Kann es dort niemand: ident:first-admin create --assignment=<Antrag>.');
+        }
+
+        return $assignments->approve($assignment, $approver, $order, (string) $this->operatorId);
+    }
+
     private function requestAssignment(RoleAssignments $assignments, string $order): RoleAssignment
     {
         $organization = Organization::query()->findOrFail($this->uuid((string) $this->option('org')));
@@ -185,6 +204,25 @@ final class ManageAssignments extends Command
             $a->valid_until?->format('Y-m-d\TH:i\Z') ?? '–', $a->state,
         ])->all());
         $this->audit($due ? 'assignment.due' : 'assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs
+
+        return self::SUCCESS;
+    }
+
+    /** Bericht statt Umstellung: Wer eine Schule verwaltet, bestätigt immer die Schule selbst (E26, E54), auch bei alten Admin-Rollen. */
+    private function admins(): int
+    {
+        $org = is_string($this->option('org')) && $this->option('org') !== '' ? $this->option('org') : null;
+        if ($org !== null && ! Str::isUuid($org)) {
+            return $this->reject('--org als UUID angeben.');
+        }
+        $gaps = app(Memberships::class)->adminGaps($org === null ? null : strtolower($org));
+        $this->audit('assignment.admins', $org === null ? null : strtolower($org), ['count' => count($gaps)]);   // zeigt Konto-IDs
+        $this->table(['Organisation', 'Konto', 'Befund'], array_map(fn (array $g): array => [$g['organization_id'], $g['account_id'],
+            $g['gap'] === 'role_only' ? 'Admin nur über die Zugehörigkeit, ohne Zuweisung' : 'Zuweisung ohne Admin in der Zugehörigkeit'], $gaps));
+        if ($gaps !== []) {
+            $this->line('Ohne Zuweisung: Die Schule vergibt «Organisations-Admin» im Portal; hat sie keine Admin-Person, mit ident:first-admin. Soll die Person nicht mehr verwalten: ident:revoke oder neu bestätigen ohne --admin.');
+            $this->line('Zuweisung ohne Admin: gleicht sich bei Schulen mit Portal alle fünf Minuten an, sonst die Zuweisung mit ident:assign revoke beenden.');
+        }
 
         return self::SUCCESS;
     }

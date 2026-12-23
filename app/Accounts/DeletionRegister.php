@@ -36,6 +36,9 @@ final class DeletionRegister
 {
     public const REASON_UNLINKED = 'unlinked_expired';
 
+    /** Vorschlag oder angenommene Einladung abgelehnt, danach zu keiner Organisation gekommen (#150) */
+    public const REASON_UNASSIGNED = 'unassigned_expired';
+
     public const REASON_ZITADEL_REMOVED = 'zitadel_user_removed';
 
     private const PREFIX = 'enc1:';

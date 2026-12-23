@@ -1,0 +1,106 @@
+import { usePage } from '@inertiajs/react';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, EmptyState } from '@eduksx/ui';
+import { School } from '@eduksx/ui/lucide';
+import Layout from '@/components/layout';
+import { PageBand } from '@/components/page-layout';
+import { AssignmentState, MemberState } from '@/components/roles';
+import { day } from '@/lib/format';
+import { FOCUS_RING } from '@/lib/focus';
+import { useSend } from '@/lib/send';
+import type { Shared } from '@/types';
+
+type Row = {
+    organization_id: string;
+    organization: string;
+    status: string;
+    source: string;
+    since: string | null;
+    roles: { id: string; label: string; state: string; future: boolean; from: string | null; until: string | null }[];
+    manages: boolean;
+    enabled: boolean;
+    current: boolean;
+    notice: string | null;
+};
+
+export default function Home({ memberships }: { memberships: Row[] }) {
+    const { auth } = usePage<Shared>().props;
+    const { busy, send } = useSend();
+
+    return (
+        <Layout title="Meine Schulen und Rollen">
+            <PageBand title="Meine Schulen und Rollen">Wo Sie dazugehören und welche Rollen Sie haben. Stimmt etwas nicht, wenden Sie sich an die Admin-Person der Schule.</PageBand>
+            {memberships.length === 0 ? (
+                <EmptyState
+                    icon={<School className="size-6" aria-hidden />}
+                    title="Noch keine Schule"
+                    description="Ihr Konto gehört noch zu keiner Schule. Die Admin-Person Ihrer Schule kann Sie einladen oder bestätigen."
+                />
+            ) : null}
+            {memberships.length > 0 ? (
+                <ul className="grid gap-4 lg:grid-cols-2">
+                    {memberships.map((row) => (
+                        <li key={row.organization_id}>
+                            <Card className="h-full">
+                                <CardHeader level={2} title={row.organization} description={row.status === 'proposed' ? 'Noch nicht bestätigt' : `Dabei seit ${day(row.since)}`} action={<MemberState status={row.status} />} />
+                                <CardContent className="flex flex-col gap-4">
+                                    {row.status === 'proposed' ? (
+                                        <p className="text-sm text-muted-foreground">{row.source === 'invitation' ? 'Sie haben die Einladung angenommen.' : 'Edulog hat Sie dieser Schule zugeordnet.'} Rollen gibt es, sobald die Schule die Zugehörigkeit bestätigt.</p>
+                                    ) : row.roles.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground">Sie haben hier noch keine Rolle.</p>
+                                    ) : (
+                                        <ul className="flex flex-col divide-y divide-border">
+                                            {row.roles.map((role) => (
+                                                <li key={role.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                                                    <span>
+                                                        {role.label}
+                                                        {role.future || role.until ? (
+                                                            <span className="block text-sm text-muted-foreground">
+                                                                {[role.future ? `ab ${day(role.from)}` : null, role.until ? `bis ${day(role.until)}` : null].filter(Boolean).join(' ')}
+                                                            </span>
+                                                        ) : null}
+                                                    </span>
+                                                    <AssignmentState item={{ state: role.state, future: role.future, expired: false }} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    {row.notice ? (
+                                        <a href={row.notice} target="_blank" rel="noreferrer" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
+                                            Datenschutzhinweis der Schule
+                                            <span className="sr-only"> {row.organization} (neuer Tab)</span>
+                                        </a>
+                                    ) : null}
+                                    {row.manages ? (
+                                        !row.enabled ? (
+                                            <Alert variant="info">Die Verwaltung ist für diese Schule noch nicht freigeschaltet. Das macht der Betrieb.</Alert>
+                                        ) : !auth?.passkey ? (
+                                            <Alert
+                                                variant="info"
+                                                title="Verwalten nur mit Passkey"
+                                                action={
+                                                    <a href="/portal/bestaetigen" className={`text-sm underline underline-offset-4 ${FOCUS_RING}`}>
+                                                        Mit Passkey bestätigen
+                                                    </a>
+                                                }
+                                            >
+                                                Diese Anmeldung belegt keinen Passkey.
+                                            </Alert>
+                                        ) : (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Button variant={row.current ? 'outline' : 'default'} loading={busy} onClick={() => void send('/portal/schule-waehlen', { organization: row.organization_id })}>
+                                                    {row.current ? 'Zur Verwaltung' : 'Schule verwalten'}
+                                                    <span className="sr-only">: {row.organization}</span>
+                                                </Button>
+                                                {row.current ? <Badge variant="info">Gewählt</Badge> : null}
+                                            </div>
+                                        )
+                                    ) : null}
+                                </CardContent>
+                            </Card>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </Layout>
+    );
+}

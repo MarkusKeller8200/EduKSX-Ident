@@ -82,6 +82,70 @@
       "use": "Prüfung gegen die Schemas aus eduksx/core (über eduksx/core)",
       "license": "Apache-2.0",
       "url": "https://github.com/opis/json-schema"
+    },
+    {
+      "id": "inertiajs/inertia-laravel",
+      "group": "laufzeit",
+      "name": "Inertia (Laravel)",
+      "use": "Portal: verbindet Laravel und React (^3)",
+      "license": "MIT",
+      "url": "https://github.com/inertiajs/inertia-laravel"
+    },
+    {
+      "id": "@inertiajs/react",
+      "group": "laufzeit",
+      "name": "Inertia (React, Vite)",
+      "use": "Portal: Seiten im Browser (^3)",
+      "license": "MIT",
+      "url": "https://github.com/inertiajs/inertia"
+    },
+    {
+      "id": "@eduksx/ui",
+      "group": "laufzeit",
+      "name": "EduKSX-UI",
+      "use": "Portal: gemeinsame Oberfläche der Plattform (^0.13)",
+      "license": "MIT",
+      "url": "https://github.com/MarkusKeller8200/EduKSX-UI"
+    },
+    {
+      "id": "react",
+      "group": "laufzeit",
+      "name": "React",
+      "use": "Portal: Oberfläche (^19)",
+      "license": "MIT",
+      "url": "https://github.com/facebook/react"
+    },
+    {
+      "id": "tailwindcss",
+      "group": "entwicklung",
+      "name": "Tailwind CSS",
+      "use": "Gestaltung des Portals (^4)",
+      "license": "MIT",
+      "url": "https://github.com/tailwindlabs/tailwindcss"
+    },
+    {
+      "id": "tw-animate-css",
+      "group": "entwicklung",
+      "name": "tw-animate-css",
+      "use": "Übergänge zu Tailwind CSS",
+      "license": "MIT",
+      "url": "https://github.com/Wombosvideo/tw-animate-css"
+    },
+    {
+      "id": "vite",
+      "group": "entwicklung",
+      "name": "Vite",
+      "use": "Bau der Oberfläche (^8), mit @vitejs/plugin-react und laravel-vite-plugin",
+      "license": "MIT",
+      "url": "https://github.com/vitejs/vite"
+    },
+    {
+      "id": "typescript",
+      "group": "entwicklung",
+      "name": "TypeScript",
+      "use": "Typen der Oberfläche (^7)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/microsoft/TypeScript"
     }
   ]
 }

@@ -7,7 +7,7 @@ return [
     'issuer' => env('IDENT_ISSUER', 'http://localhost:8090'),
 
     /*
-    | Startseite (#112): reine Informationsseite ohne Funktion, ohne Cookies und ohne Skripte (E55).
+    | Startseite (#112): reine Informationsseite ohne Funktion, ohne Cookies und ohne Skripte.
     | Linkziel und -text je Umgebung (test: Testumgebung, prod: EduKSX-Homepage).
     */
     'home' => [
@@ -141,6 +141,31 @@ return [
             'user.human.email.changed' => 'updated',
             'user.username.changed' => 'updated',
         ],
+    ],
+
+    /*
+    | Portal (#150, KONZEPT-IDENT §3b): Verwaltung durch die Schule und den Betrieb im Browser. Vorgabe aus; ohne `enabled`
+    | gibt es keine Seite unter `/portal`. `client_id`: Anwendung «Portal» beim Anbieter der Anmeldung (Aussteller ist
+    | `ident.issuer`, nur https); ihr Geheimnis steht in EDUKSX_FEDERATION_PORTAL_SECRET. `operators`: Betreiberpersonen mit
+    | Zugang zum Betreiberbereich als «Kürzel:Konto-ID», durch Komma getrennt; leer = niemand. Weitere vergeben
+    | zwei Betreiberpersonen gemeinsam im Portal. Zeiten in Sekunden:
+    | Leerlauf und Höchstdauer der Sitzung (KONZEPT-ANMELDUNG §3), Alter der Bestätigung für ändernde Schritte (VS5).
+    */
+    'portal' => [
+        'enabled' => (bool) env('IDENT_PORTAL_ENABLED', false),
+        'client_id' => env('IDENT_PORTAL_CLIENT_ID'),
+        'operators' => env('IDENT_PORTAL_OPERATORS', ''),
+        'session_idle' => 1800,
+        'session_max' => 43200,
+        'factor_max_age' => 600,
+        // Einladungen (EL3, SL3): Gültigkeit in Tagen; Obergrenze je Organisation in 24 Stunden (darüber braucht es eine zweite Person, #192)
+        'invitation_days' => 14,
+        'invitations_per_day' => 50,
+        // Mails (#192): Einladungen verschicken und Betroffene über ihre Zugehörigkeit informieren. Braucht MAIL_* mit SMTP über TLS und einen
+        // Vertrag mit dem Mailanbieter (EL12). Ab Werk aus: Dann gibt die Schule den Link selbst weiter
+        'mail' => (bool) env('IDENT_PORTAL_MAIL', false),
+        // Nennt der Anbieter der Anmeldung die Adresse verlässlich als bestätigt (EL6)? Vorgabe nein: Dann wartet die Zugehörigkeit auf die Schule
+        'trust_verified_email' => (bool) env('IDENT_PORTAL_TRUST_VERIFIED_EMAIL', false),
     ],
 
     /*
