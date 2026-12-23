@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Access\ModuleRoles;
 use App\Access\ModuleRoleSteps;
 use App\Access\ModuleRoleUpkeep;
 use App\Models\Account;
@@ -306,5 +307,16 @@ final class ModuleRoleStepTest extends TestCase
         $this->page($callback, $cookie)->assertRedirect();
         $this->page("https://ident.example/rollen/{$id}", $cookie)->assertStatus(409)->assertSee('im Modul nicht möglich')->assertDontSee('unbekannt');
         $this->assertSame('not_possible', $this->outcome($id));
+    }
+
+    /** Beim Entziehen sagt die Seite, dass die Rolle aus der Funktion bleibt. */
+    public function test_revoking_tells_when_the_role_stays_through_the_function(): void
+    {
+        foreach ([$this->teacher, $this->free] as $person) {
+            app(ModuleRoles::class)->perform('assign', $this->glossary, $this->schuleA, $this->granter, $person, 'editor', now('Europe/Zurich')->addDays(20)->toDateString());
+            [$callback, $cookie] = $this->signIn((string) $this->begin(['subject' => $person->subject, 'action' => 'revoke', 'until' => null])->json('url'));
+            $page = $this->page((string) $this->page($callback, $cookie)->headers->get('Location'), $cookie)->assertOk();
+            $person === $this->teacher ? $page->assertSee('auch aus ihrer Funktion') : $page->assertDontSee('auch aus ihrer Funktion');
+        }
     }
 }

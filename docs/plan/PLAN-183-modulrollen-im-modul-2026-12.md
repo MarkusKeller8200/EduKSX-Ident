@@ -8,21 +8,21 @@ fertigen 0.4.0. Gegenstücke: EduKSX-Core #509, EduKSX-UI (Baustein `RoleAssignm
 
 | Nr. | Teil | Inhalt | Konzept | Status |
 | --- | --- | --- | --- | --- |
-| M1 | Schlüssel im Manifest | `access.assignable_roles` annehmen und prüfen, auch solange der eingebundene Core ihn nicht kennt. Eine unbekannte oder ausgeschlossene Rolle weist das ganze Manifest ab. Im Modus der Plattform unzulässig | VM3, VM18 | In Arbeit |
-| M2 | Ausgeschlossene Rollen | Zugangsrolle, Rollen ohne Rechte, Plattformrollen, jede Rolle mit einem Recht, das nicht fachlich ist (`category` ungleich `functional`), das keine Person ausüben darf, `sensitive` oder `elevated` ist, zur eingeschränkten Bearbeitung oder zum Halt gehört | VM3 | In Arbeit |
-| M3 | Freigabe der Schule | Teil der Berechtigungskonfiguration je Schule und Modul (`ident:access-config`), mit zweiter Person: vergebbare Rollen und Funktionsrollen mit dem Recht zu vergeben. Wer dieses Recht hat oder damit erhält, genehmigt nicht. Ab Werk leer | VM3, VM4, VM16, VM19 | In Arbeit |
-| M4 | Bestand | Tabellen `module_assignments`, `role_suspensions`, `module_role_acts` (für die Sichtung), `module_role_traces` (für die Fristen von 12 Monaten) | VM2, VM10, VM13 | In Arbeit |
-| M5 | Regeln der Vergabe | nie an sich selbst, nie an Personen mit dem Recht zu vergeben, nie an Lernende und Erziehungsberechtigte, höchstens 12 Monate, zweite Person bei `privileged` oder Freigabe | VM4 bis VM6 | In Arbeit |
-| M6 | Aussetzen | Ende und Grund aus der Liste; allein höchstens 30 Tage und einmal in 12 Monaten, sonst bestätigt die Rechteverwaltung, höchstens 90 Tage; Höchstzahl je Person und Tag; Grenzen (a) bis (e) | VM10, VM11 | In Arbeit |
-| M7 | Token | Einträge mit `origin` = `module`, Liste `suspended` nur im ID-Token; beides nur für Module, deren freigegebenes Manifest den Schlüssel führt | VM20, VM21 | In Arbeit |
-| M8 | Sperrstand | Entzug, Ruhen und Aussetzen sofort; `released.assignable_roles` | VM9, VM19 | In Arbeit |
-| M9 | Bestandsabgleich | Modulzuweisung zählt als Zuweisung, eine ausgesetzte Rolle zählt weiter | VM2, VM11 | In Arbeit |
-| M10 | Ende von selbst | mit Zugehörigkeit, Konto, Modul der Schule, Kennzeichnung, Freigabe und Ablauf. Gewinnt eine Rolle später weitreichende Rechte, ruhen allein vergebene Zuweisungen bis zur Bestätigung | VM3, VM6 | In Arbeit |
-| M11 | Schnittstelle | Personen des Moduls abfragen (höchstens 100 je Abruf, begrenzt, protokolliert), Schritt anstossen, Ergebnis holen | VM7, VM8 | In Arbeit |
-| M12 | Bestätigungsseite | Anmeldung mit Passkey bei Ident (höchstens 10 Minuten alt), Zusammenfassung, bestätigen oder abbrechen, zurück zum Modul. Ohne Beleg entsteht nichts | VM7 | In Arbeit |
-| M13 | Rechteverwaltung der Schule | bis zum Schulportal (#150) als Befehl `ident:module-role` auf schriftlichen Auftrag: zeigen, genehmigen, ablehnen, entziehen, aufheben, bestätigen, sichten | VM5, VM9, VM13 | In Arbeit |
-| M14 | Sichtung | Vorgänge innert 30 Tagen durch eine andere Person ohne das Recht zu vergeben; ohne Sichtung nur noch Entziehen und Aufheben. Meldung an die Schule nur mit der Anzahl | VM13 | In Arbeit |
-| M15 | Protokoll und Fristen | Entscheide 5 Jahre, abgewiesene 1 Jahr; Beendetes nach 30 Tagen aus dem Bestand | VM14 | In Arbeit |
+| M1 | Schlüssel im Manifest | `access.assignable_roles` annehmen und prüfen, auch solange der eingebundene Core ihn nicht kennt. Eine unbekannte oder ausgeschlossene Rolle weist das ganze Manifest ab. Im Modus der Plattform unzulässig | VM3, VM18 | Im Test |
+| M2 | Ausgeschlossene Rollen | Zugangsrolle, Rollen ohne Rechte, Plattformrollen, jede Rolle mit einem Recht, das nicht fachlich ist (`category` ungleich `functional`), das keine Person ausüben darf, `sensitive` oder `elevated` ist, zur eingeschränkten Bearbeitung oder zum Halt gehört | VM3 | Im Test |
+| M3 | Freigabe der Schule | Teil der Berechtigungskonfiguration je Schule und Modul (`ident:access-config`), mit zweiter Person: vergebbare Rollen und Funktionsrollen mit dem Recht zu vergeben. Wer dieses Recht hat oder damit erhält, genehmigt nicht. Ab Werk leer | VM3, VM4, VM16, VM19 | Im Test |
+| M4 | Bestand | Tabellen `module_assignments`, `role_suspensions`, `module_role_acts` (für die Sichtung), `module_role_traces` (für die Fristen von 12 Monaten) | VM2, VM10, VM13 | Im Test |
+| M5 | Regeln der Vergabe | nie an sich selbst, nie an Personen mit dem Recht zu vergeben, nie an Lernende und Erziehungsberechtigte, höchstens 12 Monate, zweite Person bei `privileged` oder Freigabe | VM4 bis VM6 | Im Test |
+| M6 | Aussetzen | Ende und Grund aus der Liste; allein höchstens 30 Tage und einmal in 12 Monaten, sonst bestätigt die Rechteverwaltung, höchstens 90 Tage; Höchstzahl je Person und Tag; Grenzen (a) bis (e) | VM10, VM11 | Im Test |
+| M7 | Token | Einträge mit `origin` = `module`, Liste `suspended` nur im ID-Token; beides nur für Module, deren freigegebenes Manifest den Schlüssel führt | VM20, VM21 | Im Test |
+| M8 | Sperrstand | Entzug, Ruhen und Aussetzen sofort; `released.assignable_roles` | VM9, VM19 | Im Test |
+| M9 | Bestandsabgleich | Modulzuweisung zählt als Zuweisung, eine ausgesetzte Rolle zählt weiter | VM2, VM11 | Im Test |
+| M10 | Ende von selbst | mit Zugehörigkeit, Konto, Modul der Schule, Kennzeichnung, Freigabe und Ablauf. Gewinnt eine Rolle später weitreichende Rechte, ruhen allein vergebene Zuweisungen bis zur Bestätigung | VM3, VM6 | Im Test |
+| M11 | Schnittstelle | Personen des Moduls abfragen (höchstens 100 je Abruf, begrenzt, protokolliert), Schritt anstossen, Ergebnis holen | VM7, VM8 | Im Test |
+| M12 | Bestätigungsseite | Anmeldung mit Passkey bei Ident (höchstens 10 Minuten alt), Zusammenfassung, bestätigen oder abbrechen, zurück zum Modul. Ohne Beleg entsteht nichts | VM7 | Im Test |
+| M13 | Rechteverwaltung der Schule | bis zum Schulportal (#150) als Befehl `ident:module-role` auf schriftlichen Auftrag: zeigen, genehmigen, ablehnen, entziehen, aufheben, bestätigen, sichten | VM5, VM9, VM13 | Im Test |
+| M14 | Sichtung | Vorgänge innert 30 Tagen durch eine andere Person ohne das Recht zu vergeben; ohne Sichtung nur noch Entziehen und Aufheben. Meldung an die Schule nur mit der Anzahl | VM13 | Im Test |
+| M15 | Protokoll und Fristen | Entscheide 5 Jahre, abgewiesene 1 Jahr; Beendetes nach 30 Tagen aus dem Bestand | VM14 | Im Test |
 | M16 | Mitteilung an die Person | wartet auf den Mailweg (KONZEPT-IDENT EL12) | VM12 | Offen |
 
 ## Getroffene Wahl
@@ -45,16 +45,49 @@ Pull Request nicht gemergt ist.
 | W11 | Wartefrist der genehmigenden Person (MX22) | 7 Tage seit Beginn ihrer genehmigenden Funktion; ob zwei Konten derselben Person gehören, prüft der schriftliche Auftrag | Im Test |
 | W12 | Anmeldung an der Bestätigungsseite | eigene Anwendung in Zitadel ohne Geheimnis (PKCE), eingetragen als Anwendung des Anmeldedienstes; Zustand in der Datenbank, ein Cookie nur für diese Seite. Anlegen kann sie nur der Betrieb mit der projektverantwortlichen Person | Offen |
 
+Nachträge aus der Umsetzung und der Prüfung vom 23.12.2026:
+
+| Nr. | Frage | Wahl | Status |
+| --- | --- | --- | --- |
+| W13 | Wann endet eine laufende Aussetzung? | nur mit ihrer Frist, durch Aufheben, mit der Zugehörigkeit oder dem Konto. Abgeschaltetes Modul, neues Manifest oder zurückgenommene Freigabe beenden sie nie, sonst wirkte die Rolle unbemerkt wieder | Im Test |
+| W14 | Abgeschaltetes Modul (Wartung) | Modulzuweisungen bleiben bestehen und geben solange kein Recht. Sie enden erst, wenn keine Instanz des Moduls die Schule mehr führt | Im Test |
+| W15 | Ausgesetzte Rollen bei abgeschalteter Vergabe | bleiben ausgesetzt und stehen weiter im ID-Token, sofern das Manifest den Schlüssel führt. Sonst könnte sich eine Person mit lauter ausgesetzten Rollen nicht mehr anmelden (VM11) | Im Test |
+| W16 | Laufende Überprüfung (VM11 d) | Solange eine Zuweisung der handelnden Person zum Schuljahreswechsel zu bestätigen ist, setzt sie keine Rolle einer Person aus, die genehmigen oder sichten könnte | Im Test |
+| W17 | Nie gesichtete Schritte | nach 12 Monaten ohne Personen; die Sperre der Vergabe bleibt bis zur Sichtung | Im Test |
+| W18 | Frist im Protokoll | Entscheide 5 Jahre ab dem Eintrag, nicht ab dem Ende des Kontos | Im Test |
+| W19 | Rolle auf der Bestätigungsseite | Schlüssel der Rolle und die Bezeichnungen ihrer Rechte, weil Manifeste keine Namen für Rollen führen | Im Test |
+
+## Auflagen der Datenschutzprüfung
+
+Plan am 23.12.2026 geprüft («mit Auflagen» für den Bau, Einschalten nicht freigegeben), Code am selben Tag; die Befunde
+zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freigabe.
+
+| Nr. | Auflage | Umsetzung | Status |
+| --- | --- | --- | --- |
+| 1 | Aussetzung hält auch bei Fehlern und ohne Schalter | Filter in jedem Token, W13 | Im Test |
+| 2 | Sperren treffen auch neue Kennungen | jede laufende Kennung wird entwertet | Im Test |
+| 3 | Bestätigungsseite | Passkey und Alter der Anmeldung auf dem Server geprüft, gleiche Person, gleicher Browser, einmalig, Regeln neu geprüft, Rückweg nur in das Modul | Im Test |
+| 4 | Abfrage der Personen | Schule nur aus dem Dienst-Token, Grenze je Minute und Tag samt handelnder Person, Protokoll ohne abgefragte Personen, unbekannt und fremd gleich | Im Test |
+| 5 | Antworten auf das Nötige beschränkt | keine Funktionsrollen, Gründe, Sperren und handelnden Personen | Im Test |
+| 6 | Recht zu vergeben je Anfrage prüfen | aus dem Bestand von Ident, nie aus dem Token | Im Test |
+| 7 | Module ohne Schule beim Konto | nie freigebbar; ein Wechsel beendet Freigabe und Abfrage sofort | Im Test |
+| 8 | Unvereinbarkeiten, Mindestbesetzung, Überprüfung | beide hängen an Rechten, die nach M2 nie vergebbar sind; Überprüfung nach VS9: jede Zuweisung endet nach höchstens 12 Monaten, die Schule sichtet jeden Schritt. Eine Ansicht zur Überprüfung kommt mit dem Schulportal (#150) | In Arbeit |
+| 9 | Fristen | Vorgänge 24 Stunden, Beendetes 30 Tage, Anträge 90 Tage, Spur 12 Monate, Protokoll 5 Jahre bzw. 1 Jahr, mit dem Konto sofort | Im Test |
+| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Zitadel nutzt denselben Aufruf auch für Userinfo: Wer das Zugriffstoken hat, kann das Feld dort lesen (Restrisiko, ans Konzept gemeldet) | In Arbeit |
+| 11 | Befehl nur auf Auftrag | Auftrag und Kürzel für jeden Schritt und jede Ansicht, dieselben Prüfungen, keine Sichtung von selbst | Im Test |
+| 12 | Auskunft ohne handelnde Personen | nur Angaben der auskunftgebenden Schule | Im Test |
+
 ## Voraussetzungen vor dem Einschalten
 
 | Punkt | Wer | Status |
 | --- | --- | --- |
 | Core mit #509 im Modul: Token lesen (`origin`, `suspended`), Anmeldung auch, wenn alle Rollen ausgesetzt sind, Seite der Vergabe | EduKSX-Core | Offen |
-| Anwendung «Ident-Bestätigung» in Zitadel | Betrieb mit projektverantwortlicher Person | Offen |
+| Anwendung «Ident-Bestätigung» in Zitadel (BETRIEB §9d) | Betrieb mit projektverantwortlicher Person | Offen |
+| Erprobung auf test: Bestätigung mit Passkey, sofortige Wirkung im Modul, Ausgesetztes nur im ID-Token | Ident mit projektverantwortlicher Person | Offen |
 | Mailweg (EL12) für die Mitteilung an die Person | EduKSX-Architektur | Offen |
 | Aufgabe und Rechtsgrundlage der Schule, Fristen, Anhörung, Vorabkontrolle (#22) | projektverantwortliche Person | Offen |
 | Folgenabschätzung und Verzeichnis von Ident und des Moduls | Ident nachgeführt, Modul offen | In Arbeit |
-| Bestätigung der Wahl W1 bis W6 im Architektur-Repository | EduKSX-Architektur | Offen |
+| Bestätigung der Wahl W1 bis W19 und des Befehls M13 im Architektur-Repository | EduKSX-Architektur | Offen |
 
 ## Schnittstelle für Module
 
@@ -65,3 +98,14 @@ Dienst-Token einer Instanz (#91), Scope `ident:access.module_roles`. Das Modul u
 | `POST /api/v1/access/module-roles/people` | `organization_id`, `actor` (Kennung der angemeldeten Person), `subjects` (1 bis 100). Antwort: vergebbare Rollen, je Person Rollen mit Herkunft, Gültigkeit, Zustand und möglichen Schritten; Fristen; ob die Sichtung fehlt |
 | `POST /api/v1/access/module-roles/steps` | `organization_id`, `actor`, `subject`, `role`, `action` (`assign`, `revoke`, `suspend`, `resume`), dazu `until` und `reason`, `return_path`. Antwort: Adresse der Bestätigungsseite, 10 Minuten gültig |
 | `GET /api/v1/access/module-roles/steps/{id}` | Ergebnis in den Worten des Bausteins der UI (`assigned`, `requested`, `revoked`, `suspended`, `resumed`, `cancelled`, `not_possible`, `limit_reached`, `review_pending`, `changed`, `unavailable`) |
+
+Einzelheiten stehen in [`openapi/ident-v1.json`](../../openapi/ident-v1.json). Für den Core (#509) wichtig:
+
+- Ablauf: Schritt anstossen, Browser zur `url` schicken, Rückkehr auf `return_path` mit `ident_step=<ID>`, Ausgang abholen.
+  Die Antwort auf das Anstossen sagt nie, ob der Schritt möglich ist.
+- `actor` ist eine Behauptung des Moduls und gibt nur Einblick, nie eine Änderung. Restrisiko: Ein übernommenes Modul kann so
+  bis zur Tagesgrenze die Modulrollen ihm bekannter Konten abfragen. Ein Nachweis der Sitzung wäre ein Entscheid im
+  Architektur-Repository.
+- Die Kennung einer Zuweisung im Token wechselt, wenn eine Rolle ausgesetzt oder ruhend gestellt wird. Module dürfen sie nicht
+  als dauerhaften Schlüssel verwenden.
+- Die Herkunftsabfrage (`GET /api/v1/access/assignments/{id}`) kennt Modulzuweisungen nicht (404); `origin` im Token genügt.

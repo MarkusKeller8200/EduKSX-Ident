@@ -56,6 +56,7 @@
 | Bestandsabgleich je Konto ohne Organisation (#169) | Im Test | 0.4.0 | KONZEPT-BESTANDSABGLEICH BA17 |
 | «Nur Anmeldung», eine Organisation im Token, Name und Adresse nach Freigabe (#170) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG OA4, OA7, FA8; Vermerk «Wahl entfallen» offen bis zur Wahl der Schule (#146) |
 | Anwendungen ohne Eintrag, Liste der Anwendungen des Anmeldedienstes (#174) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b OA10; meldet auf test zuerst nur |
+| Rollen eines Moduls im Modul vergeben, in Ident gespeichert (#183) | In Arbeit (Entwurf, Merge nach 0.4.0) | 0.5.0 | KONZEPT-ROLLEN §8m (RO30); ab Werk aus |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |

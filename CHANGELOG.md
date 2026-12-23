@@ -7,6 +7,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Rollen eines Moduls im Modul vergeben (#183, Architektur KONZEPT-ROLLEN §8m):** Wer an einer Schule dazu berechtigt ist,
+  gibt, entzieht und setzt Rollen eines Moduls dort aus, wo gearbeitet wird; geprüft und gespeichert wird in Ident. Jeder
+  Schritt braucht den Passkey auf einer Seite von Ident (`/rollen/…`), weitreichende Rollen zusätzlich eine zweite Person.
+  Welche Rollen das sind, kennzeichnet das Modul (`access.assignable_roles`) und gibt die Schule frei
+  (`ident:access-config draft --assignable=…`). Neu: `POST /api/v1/access/module-roles/people` und `…/steps`,
+  `ident:module-role`. **Ab Werk aus** (`IDENT_MODULE_ROLES`), Voraussetzungen in BETRIEB §9d. Migration
+  `2026_12_24_000000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
 - **Anwendungen ohne Eintrag (#174, Architektur KONZEPT-ANMELDUNG §4b OA10):** Eine Anwendung, die in Zitadel, aber nicht im
   Modulverzeichnis steht, erhält kein Token. Ausgenommen sind nur die Anwendungen des Anmeldedienstes selbst
   (`ident:login-client`, Aufnehmen und Entfernen mit zweiter Person), nie mit Organisationen oder Rollen.
