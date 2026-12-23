@@ -133,7 +133,8 @@ final class RoleClaimBuilder
             'organization_id' => $organizationId,
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now, AssignmentStart::enabledFor($module))],
+            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now,
+                AssignmentStart::enabledFor($module) ? $this->access->mappedSince($module, $organizationId, $now) : null)],
         ];
     }
 

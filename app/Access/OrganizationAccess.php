@@ -5,6 +5,7 @@ namespace App\Access;
 use App\Models\AccessConfiguration;
 use App\Models\ConnectedModule;
 use App\Models\OrganizationRole;
+use DateTimeImmutable;
 use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Access\ManifestRelease;
@@ -139,6 +140,23 @@ final class OrganizationAccess
 
             return $abilities;
         }, $stand);
+    }
+
+    /**
+     * Seit wann eine Zuordnung des Moduls in der Organisation gilt, die keine zweite Person bestätigt hat (#168, MX22):
+     * Der erste Stand kommt aus der Vorlage des Moduls. Jede spätere Änderung, mit der eine Rolle ein geschütztes Recht
+     * gewinnt, ist bestätigt (R15) und verschiebt den Tag nicht. Ohne festgehaltenen Stand zählt der jetzige Zeitpunkt.
+     */
+    public function mappedSince(ConnectedModule $module, string $organizationId, DateTimeImmutable $now): DateTimeImmutable
+    {
+        $first = AccessConfiguration::query()->where('organization_id', strtolower($organizationId))->where('module_id', $module->id)
+            ->whereNotNull('published_at')->orderBy('version')->first(['base_version', 'published_at']);
+
+        return match (true) {
+            $first?->published_at === null => $now,
+            $first->base_version > 0 => new DateTimeImmutable('@0'),   // der erste Stand ist nach der Frist gelöscht
+            default => $first->published_at->toDateTimeImmutable(),
+        };
     }
 
     public function published(ConnectedModule $module, string $organizationId): ?AccessConfiguration

@@ -2,22 +2,30 @@
 
 namespace App\Accounts;
 
+use App\Access\AccessRegister;
+use App\Access\OrganizationAccess;
+use App\Access\PlatformAssignments;
+use App\Access\RoleAssignments;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
-use Illuminate\Support\Str;
 
 /**
- * Bestandsabgleich (#92, KONZEPT-BESTANDSABGLEICH §4.1, BA9, BA10): Status je Paar aus Subjekt und Organisation für
- * die anfragende Instanz. Reihenfolge der Prüfung:
+ * Bestandsabgleich (#92, #169, KONZEPT-BESTANDSABGLEICH §4.1, BA9, BA10, BA17): Status je Eintrag für die anfragende
+ * Instanz. Mit Organisation in dieser Reihenfolge:
  *
  * 1. Organisation gehört nicht zur Instanz (oder besteht nicht) → `removed`, ohne das Konto nachzuschlagen (R3),
  * 2. kein Konto zu Aussteller und Subjekt → `unknown`,
  * 3. keine bestätigte Zugehörigkeit zu dieser Organisation → `removed`,
- * 4. keine Rolle des Moduls der Instanz an genau dieser Zugehörigkeit → `unassigned` (R2),
+ * 4. keine Zuweisung für das Modul der Instanz an genau dieser Zugehörigkeit → `unassigned` (R2),
  * 5. sonst `active`.
  *
- * Zwei Abfragen für alle Paare (Konten, Zugehörigkeiten mit Rollen des Moduls). Nichts wird gespeichert.
+ * Ohne Organisation zählen alle Organisationen der Instanz zusammen, dazu eine gültige Plattformrolle für das Modul;
+ * die Antwort nennt nie, was zutrifft.
+ *
+ * Zuweisung heisst: bei einem Modul mit freigegebenem Berechtigungsmanifest eine Funktionsrolle, die dort eine
+ * Modulrolle ergibt (wie im Claim Version 2), sonst eine Modulrolle an der Zugehörigkeit (Version 1). Sperren ändern den
+ * Status nicht (MX13). Die Anzahl Abfragen hängt nicht von der Anzahl Einträge ab. Nichts wird gespeichert.
  */
 final class AccountStatus
 {
@@ -29,17 +37,20 @@ final class AccountStatus
 
     public const UNKNOWN = 'unknown';
 
+    public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access,
+        private readonly RoleAssignments $assignments, private readonly PlatformAssignments $platform) {}
+
     /**
-     * @param  list<array{subject: string, organization_id: string}>  $pairs  geprüft; Organisation wird so zurückgegeben, wie gesendet
-     * @return list<array{subject: string, organization_id: string, status: string}>
+     * @param  list<array{subject: string, organization_id?: string}>  $entries  geprüft; Organisation wird so zurückgegeben, wie gesendet
+     * @return list<array{subject: string, organization_id?: string, status: string}>
      */
-    public function resolve(ModuleInstance $instance, string $issuer, array $pairs): array
+    public function resolve(ModuleInstance $instance, string $issuer, array $entries): array
     {
         $own = array_flip(array_map('strtolower', $instance->organizationIds()));
         $subjects = [];
-        foreach ($pairs as $pair) {
-            if (isset($own[strtolower($pair['organization_id'])])) {
-                $subjects[$pair['subject']] = true;
+        foreach ($entries as $entry) {
+            if (! isset($entry['organization_id']) || isset($own[strtolower($entry['organization_id'])])) {
+                $subjects[$entry['subject']] = true;
             }
         }
 
@@ -50,31 +61,16 @@ final class AccountStatus
                 $accounts[(string) $account->subject] = (string) $account->id;
             }
         }
-
-        $memberships = [];
-        if ($accounts !== []) {
-            $module = $instance->module->module_key;
-            Membership::query()->whereIn('account_id', array_values($accounts))
-                ->whereIn('organization_id', array_keys($own))->where('status', Membership::CONFIRMED)
-                ->withCount(['moduleRoles' => fn ($q) => $q->where('module', $module)])
-                ->get(['id', 'account_id', 'organization_id'])
-                ->each(function (Membership $m) use (&$memberships) {
-                    $memberships[$m->account_id.'|'.Str::lower((string) $m->organization_id)] = (int) $m->getAttribute('module_roles_count') > 0;
-                });
-        }
+        $memberships = $accounts === [] ? [] : $this->memberships($instance, array_map('strval', array_keys($own)), array_values($accounts));
+        $platform = $accounts === [] ? [] : $this->platformAccounts($instance, array_values($accounts));
 
         $result = [];
-        foreach ($pairs as $pair) {
-            $org = strtolower($pair['organization_id']);
-            $account = $accounts[$pair['subject']] ?? null;
-            $status = match (true) {
-                ! isset($own[$org]) => self::REMOVED,
-                $account === null => self::UNKNOWN,
-                ! isset($memberships[$account.'|'.$org]) => self::REMOVED,
-                ! $memberships[$account.'|'.$org] => self::UNASSIGNED,
-                default => self::ACTIVE,
-            };
-            $result[] = ['subject' => $pair['subject'], 'organization_id' => $pair['organization_id'], 'status' => $status];
+        foreach ($entries as $entry) {
+            $account = $accounts[$entry['subject']] ?? null;
+            $status = isset($entry['organization_id'])
+                ? self::inOrganization($account, strtolower($entry['organization_id']), $own, $memberships)
+                : self::inInstance($account, $memberships, $platform);
+            $result[] = [...$entry, 'status' => $status];
         }
 
         return $result;
@@ -85,5 +81,78 @@ final class AccountStatus
     {
         return Membership::query()->whereIn('organization_id', $instance->organizationIds())
             ->where('status', Membership::CONFIRMED)->count();
+    }
+
+    /**
+     * @param  array<string, int>  $own
+     * @param  array<string, array<string, bool>>  $memberships
+     */
+    private static function inOrganization(?string $account, string $organization, array $own, array $memberships): string
+    {
+        return match (true) {
+            ! isset($own[$organization]) => self::REMOVED,
+            $account === null => self::UNKNOWN,
+            ! isset($memberships[$account][$organization]) => self::REMOVED,
+            ! $memberships[$account][$organization] => self::UNASSIGNED,
+            default => self::ACTIVE,
+        };
+    }
+
+    /**
+     * @param  array<string, array<string, bool>>  $memberships
+     * @param  array<string, true>  $platform
+     */
+    private static function inInstance(?string $account, array $memberships, array $platform): string
+    {
+        return match (true) {
+            $account === null => self::UNKNOWN,
+            isset($platform[$account]), in_array(true, $memberships[$account] ?? [], true) => self::ACTIVE,
+            isset($memberships[$account]) => self::UNASSIGNED,
+            default => self::REMOVED,
+        };
+    }
+
+    /**
+     * Bestätigte Zugehörigkeiten: Konto → Organisation → hat dort eine Zuweisung für das Modul.
+     *
+     * @param  list<string>  $organizations
+     * @param  list<string>  $accounts
+     * @return array<string, array<string, bool>>
+     */
+    private function memberships(ModuleInstance $instance, array $organizations, array $accounts): array
+    {
+        $module = $instance->module;
+        $out = [];
+        $byOrganization = [];
+        $rows = Membership::query()->whereIn('account_id', $accounts)->whereIn('organization_id', $organizations)->where('status', Membership::CONFIRMED)
+            ->withCount(['moduleRoles' => fn ($q) => $q->where('module', $module->module_key)])->get(['id', 'account_id', 'organization_id']);
+        foreach ($rows as $row) {
+            $organization = strtolower((string) $row->organization_id);
+            $out[(string) $row->account_id][$organization] = (int) $row->getAttribute('module_roles_count') > 0;
+            $byOrganization[$organization][] = (string) $row->account_id;
+        }
+        if ($this->register->current($module) === null) {
+            return $out;   // Claim Version 1
+        }
+        foreach ($byOrganization as $organization => $members) {
+            $access = $this->access->for($module, (string) $organization);
+            $assigned = $access === null ? [] : $this->assignments->assigned((string) $organization, $access, $members);
+            foreach ($members as $account) {
+                $out[$account][$organization] = isset($assigned[$account]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<string>  $accounts
+     * @return array<string, true>
+     */
+    private function platformAccounts(ModuleInstance $instance, array $accounts): array
+    {
+        $manifest = $this->register->current($instance->module);
+
+        return $manifest === null ? [] : $this->platform->assigned($instance->module, $manifest->access, $accounts);
     }
 }

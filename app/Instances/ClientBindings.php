@@ -44,7 +44,7 @@ final class ClientBindings
     {
         try {
             return DB::transaction(function () use ($instance, $by, $order, $operator): ClientBinding {
-                $this->assertActing($by);
+                ActingAccount::assert($by, 'invalid_client_binding');
                 $current = $this->lock($instance->id);
                 $organization = $this->organizationOf($current);
                 if (ClientBinding::query()->where('client_id', $current->oidc_client_id)->where('state', ClientBinding::ACTIVE)->exists()) {
@@ -63,7 +63,7 @@ final class ClientBindings
     public function approve(ClientBinding $binding, Account $by, string $order, string $operator): ClientBinding
     {
         return $this->change($binding, [ClientBinding::REQUESTED], function (ClientBinding $b) use ($by, $order, $operator): void {
-            $this->assertActing($by);
+            ActingAccount::assert($by, 'invalid_client_binding');
             if ($b->requested_by === null) {
                 $this->refuse('Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).');
             }
@@ -176,14 +176,6 @@ final class ClientBindings
         }
 
         return $organization;
-    }
-
-    private function assertActing(Account $by): void
-    {
-        $account = Account::query()->sharedLock()->find($by->id);
-        if ($account === null || $account->subject === null || $account->subject === '' || DB::table('account_locks')->where('account_id', $account->id)->exists()) {
-            $this->refuse('Das handelnde Konto muss mit der Anmeldung verknüpft und darf nicht gesperrt sein.');
-        }
     }
 
     private function refuse(string $message): never

@@ -14,6 +14,7 @@ use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Zitadel\SignatureVerifier;
 use DateTimeImmutable;
+use EduKSX\Core\Access\AccessManifest;
 use Illuminate\Testing\TestResponse;
 
 /** Zwei Schulen, ein angebundenes Modul mit freigegebenem Manifest und Helfer für Zuweisungen. Nur erfundene Daten. */
@@ -121,5 +122,21 @@ trait RoleFixtures
         }
 
         return $out;
+    }
+
+    /** Fassung mit einer Plattformrolle freigeben. */
+    private function hybridManifest(): void
+    {
+        $access = self::access();
+        $access['mode'] = 'hybrid';
+        $access['abilities'] = array_map(fn (array $a): array => [...$a, 'context' => 'organization'], $access['abilities']);
+        $access['abilities']['rights.manage'] = self::ability(['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true,
+            'inheritable' => false, 'delegable' => false, 'category' => 'access', 'label' => 'Rechte verwalten']);
+        $access['roles']['platform_admin'] = ['rights.manage'];
+        $this->travel(2)->seconds();   // zuletzt freigegeben gilt, auf die Sekunde genau
+        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
+        $register = app(AccessRegister::class);
+        $this->assertSame([], $register->record($this->glossary));
+        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
     }
 }

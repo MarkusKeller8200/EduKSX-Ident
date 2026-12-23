@@ -25,6 +25,11 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $passkey_tried_at
  * @property ?Carbon $passkey_lowered_at
  * @property ?string $passkey_epoch
+ * @property string $account_form Form des Bestandsabgleichs: `organization` oder `account` (#169, BA17)
+ * @property ?string $form_request beantragte Form, sonst null
+ * @property ?string $form_requested_by
+ * @property ?string $form_requested_operator
+ * @property ?Carbon $form_requested_at
  * @property-read ConnectedModule $module
  * @property-read ServiceAccount $serviceAccount
  */
@@ -32,11 +37,20 @@ class ModuleInstance extends Model
 {
     use HasUuids;
 
+    /** Bestandsabgleich je Paar aus Konto und Organisation (Vorgabe). */
+    public const FORM_ORGANIZATION = 'organization';
+
+    /** Bestandsabgleich je Konto ohne Organisation (BA17). */
+    public const FORM_ACCOUNT = 'account';
+
     protected $guarded = ['id'];
+
+    protected $attributes = ['account_form' => self::FORM_ORGANIZATION];
 
     protected function casts(): array
     {
-        return ['passkey_delivers' => 'boolean', 'passkey_read_at' => 'datetime', 'passkey_tried_at' => 'datetime', 'passkey_lowered_at' => 'datetime'];
+        return ['passkey_delivers' => 'boolean', 'passkey_read_at' => 'datetime', 'passkey_tried_at' => 'datetime', 'passkey_lowered_at' => 'datetime',
+            'form_requested_at' => 'datetime'];
     }
 
     /** @return BelongsTo<ConnectedModule, $this> */

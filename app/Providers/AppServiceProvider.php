@@ -141,7 +141,7 @@ class AppServiceProvider extends ServiceProvider
             // Instanzen der Module (#91): kein Personenbezug; Tokens nur als Hash in service_account_tokens (eduksx/core)
             'module_instances' => ['id' => $i, 'module_id' => $i, 'service_account_id' => $i, 'name' => $i, 'base_url' => $i, 'oidc_client_id' => $i,
                 'passkey_state' => $i, 'passkey_delivers' => $i, 'passkey_read_at' => $i, 'passkey_tried_at' => $i, 'passkey_lowered_at' => $i,
-                'passkey_epoch' => $i] + $timestamps,
+                'passkey_epoch' => $i, 'account_form' => $i, 'form_request' => $i, 'form_requested_by' => $i, 'form_requested_operator' => $i, 'form_requested_at' => $i] + $timestamps,
             // Passkey-Pflicht (#118, #130): Ausnahmen als Personendaten, nie mit Grund (PP7)
             'passkey_policies' => ['id' => $i, 'scope' => $i, 'organization_id' => $i, 'active' => $i, 'enabled_at' => $i, 'grace_days' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,

@@ -2,13 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Access\RoleAssignments;
+use App\Instances\AccountForms;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
+use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Modules\ModuleRejected;
 use App\Passkeys\EnforcementStates;
+use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Service\ServiceAccountDenied;
 use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Console\Command;
@@ -25,7 +29,9 @@ use InvalidArgumentException;
  *     php artisan ident:instance token <name> [--days=90] [--label=…]   (Klartext nur einmal, nur interaktiv)
  *     php artisan ident:instance revoke-token <token-id>
  *     php artisan ident:instance disable|enable|remove <name>
- *     php artisan ident:instance prune-audit                            (täglich: Audit nach 365 Tagen löschen)
+ *     php artisan ident:instance form <name> --form=account|organization --by=<Konto> --order=<Referenz>   (#169, BA17: beantragen)
+ *     php artisan ident:instance approve-form|reject-form <name> --by=<Konto> --order=<Referenz>   (zweite Person)
+ *     php artisan ident:instance prune-audit                            (täglich: Audit nach 365 Tagen löschen, alte Anträge schliessen)
  *
  * Ändernde Aktionen verlangen das Kürzel der Betreiberperson (#77) und stehen im Sicherheitsprotokoll und im Audit
  * der Servicekonten. Namen und Bezeichnungen nur technisch, keine Namen von Personen.
@@ -34,7 +40,7 @@ final class ManageInstances extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:instance {action : add, list, show, assign, unassign, configure, token, revoke-token, disable, enable, remove, prune-audit}
+    protected $signature = 'ident:instance {action : add, list, show, assign, unassign, configure, token, revoke-token, disable, enable, remove, form, approve-form, reject-form, prune-audit}
         {instance? : Name der Instanz bzw. ID des Tokens (revoke-token)}
         {organization? : ID oder Name der Organisation (assign, unassign)}
         {--module= : Modulschlüssel (add)}
@@ -43,6 +49,8 @@ final class ManageInstances extends Command
         {--url= : eigene Adresse der Instanz (configure)} {--client= : eigener OIDC-Client der Instanz (configure)}
         {--days=90 : Gültigkeit des Tokens in Tagen (token, höchstens 365)}
         {--label= : technische Bezeichnung des Tokens (token), z. B. «2027-01»; keine Namen von Personen}
+        {--form= : Form des Bestandsabgleichs (form): account oder organization} {--stores-organization : Das Modul speichert die Schule beim Konto (form --form=organization)}
+        {--by= : Konto der handelnden Person (form, approve-form)} {--order= : Referenz des Auftrags (form, approve-form, reject-form)}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
 
     protected $description = 'Instanzen der Module: Dienst-Tokens und zugeordnete Organisationen verwalten';
@@ -55,6 +63,7 @@ final class ManageInstances extends Command
         }
         if ($action === 'prune-audit') {
             $this->line($instances->pruneAudit((int) config('ident.instances.audit_retention_days', 365)).' Eintrag/Einträge im Audit gelöscht.');
+            $this->line(app(AccountForms::class)->expire('planer').' Antrag/Anträge zur Form verfallen.');
 
             return self::SUCCESS;
         }
@@ -71,9 +80,10 @@ final class ManageInstances extends Command
                 'revoke-token' => $this->revoke($instances, $actor),
                 'disable', 'enable' => $this->status($instances, $actor, $action === 'enable'),
                 'remove' => $this->remove($instances, $actor),
+                'form', 'approve-form', 'reject-form' => $this->form($action),
                 default => $this->reject('Unbekannte Aktion «'.$action.'».'),
             };
-        } catch (ServiceAccountDenied|InvalidArgumentException|ModuleRejected $e) {
+        } catch (ServiceAccountDenied|InvalidArgumentException|ModuleRejected|ProblemException $e) {
             return $this->reject($e->getMessage());
         }
     }
@@ -226,12 +236,57 @@ final class ManageInstances extends Command
         return self::SUCCESS;
     }
 
+    /** Form des Bestandsabgleichs (#169): Antrag und Bestätigung durch zwei Personen, auf Auftrag. */
+    private function form(string $action): int
+    {
+        $instance = $this->instance();
+        $order = (string) $this->option('order');
+        if ($instance === null) {
+            return $this->reject('Instanz nicht gefunden.');
+        }
+        if (preg_match(RoleAssignments::REFERENCE, $order) !== 1) {
+            return $this->reject('--order fehlt oder ist ungültig: Referenz (1–100 Zeichen, keine Namen).');
+        }
+        $id = $this->option('by');
+        $by = is_string($id) && Str::isUuid($id) ? Account::query()->find($id) : null;
+        if ($by === null && $action !== 'reject-form') {
+            return $this->reject('Konto nicht gefunden: --by=<ID>.');
+        }
+        $forms = app(AccountForms::class);
+        $details = ['instance_id' => $instance->id, 'by' => $by?->id, 'order' => $order];
+        $event = 'instance.'.['form' => 'form_requested', 'approve-form' => 'form_approved', 'reject-form' => 'form_rejected'][$action];
+        $requested = $action === 'form' ? $this->option('form') : $instance->form_request;
+        $details['form'] = in_array($requested, [ModuleInstance::FORM_ACCOUNT, ModuleInstance::FORM_ORGANIZATION], true) ? $requested : null;
+        try {
+            $result = match (true) {
+                $by === null || $action === 'reject-form' => $forms->reject($instance),
+                $action === 'form' => $forms->request($instance, (string) $requested, (bool) $this->option('stores-organization'), $by, (string) $this->operatorId),
+                default => $forms->approve($instance, $by, (string) $this->operatorId),
+            };
+        } catch (ProblemException $e) {
+            $this->audit($event, null, [...$details, 'result' => 'denied']);
+
+            throw $e;
+        }
+        $this->audit($event, null, $details);
+        $this->info('Bestandsabgleich dieser Instanz: '.self::formLabel($result->account_form).'.'
+            .($result->form_request === null ? '' : ' Beantragt: '.self::formLabel($result->form_request).'; wartet auf die zweite Person (approve-form, anderes Konto und anderes Kürzel).'));
+
+        return self::SUCCESS;
+    }
+
+    private static function formLabel(string $form): string
+    {
+        return $form === ModuleInstance::FORM_ACCOUNT ? 'je Konto ohne Organisation' : 'mit Organisation';
+    }
+
     private function listInstances(): int
     {
         $rows = ModuleInstance::query()->with(['module', 'serviceAccount'])->withCount('organizations')->orderBy('name')->get()
             ->map(fn (ModuleInstance $i) => [$i->name, $i->module->module_key, $i->serviceAccount->status,
-                implode(', ', $i->serviceAccount->scopes), (int) $i->getAttribute('organizations_count')])->all();
-        $this->table(['Instanz', 'Modul', 'Status', 'Scopes', 'Organisationen'], $rows);
+                implode(', ', $i->serviceAccount->scopes), (int) $i->getAttribute('organizations_count'),
+                self::formLabel($i->account_form).($i->form_request === null ? '' : ' (Antrag offen)')])->all();
+        $this->table(['Instanz', 'Modul', 'Status', 'Scopes', 'Organisationen', 'Bestandsabgleich'], $rows);
 
         return self::SUCCESS;
     }

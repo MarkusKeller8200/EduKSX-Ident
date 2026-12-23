@@ -302,13 +302,14 @@ final class RoleAssignments
      * Einträge des Claims für ein Modul aus den wirksamen Zuweisungen (dieselbe Auflösung wie lokal, R44).
      *
      * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
+     * @param  ?DateTimeImmutable  $mappedSince  mit Tag des Beginns (#168), frühestens ab {@see OrganizationAccess::mappedSince()}; null = ohne
      * @return list<array<string, mixed>>
      */
-    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now, bool $withStart = false): array
+    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now, ?DateTimeImmutable $mappedSince = null): array
     {
         $entries = [];
         foreach ($this->effective($account, $organizationId, $now) as $assignment) {
-            $start = $withStart ? [AssignmentStart::KEY => AssignmentStart::day($assignment, $now)] : [];
+            $start = $mappedSince === null ? [] : [AssignmentStart::KEY => AssignmentStart::day($assignment, $now, $mappedSince)];
             $entries = [...$entries, ...array_map(fn (array $entry): array => [...$entry, ...$start], $this->entriesOf($assignment, $access))];
         }
 
@@ -319,38 +320,73 @@ final class RoleAssignments
      * Einträge eines Moduls aus einer Zuweisung, ohne Prüfung von Zustand und Gültigkeit.
      *
      * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
+     * @param  array<string, true>|null  $excludedAccounts  schon bekannt aus {@see pupilsOrGuardians()}, sonst wird gefragt
      * @return list<array<string, mixed>>
      */
-    public function entriesOf(RoleAssignment $assignment, array $access): array
+    public function entriesOf(RoleAssignment $assignment, array $access, ?array $excludedAccounts = null): array
     {
         $mapping = is_array($access['function_roles'] ?? null) ? $access['function_roles'] : [];
 
         $entries = LocalClaim::entries(strtolower((string) $assignment->id), $assignment->toCore(), $mapping, CustomRole::of($access), CustomRole::cut($access));
         $accessRoles = (array) ($access[AccessRole::KEY] ?? []);
-        $excluded = null;
+        $excluded = $excludedAccounts === null ? null : isset($excludedAccounts[$assignment->account_id]);
 
         return array_values(array_filter($entries, function (array $entry) use ($assignment, $accessRoles, &$excluded): bool {
             if (! in_array($entry['role'], $accessRoles, true)) {
                 return true;
             }
 
-            return $entry['inherited'] === false && ! ($excluded ??= $this->pupilOrGuardian($assignment));
+            return $entry['inherited'] === false
+                && ! ($excluded ??= $this->pupilsOrGuardians((string) $assignment->organization_id, [(string) $assignment->account_id]) !== []);
         }));
     }
 
     /**
-     * Führt Ident die Person in dieser Organisation auch als Lernende oder Erziehungsberechtigte (GR2, GR7)? Es zählen
-     * auch beantragte, gesperrte und künftige Zuweisungen und archivierte eigene Rollen: im Zweifel keine Zugangsrolle.
+     * Konten mit einer Zuweisung für das Modul in der Organisation (Bestandsabgleich, BA17). Gesperrte zählen mit: Eine
+     * Sperre ändert den Status nicht, sie wirkt über den Sperrstand (MX13).
+     *
+     * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls für die Organisation
+     * @param  list<string>  $accountIds
+     * @return array<string, true>
      */
-    private function pupilOrGuardian(RoleAssignment $assignment): bool
+    public function assigned(string $organizationId, array $access, array $accountIds): array
+    {
+        $rows = $this->current(RoleAssignment::query()->where('organization_id', strtolower($organizationId))
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED]), Carbon::now())->whereIn('account_id', $accountIds)->get();
+        $excluded = $rows->isEmpty() ? [] : $this->pupilsOrGuardians($organizationId, $accountIds);
+        $out = [];
+        foreach ($rows as $assignment) {
+            if (! isset($out[$assignment->account_id]) && $this->entriesOf($assignment, $access, $excluded) !== []) {
+                $out[$assignment->account_id] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Welche Konten führt Ident in dieser Organisation auch als Lernende oder Erziehungsberechtigte (GR2, GR7)? Es zählen
+     * auch beantragte, gesperrte und künftige Zuweisungen und archivierte eigene Rollen: im Zweifel keine Zugangsrolle.
+     *
+     * @param  list<string>  $accountIds
+     * @return array<string, true>
+     */
+    public function pupilsOrGuardians(string $organizationId, array $accountIds): array
     {
         /** @var array<string, string> $own */
-        $own = OrganizationRole::query()->where('organization_id', $assignment->organization_id)->pluck('parent', 'role_key')->all();
-        $roles = RoleAssignment::query()->where('organization_id', $assignment->organization_id)->where('account_id', $assignment->account_id)
+        $own = OrganizationRole::query()->where('organization_id', strtolower($organizationId))->pluck('parent', 'role_key')->all();
+        $rows = RoleAssignment::query()->where('organization_id', strtolower($organizationId))->whereIn('account_id', $accountIds)
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
-            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', Carbon::now()))->distinct()->pluck('function_role');
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', Carbon::now()))->distinct()->get(['account_id', 'function_role']);
+        $out = [];
+        foreach ($rows as $row) {
+            $role = $row->function_role;
+            if (in_array(explode('.', CustomRole::base($role, $own) ?? $role)[0], AccessRole::EXCLUDED_AREAS, true)) {
+                $out[$row->account_id] = true;
+            }
+        }
 
-        return $roles->contains(fn (string $role): bool => in_array(explode('.', CustomRole::base($role, $own) ?? $role)[0], AccessRole::EXCLUDED_AREAS, true));
+        return $out;
     }
 
     /**
@@ -384,8 +420,16 @@ final class RoleAssignments
     {
         $now = $now === null ? Carbon::now() : Carbon::instance($now);
 
-        return RoleAssignment::query()->where('organization_id', strtolower($organizationId))->where('state', RoleAssignment::ACTIVE)
-            ->where('valid_from', '<=', $now)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now));
+        return $this->current(RoleAssignment::query()->where('organization_id', strtolower($organizationId))->where('state', RoleAssignment::ACTIVE), $now);
+    }
+
+    /**
+     * @param  Builder<RoleAssignment>  $query
+     * @return Builder<RoleAssignment>
+     */
+    private function current(Builder $query, Carbon $now): Builder
+    {
+        return $query->where('valid_from', '<=', $now)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now));
     }
 
     private function transition(RoleAssignment $assignment, string $state, string $effect, string $order, string $operator): RoleAssignment

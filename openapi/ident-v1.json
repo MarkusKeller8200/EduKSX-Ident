@@ -412,7 +412,7 @@
           "accounts"
         ],
         "summary": "Bestandsabgleich: Stand der Konten eines Moduls",
-        "description": "#92 (KONZEPT-BESTANDSABGLEICH §4.1): Status je Paar aus `subject` und Organisation für die Organisationen der anfragenden Instanz. Fremde Organisationen sind immer `removed`. Inhalt wird weder gespeichert noch protokolliert. Antwort mit `Cache-Control: no-store`.",
+        "description": "#92 (KONZEPT-BESTANDSABGLEICH §4.1): Status je Paar aus `subject` und Organisation für die Organisationen der anfragenden Instanz. Fremde Organisationen sind immer `removed`. Ohne `organization_id` (BA17, #169) antwortet Ident für alle Organisationen der Instanz zusammen und nennt keine; `active` gilt dann auch bei einer gültigen Plattformrolle für das Modul. Je Instanz ist genau eine Form hinterlegt; die andere ergibt 422 mit `account_form_not_allowed`, ein Subjekt in beiden Formen `validation_failed`. Inhalt wird weder gespeichert noch protokolliert. Antwort mit `Cache-Control: no-store`.",
         "security": [
           {
             "serviceToken": []
@@ -482,7 +482,7 @@
             }
           },
           "422": {
-            "description": "Anfrage entspricht nicht dem Schema (`validation_failed`), ohne Werte und ohne Liste der Fehler.",
+            "description": "Anfrage entspricht nicht dem Schema (`validation_failed`) oder verwendet die andere als die hinterlegte Form (`account_form_not_allowed`); ohne Werte und ohne Liste der Fehler.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1061,8 +1061,7 @@
             "items": {
               "type": "object",
               "required": [
-                "subject",
-                "organization_id"
+                "subject"
               ],
               "additionalProperties": false,
               "properties": {
@@ -1110,7 +1109,6 @@
               "type": "object",
               "required": [
                 "subject",
-                "organization_id",
                 "status"
               ],
               "additionalProperties": false,
