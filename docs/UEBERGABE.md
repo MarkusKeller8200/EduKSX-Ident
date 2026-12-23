@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Meilenstein 0.4.0 im Beta-Test.
+Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Meilenstein 0.4.0 im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -10,7 +10,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Me
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.10** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177 und #180; sie
+  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.11** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.12) plus `'ident.hold_' => 'holds'`
@@ -40,8 +40,9 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Me
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
-| #150, #151, #152 | 0.7.0 | In Arbeit | Portal für Schulen: gebaut, ab Werk aus, im Entwurfs-PR; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
-| #186–#190 | 0.7.0 | In Arbeit | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: im selben PR |
+| #150, #151, #152 | 0.7.0 | Im Test | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
+| #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
+| #198 | 0.4.0 | Im Test | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test nach dem Update prüfen und alte Protokolle löschen |
 | #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
 | #192, #193, #194 | 0.8.0 | `triage` | Einladungen per Mail und Sammelversand; gemeinsamer Baustein aus Core und UI; Konten beim Anmeldedienst löschen |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
@@ -75,7 +76,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 | Punkt | Status |
 |---|---|
-| Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, Entwurfs-PR | Im Test |
+| Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, gemergt mit PR 196 | Im Test |
 | Zweite Runde: 14 Mängel behoben, zweite Admin-Person über die vorgesetzte Stelle (#188), Mails ab Werk aus (#192), alte Admin-Rollen (#103); Befunde B1–B13 im Plan | Im Test |
 | Dritte Runde: Erste Person einer Schule ohne Edulog, Konto für Betreiberpersonen (#188), Befunde C1–C6 und D1–D7 im Plan | Im Test |
 | Fragenliste: alle 15 Entscheide getroffen, siehe Plan «Entscheide» | Erledigt 🟢 |

@@ -318,6 +318,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Kein Zugriffsprotokoll von Apache (#198):** Das Image schrieb jeden Aufruf mit IP-Adresse und Pfad ins Protokoll des
+  Containers. Das ist ausgeschaltet; der Build bricht ab, wenn eines eingeschaltet ist.
 - **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),
   meldete Ident als «ohne Zuweisung» (`unassigned`). Jetzt zählen bei Modulen mit Berechtigungsmanifest die Zuweisungen
   und Plattformrollen, auch gesperrte.
