@@ -25,8 +25,6 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.2; Mei
 | #29 | 0.4.0 | Im Test | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
-| #144 | 0.4.0 | Im Test | Meldungen des Planers im Protokoll; BETRIEB §15 |
-| #147 | 0.4.0 | Im Test | Tabelle `settings` für den Zeitplan des Core; auf test 10 Minuten ohne `relation … does not exist`; BETRIEB §15 |
 | #149 | 0.4.0 | `triage` | Core auf 0.11 heben: Aufräumen nach Frist im Zeitplan bricht mit 0.10 ab; vor prod nötig |
 | #146 | 0.5.0 | `triage` | Organisation einer Anmeldung über die Anwendung bestimmen (AN17) |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
@@ -57,15 +55,17 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 |---|---|
 | Zweck und verantwortliche Person je Dienst, Folgen beim Ausscheiden, Ablauf im Protokoll, Sperre und Entzug im Sperrstand (DT5, DT7, DT8) | Im Test |
 | Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
-| Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; Entscheid in EduKSX-Architektur #335 | Offen |
-| 0.4.0-beta.1 auf test ausrollen (Freigabe 22.12.2026) | Offen |
-| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Mit Core 0.10 brechen `eduksx:debug --expire` und die `--prune`-Läufe des Core im Zeitplan ab, behoben mit Core 0.11 (#149) | Im Test |
+| Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; entschieden (OA2, OA3): feste Zuordnung je Anwendung oder Wahl der Person in Ident, Umsetzung mit #146 (`triage`) | Offen |
+| 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
+| Tabelle `settings` für den Zeitplan des Core (#147), auf test belegt | Erledigt 🟢 |
+| Ausrollen auf test: nach `test-freigeben` den Ablauf `stacks-ausrollen` in MarKusSX-Operation mit `eduksx-test/ident` starten, Komodo übernimmt das Image nicht von selbst | Hinweis |
+| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Mit Core 0.10 brechen `eduksx:debug --expire` und die `--prune`-Läufe des Core im Zeitplan ab, behoben mit Core 0.11 (#149, `triage`) | Offen |
 
 ### Sitzung 22.12.2026 (Nacht) – Zugriffstoken für Dienste (#132)
 
 | Punkt | Status |
 |---|---|
-| `ident:service`, Claims `scope` und Art `service`, Auflagen eingearbeitet; nach 0.4.0-beta.1 gebaut, kommt mit der nächsten Vorabversion auf test | Im Test |
+| `ident:service`, Claims `scope` und Art `service`, Auflagen eingearbeitet; seit 0.4.0-beta.2 auf test | Im Test |
 | Gemeldet: Glossary und Registry nennen noch keine `scopes_offered`; Core prüft nicht, ob die Organisation zur Instanz gehört; Form der Claims in `spec/v2` (diese erledigt) | Offen |
 
 ### Sitzung 22.12.2026 (Abend) – Zuweisungen abgeschlossen, Passkey-Pflicht (#36, #118, #130, #29)
