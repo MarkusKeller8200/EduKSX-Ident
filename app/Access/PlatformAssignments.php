@@ -171,6 +171,20 @@ final class PlatformAssignments
         return $out;
     }
 
+    /**
+     * Konten mit einer gültigen Plattformrolle für das Modul (Bestandsabgleich, BA17); gesperrte zählen mit, wie bei
+     * {@see RoleAssignments::assigned()}.
+     *
+     * @param  array<string, mixed>  $access
+     * @param  list<string>  $accountIds
+     * @return array<string, true>
+     */
+    public function assigned(ConnectedModule $module, array $access, array $accountIds): array
+    {
+        return array_fill_keys($this->valid($module)->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->whereIn('role', PlatformManifest::roles($access))->whereIn('account_id', $accountIds)->distinct()->pluck('account_id')->all(), true);
+    }
+
     /** Beginn der ältesten wirksamen Plattformrolle des Kontos über alle Module; null ohne (#118). */
     public function effectiveSince(Account $account): ?Carbon
     {
@@ -437,10 +451,15 @@ final class PlatformAssignments
     /** @return Builder<PlatformAssignment> */
     private function effective(ConnectedModule $module): Builder
     {
+        return $this->valid($module)->where('state', RoleAssignment::ACTIVE);
+    }
+
+    /** @return Builder<PlatformAssignment> */
+    private function valid(ConnectedModule $module): Builder
+    {
         $now = Carbon::now();
 
-        return PlatformAssignment::query()->where('module_id', $module->id)->where('state', RoleAssignment::ACTIVE)
-            ->where('valid_from', '<=', $now)->where('valid_until', '>', $now);
+        return PlatformAssignment::query()->where('module_id', $module->id)->where('valid_from', '<=', $now)->where('valid_until', '>', $now);
     }
 
     /** Sofort in den Sperrstand der Plattform (E62). */

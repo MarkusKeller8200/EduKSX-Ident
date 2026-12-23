@@ -7,6 +7,7 @@ use App\Access\RoleAssignments;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
 use App\Models\Account;
+use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
@@ -14,6 +15,7 @@ use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Zitadel\SignatureVerifier;
 use DateTimeImmutable;
+use EduKSX\Core\Access\AccessManifest;
 use Illuminate\Testing\TestResponse;
 
 /** Zwei Schulen, ein angebundenes Modul mit freigegebenem Manifest und Helfer für Zuweisungen. Nur erfundene Daten. */
@@ -101,6 +103,12 @@ trait RoleFixtures
         return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), ModuleInstance::query()->where('name', $name)->sole(), 'test')['plain'];
     }
 
+    /** Vermerk «nur Anmeldung» (#170): Damit kommt auch ein Token ohne Rollen, dessen Inhalt ein Test prüfen will. */
+    private function loginOnly(string $client = 'client-glossary'): void
+    {
+        ClientPermit::query()->create(['client_id' => $client, 'kind' => ClientPermit::LOGIN_ONLY, 'order_reference' => 'SCH-2026-1', 'operator' => 'test-op']);
+    }
+
     /** @param  array<string, mixed>  $body */
     private function claims(array $body): TestResponse
     {
@@ -121,5 +129,27 @@ trait RoleFixtures
         }
 
         return $out;
+    }
+
+    /** Fassung mit einer Plattformrolle freigeben. */
+    private function hybridManifest(): void
+    {
+        $access = self::access();
+        $access['mode'] = 'hybrid';
+        $access['abilities'] = array_map(fn (array $a): array => [...$a, 'context' => 'organization'], $access['abilities']);
+        $access['abilities']['rights.manage'] = self::ability(['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true,
+            'inheritable' => false, 'delegable' => false, 'category' => 'access', 'label' => 'Rechte verwalten']);
+        $access['roles']['platform_admin'] = ['rights.manage'];
+        $this->approveAccess($access);
+    }
+
+    /** @param  array<string, mixed>  $access */
+    private function approveAccess(array $access): void
+    {
+        $this->travel(2)->seconds();   // zuletzt freigegeben gilt, auf die Sekunde genau
+        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
+        $register = app(AccessRegister::class);
+        $this->assertSame([], $register->record($this->glossary));
+        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
     }
 }

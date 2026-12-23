@@ -180,6 +180,7 @@ final class ServiceTokensTest extends TestCase
         $this->assertSame([], $this->tokenOf('4712'));
 
         // Person mit Rolle: Art person, nie scope
+        $this->grant(Account::query()->where('subject', '901')->sole(), 'pedagogy.teacher', $this->second);
         $member = self::appended($this->claims(['function' => 'function/preaccesstoken', 'user' => ['id' => '901'], 'application' => ['client_id' => 'client-glossary']])->assertOk());
         $this->assertSame('person', $member['eduksx_roles']['actor']);
         $this->assertArrayNotHasKey('scope', $member);

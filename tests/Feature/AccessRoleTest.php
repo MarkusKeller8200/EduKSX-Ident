@@ -36,6 +36,7 @@ final class AccessRoleTest extends TestCase
     protected function setUp(): void
     {
         $this->fixtures();
+        $this->loginOnly();
         $this->moduleInstance('access-a', 'ident:access.state', $this->schuleA);
         $this->admin = $this->person('900', $this->schuleA);
         $this->second = $this->person('901', $this->schuleA);
@@ -91,7 +92,7 @@ final class AccessRoleTest extends TestCase
     /** @return list<array<string, mixed>> */
     private function entries(string $subject): array
     {
-        return self::appended($this->claims(['user' => ['id' => $subject], 'application' => ['client_id' => 'client-glossary']])->assertOk())['eduksx_roles']['modules']['glossary'];
+        return self::appended($this->claims(['user' => ['id' => $subject], 'application' => ['client_id' => 'client-glossary']])->assertOk())['eduksx_roles']['modules']['glossary'] ?? [];
     }
 
     /** @return list<string> */
@@ -240,7 +241,7 @@ final class AccessRoleTest extends TestCase
         $access = self::withMember(['operations.caretaker', 'operations.cleaner', 'pedagogy.teacher', 'pedagogy.class_teacher']);
         $access['roles']['member'] = ['terms.read'];
         $this->update($access);
-        $this->assertSame([], $this->roles('947'));
+        $this->claims(['user' => ['id' => '947'], 'application' => ['client_id' => 'client-glossary']])->assertJsonPath('forwardedStatusCode', 403);   // auch lernend (OA4 c)
         $this->assertSame([], $this->roles('948'));
         $this->assertContains('operations.caretaker/member', app(AccessConfigurations::class)->waiting($this->glossary, (string) $this->schuleA->id)['@template'] ?? [], 'E74');
     }
@@ -285,7 +286,8 @@ final class AccessRoleTest extends TestCase
         $both = $this->person('961', $this->schuleA);
         $this->grant($both, 'operations.caretaker', $this->admin);
         $this->grant($both, 'org.pupil.helper', $this->admin);
-        $this->assertSame([], $this->roles('961'), 'eigene Rolle aus dem Bereich Lernende schliesst aus');
+        // eigene Rolle aus dem Bereich Lernende schliesst aus, auch bei «nur Anmeldung» (#170)
+        $this->claims(['user' => ['id' => '961'], 'application' => ['client_id' => 'client-glossary']])->assertJsonPath('forwardedStatusCode', 403);
     }
 
     public function test_only_modules_that_gave_the_role_hear_of_a_revocation(): void

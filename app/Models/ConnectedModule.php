@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $manifest_fetched_at
  * @property ?Carbon $signing_key_rotated_at
  * @property ?string $oidc_client_id
+ * @property string $account_form Form des Bestandsabgleichs für neue Instanzen (#169)
  */
 class ConnectedModule extends Model
 {

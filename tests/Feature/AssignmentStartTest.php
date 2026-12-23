@@ -2,16 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Access\AccessRegister;
+use App\Access\AccessConfigurations;
 use App\Access\AccountAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
 use App\Claims\AssignmentStart;
+use App\Models\AccessConfiguration;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
-use EduKSX\Core\Access\AccessManifest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
 
@@ -30,6 +31,7 @@ final class AssignmentStartTest extends TestCase
         // weit in der Zukunft: die Vorlagen setzen Freigaben und Beginn nach der echten Uhr
         $this->travelTo(Carbon::parse('2036-01-10T23:30:00Z'));
         $this->moduleInstance('glossary-start', 'ident:access.state', $this->schuleA);
+        app(AccessConfigurations::class)->baselines();   // wie der tägliche Lauf
     }
 
     /** @return list<array<string, mixed>> */
@@ -148,18 +150,29 @@ final class AssignmentStartTest extends TestCase
         $this->assertNull($assignment->refresh()->resumed_at, 'nur so lange wie nötig');
     }
 
-    private function hybridManifest(): void
+    public function test_the_first_unconfirmed_mapping_counts_and_a_confirmed_change_does_not(): void
     {
-        $access = self::access();
-        $access['mode'] = 'hybrid';
-        $access['abilities'] = array_map(fn (array $a): array => [...$a, 'context' => 'organization'], $access['abilities']);
-        $access['abilities']['rights.manage'] = self::ability(['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true,
-            'inheritable' => false, 'delegable' => false, 'category' => 'access', 'label' => 'Rechte verwalten']);
-        $access['roles']['platform_admin'] = ['rights.manage'];
-        $this->travel(2)->seconds();   // zuletzt freigegeben gilt, auf die Sekunde genau
-        $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
-        $register = app(AccessRegister::class);
-        $this->assertSame([], $register->record($this->glossary));
-        $this->assertTrue($register->approve($this->glossary, AccessManifest::fingerprint($access), 'test-op'));
+        $this->enable();
+        DB::table('access_configurations')->delete();
+        $by = $this->person('873', $this->schuleA);
+        $this->grant($this->person('874', $this->schuleA), 'pedagogy.teacher', $by);
+        $this->travelTo(Carbon::parse('2036-01-20T09:00:00Z'));
+        $this->assertSame('2036-01-20', $this->entries('874')[0][AssignmentStart::KEY], 'noch kein Stand festgehalten');
+        app(AccessConfigurations::class)->baselines();
+        $this->travelTo(Carbon::parse('2036-01-25T09:00:00Z'));
+        $this->assertSame('2036-01-20', $this->entries('874')[0][AssignmentStart::KEY], 'niemand hat den ersten Stand bestätigt');
+
+        $service = app(AccessConfigurations::class);
+        $c = $service->draft($this->schuleA, $this->glossary, ['pedagogy.teacher' => ['reader', 'exporter']], false, $by, self::ORDER, 'op-1');
+        $this->assertTrue($service->validate($c, self::ORDER, 'op-1')['approval']);
+        $service->submit($c, self::ORDER, 'op-1');
+        $service->approve($c, $this->person('875', $this->schuleA), self::ORDER, 'op-2');
+        $service->publish($c, self::ORDER, 'op-1');
+        $days = array_unique(array_column($this->entries('874'), AssignmentStart::KEY));
+        $this->assertSame(['2036-01-20'], $days, 'eine bestätigte Änderung beginnt nicht neu (R15)');
+
+        AccessConfiguration::query()->where('base_version', 0)->delete();   // nach der Aufbewahrungsfrist
+        $this->travelTo(Carbon::parse('2036-01-26T09:00:00Z'));
+        $this->assertSame('2036-01-10', $this->entries('874')[0][AssignmentStart::KEY]);
     }
 }

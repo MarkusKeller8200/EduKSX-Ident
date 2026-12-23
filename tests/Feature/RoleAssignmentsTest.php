@@ -168,7 +168,7 @@ final class RoleAssignmentsTest extends TestCase
         $this->assertSame([], $without, 'zwei Organisationen, keine angefordert: kein Token statt raten (#162, OA4)');
 
         $claims = self::appended($this->claims([...$body, 'scopes' => ['openid', 'urn:eduksx:org:'.$this->schuleA->id]])->assertOk());
-        $this->assertCount(2, $claims['eduksx_orgs']);
+        $this->assertSame([$this->schuleA->id], array_column($claims['eduksx_orgs'], 'id'), 'nur die Organisation des Tokens (#170, OA7)');
         $this->assertArrayNotHasKey('role', $claims['eduksx_orgs'][0], 'A8');
         $roles = $claims['eduksx_roles'];
         $this->assertSame(strtolower((string) $this->schuleA->id), $roles['organization_id']);
@@ -211,9 +211,8 @@ final class RoleAssignmentsTest extends TestCase
         $this->assertArrayHasKey('valid_until', $claims['eduksx_roles']['modules']['glossary'][0]);
 
         Carbon::setTestNow(Carbon::now()->addHours(2));
-        $later = self::appended($this->claims(['user' => ['id' => '191'], 'application' => ['client_id' => 'client-glossary']])->assertOk());
+        $this->claims(['user' => ['id' => '191'], 'application' => ['client_id' => 'client-glossary']])->assertOk()->assertJsonPath('forwardedStatusCode', 403);
         Carbon::setTestNow();
-        $this->assertSame([], $later['eduksx_roles']['modules']['glossary'], 'endet exakt zum Ablauf');
     }
 
     public function test_access_state_is_scoped_to_the_instance_and_follows_since(): void
@@ -492,8 +491,7 @@ final class RoleAssignmentsTest extends TestCase
         $this->assertArrayHasKey('eduksx_roles', self::appended($this->claims($body)->assertOk()), 'eine Organisation: eindeutig');
 
         $this->glossary->forceFill(['active' => false])->save();
-        $inactive = self::appended($this->claims($body)->assertOk());
-        $this->assertSame([], $inactive['eduksx_orgs'], 'H2');
+        $this->claims($body)->assertOk()->assertJsonPath('forwardedStatusCode', 403);   // H2, seit #170 kein Token
     }
 
     public function test_migration_gives_confirmed_admins_org_admin(): void

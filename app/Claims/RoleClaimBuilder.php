@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Log;
  *   `eduksx_roles`: verweigern statt raten,
  * - Einträge aus den wirksamen Zuweisungen, aufgelöst mit dem Baustein des Core (R44); `pupil` und `relation` stehen
  *   nie im Token (E45),
- * - `eduksx_orgs` nur als Auswahl der Organisationen, in denen das Modul eingetragen ist, ohne `role` (A8),
+ * - `eduksx_orgs` nennt nur die Organisation des Tokens, ohne `role` (OA7, A8); leer, wo es keine trägt,
  * - kein Token statt eines Tokens ohne Rollen (#162, KONZEPT-ANMELDUNG §4b OA4): {@see bound()} für eine fest
  *   zugeordnete Anwendung, sonst wenn die Organisation nicht bestimmbar ist.
  *
@@ -48,17 +48,18 @@ final class RoleClaimBuilder
 
     /**
      * Anwendung ohne feste Zuordnung. Es zählen nur Organisationen mit einem Eintrag für dieses Modul; bei mehreren ohne
-     * Anforderung gibt es kein Token, bis die Person wählen kann (OA3, #146). Hat die Person nirgends einen Eintrag,
-     * bleibt es vorerst beim Token ohne Rollen: Module, die Ident nur zum Anmelden nutzen, brauchen es noch.
+     * Anforderung gibt es kein Token, bis die Person wählen kann (OA3, #146). Hat die Person nirgends einen Eintrag, gibt
+     * es nur bei «nur Anmeldung» ein Token, ohne Rollen und ohne Organisation (OA4 c), nie für Lernende und
+     * Erziehungsberechtigte, gleich an welcher Schule.
      *
      * @param  list<string>  $requested  angeforderte Organisationen (aus den Scopes der Anmeldung)
+     * @param  bool  $loginOnly  Vermerk «nur Anmeldung» der Anwendung
      * @return array{eduksx_orgs: list<array{id: string, name: string}>, eduksx_roles?: array<string, mixed>}
      */
-    public function build(Account $account, ConnectedModule $module, array $requested, DateTimeImmutable $now): array
+    public function build(Account $account, ConnectedModule $module, array $requested, DateTimeImmutable $now, bool $loginOnly = false): array
     {
         $this->assertUnlocked($account);
         $orgs = $this->organizations($account, $module);
-        $out = ['eduksx_orgs' => array_values($orgs)];
         $claims = array_filter(array_map(fn (string $id): ?array => $this->roles($account, $module, $id, $now), array_combine(array_keys($orgs), array_keys($orgs))));
         $assigned = array_filter($claims, fn (array $roles): bool => $roles['modules'][$module->module_key] !== []);
         if ($requested !== []) {
@@ -66,19 +67,21 @@ final class RoleClaimBuilder
             if ($roles === null) {
                 throw new TokenRefused(count($requested) === 1 ? 'no_assignment' : 'several');
             }
-        } elseif (count($assigned) > 1) {
-            throw new TokenRefused('several');
-        } else {
-            $roles = $assigned !== [] ? array_first($assigned) : (count($orgs) === 1 ? array_first($claims) : null);
-        }
-        if ($roles !== null) {
-            if (! $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
-                throw new TokenRefused('claim_invalid');
+        } elseif ($assigned === [] && $loginOnly) {
+            if ($this->assignments->isPupilOrGuardian($account)) {
+                throw new TokenRefused('excluded_group');
             }
-            $out['eduksx_roles'] = $roles;
+
+            return ['eduksx_orgs' => []];
+        } else {
+            $roles = count($assigned) === 1 ? array_first($assigned) : throw new TokenRefused($assigned === [] ? 'no_assignment' : 'several');
+        }
+        $organization = $orgs[$roles['organization_id']];
+        if (! $this->selfCheck($account, $module, [$organization], $roles, $now)) {
+            throw new TokenRefused('claim_invalid');
         }
 
-        return $out;
+        return ['eduksx_orgs' => [$organization], 'eduksx_roles' => $roles];
     }
 
     /**
@@ -133,7 +136,8 @@ final class RoleClaimBuilder
             'organization_id' => $organizationId,
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now, AssignmentStart::enabledFor($module))],
+            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now,
+                AssignmentStart::enabledFor($module) ? $this->access->mappedSince($module, $organizationId, $now) : null)],
         ];
     }
 

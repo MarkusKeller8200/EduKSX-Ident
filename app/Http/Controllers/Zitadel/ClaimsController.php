@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Zitadel;
 
+use App\Access\AccessRegister;
 use App\Accounts\AccountLinker;
 use App\Claims\ClaimsBuilder;
+use App\Claims\ProfileGuard;
 use App\Claims\RoleClaimBuilder;
 use App\Claims\ServiceClaimBuilder;
 use App\Claims\TokenRefused;
 use App\Instances\ClientBindings;
+use App\Instances\ClientPermits;
 use App\Models\Account;
+use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Passkeys\EnforcementStates;
@@ -28,6 +32,9 @@ use Throwable;
  * gleichzeitige Aufrufe zweier Instanzen (#62, siehe AccountLinker). Ohne Konto (kein Vorschlag, #82) leere Claims:
  * Das Modul zeigt «Zugang wartet auf Bestätigung», Ident legt nichts an. Name und E-Mail aus Zitadel liest die Brücke
  * hier nicht mehr.
+ *
+ * Token ohne Rollen und Profilangaben (#170): Ein Modul mit Berechtigungsmanifest erhält ohne Zuweisung kein Token, ausser
+ * die Anwendung ist «nur Anmeldung» ({@see ClientPermits}). Name und Adresse nur nach {@see ProfileGuard}.
  *
  * Claim Version 2 (#36, E22, E23): Gehört die Client-ID der Anmeldung (`application.client_id`) zu einem Modul mit
  * freigegebenem Berechtigungsmanifest, gibt es nur `eduksx_orgs` und `eduksx_roles` Version 2 für genau dieses Modul
@@ -57,7 +64,7 @@ final class ClaimsController
     /** Action, deren Claims im Zugriffstoken stehen. */
     private const ACCESS_TOKEN_FUNCTION = 'function/preaccesstoken';
 
-    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services): JsonResponse
+    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services, ProfileGuard $profile, AccessRegister $register): JsonResponse
     {
         $subject = (string) $request->input('user.id', $request->input('userinfo.sub', ''));
         $issuer = (string) config('ident.issuer');
@@ -83,6 +90,9 @@ final class ClaimsController
         if ($binding !== null) {
             try {
                 $c = $v2->bound($account, $binding, $requested, Carbon::now()->toDateTimeImmutable());
+                if ($binding->module !== null) {
+                    $profile->assert((array) $request->input('userinfo', []), $binding->module, (string) $client, $binding->organization_id);
+                }
             } catch (TokenRefused $e) {
                 return $this->refused($e, $account, (string) $client);
             }
@@ -96,17 +106,21 @@ final class ClaimsController
 
         $module = $this->module($request);
         $manifest = $module === null ? null : $v2->manifestFor($module);
+        $userinfo = (array) $request->input('userinfo', []);
         $passkey = $this->passkey($request, $account, $module, $duty, $states);
         if ($module !== null && $manifest !== null) {
             $platform = $account === null ? null : $v2->platform($account, $module, Carbon::now()->toDateTimeImmutable());
             try {
-                $c = $account === null ? ['eduksx_orgs' => []] : $v2->build($account, $module, $requested, Carbon::now()->toDateTimeImmutable());
-            } catch (TokenRefused $e) {
-                // eine Plattformrolle gilt ohne Organisation (E61): Token nur mit ihr, nie bei gesperrtem Konto
-                if ($platform === null || ! $e->withoutOrganization()) {
-                    return $this->refused($e, $account, (string) $client);
+                try {
+                    $c = $account === null ? throw new TokenRefused('unknown_account')
+                        : $v2->build($account, $module, $requested, Carbon::now()->toDateTimeImmutable(), ClientPermits::has((string) $client, ClientPermit::LOGIN_ONLY));
+                } catch (TokenRefused $e) {
+                    // eine Plattformrolle gilt ohne Organisation (E61): Token nur mit ihr, nie bei gesperrtem Konto
+                    $c = $platform !== null && $e->withoutOrganization() ? ['eduksx_orgs' => []] : throw $e;
                 }
-                $c = ['eduksx_orgs' => []];
+                $profile->assert($userinfo, $module, (string) $client, $c['eduksx_roles']['organization_id'] ?? null);
+            } catch (TokenRefused $e) {
+                return $this->refused($e, $account, (string) $client);
             }
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
@@ -117,6 +131,17 @@ final class ClaimsController
             }
 
             return response()->json(['append_claims' => [...$out, ...$passkey]]);
+        }
+
+        if ($module !== null) {
+            try {
+                if (! $module->active && $register->current($module) !== null) {
+                    throw new TokenRefused('module_unavailable');   // nie ein Token ohne Rollen (OA4)
+                }
+                $profile->assert($userinfo, $module, (string) $client, null);
+            } catch (TokenRefused $e) {
+                return $this->refused($e, $account, (string) $client);
+            }
         }
 
         // abgeschaltetes Modul: keine Rollen, auch nicht die aller Module aus Version 1 (Hinweis H2)

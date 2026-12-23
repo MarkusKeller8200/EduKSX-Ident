@@ -44,7 +44,10 @@ final class ModuleInstances
         return DB::transaction(function () use ($actor, $module, $name, $scopes, $organizations) {
             // Name und Zweck nur technisch, nie Namen von Personen (Auflage Datenschutz 6)
             $account = $this->accounts->create($actor, "instanz {$name}", "Instanz {$name} des Moduls {$module->module_key}", $scopes);
-            $instance = ModuleInstance::query()->create(['module_id' => $module->id, 'service_account_id' => $account->id, 'name' => $name]);
+            $instance = ModuleInstance::query()->create(['module_id' => $module->id, 'service_account_id' => $account->id, 'name' => $name,
+                'account_form' => AccountForms::initial($module->id)]);
+            $instance->setRelation('serviceAccount', $account);
+            AccountForms::assertOneForm($instance, $instance->account_form, array_map(fn (Organization $o): string => $o->id, $organizations));
             $instance->organizations()->attach(array_map(fn (Organization $o) => $o->id, $organizations), ['created_at' => Carbon::now()]);
 
             return $instance;
@@ -54,7 +57,9 @@ final class ModuleInstances
     public function assign(OperatorActor $actor, ModuleInstance $instance, Organization $organization): bool
     {
         $changed = DB::transaction(function () use ($instance, $organization): bool {
+            AccountForms::lock($instance->module_id);
             $this->assertFree($instance);
+            AccountForms::assertOneForm($instance, $instance->account_form, [$organization->id]);
 
             return $instance->organizations()->syncWithoutDetaching([$organization->id => ['created_at' => Carbon::now()]])['attached'] !== [];
         });

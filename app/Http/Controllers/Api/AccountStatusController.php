@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
  * Schemas: EduKSX-Architektur `spec/v2/account-status-request.schema.json` und `account-status.schema.json`.
  *
  * Reihenfolge (R1): Token → Scope → Instanz (Middleware) → Schalter (503) → Grösse (413) → Form (422) → Begrenzung
- * (429). Fehler nennen nie Werte aus der Anfrage (BA11). Der Inhalt wird weder gespeichert noch protokolliert; das
+ * (429). Je Instanz gilt genau eine Form (#169, BA17): alle Einträge mit oder alle ohne Organisation. Fehler nennen nie Werte aus der Anfrage (BA11). Der Inhalt wird weder gespeichert noch protokolliert; das
  * Protokoll trägt nur Instanz, Anzahl Paare und Anzahl je Status (Q8, R6).
  */
 final class AccountStatusController
@@ -61,7 +61,7 @@ final class AccountStatusController
     /**
      * Anfrage prüfen wie im Schema; bei jedem Fehler dieselbe allgemeine Meldung ohne Werte (R1, BA11).
      *
-     * @return list<array{subject: string, organization_id: string}>
+     * @return list<array{subject: string, organization_id?: string}>
      */
     private function pairs(Request $request, ModuleInstance $instance): array
     {
@@ -77,23 +77,29 @@ final class AccountStatusController
         }
         $pairs = [];
         $seen = [];
+        $forms = [];
         foreach ($body['accounts'] as $item) {
-            if (! is_array($item) || count($item) !== 2 || ! is_string($item['subject'] ?? null)
-                || ! is_string($item['organization_id'] ?? null)) {
+            if (! is_array($item) || array_diff(array_keys($item), ['subject', 'organization_id']) !== [] || ! is_string($item['subject'] ?? null)) {
                 $this->invalid($instance);
             }
             $subject = $item['subject'];
-            $org = $item['organization_id'];
-            if (mb_strlen($subject) > 255 || preg_match('/^[^@\s]+$/Du', $subject) !== 1 || ! Str::isUuid($org)) {
+            $form = array_key_exists('organization_id', $item) ? ModuleInstance::FORM_ORGANIZATION : ModuleInstance::FORM_ACCOUNT;
+            $org = $item['organization_id'] ?? null;
+            if (mb_strlen($subject) > 255 || preg_match('/^[^@\s]+$/Du', $subject) !== 1
+                || ($form === ModuleInstance::FORM_ORGANIZATION && (! is_string($org) || ! Str::isUuid($org)))) {
                 $this->invalid($instance);
             }
-            // uniqueItems wie im Schema: genau dasselbe Paar nur einmal
+            // uniqueItems wie im Schema: genau derselbe Eintrag nur einmal; ein Subjekt nie in beiden Formen (BA17)
             $key = $subject."\n".$org;
-            if (isset($seen[$key])) {
+            if (isset($seen[$key]) || ($forms[$subject] ?? $form) !== $form) {
                 $this->invalid($instance);
             }
             $seen[$key] = true;
-            $pairs[] = ['subject' => $subject, 'organization_id' => $org];
+            $forms[$subject] = $form;
+            $pairs[] = is_string($org) ? ['subject' => $subject, 'organization_id' => $org] : ['subject' => $subject];
+        }
+        if (array_diff($forms, [$instance->account_form]) !== []) {
+            $this->reject($instance, 422, 'account_form_not_allowed', 'Für diese Instanz ist die andere Form der Abfrage hinterlegt.');
         }
 
         return $pairs;

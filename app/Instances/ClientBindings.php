@@ -5,6 +5,7 @@ namespace App\Instances;
 use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\ClientBinding;
+use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
@@ -44,7 +45,7 @@ final class ClientBindings
     {
         try {
             return DB::transaction(function () use ($instance, $by, $order, $operator): ClientBinding {
-                $this->assertActing($by);
+                ActingAccount::assert($by, 'invalid_client_binding');
                 $current = $this->lock($instance->id);
                 $organization = $this->organizationOf($current);
                 if (ClientBinding::query()->where('client_id', $current->oidc_client_id)->where('state', ClientBinding::ACTIVE)->exists()) {
@@ -63,7 +64,7 @@ final class ClientBindings
     public function approve(ClientBinding $binding, Account $by, string $order, string $operator): ClientBinding
     {
         return $this->change($binding, [ClientBinding::REQUESTED], function (ClientBinding $b) use ($by, $order, $operator): void {
-            $this->assertActing($by);
+            ActingAccount::assert($by, 'invalid_client_binding');
             if ($b->requested_by === null) {
                 $this->refuse('Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).');
             }
@@ -73,6 +74,10 @@ final class ClientBindings
             $instance = $b->instance_id === null ? null : $this->lock($b->instance_id);
             if ($instance === null || $instance->oidc_client_id !== $b->client_id || $this->organizationOf($instance)->id !== $b->organization_id) {
                 $this->refuse('Die Instanz passt nicht mehr zum Antrag; bitte ablehnen und neu beantragen.');
+            }
+            // «nur Anmeldung» und feste Organisation schliessen sich aus (#170)
+            if (ClientPermit::query()->where('client_id', $b->client_id)->where('kind', ClientPermit::LOGIN_ONLY)->delete() > 0) {
+                OperatorLog::record($operator, 'client_permit.withdrawn', null, ['client_id' => $b->client_id, 'kind' => ClientPermit::LOGIN_ONLY, 'order' => $order]);
             }
             $b->forceFill(['state' => ClientBinding::ACTIVE, 'approved_by' => $by->id, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();
         });
@@ -176,14 +181,6 @@ final class ClientBindings
         }
 
         return $organization;
-    }
-
-    private function assertActing(Account $by): void
-    {
-        $account = Account::query()->sharedLock()->find($by->id);
-        if ($account === null || $account->subject === null || $account->subject === '' || DB::table('account_locks')->where('account_id', $account->id)->exists()) {
-            $this->refuse('Das handelnde Konto muss mit der Anmeldung verknüpft und darf nicht gesperrt sein.');
-        }
     }
 
     private function refuse(string $message): never
