@@ -44,7 +44,7 @@ FROM php:8.5-apache@sha256:482f5e761acf3dae9115046094165205ec33f6492de9d0f1fc714
 # libpq/pdo_pgsql: PostgreSQL (auf test und prod dieselbe Datenbank für beide Instanzen, BETRIEB §3).
 # Apache-Konfiguration «zz-ident.conf» nach security.conf von Debian laden (sonst gilt «ServerTokens OS»).
 # Kopfzeilen, die auch eduksx/core setzt, genau einmal. HSTS nur über HTTPS (hinter dem Proxy: X-Forwarded-Proto).
-# Kein Zugriffsprotokoll von Apache: Pfade mit Kennungen (z. B. Abfragen der Module) gehören nicht ins Protokoll;
+# Kein Zugriffsprotokoll von Apache, auch nicht das von Debian für Hosts ohne eigenes; sonst bricht der Build ab: Pfade mit Kennungen (z. B. Abfragen der Module) gehören nicht ins Protokoll;
 # Laravel protokolliert selbst nach stderr (ohne Inhalte, BETRIEB §11).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev \
@@ -53,6 +53,8 @@ RUN apt-get update \
     && a2enmod rewrite headers \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
     && sed -ri 's#^(\s*CustomLog .*)$#\# \1#' /etc/apache2/sites-available/000-default.conf \
+    && a2disconf -q other-vhosts-access-log \
+    && ! grep -RE '^\s*(CustomLog|TransferLog)' /etc/apache2/apache2.conf /etc/apache2/conf-enabled/ /etc/apache2/sites-enabled/ \
     && printf '%s\n' \
         'ServerName localhost' \
         'ServerTokens Prod' \

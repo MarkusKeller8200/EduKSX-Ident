@@ -429,7 +429,7 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | Schlüssel | `APP_KEY` und alle `IDENT_*_KEY` nur aus der Umgebung oder als `NAME_FILE`; ohne `APP_KEY` startet der Container nicht. Alle Instanzen nutzen dieselben Werte | Im Test |
 | Löschregister | `IDENT_DELETION_REGISTER=/var/lib/eduksx/loeschregister/ident/register.jsonl` auf einem gemeinsamen Volume in allen Containern; der Ordner gehört `www-data` (0700) | Im Test |
 | Zustand | Der Container prüft `/up`. Der Proxy prüft je Instanz `/health` und sperrt den Pfad nach aussen (§2) | Im Test |
-| Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr | Im Test |
+| Protokoll | Apache schreibt kein Zugriffsprotokoll; Laravel protokolliert als JSON nach stderr. Bis 0.4.0-beta.10 stand jeder Aufruf mit IP-Adresse und Pfad im Protokoll des Containers (#198): nach dem Update die alten Protokolle löschen oder nach Frist ablaufen lassen | Im Test |
 | Frontend | Build fest nach `package-lock.json` (`npm ci`) | Im Test |
 | Basis-Images | PHP, Composer und Node im `Dockerfile` mit Digest festgelegt (#119). Dependabot schlägt neue Stände wöchentlich vor; nach dem Merge baut `image` neu, `test-freigeben` bringt das Image auf test. Neue PHP- oder Node-Version: eigenes Issue, `Dockerfile`, `composer.json` und `tests.yml` gemeinsam | Erledigt |
 | Sitzungen, Mail | `SESSION_DRIVER=array`, `MAIL_MAILER=array`: Die Brücke speichert keine Sitzungen (keine IP-Adressen) und versendet keine Mails; Mails des Portals: §16b. Nur das eingeschaltete Portal führt eigene Sitzungen unter `/portal`, verschlüsselt und ohne IP-Adresse (§16) | Im Test |

@@ -31,9 +31,10 @@
 > und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170),
 > danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173),
 > 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174), 0.4.0-beta.9 mit der zweiten Person bei fachlichen Plattformrollen (#177)
-> und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180).
+> und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180);
+> 0.4.0-beta.11 mit eduksx/core 0.12.0-beta.12 und dem Portal, ab Werk aus (#150–#152, #186–#190).
 
-> Nachtrag 23.12.2026 (abends): Portal für Schulen und Betrieb im Entwurfs-PR (#150, #151, #152, #186–#190), ab Werk aus.
+> Nachtrag 23.12.2026 (abends): Portal für Schulen und Betrieb in `main` (#150, #151, #152, #186–#190), ab Werk aus.
 > Offen: Erprobung mit Zitadel auf test (#191), Mailversand (#192), Entscheide der Fragenliste.
 
 ## Umgesetzt
@@ -62,7 +63,7 @@
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
-| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (Entwurfs-PR) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
+| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (ab Werk aus) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant
