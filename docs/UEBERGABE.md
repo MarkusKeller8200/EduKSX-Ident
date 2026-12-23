@@ -29,7 +29,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.4; Mei
 | #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test, sobald das Glossary `member` im Manifest führt. Ansicht im Portal: #150 |
 | #162 | 0.4.0 | Im Test | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; auf test `interruptOnError` belegen |
 | #168 | 0.4.0 | Im Test | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen |
-| #166 | 0.4.0 | Bereit | Freigegebenen Stand der Rechte an den Core liefern (E24, R29); Bau erst nach dem Nachtrag zu EduKSX-Architektur #359 |
+| #166 | 0.4.0 | Im Test | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11) |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
