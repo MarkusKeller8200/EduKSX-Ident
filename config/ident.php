@@ -189,4 +189,11 @@ return [
     | getrennt. Vorgabe leer. Ein Modul erst eintragen, wenn sein Core das Feld kennt, sonst weist es das Token ab.
     */
     'valid_from_modules' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('IDENT_VALID_FROM_MODULES', ''))))),
+
+    /*
+    | Anwendungen ohne Eintrag im Modulverzeichnis (#174; KONZEPT-ANMELDUNG §4b OA10): `refuse` = kein Token. `report` meldet nur
+    | und gilt allein in den Vorabversionen vor 0.4.0, für test; ab der fertigen 0.4.0 weist Ident immer ab.
+    */
+    'unlisted_clients' => env('IDENT_UNLISTED_CLIENTS', 'report'),
+    'version' => trim((string) @file_get_contents(dirname(__DIR__).'/VERSION')),
 ];

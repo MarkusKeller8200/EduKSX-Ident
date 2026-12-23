@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Access\AccessRegister;
 use App\Access\RoleAssignments;
+use App\Instances\LoginServiceClients;
 use App\Models\Account;
 use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
@@ -223,6 +224,9 @@ final class ManageModule extends Command
         }
         if (ClientBinding::query()->where('client_id', $client)->where('state', '!=', ClientBinding::REJECTED)->exists()) {
             return $this->reject('Diese Client-ID ist oder war fest einer Organisation zugeordnet (ident:binding list); das Modul braucht eine eigene.');
+        }
+        if (LoginServiceClients::reserved($client)) {
+            return $this->reject('Diese Client-ID gehört zum Anmeldedienst selbst (ident:login-client list).');
         }
         $module->forceFill(['oidc_client_id' => $client])->save();
         $this->audit('module.client_set', null, ['module' => $module->module_key]);

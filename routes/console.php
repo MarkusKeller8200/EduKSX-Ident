@@ -48,6 +48,9 @@ Schedule::command('ident:service', ['maintain', '--operator=planer'])->timezone(
 // Feste Organisation je Anwendung (#162): Anträge verfallen lassen, alte Einträge kürzen oder löschen
 Schedule::command('ident:binding', ['maintain', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:27')->when($applied)->name('ident-binding')->withoutOverlapping()->onOneServer();
 
+// Anwendungen des Anmeldedienstes und ohne Eintrag (#174): Anträge verfallen lassen, Zahlen nach Frist löschen, melden
+Schedule::command('ident:login-client', ['maintain'])->timezone('Europe/Zurich')->dailyAt('06:28')->when($applied)->name('ident-login-client')->withoutOverlapping()->onOneServer();
+
 // Erster Organisations-Admin (#36, E54): nicht bestätigte Anträge verfallen nach 14 Tagen
 Schedule::command('ident:first-admin', ['maintain', '--operator=planer'])->hourly()->when($applied)->name('ident-first-admin')->withoutOverlapping()->onOneServer();
 

@@ -7,6 +7,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Anwendungen ohne Eintrag (#174, Architektur KONZEPT-ANMELDUNG §4b OA10):** Eine Anwendung, die in Zitadel, aber nicht im
+  Modulverzeichnis steht, erhält kein Token. Ausgenommen sind nur die Anwendungen des Anmeldedienstes selbst
+  (`ident:login-client`, Aufnehmen und Entfernen mit zweiter Person), nie mit Organisationen oder Rollen.
+  `ident:login-client unlisted` zeigt je Tag, welche Anwendungen ohne Eintrag angefragt haben, ohne Angaben zu Personen. In den
+  Vorabversionen vor 0.4.0 meldet Ident nur und liefert keine Organisationen und Rollen (`IDENT_UNLISTED_CLIENTS`); ab der
+  fertigen 0.4.0 weist es immer ab. **Vor 0.4.0 belegen**, dass die Anmeldung an der Verwaltung von Zitadel weiter geht
+  (BETRIEB §9c). Migration `2026_12_23_100000`: zwei neue Tabellen.
 - **Zweite Person bei neuen Plattformrechten (#173, Architektur KONZEPT-ROLLEN §8k FS9):** Gewinnt eine Plattformrolle durch
   eine neue Fassung des Manifests geschützte Rechte, beantragt `ident:module approve-access` die Fassung nur noch; eine
   zweite Person ohne diese Rolle bestätigt mit `confirm-access`. Weniger Rechte gelten weiter sofort. Migration
@@ -39,6 +46,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **«Nur Anmeldung» ohne Berechtigungsmanifest (#170, OA4 c):** Auch ein Modul ohne freigegebenes Manifest erhält mit dem
+  Vermerk nur das Token ohne Rollen und Organisationen, nie Claim Version 1.
 - **Ohne Zuweisung kein Token (#170, OA4, OA7):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn die Person
   dort keine Rolle hat oder Ident sie nicht kennt, ausser die Anwendung ist als «nur Anmeldung» vermerkt; Lernende,
   Erziehungsberechtigte und in Ident unbekannte Personen erhalten auch dann keines. `eduksx_orgs` nennt nur noch die Organisation des Tokens. **Vor dem

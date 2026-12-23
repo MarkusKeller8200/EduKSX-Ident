@@ -29,7 +29,8 @@
 > 0.4.0-beta.4 mit Zugangsrolle (#161) und fester Organisation je Anwendung (#162)
 > 0.4.0-beta.5 mit dem freigegebenen Stand der Rechte (#166) und dem Beginn einer Zuweisung (#168)
 > und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170),
-> danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173).
+> danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173),
+> 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174).
 
 ## Umgesetzt
 
@@ -53,6 +54,7 @@
 | Zweite Person bei neuen Rechten einer Plattformrolle (#173) | Im Test | 0.4.0 | KONZEPT-ROLLEN §8k FS9 |
 | Bestandsabgleich je Konto ohne Organisation (#169) | Im Test | 0.4.0 | KONZEPT-BESTANDSABGLEICH BA17 |
 | «Nur Anmeldung», eine Organisation im Token, Name und Adresse nach Freigabe (#170) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG OA4, OA7, FA8; Vermerk «Wahl entfallen» offen bis zur Wahl der Schule (#146) |
+| Anwendungen ohne Eintrag, Liste der Anwendungen des Anmeldedienstes (#174) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b OA10; meldet auf test zuerst nur |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
