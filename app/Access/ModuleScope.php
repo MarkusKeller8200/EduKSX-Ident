@@ -27,6 +27,17 @@ final readonly class ModuleScope
         return AssignableRoles::needsSecond($this->manifest, $this->published, $role);
     }
 
+    /**
+     * Bezeichnungen der Rechte einer Rolle, wie sie an der Schule gelten.
+     *
+     * @return list<string>
+     */
+    public function labels(string $role): array
+    {
+        return array_map(fn (string $key): string => is_string($this->manifest['abilities'][$key]['label'] ?? null) ? $this->manifest['abilities'][$key]['label'] : $key,
+            AssignableRoles::rights($this->manifest, $this->published, $role));
+    }
+
     /** Aussetzbar nur, wo die Schule die Vergabe im Modul freigegeben hat (VM16) und die Rolle es zulässt (VM11). */
     public function suspendable(string $role): bool
     {

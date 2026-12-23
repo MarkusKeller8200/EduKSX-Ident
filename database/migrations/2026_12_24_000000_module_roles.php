@@ -131,6 +131,37 @@ return new class extends Migration
         });
         StrictSchema::harden('assignment_token_ids', []);
 
+        // Angestossene Schritte bis zur Bestätigung auf der Seite von Ident (VM7): 10 Minuten gültig, nach 24 Stunden gelöscht.
+        // Unbekannte Konten bleiben leer; die Seite weist sie gleich ab wie jede andere unzulässige Lage
+        Schema::create('module_role_steps', function (Blueprint $t) {
+            $t->uuid('id')->primary();
+            $t->foreignUuid('instance_id')->constrained('module_instances')->cascadeOnDelete();
+            $t->foreignUuid('organization_id')->constrained('organizations')->cascadeOnDelete();
+            $t->foreignUuid('actor_id')->nullable()->constrained('accounts')->cascadeOnDelete();
+            $t->foreignUuid('account_id')->nullable()->constrained('accounts')->cascadeOnDelete();
+            $t->string('role', 100);
+            $t->string('action', 10);
+            $t->string('until', 10)->nullable();
+            $t->string('reason', 30)->nullable();
+            $t->string('return_path', 500);
+            $t->string('outcome', 20)->nullable();   // leer, solange offen
+            $t->string('state_hash', 64)->nullable()->unique();   // laufende Anmeldung, gilt einmal
+            $t->string('browser_hash', 64)->nullable();   // Prüfwert des Cookies
+            $t->timestamp('login_started_at')->nullable();
+            $t->timestamp('authenticated_at')->nullable();
+            $t->timestamp('expires_at');
+            $t->timestamp('created_at');
+            $t->index('instance_id');
+            $t->index('organization_id');
+            $t->index('actor_id');
+            $t->index('account_id');
+            $t->index('expires_at');
+        });
+        StrictSchema::harden('module_role_steps', [
+            'module_role_steps_action_check' => "\"action\" in ('assign', 'revoke', 'suspend', 'resume')",
+            'module_role_steps_outcome_check' => "\"outcome\" in ('assigned', 'requested', 'revoked', 'suspended', 'resumed', 'cancelled', 'not_possible', 'limit_reached', 'review_pending', 'changed', 'unavailable')",
+        ]);
+
         StrictSchema::replaceChecks('access_notices', ['access_notices_kind_check' => self::KINDS_MODULE]);
     }
 
@@ -138,7 +169,7 @@ return new class extends Migration
     {
         DB::table('access_notices')->where('kind', 'like', 'module_roles%')->delete();
         StrictSchema::replaceChecks('access_notices', ['access_notices_kind_check' => self::KINDS]);
-        foreach (['assignment_token_ids', 'module_role_traces', 'module_role_acts', 'role_suspensions', 'module_assignments'] as $table) {
+        foreach (['module_role_steps', 'assignment_token_ids', 'module_role_traces', 'module_role_acts', 'role_suspensions', 'module_assignments'] as $table) {
             Schema::dropIfExists($table);
         }
         // die leere Spalte bleibt: SQLite müsste die Tabelle neu aufbauen und verlöre STRICT und die CHECK-Regeln

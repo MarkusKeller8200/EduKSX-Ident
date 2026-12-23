@@ -115,6 +115,7 @@ final class ModuleRoleUpkeep
         $limit = Carbon::now()->subDays(self::KEEP_DAYS);
         $deleted = ModuleAssignment::query()->where('ended_at', '<', $limit)->delete() + RoleSuspension::query()->where('ended_at', '<', $limit)->delete()
             + DB::table('module_role_acts')->where('sighted_at', '<', $limit)->delete()
+            + DB::table('module_role_steps')->where('created_at', '<', Carbon::now()->subDay())->delete()
             + DB::table('module_role_traces')->where('noted_on', '<', Carbon::now()->subMonths(ModulePeople::TRACE_MONTHS)->toDateString())->delete();
 
         return ['changed' => $changed, 'deleted' => $deleted];

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AccessStaffingController;
 use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
+use App\Http\Controllers\Api\ModuleRolesController;
 use App\Http\Controllers\Zitadel\ClaimsController;
 use App\Http\Controllers\Zitadel\EdulogIntentController;
 use App\Http\Controllers\Zitadel\EventsController;
@@ -31,3 +32,10 @@ Route::get('v1/access/assignments/{assignment}', AccessAssignmentController::cla
     ->middleware(['eduksx.service-token:ident:access.assignments', 'ident.instance']);
 Route::post('v1/access/staffing', AccessStaffingController::class)
     ->middleware(['eduksx.service-token:ident:access.staffing', 'ident.instance']);
+
+// Rollen eines Moduls im Modul vergeben (#183, KONZEPT-ROLLEN §8m VM7, VM8): Personen abfragen, Schritt anstossen, Ergebnis holen
+Route::prefix('v1/access/module-roles')->middleware(['eduksx.service-token:ident:access.module-roles', 'ident.instance'])->group(function () {
+    Route::post('people', [ModuleRolesController::class, 'people']);
+    Route::post('steps', [ModuleRolesController::class, 'start']);
+    Route::get('steps/{step}', [ModuleRolesController::class, 'result'])->whereUuid('step');
+});

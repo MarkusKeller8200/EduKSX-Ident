@@ -56,14 +56,15 @@ final class ModuleRoles
     /**
      * Schritt ausführen. Alle Regeln werden unter Sperre neu geprüft.
      *
-     * @param  self::ASSIGN|self::REVOKE|self::SUSPEND|self::RESUME  $action
+     * @param  string  $action  einer aus {@see ACTIONS}
      * @param  ?string  $until  letzter Tag (JJJJ-MM-TT, Schweizer Zeit)
+     * @param  ?string  $step  Referenz des Vorgangs (Bestätigungsseite), fürs Protokoll beider Seiten (VM14)
      * @return string Ausgang: assigned, requested, revoked, suspended oder resumed
      */
-    public function perform(string $action, ConnectedModule $module, Organization $organization, Account $actor, Account $person, string $role, ?string $until = null, ?string $reason = null): string
+    public function perform(string $action, ConnectedModule $module, Organization $organization, Account $actor, Account $person, string $role, ?string $until = null, ?string $reason = null, ?string $step = null): string
     {
         try {
-            return DB::transaction(function () use ($action, $module, $organization, $actor, $person, $role, $until, $reason): string {
+            return DB::transaction(function () use ($action, $module, $organization, $actor, $person, $role, $until, $reason, $step): string {
                 [$scope, $people] = $this->open($module, $organization, [$actor->id, $person->id]);
                 $outcome = $this->decide($action, $scope, $people[strtolower($actor->id)], $people[strtolower($person->id)], $role, $until, $reason);
                 $target = $people[strtolower($person->id)];
@@ -77,10 +78,25 @@ final class ModuleRoles
                 DB::table('module_role_acts')->insert(['id' => (string) Str::uuid7(), 'organization_id' => $organization->id, 'module_id' => $module->id,
                     'account_id' => $person->id, 'actor_id' => $actor->id, 'role' => $role, 'kind' => $kind, 'created_at' => Carbon::now()]);
                 $this->notices->moduleRolesOpen($organization->id);
-                $this->log($scope, $kind, $person->id, $role, new Actor('account', $actor->id), array_filter(['until' => $until, 'suspension_reason' => $reason]));
+                $this->log($scope, $kind, $person->id, $role, new Actor('account', $actor->id), array_filter(['until' => $until, 'suspension_reason' => $reason, 'step' => $step]));
 
                 return $outcome;
             });
+        } catch (ModuleRoleRefused $e) {
+            $this->refused($e, $action, $module, $organization, $actor->id, $person->id, $role);
+
+            throw $e;
+        }
+    }
+
+    /** Vorschau für die Bestätigungsseite: derselbe Ausgang wie {@see perform()}, ohne etwas zu ändern. Auch ein abgewiesener Versuch steht im Protokoll. */
+    public function preview(string $action, ConnectedModule $module, Organization $organization, Account $actor, Account $person, string $role, ?string $until = null, ?string $reason = null): string
+    {
+        try {
+            $scope = $this->people->scope($module, $organization) ?? throw self::unavailable();
+            $people = $this->people->load($scope, [$actor->id, $person->id]);
+
+            return $this->decide($action, $scope, $people[strtolower($actor->id)], $people[strtolower($person->id)], $role, $until, $reason);
         } catch (ModuleRoleRefused $e) {
             $this->refused($e, $action, $module, $organization, $actor->id, $person->id, $role);
 
@@ -93,7 +109,7 @@ final class ModuleRoles
      *
      * @throws ModuleRoleRefused
      */
-    public function decide(string $action, ModuleScope $scope, ModulePerson $actor, ModulePerson $person, string $role, ?string $until = null, ?string $reason = null): string
+    public function decide(string $action, ModuleScope $scope, ModulePerson $actor, ModulePerson $person, string $role, ?string $until = null, ?string $reason = null, ?GranterFacts $facts = null): string
     {
         if ($actor->granting($scope) === null) {
             self::no('no_right', 'Die handelnde Person darf in diesem Modul keine Rollen vergeben (VM4).');
@@ -108,7 +124,8 @@ final class ModuleRoles
             if ($person->granting($scope) !== null) {
                 self::no('person_grants', 'Wer selbst vergeben darf, erhält und verliert Rollen nur über die Rechteverwaltung der Schule (VM4, VM11).');
             }
-            if ($this->reviewPending($scope)) {
+            $facts ??= $this->facts($scope, $actor->accountId);
+            if ($facts->reviewPending) {
                 throw new ModuleRoleRefused(ModuleRoleRefused::REVIEW_PENDING, 'review_pending', 'Frühere Schritte sind seit über 30 Tagen nicht gesichtet (VM13).');
             }
         }
@@ -116,7 +133,7 @@ final class ModuleRoles
         return match ($action) {
             self::ASSIGN => $this->decideAssign($scope, $person, $role, $until),
             self::REVOKE => isset($person->running[$role]) || isset($person->requests[$role]) ? 'revoked' : self::changed('Es gibt keine Modulzuweisung für diese Rolle.'),
-            self::SUSPEND => $this->decideSuspend($scope, $actor, $person, $role, $until, $reason),
+            self::SUSPEND => $this->decideSuspend($scope, $facts ?? $this->facts($scope, $actor->accountId), $person, $role, $until, $reason),
             self::RESUME => isset($person->suspensions[$role]) || isset($person->suspensionRequests[$role]) ? 'resumed' : self::changed('Diese Rolle ist nicht ausgesetzt.'),
             default => self::no('unknown_action', 'Diesen Schritt gibt es nicht.'),
         };
@@ -127,6 +144,18 @@ final class ModuleRoles
     {
         return DB::table('module_role_acts')->where('organization_id', $scope->organization->id)->where('module_id', $scope->module->id)
             ->whereNull('sighted_at')->where('created_at', '<', Carbon::now()->subDays(self::SIGHT_DAYS))->exists();
+    }
+
+    public function facts(ModuleScope $scope, string $actorId): GranterFacts
+    {
+        $key = ['organization_id' => $scope->organization->id, 'module_id' => $scope->module->id];
+
+        return new GranterFacts($this->reviewPending($scope),
+            DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereNull('sighted_at')->exists()
+                || ModuleAssignment::query()->where($key)->where('granted_by', $actorId)->where('state', ModuleAssignment::REQUESTED)->exists()
+                || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->exists(),
+            DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereIn('kind', ['suspended', 'suspend_requested'])
+                ->where('created_at', '>=', Carbon::now(AssignmentReview::ZONE)->startOfDay()->utc())->count());
     }
 
     /**
@@ -277,7 +306,7 @@ final class ModuleRoles
         return $scope->needsSecond($role) ? 'requested' : 'assigned';
     }
 
-    private function decideSuspend(ModuleScope $scope, ModulePerson $actor, ModulePerson $person, string $role, ?string $until, ?string $reason): string
+    private function decideSuspend(ModuleScope $scope, GranterFacts $facts, ModulePerson $person, string $role, ?string $until, ?string $reason): string
     {
         if (! $scope->suspendable($role)) {
             self::no('not_suspendable', 'Diese Rolle lässt sich nicht aussetzen (VM11).');
@@ -292,27 +321,15 @@ final class ModuleRoles
         if (! isset(RoleSuspension::REASONS[(string) $reason])) {
             self::no('reason', 'Der Grund steht nicht in der Liste (VM10).');
         }
-        if (($person->decides($scope) || $person->sights($scope)) && $this->hasOpenMatters($scope, $actor->accountId)) {
+        if (($person->decides($scope) || $person->sights($scope)) && $facts->openMatters) {
             self::no('involved', 'Diese Person kann über einen offenen Schritt der handelnden Person entscheiden oder ihn sichten (VM11 d).');
         }
-        $today = DB::table('module_role_acts')->where('actor_id', $actor->accountId)->where('organization_id', $scope->organization->id)->where('module_id', $scope->module->id)
-            ->whereIn('kind', ['suspended', 'suspend_requested'])->where('created_at', '>=', Carbon::now(AssignmentReview::ZONE)->startOfDay()->utc())->count();
-        if ($today >= max(1, (int) config('ident.module_roles.suspensions_per_day', 5))) {
+        if ($facts->suspendedToday >= max(1, (int) config('ident.module_roles.suspensions_per_day', 5))) {
             throw new ModuleRoleRefused(ModuleRoleRefused::LIMIT_REACHED, 'limit_reached', 'Die Höchstzahl der Aussetzungen für heute ist erreicht (VM10).');
         }
         $alone = (string) $until <= self::limits()['suspend_alone_until'] && ! isset($person->traces[ModulePeople::suspended($scope->organization->id, $scope->module->id, $role)]);
 
         return $alone ? 'suspended' : 'requested';
-    }
-
-    /** Hat die handelnde Person einen offenen Antrag oder einen ungesichteten Schritt in diesem Modul? */
-    private function hasOpenMatters(ModuleScope $scope, string $actorId): bool
-    {
-        $key = ['organization_id' => $scope->organization->id, 'module_id' => $scope->module->id];
-
-        return DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereNull('sighted_at')->exists()
-            || ModuleAssignment::query()->where($key)->where('granted_by', $actorId)->where('state', ModuleAssignment::REQUESTED)->exists()
-            || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->exists();
     }
 
     /** Darf die Person diese Rolle als Modulzuweisung haben (VM3, VM4)? */
@@ -452,7 +469,7 @@ final class ModuleRoles
         ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->sharedLock()->get(['id']);
         $this->changes->hold(strtolower($organization->id), $module->module_key);
         $scope = $this->people->scope($module->refresh(), $organization)
-            ?? throw new ModuleRoleRefused(ModuleRoleRefused::UNAVAILABLE, 'module_unavailable', 'Das Modul ist an dieser Schule nicht verfügbar.');
+            ?? throw self::unavailable();
 
         return [$scope, $this->people->load($scope, $accountIds)];
     }
@@ -476,6 +493,11 @@ final class ModuleRoles
     public static function day(CarbonInterface $until): string
     {
         return $until->toImmutable()->subSecond()->setTimezone(AssignmentReview::ZONE)->format('Y-m-d');
+    }
+
+    private static function unavailable(): ModuleRoleRefused
+    {
+        return new ModuleRoleRefused(ModuleRoleRefused::UNAVAILABLE, 'module_unavailable', 'Das Modul ist an dieser Schule nicht verfügbar.');
     }
 
     private static function no(string $cause, string $message): never
