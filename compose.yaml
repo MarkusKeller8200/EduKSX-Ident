@@ -1,0 +1,70 @@
+# EduKSX-Ident lokal in Docker bauen und starten, nur für den eigenen Rechner (README «Lokal in Docker»).
+# Der Betrieb auf test und prod liegt in MarKusSX-Operation (docs/BETRIEB.md §15).
+#
+#   docker compose up -d --build --wait     danach http://localhost:8081/portal
+name: eduksx-ident
+
+services:
+    # Erzeugt beim ersten Start APP_KEY und Datenbankpasswort im Volume «schluessel», damit keine im Repository stehen
+    schluessel:
+        image: eduksx-ident:lokal
+        build: .
+        entrypoint: ['sh', '-ec']
+        command:
+            - |
+                cd /schluessel
+                [ -s app_key ] || php -r 'echo "base64:".base64_encode(random_bytes(32));' > app_key
+                [ -s db_password ] || php -r 'echo bin2hex(random_bytes(24));' > db_password
+        volumes:
+            - schluessel:/schluessel
+
+    app:
+        image: eduksx-ident:lokal
+        build: .
+        depends_on:
+            schluessel:
+                condition: service_completed_successfully
+            db:
+                condition: service_healthy
+        environment:
+            APP_ENV: local
+            APP_URL: http://localhost:${IDENT_PORT:-8081}
+            APP_KEY_FILE: /schluessel/app_key
+            DB_HOST: db
+            DB_DATABASE: ident
+            DB_USERNAME: ident
+            DB_PASSWORD_FILE: /schluessel/db_password
+            IDENT_MIGRATE: 'true'
+            # Portal sichtbar; anmelden geht erst mit Zitadel (docs/BETRIEB.md §16a). Werte dafür in die Datei .env
+            IDENT_PORTAL_ENABLED: 'true'
+            IDENT_ISSUER: ${IDENT_ISSUER:-}
+            IDENT_PORTAL_CLIENT_ID: ${IDENT_PORTAL_CLIENT_ID:-}
+            IDENT_PORTAL_OPERATORS: ${IDENT_PORTAL_OPERATORS:-}
+            EDUKSX_FEDERATION_PORTAL_SECRET: ${EDUKSX_FEDERATION_PORTAL_SECRET:-}
+        ports:
+            - '127.0.0.1:${IDENT_PORT:-8081}:80'
+        volumes:
+            - schluessel:/schluessel:ro
+
+    db:
+        image: postgres:18
+        depends_on:
+            schluessel:
+                condition: service_completed_successfully
+        environment:
+            POSTGRES_DB: ident
+            POSTGRES_USER: ident
+            POSTGRES_PASSWORD_FILE: /schluessel/db_password
+        volumes:
+            - datenbank:/var/lib/postgresql
+            - schluessel:/schluessel:ro
+        healthcheck:
+            # über TCP: der vorübergehende Server beim Einrichten lauscht nur auf dem Socket
+            test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ident']
+            interval: 3s
+            timeout: 5s
+            retries: 20
+
+volumes:
+    datenbank:
+    schluessel:

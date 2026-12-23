@@ -62,6 +62,31 @@ Einzelheiten, Migrationsregel und Verhalten bei Totalausfall: [docs/BETRIEB.md](
 PHP 8.5, Composer, Node 26. `composer install`, `npm ci`, `npm run build` (prüft auch die Typen), `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
 Prüfen: `composer ci:check`; PostgreSQL: `DB_CONNECTION=pgsql DB_DATABASE=… composer test`.
 
+### Lokal in Docker
+
+Braucht nur Docker Desktop, weder PHP noch Node noch eine `.env`. Im Ordner des Repositorys bauen und starten, auch nach
+jeder Änderung am Code:
+
+```powershell
+docker compose up -d --build --wait
+```
+
+Danach läuft Ident auf <http://localhost:8081> (nur auf diesem Rechner), das Portal unter <http://localhost:8081/portal>.
+Die Datenbank wird beim Start angelegt und nachgeführt; Schlüssel und Datenbankpasswort entstehen beim ersten Start in
+einem Docker-Volume.
+
+| Zweck | Befehl |
+| --- | --- |
+| Erfundene Schulen anlegen | `docker compose exec app php artisan db:seed` |
+| Protokoll ansehen | `docker compose logs -f app` |
+| Anhalten, Daten behalten | `docker compose down` |
+| Alles löschen, auch die Datenbank | `docker compose down -v` |
+| Anderer Port | `IDENT_PORT=8085` in `.env` |
+
+Ohne Zitadel sind Startseite, Anmeldeseite und Informationsseiten sichtbar, die Verwaltung dahinter nicht. Für die Anmeldung
+die Werte aus [docs/BETRIEB.md](docs/BETRIEB.md) §16a in `.env` setzen (`IDENT_ISSUER` mit https). Warteschlange und Planer
+laufen lokal nicht mit; bei Bedarf `docker compose exec app php artisan queue:work` bzw. `schedule:work`.
+
 ## Mitmachen
 
 Fehler, Verbesserungen und Ideen bitte über die Issue-Formulare melden. Wie Meldungen freigegeben und umgesetzt

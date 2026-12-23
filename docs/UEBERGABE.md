@@ -150,6 +150,7 @@ Bericht: [pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md](pruefun
 - Kachel Markus: erster PR mit T1–T4, T5–T8 folgen je als eigener PR unter #36. Kachel: Manifest der Rechte als
   Abschnitt `access` im Steckbrief (Architektur PR 268 IA7, Core #344).
 - Gebaut gegen eduksx/core `dev-main as 0.9.0`, seit dem Release v0.9.0 auf `^0.9` umgestellt.
+- Lokal ansehen: `docker compose up -d --build --wait` (README «Lokal in Docker»), ohne Entwicklungswerkzeuge und Tests.
 - Lokal testen: `composer install` scheitert an phpstan (nur dist); Abhängigkeiten ohne larastan in einem Hilfsordner
   installieren (`COMPOSER_PREFER_SOURCE=1 composer remove --dev larastan/larastan`), `vendor/` herüberholen, Tests mit
   Docker `php:8.5-cli`. PHPStan nur in der CI.
