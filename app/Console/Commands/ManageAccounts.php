@@ -34,6 +34,9 @@ final class ManageAccounts extends Command
         $deleted = $accounts->prune();
         Log::info('ident.accounts.pruned_unlinked', ['count' => $deleted]);
         $this->line("{$deleted} nie verknüpfte(s) Konto/Konten gelöscht.");
+        $unassigned = $accounts->pruneUnassigned();
+        Log::info('ident.accounts.pruned_unassigned', ['count' => $unassigned]);
+        $this->line("{$unassigned} Konto/Konten ohne Zugehörigkeit gelöscht.");
 
         return self::SUCCESS;
     }

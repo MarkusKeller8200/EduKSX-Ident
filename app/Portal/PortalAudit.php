@@ -62,6 +62,7 @@ final class PortalAudit
         'ident.membership.revoked' => 'Zugehörigkeit entzogen',
         'ident.membership.roles_changed' => 'Modulrollen geändert',
         'ident.first_admin.create' => 'Erste Admin-Person beantragt',
+        'ident.first_admin.members_viewed' => 'Mitglieder für die erste Admin-Person angesehen',
         'ident.first_admin.code' => 'Code für die bestätigende Stelle ausgestellt',
         'ident.first_admin.withdraw' => 'Antrag für die erste Admin-Person zurückgezogen',
         'ident.first_admin.withdrawn' => 'Antrag für die erste Admin-Person zurückgezogen',

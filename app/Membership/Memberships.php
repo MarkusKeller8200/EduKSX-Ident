@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleRole;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use App\Outbox\IdentEvents;
 use App\Roles\ModuleRoleRules;
 use Closure;
@@ -264,7 +265,7 @@ final class Memberships
 
     /**
      * Offenen Vorschlag ablehnen und mit seinen Angaben löschen (#150, VS7). Ein neuer Vorschlag entsteht erst bei der
-     * nächsten Anmeldung über Edulog; das Konto selbst bleibt.
+     * nächsten Anmeldung über Edulog. Das Konto fällt nach der Frist weg, wenn es zu keiner Schule kommt.
      */
     public function discard(Membership $membership, Account $by): void
     {
@@ -276,6 +277,10 @@ final class Memberships
             }
             $this->assignments->endMembership($current->account_id, $current->organization_id, 'portal');
             $current->delete();
+            // ohne jede Zugehörigkeit beginnt die Frist bis zur Löschung des Kontos (VS7, I15)
+            if (! Membership::query()->where('account_id', $current->account_id)->exists()) {
+                Account::query()->whereKey($current->account_id)->whereNotNull('subject')->first()?->update(['unassigned_since' => now()]);
+            }
         }));
     }
 
@@ -283,7 +288,7 @@ final class Memberships
      * Rolle in der Organisation nach der wirksamen Zuweisung `org_admin` nachführen (#103): Das Portal vergibt `admin` nur
      * über diese Zuweisung (VS8). Ändert nichts, wenn beides schon übereinstimmt.
      */
-    public function syncOrgRole(string $accountId, string $organizationId, Account $by): void
+    public function syncOrgRole(string $accountId, string $organizationId, ?Account $by): void
     {
         $membership = Membership::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
             ->where('status', Membership::CONFIRMED)->first();
@@ -295,5 +300,41 @@ final class Memberships
         if ($membership->org_role !== $role) {
             $this->decidedBy($by, fn () => $membership->update(['org_role' => $role, 'admin_since' => $role === 'admin' ? now() : null]));
         }
+    }
+
+    /**
+     * Alle fünf Minuten: Beginn, Ablauf und automatische Sperre der Zuweisung `org_admin` in der Rolle der Organisation
+     * nachführen (#150); im Portal löst sie keinen Schritt aus. Nur für Organisationen, die das Portal erhalten haben,
+     * und nie für eine Admin-Rolle, die ohne Zuweisung oder erst nach deren Ende über einen Befehl entstanden ist (#103).
+     *
+     * @return int geänderte Zugehörigkeiten
+     */
+    public function reconcileOrgRoles(): int
+    {
+        $changed = 0;
+        $assignments = RoleAssignment::query()->where('function_role', 'org_admin')->whereNotIn('state', [RoleAssignment::REQUESTED, RoleAssignment::REJECTED])
+            ->whereIn('organization_id', Organization::query()->whereNotNull('privacy_notice_version')->select('id'))->get()
+            ->groupBy(fn (RoleAssignment $a): string => $a->account_id.'|'.$a->organization_id);
+        foreach ($assignments as $key => $own) {
+            [$accountId, $organizationId] = explode('|', (string) $key);
+            $changed += DB::transaction(function () use ($accountId, $organizationId, $own): int {
+                $membership = Membership::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
+                    ->where('status', Membership::CONFIRMED)->lockForUpdate()->first();
+                if ($membership === null) {
+                    return 0;
+                }
+                $since = $membership->admin_since ?? $membership->since();
+                $follows = $membership->org_role !== 'admin' || $own->contains(fn (RoleAssignment $a): bool => $a->state === RoleAssignment::SUSPENDED
+                    || ($end = $a->ended_at ?? $a->valid_until) !== null && ($since === null || $end >= $since));
+                $before = $membership->org_role;
+                if ($follows) {
+                    $this->syncOrgRole($accountId, $organizationId, null);
+                }
+
+                return $follows && $membership->refresh()->org_role !== $before ? 1 : 0;
+            });
+        }
+
+        return $changed;
     }
 }

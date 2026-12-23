@@ -21,6 +21,7 @@ type Person = {
     self: boolean;
     email: string | null;
     suggested_admin: boolean;
+    address_match: 'same' | 'unverified' | 'other' | null;
     decided_by: string | null;
     decided_at: string | null;
 };
@@ -142,8 +143,13 @@ function Confirm({ person, base }: { person: Person; base: string }) {
         <PageSection
             title={again ? 'Wieder aufnehmen' : 'Zugehörigkeit bestätigen'}
             columns={1}
-            description={<p>{again ? 'Die Zugehörigkeit wurde entzogen. Frühere Rollen kommen nicht zurück.' : `${invited ? 'Diese Person hat Ihre Einladung angenommen.' : 'Edulog hat diese Person Ihrer Schule zugeordnet.'} Rechte gibt es erst nach Ihrer Bestätigung und mit einer Rolle.`}</p>}
+            description={<p>{again ? 'Die Zugehörigkeit wurde entzogen. Frühere Rollen kommen nicht zurück.' : `${invited ? 'Jemand mit diesem Namen hat Ihre Einladung angenommen.' : 'Edulog hat diese Person Ihrer Schule zugeordnet.'} Rechte gibt es erst nach Ihrer Bestätigung und mit einer Rolle.`}</p>}
         >
+            {invited && !again ? (
+                <Alert variant={person.address_match === 'same' ? 'info' : 'warning'} title={person.address_match === 'other' ? 'Andere E-Mail-Adresse als eingeladen' : person.address_match === 'same' ? 'Adresse stimmt überein' : 'Adresse nicht bestätigt'}>
+                    {person.address_match === 'same' ? 'Angemeldet hat sich, wer die eingeladene Adresse benutzt.' : 'Ein Link lässt sich weitergeben. Fragen Sie bei der Person nach, bevor Sie bestätigen.'}
+                </Alert>
+            ) : null}
             <Checkbox label={`${person.name} arbeitet an unserer Schule.`} checked={staff} onChange={(e) => setStaff(e.target.checked)} />
             {person.suggested_admin ? (
                 <Checkbox label="Auch die Rolle «Organisations-Admin» beantragen" hint="Edulog schlägt das vor. Eine zweite Person muss genehmigen." checked={admin} onChange={(e) => setAdmin(e.target.checked)} />

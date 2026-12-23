@@ -95,7 +95,7 @@ export default function FirstAdmin({ organization, members, request, channels, i
                 </PageSection>
             ) : members.length === 0 ? (
                 <Alert variant="warning" title="Noch keine bestätigte Person">
-                    Die vorgesehene Person muss zuerst zur Schule gehören. Sie meldet sich einmal an; danach bestätigt der Betrieb die Zugehörigkeit im Auftrag der Schule auf der Befehlszeile.
+                    Die vorgesehene Person muss zuerst zur Schule gehören; Ihr eigenes Konto zählt nicht. Sie meldet sich einmal an; danach bestätigt der Betrieb die Zugehörigkeit im Auftrag der Schule auf der Befehlszeile.
                 </Alert>
             ) : (
                 <form onSubmit={create}>

@@ -9,6 +9,7 @@ use App\Portal\PortalRights;
 use App\Portal\PortalSession;
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -28,6 +29,7 @@ final class IdentifyPerson
             $account = $session->outlived() ? null : Account::query()->find($id);
             if ($account === null || PortalRights::locked($account)) {
                 $session->end();
+                Inertia::clearHistory();   // mit «Zurück» ist nach dem Ende der Sitzung nichts mehr lesbar
             } else {
                 $this->context->identify($account);
                 $organization = $session->organizationId() === null ? null : Organization::query()->find($session->organizationId());

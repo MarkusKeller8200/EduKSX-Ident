@@ -39,6 +39,40 @@ final class UnlinkedAccounts
         return $deleted;
     }
 
+    /**
+     * Konten nach einem abgelehnten Vorschlag oder einer abgelehnten Annahme (#150, KONZEPT-IDENT VS7, I15), die in der
+     * Frist zu keiner Organisation gekommen sind. Nie betroffen: Konten mit einer Zugehörigkeit in irgendeinem Zustand,
+     * mit einer Zuweisung oder einer Plattformrolle.
+     *
+     * @return int Anzahl gelöschter Konten
+     */
+    public function pruneUnassigned(): int
+    {
+        $cutoff = Carbon::now()->subDays(max(1, (int) config('ident.accounts.unlinked_days', 30)));
+        $deleted = 0;
+        foreach (Account::query()->where('unassigned_since', '<', $cutoff)->orderBy('id')->pluck('id') as $id) {
+            $deleted += DB::transaction(function () use ($id, $cutoff): int {
+                $account = Account::query()->whereKey($id)->where('unassigned_since', '<', $cutoff)->lockForUpdate()->first();
+                if ($account === null) {
+                    return 0;
+                }
+                foreach (['memberships', 'role_assignments', 'platform_assignments'] as $table) {
+                    if (DB::table($table)->where('account_id', $id)->exists()) {
+                        $account->update(['unassigned_since' => null]);
+
+                        return 0;
+                    }
+                }
+                $this->events->user('deleted', $account);
+                $this->erasure->erase($account, DeletionRegister::REASON_UNASSIGNED);
+
+                return 1;
+            });
+        }
+
+        return $deleted;
+    }
+
     private function delete(Account $account, Carbon $cutoff): int
     {
         return DB::transaction(function () use ($account, $cutoff) {

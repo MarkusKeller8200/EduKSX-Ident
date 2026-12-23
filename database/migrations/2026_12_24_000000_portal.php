@@ -19,6 +19,11 @@ return new class extends Migration
             $t->string('privacy_notice_version', 40)->nullable();
         });
 
+        // seit wann ein Konto nach abgelehntem Vorschlag zu keiner Organisation gehört (VS7, I15)
+        StrictSchema::addColumns('accounts', function (Blueprint $t) {
+            $t->timestamp('unassigned_since')->nullable()->index();
+        });
+
         Schema::create('invitations', function (Blueprint $t) {
             $t->uuid('id')->primary();
             $t->foreignUuid('organization_id')->constrained()->cascadeOnDelete();
@@ -29,6 +34,7 @@ return new class extends Migration
             $t->foreignUuid('invited_by')->nullable()->index()->constrained('accounts')->nullOnDelete();
             $t->foreignUuid('accepted_by')->nullable()->index()->constrained('accounts')->nullOnDelete();
             $t->string('notice_version', 40);
+            $t->string('address_match', 20)->nullable();
             $t->timestamp('expires_at');
             $t->timestamp('decided_at')->nullable();
             $t->unsignedInteger('lock_version')->default(0);
@@ -40,12 +46,17 @@ return new class extends Migration
         StrictSchema::harden('invitations', [
             'invitations_state_check' => "\"state\" in ('open', 'accepted', 'declined', 'withdrawn', 'expired')",
             'invitations_address_check' => "\"state\" = 'open' or (\"email\" is null and \"email_hash\" is null and \"token_hash\" is null)",
+            'invitations_match_check' => "\"address_match\" is null or \"address_match\" in ('same', 'unverified', 'other')",
         ]);
     }
 
     public function down(): void
     {
         Schema::dropIfExists('invitations');
+        Schema::table('accounts', function (Blueprint $t) {
+            $t->dropIndex(['unassigned_since']);
+            $t->dropColumn('unassigned_since');
+        });
         Schema::table('organizations', fn (Blueprint $t) => $t->dropColumn(['portal_enabled_at', 'privacy_notice_url', 'privacy_notice_version']));
     }
 };

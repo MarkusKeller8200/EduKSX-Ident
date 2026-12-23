@@ -170,6 +170,36 @@ class PortalPeopleTest extends TestCase
         $this->post('/portal/schule-waehlen', ['organization' => $this->schuleA->id])->assertSessionHas('error');
     }
 
+    public function test_the_admin_role_follows_begin_end_and_suspension(): void
+    {
+        $role = fn (): string => (string) $this->membership($this->beat)->org_role;
+        $run = fn () => $this->artisan('ident:assign', ['action' => 'prune', '--operator' => 'planer'])->assertSuccessful();
+        $assignment = RoleAssignment::query()->where('account_id', $this->beat->id)->sole();
+        $run();
+        $this->assertSame('admin', $role());
+        $assignment->forceFill(['valid_until' => now()->addDay()])->save();
+        $run();
+        $this->assertSame('admin', $role());
+        $this->travel(2)->days();
+        $run();
+        $this->assertSame('member', $role());
+        $assignment->forceFill(['valid_until' => null, 'valid_from' => now()->addDay()])->save();
+        $run();
+        $this->assertSame('member', $role());
+        $this->travel(2)->days();
+        $run();
+        $this->assertSame('admin', $role());
+        $assignment->forceFill(['state' => RoleAssignment::SUSPENDED])->save();
+        $run();
+        $this->assertSame('member', $role());
+        // ohne Zuweisung entstandene Admin-Rollen bleiben, ebenso solche, die erst nach deren Ende entstanden sind
+        $assignment->forceFill(['state' => RoleAssignment::REVOKED, 'ended_at' => now()])->save();
+        $this->travel(1)->hours();
+        $this->membership($this->beat)->update(['org_role' => 'admin', 'admin_since' => now()]);
+        $run();
+        $this->assertSame('admin', $role());
+    }
+
     public function test_reviews(): void
     {
         $new = $this->staff('neu', 'Nora Neu', $this->schuleA);

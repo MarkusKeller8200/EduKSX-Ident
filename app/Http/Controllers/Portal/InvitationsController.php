@@ -76,7 +76,7 @@ final class InvitationsController extends PortalController
 
         return Inertia::render('invitation', [
             'invitation' => $invitation === null ? null : ['organization' => $invitation->organization->name, 'expires_at' => PortalDates::show($invitation->expires_at),
-                'notice' => ['url' => $invitation->organization->privacy_notice_url, 'version' => $invitation->notice_version]],
+                'notice' => ['url' => $invitation->organization->privacy_notice_url, 'version' => $invitation->organization->privacy_notice_version]],
             'identity' => $identity === null ? null : ['name' => $identity['name'], 'email' => $identity['email']],
         ]);
     }
@@ -91,16 +91,17 @@ final class InvitationsController extends PortalController
 
     public function accept(Request $request, PortalInvitations $invitations): RedirectResponse
     {
-        $request->validate(['notice' => ['accepted']], ['notice.accepted' => 'Bitte bestätigen, dass Sie den Datenschutzhinweis gelesen haben.']);
+        $data = $request->validate(['notice' => ['accepted'], 'version' => ['required', 'string', 'max:40']], ['notice.accepted' => 'Bitte bestätigen, dass Sie den Datenschutzhinweis gelesen haben.']);
         $invitation = PortalInvitations::pending($request->session());
         $identity = PortalInvitations::identity($request->session());
         if ($invitation === null || $identity === null) {
             return redirect()->route('portal.invitation', [], 303)->with('error', 'Bitte den Link aus der Einladung nochmals öffnen und neu anmelden.');
         }
 
-        return $this->attempt('invitation.accept', function () use ($request, $invitations, $invitation, $identity): string {
-            $result = $invitations->accept($invitation, $identity);
+        return $this->attempt('invitation.accept', function () use ($request, $invitations, $invitation, $identity, $data): string {
+            $result = $invitations->accept($invitation, $identity, $data['version']);
             (new PortalSession($request->session()))->start((string) $result['account']->id, $identity['passkey'], $identity['at'], $identity['id_token']);
+            Inertia::clearHistory();
 
             return $result['confirmed'] ? 'Willkommen! Sie gehören jetzt zu '.$invitation->organization->name.'.'
                 : 'Danke! Ihre Schule muss die Zugehörigkeit noch bestätigen. Danach sehen Sie hier Ihre Rollen.';
@@ -117,7 +118,7 @@ final class InvitationsController extends PortalController
             }
             PortalInvitations::forget($request->session());
 
-            return 'Einladung abgelehnt. Es ist kein Konto entstanden, und Ihre Adresse ist gelöscht.';
+            return 'Einladung abgelehnt. Ihre Adresse ist hier gelöscht. Haben Sie sich schon angemeldet, bleibt das Konto beim Anmeldedienst bestehen.';
         }, route('portal.invitation'));
     }
 }

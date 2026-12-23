@@ -42,6 +42,7 @@ final class PortalImport
             $role = $known[mb_strtolower($roleText)] ?? null;
             $line = ['line' => $i + 1, 'person' => $person, 'role' => $role === null ? $roleText : $this->roles->label($role, $this->context->organizationId()),
                 'from' => null, 'until' => null, 'status' => 'error', 'message' => ''];
+            $account = null;
             try {
                 $line['from'] = self::day($row['from'] ?? null);
                 $line['until'] = self::day($row['until'] ?? null);
@@ -56,6 +57,9 @@ final class PortalImport
                 $line = [...$line, ...$this->grant($account, $role, $line['from'], $line['until'], trim((string) ($row['basis'] ?? '')), $apply)];
             } catch (ProblemException $e) {
                 $line = [...$line, 'status' => $e->problemCode === 'already_assigned' ? 'same' : 'error', 'message' => PortalMessage::clean($e->getMessage())];
+                if ($apply && $line['status'] === 'error') {   // jeder abgewiesene Versuch einzeln (VS11), ohne Angaben aus der Datei
+                    $this->context->record('refused', null, ['step' => 'import', 'line' => $i + 1, 'cause' => $e->problemCode, ...($account === null ? [] : ['account_id' => $account->id])], 'denied');
+                }
             } catch (StaleModel|UniqueConstraintViolationException) {
                 $line = [...$line, 'status' => 'error', 'message' => 'Der Stand hat sich inzwischen geändert. Bitte die Liste nochmals prüfen.'];
             }

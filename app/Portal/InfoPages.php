@@ -85,7 +85,7 @@ final class InfoPages
             ['title' => 'Rollen vergeben', 'list' => ['Öffnen Sie die Person und wählen Sie «Rolle vergeben». Unter der Rolle steht, was sie in den Modulen darf.',
                 'Manche Rollen brauchen eine zweite Person. Sie gelten erst, wenn jemand anderes den Antrag genehmigt.', 'Ihre eigenen Rollen können Sie nicht ändern.',
                 'Viele Rollen auf einmal vergeben Sie mit «Rollen importieren». Die Vorschau zeigt vorher, was geschieht.']],
-            ['title' => 'Wenn jemand die Schule verlässt', 'text' => ['Öffnen Sie die Person und wählen Sie «Zugehörigkeit entziehen». Alle Rollen an Ihrer Schule enden sofort. Das Konto selbst bleibt, falls die Person noch zu einer anderen Schule gehört.']],
+            ['title' => 'Wenn jemand die Schule verlässt', 'text' => ['Öffnen Sie die Person und wählen Sie «Zugehörigkeit entziehen». Alle Rollen an Ihrer Schule enden sofort. Das Konto selbst bleibt bestehen; löschen kann es der Betrieb beim Anmeldedienst.']],
             ['title' => 'Etwas geht nicht?', 'text' => ['Bei Fragen zu Ihren Rollen hilft die Admin-Person Ihrer Schule. Fehler im Portal können Sie melden. Schreiben Sie dabei keine Namen und keine Angaben zu Personen.'],
                 'links' => [['label' => 'Fehler melden', 'href' => self::REPOSITORY.'/issues']]],
         ];

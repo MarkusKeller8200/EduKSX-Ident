@@ -141,6 +141,8 @@ return [
             'ident.portal.role' => 'roles',
             'ident.portal.config' => 'roles',
             'ident.portal.invitation.accepted' => 'roles',
+            'ident.portal.invitation.declined' => 'roles',
+            'ident.portal_' => 'roles',   // Freischaltung und Sperre je Schule mit Auftrag (VS16)
         ],
         'end_actions' => [],
         'max_days' => 3650,

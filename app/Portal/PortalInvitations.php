@@ -15,6 +15,7 @@ use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\PseudonymousKey;
 use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -90,15 +91,33 @@ final class PortalInvitations
             throw new ProblemException(403, 'portal_missing_right', 'Für diesen Schritt fehlt Ihnen das Recht.');
         }
         DB::transaction(function () use ($invitation): void {
-            $this->end($this->open((string) $invitation->id), Invitation::WITHDRAWN);
+            self::end($this->open((string) $invitation->id), Invitation::WITHDRAWN);
             $this->context->record('invitation.withdrawn', ['type' => 'invitation', 'id' => (string) $invitation->id]);
         });
+    }
+
+    /** Portal der Schule gesperrt: Alle offenen Einladungen enden, die Adressen sind gelöscht (VS16). */
+    public static function endAll(Organization $organization): int
+    {
+        $open = Invitation::query()->where('organization_id', $organization->id)->where('state', Invitation::OPEN)->lockForUpdate()->get();
+        foreach ($open as $invitation) {
+            self::end($invitation, Invitation::WITHDRAWN);
+        }
+
+        return $open->count();
+    }
+
+    /** @param  Builder<Organization>  $query */
+    private static function released(Builder $query): void
+    {
+        $query->whereNotNull('portal_enabled_at');
     }
 
     /** Link einlösen: merkt die Einladung in der Sitzung. Falsch, benutzt und verfallen sehen gleich aus. */
     public function enter(Session $session, #[\SensitiveParameter] string $token): bool
     {
-        $invitation = strlen($token) > 100 ? null : Invitation::query()->where('token_hash', hash('sha256', $token))->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->first();
+        $invitation = strlen($token) > 100 ? null : Invitation::query()->where('token_hash', hash('sha256', $token))->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())
+            ->whereHas('organization', self::released(...))->first();
         if ($invitation === null) {
             SecurityLog::step('ident.portal.invitation.refused', null, 'denied', null, []);
 
@@ -118,7 +137,8 @@ final class PortalInvitations
             return null;
         }
 
-        return Invitation::query()->whereKey($data['id'])->where('token_hash', $data['hash'])->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->with('organization')->first();
+        return Invitation::query()->whereKey($data['id'])->where('token_hash', $data['hash'])->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())
+            ->whereHas('organization', self::released(...))->with('organization')->first();
     }
 
     /** @param  array{identity: Identity, claims: array<string, mixed>, passkey: bool, authenticated_at: int, confirm: bool, id_token: string}  $login */
@@ -148,7 +168,7 @@ final class PortalInvitations
     public function decline(Invitation $invitation): void
     {
         DB::transaction(function () use ($invitation): void {
-            $this->end($this->open((string) $invitation->id), Invitation::DECLINED);
+            self::end($this->open((string) $invitation->id), Invitation::DECLINED);
             SecurityLog::step('ident.portal.invitation.declined', ['type' => 'invitation', 'id' => (string) $invitation->id], 'ok', (string) $invitation->organization_id, [], null, new Actor('guest'));
         });
     }
@@ -160,10 +180,16 @@ final class PortalInvitations
      * @param  array{issuer: string, subject: string, name: ?string, email: ?string, verified: bool, passkey: bool, at: int, id_token: string, seen: int}  $identity
      * @return array{account: Account, confirmed: bool}
      */
-    public function accept(Invitation $invitation, #[\SensitiveParameter] array $identity): array
+    public function accept(Invitation $invitation, #[\SensitiveParameter] array $identity, string $notice): array
     {
-        return DB::transaction(function () use ($invitation, $identity): array {
+        return DB::transaction(function () use ($invitation, $identity, $notice): array {
             $current = $this->open((string) $invitation->id);
+            if ($current->organization->portal_enabled_at === null) {
+                throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
+            }
+            if (! hash_equals((string) $current->organization->privacy_notice_version, $notice)) {
+                throw new ProblemException(409, 'notice_changed', 'Der Datenschutzhinweis der Schule hat sich geändert. Bitte die neue Fassung lesen und nochmals annehmen.');
+            }
             $address = $current->email;
             $inviter = $current->invited_by === null ? null : Account::query()->find($current->invited_by);
             $account = Account::query()->where('issuer', $identity['issuer'])->where('subject', $identity['subject'])->first();
@@ -176,17 +202,23 @@ final class PortalInvitations
                 $membership->update(['status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'invitation']);
             }
             $membership ??= Membership::query()->create(['account_id' => $account->id, 'organization_id' => $current->organization_id, 'status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'invitation']);
-            $trusted = (bool) config('ident.portal.trust_verified_email') && $identity['verified'] && $address !== null && mb_strtolower((string) $identity['email']) === $address;
-            if ($membership->status === Membership::PROPOSED && $trusted && $inviter !== null && $inviter->id !== $account->id) {
+            $match = match (true) {
+                mb_strtolower((string) $identity['email']) !== (string) $address => Invitation::OTHER_ADDRESS,
+                $identity['verified'] => Invitation::SAME_ADDRESS,
+                default => Invitation::UNVERIFIED_ADDRESS,
+            };
+            $trusted = (bool) config('ident.portal.trust_verified_email') && $match === Invitation::SAME_ADDRESS;
+            if ($membership->status === Membership::PROPOSED && $trusted && $inviter !== null && $inviter->id !== $account->id && ! PortalRights::locked($inviter)) {
                 try {
                     $membership = $this->memberships->confirm($membership, $inviter, [], 'member');
                 } catch (ProblemException) {
                     // die einladende Person verwaltet die Schule nicht mehr: Dann entscheidet die Schule wie bei jedem Vorschlag
                 }
             }
-            $this->end($current, Invitation::ACCEPTED, $account);
+            $current->forceFill(['notice_version' => $notice, 'address_match' => $match]);
+            self::end($current, Invitation::ACCEPTED, $account);
             SecurityLog::step('ident.portal.invitation.accepted', ['type' => 'invitation', 'id' => (string) $current->id], 'ok', (string) $current->organization_id,
-                ['membership_id' => $membership->id, 'confirmed' => $membership->status === Membership::CONFIRMED], null, new Actor('person', (string) $account->id));
+                ['membership_id' => $membership->id, 'confirmed' => $membership->status === Membership::CONFIRMED, 'notice_version' => $notice, 'address' => $match], null, new Actor('person', (string) $account->id));
 
             return ['account' => $account, 'confirmed' => $membership->status === Membership::CONFIRMED];
         });
@@ -204,7 +236,7 @@ final class PortalInvitations
             DB::transaction(function () use ($id, &$expired): void {
                 $current = Invitation::query()->whereKey($id)->where('state', Invitation::OPEN)->lockForUpdate()->first();
                 if ($current !== null) {
-                    $this->end($current, Invitation::EXPIRED);
+                    self::end($current, Invitation::EXPIRED);
                     SecurityLog::step('ident.portal.invitation.expired', ['type' => 'invitation', 'id' => (string) $id], 'ok', (string) $current->organization_id, [], null, new Actor('system'));
                     $expired++;
                 }
@@ -220,7 +252,7 @@ final class PortalInvitations
             ?? throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
     }
 
-    private function end(Invitation $invitation, string $state, ?Account $account = null): void
+    private static function end(Invitation $invitation, string $state, ?Account $account = null): void
     {
         $invitation->forceFill(['state' => $state, 'decided_at' => Carbon::now(), 'accepted_by' => $account?->id, 'email' => null, 'email_hash' => null, 'token_hash' => null])->save();
     }

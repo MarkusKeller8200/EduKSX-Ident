@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $invited_by
  * @property ?string $accepted_by
  * @property string $notice_version
+ * @property ?string $address_match
  * @property Carbon $expires_at
  * @property ?Carbon $decided_at
  * @property-read Organization $organization
@@ -39,6 +40,13 @@ class Invitation extends Model
     public const WITHDRAWN = 'withdrawn';
 
     public const EXPIRED = 'expired';
+
+    /** Adresse der Anmeldung gegenüber der eingeladenen: bestätigt gleich, gleich ohne Bestätigung, anders. */
+    public const SAME_ADDRESS = 'same';
+
+    public const UNVERIFIED_ADDRESS = 'unverified';
+
+    public const OTHER_ADDRESS = 'other';
 
     protected $guarded = ['id', 'lock_version'];
 

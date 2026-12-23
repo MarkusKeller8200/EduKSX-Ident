@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Access\AccessRegister;
 use App\Models\Account;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\PlatformAssignment;
 use App\Models\RoleAssignment;
@@ -85,6 +86,11 @@ class PortalOperatorTest extends TestCase
         $code = $this->post($url, ['action' => 'code', 'channel' => 'phone'])->assertOk()->inertiaProps('issued');
         $this->assertSame('code', $code['kind']);
         $this->post($url, ['action' => 'withdraw'])->assertSessionHas('success');
+        $this->assertDatabaseHas('security_events', ['action' => 'ident.first_admin.members_viewed', 'organization_id' => $this->schuleB->id]);
+        $this->page("/portal/betrieb/schulen/{$this->schuleA->id}/erste-admin-person", 'operator/first-admin', fn (AssertableInertia $p) => $p->where('members', []));
+        Membership::query()->create(['account_id' => $this->anna->id, 'organization_id' => $this->schuleB->id, 'status' => Membership::CONFIRMED, 'org_role' => 'member', 'source' => 'manual']);
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->has('members', 1));
+        $this->post($url, ['action' => 'create', 'account_id' => $this->anna->id, 'function' => 'Präsidium der Schulpflege', 'channel' => 'mail', 'order' => 'A-4'])->assertSessionHas('error');
         $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('request', null));
     }
 

@@ -21,7 +21,12 @@ final class LoginController extends PortalController
 
     public function show(): Response|RedirectResponse
     {
-        return $this->context->known() ? redirect()->route('portal.home') : Inertia::render('login', ['configured' => PortalLogin::configured()]);
+        if ($this->context->known()) {
+            return redirect()->route('portal.home');
+        }
+        Inertia::clearHistory();   // auch eine still abgelaufene Sitzung hinterlässt nichts Lesbares im Verlauf
+
+        return Inertia::render('login', ['configured' => PortalLogin::configured()]);
     }
 
     public function start(Request $request, PortalLogin $login): RedirectResponse
@@ -72,6 +77,7 @@ final class LoginController extends PortalController
             return redirect()->route('portal.login')->with('error', 'Mit dieser Anmeldung gibt es im Portal noch keinen Zugang. Gehören Sie zu einer Schule, hilft deren Admin-Person weiter.');
         }
         $session->start((string) $account->id, $result['passkey'], $result['authenticated_at'], $result['id_token']);
+        Inertia::clearHistory();
         $this->context->identify($account);
         $this->context->record('login', null, ['passkey' => $result['passkey']]);
 

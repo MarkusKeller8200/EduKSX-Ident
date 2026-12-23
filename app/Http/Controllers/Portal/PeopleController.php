@@ -93,7 +93,9 @@ final class PeopleController extends PortalController
             && ($a->valid_until === null || $a->valid_until > now()));
 
         return Inertia::render('school/person', [
-            'person' => [...$this->person($current), 'email' => $namesakes ? $account?->email : null, 'suggested_admin' => $current->status === Membership::PROPOSED && $current->org_role === 'admin',
+            'person' => [...$this->person($current), 'address_match' => $current->status === Membership::PROPOSED && $current->source === 'invitation'
+                ? Invitation::query()->where('organization_id', $id)->where('accepted_by', $current->account_id)->latest('decided_at')->value('address_match') : null,
+                'email' => $namesakes ? $account?->email : null, 'suggested_admin' => $current->status === Membership::PROPOSED && $current->org_role === 'admin',
                 'decided_by' => $current->decided_at === null ? null : ($current->getAttribute('decided_by') === null ? 'Betrieb' : $this->actor($current->getAttribute('decided_by'))),
                 'decided_at' => PortalDates::show($current->decided_at)],
             'assignments' => $open->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'effects' => $this->roles->effects($a->function_role, $id)])->values()->all(),

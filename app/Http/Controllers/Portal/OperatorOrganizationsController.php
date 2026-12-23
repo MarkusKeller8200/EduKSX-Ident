@@ -10,6 +10,7 @@ use App\Models\OrganizationAlias;
 use App\Models\RoleAssignment;
 use App\Outbox\IdentEvents;
 use App\Portal\PortalDates;
+use App\Portal\PortalInvitations;
 use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
@@ -144,10 +145,11 @@ final class OperatorOrganizationsController extends PortalController
             DB::transaction(function () use ($current, $data): void {
                 $data['enabled'] ? $current->update(['portal_enabled_at' => $current->portal_enabled_at ?? now(), 'privacy_notice_url' => $data['notice_url'], 'privacy_notice_version' => $data['notice_version']])
                     : $current->update(['portal_enabled_at' => null]);
-                $this->context->recordOperator($data['enabled'] ? 'portal_enabled' : 'portal_disabled', (string) $current->id, ['order' => $data['order'], 'notice_version' => $current->privacy_notice_version]);
+                $ended = $data['enabled'] ? [] : ['invitations_ended' => PortalInvitations::endAll($current)];
+                $this->context->recordOperator($data['enabled'] ? 'portal_enabled' : 'portal_disabled', (string) $current->id, ['order' => $data['order'], 'notice_version' => $current->privacy_notice_version, ...$ended]);
             });
 
-            return $data['enabled'] ? 'Das Portal ist für diese Schule freigeschaltet.' : 'Das Portal ist für diese Schule gesperrt.';
+            return $data['enabled'] ? 'Das Portal ist für diese Schule freigeschaltet.' : 'Das Portal ist für diese Schule gesperrt. Offene Einladungen gelten nicht mehr.';
         });
     }
 
@@ -172,6 +174,9 @@ final class OperatorOrganizationsController extends PortalController
                 $account = $member?->account;
                 if ($account === null) {
                     throw new ProblemException(422, 'unknown_account', 'Diese Person gehört nicht zur Schule.');
+                }
+                if ($account->id === $this->context->account()->id) {
+                    throw new ProblemException(403, 'portal_own_account', 'Sich selbst können Sie nicht vorschlagen. Das übernimmt eine andere Person des Betriebs.');
                 }
                 DB::transaction(function () use ($first, $current, $account, $data, $operator, &$issued): void {
                     ['request' => $request, 'token' => $token] = $first->create($current, $account, (string) $data['function'], (string) $data['channel'], (string) $data['order'], $operator);
@@ -201,10 +206,16 @@ final class OperatorOrganizationsController extends PortalController
     private function firstAdminPage(Organization $o, ?array $issued): Response
     {
         $open = $this->openRequest($o);
+        $admins = $this->admins()[$o->id] ?? 0;
+        // Namen der Schule nur, solange der Betrieb jemanden vorschlagen muss, und mit Eintrag bei der Schule (VS12)
+        $choose = $open === null && $admins === 0;
+        if ($choose) {
+            $this->context->recordOperator('first_admin.members_viewed', (string) $o->id);
+        }
 
         return Inertia::render('operator/first-admin', [
-            'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $this->admins()[$o->id] ?? 0],
-            'members' => Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->with('account')->get()
+            'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $admins],
+            'members' => ! $choose ? [] : Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->where('account_id', '!=', $this->context->account()->id)->with('account')->get()
                 ->map(fn (Membership $m): array => ['value' => $m->account_id, 'label' => self::name($m->account)])->sortBy('label')->values()->all(),
             'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at)],
             'channels' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(self::CHANNELS), self::CHANNELS),

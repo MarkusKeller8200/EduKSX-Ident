@@ -9,7 +9,7 @@ import { useSend } from '@/lib/send';
 
 type Props = {
     invitation: { organization: string; expires_at: string | null; notice: { url: string | null; version: string } } | null;
-    identity: { name: string; email: string } | null;
+    identity: { name: string | null; email: string | null } | null;
 };
 
 /** Einladung annehmen: Link einlösen, anmelden, annehmen. Der geheime Teil steht hinter «#» und kommt so nie in ein Protokoll. */
@@ -24,6 +24,15 @@ export default function Invitation({ invitation, identity }: Props) {
             router.post('/portal/einladung', { token }, { replace: true });
         }
     }, [token]);
+
+    const notice = invitation?.notice.url ? (
+        <p className="text-sm">
+            <a href={invitation.notice.url} target="_blank" rel="noreferrer" className={`underline underline-offset-4 ${FOCUS_RING}`}>
+                Datenschutzhinweis der Schule lesen (neuer Tab)
+            </a>
+            <span className="block text-muted-foreground">Fassung {invitation.notice.version}</span>
+        </p>
+    ) : null;
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -45,6 +54,8 @@ export default function Invitation({ invitation, identity }: Props) {
                         ) : identity === null ? (
                             <>
                                 <p className="text-sm">Melden Sie sich zuerst an. Haben Sie noch kein Konto, können Sie es dort anlegen. Verwenden Sie die Adresse, an die die Einladung ging.</p>
+                                <p className="text-sm">Bei der Anmeldung erhält EduKSX-Ident Ihren Namen und Ihre E-Mail-Adresse. Gespeichert werden sie erst, wenn Sie annehmen.</p>
+                                {notice}
                                 <a href="/portal/anmelden/start?neu=1" className={buttonClasses({ size: 'lg', className: 'w-full' })}>
                                     Weiter zur Anmeldung
                                 </a>
@@ -57,13 +68,9 @@ export default function Invitation({ invitation, identity }: Props) {
                                     <dd className="wrap-anywhere">{identity.email}</dd>
                                 </dl>
                                 <p className="text-sm">Mit dem Annehmen entsteht Ihr Konto bei EduKSX-Ident. Gespeichert werden Name, E-Mail-Adresse und Ihre Zugehörigkeit zur Schule.</p>
-                                {invitation.notice.url ? (
-                                    <a href={invitation.notice.url} target="_blank" rel="noreferrer" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
-                                        Datenschutzhinweis der Schule lesen (neuer Tab)
-                                    </a>
-                                ) : null}
+                                {notice}
                                 <Checkbox label="Ich habe den Datenschutzhinweis gelesen." checked={read} onChange={(e) => setRead(e.target.checked)} />
-                                <Button size="lg" disabled={!read} loading={busy} onClick={() => void send('/portal/einladung/annehmen', { notice: read })}>
+                                <Button size="lg" disabled={!read} loading={busy} onClick={() => void send('/portal/einladung/annehmen', { notice: read, version: invitation.notice.version })}>
                                     Einladung annehmen
                                 </Button>
                                 <a href="/portal/anmelden/start?neu=1" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
