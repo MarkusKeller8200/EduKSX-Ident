@@ -46,6 +46,12 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Zugangsrolle im Manifest gekennzeichnet (#180, Architektur KONZEPT-ROLLEN §8j GR1, Core #493):** Zugangsrolle ist nur noch
+  die Modulrolle, die das Manifest mit `access_role` nennt; «ohne Rechte» genügt nicht mehr. Jede andere Rolle ohne Rechte
+  ist nur für Funktionen der Governance zulässig, sonst weist Ident das Manifest ab. Eine schon genehmigte Fassung ohne
+  Kennzeichnung gilt weiter, aber ohne Zugangsrolle; die Freigabe der Schule wirkt wieder, sobald eine Fassung mit
+  Kennzeichnung derselben Rolle genehmigt ist. **Reihenfolge:** zuerst Ident, dann das Modul (BETRIEB §13).
+- **eduksx/core auf `^0.12.0-beta.8`** (Vorabversion, #180): keine Migration in Ident. Vor der fertigen 0.4.0 auf die fertige 0.12.0 heben.
 - **Fachliche Plattformrollen (#177, Architektur KONZEPT-ROLLEN §8k FS9 b):** Kennzeichnet eine neue Fassung des Manifests eine
   Plattformrolle neu als fachlich oder bringt sie eine neue fachliche Plattformrolle mit geschützten Rechten, bestätigt eine
   zweite Person ohne diese Rolle. Das gilt auch für die erste Freigabe eines Moduls.

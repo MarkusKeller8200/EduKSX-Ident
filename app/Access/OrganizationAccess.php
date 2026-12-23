@@ -104,7 +104,8 @@ final class OrganizationAccess
 
     /**
      * Freigegebener Stand der Schule: Modulrolle → Recht → Fingerabdruck, wie ihn der Core lokal führt (#166, FS1).
-     * Ohne Plattformrollen, die keine Schule freigibt (FS9). Ohne veröffentlichte Version gilt die Vorlage, also alles.
+     * Ohne Plattformrollen, die keine Schule freigibt (FS9). Ohne veröffentlichte Version gilt die Vorlage, also
+     * alles: der erste Stand der Schule. Vor jeder neuen Fassung hält {@see AccessConfigurations::switchManifest()} ihn fest.
      *
      * @param  array<string, mixed>  $manifest
      * @return array<string, array<string, string>>

@@ -403,14 +403,9 @@ final class AccessConfigurations
         $problems = RoleMapping::problems([...$manifest, CustomRole::MANIFEST_KEY => $own], $content);
         $moduleRoles = is_array($manifest['roles'] ?? null) ? $manifest['roles'] : [];
         $accessRoles = AccessRole::names($manifest);
-        $governanceOnly = AccessRole::governanceOnly($manifest);
         foreach ($content as $role => $assigned) {
             if (array_intersect($accessRoles, $assigned) !== []) {
                 $problems[] = "Rolle «{$role}»: Die Zugangsrolle steht nie in der Zuordnung; sie hat eine eigene Freigabe (GR3).";
-            }
-            $outside = array_intersect($governanceOnly, $assigned);
-            if ($outside !== [] && ! AccessRole::isGovernance($role, $own)) {
-                $problems[] = "Rolle «{$role}»: ".implode(', ', $outside).' hat keine Rechte und ist nur für Funktionen der Governance zulässig (GR1).';
             }
             // auch abgeleitete Rollen: Halt und eingeschränkte Bearbeitung nie an Verwaltung oder ICT (A7, E84 f)
             if (OrganizationAccess::neverSpecial($role, $own)

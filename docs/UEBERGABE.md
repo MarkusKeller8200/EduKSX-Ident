@@ -10,10 +10,10 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.9; Mei
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.9** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174 und #177; sie
+  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.10** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177 und #180; sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.11) plus `'ident.hold_' => 'holds'`
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.8) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: Offen.
 
 **Offene Issues und ihr Status**
@@ -26,6 +26,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.9; Mei
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
+| #180 | 0.4.0 | Im Test | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test zuerst Ident, dann das Glossary. Die fertige 0.4.0 braucht die fertige Core 0.12.0 |
 | #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test, sobald das Glossary `member` im Manifest führt. Ansicht im Portal: #150 |
 | #162 | 0.4.0 | Im Test | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; auf test `interruptOnError` belegen |
 | #174 | 0.4.0 | Im Test | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen, dass die Verwaltung von Zitadel erreichbar bleibt (BETRIEB §9c) |

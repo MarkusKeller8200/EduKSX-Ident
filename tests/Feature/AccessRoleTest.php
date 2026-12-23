@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Access\AccessConfigurations;
 use App\Access\AccessRegister;
+use App\Access\AccessRole;
 use App\Access\OrganizationAccess;
 use App\Access\OrganizationRoles;
 use App\Access\RoleAssignments;
@@ -15,6 +16,7 @@ use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Access\ManifestRelease;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
@@ -51,6 +53,7 @@ final class AccessRoleTest extends TestCase
     {
         $access = self::access();
         $access['roles']['member'] = [];
+        $access['access_role'] = 'member';
         foreach ($for as $role) {
             $access['function_roles'][$role] = [...$access['function_roles'][$role] ?? [], 'member'];
         }
@@ -207,6 +210,7 @@ final class AccessRoleTest extends TestCase
         $renamed = self::withMember([]);
         unset($renamed['roles']['member']);
         $renamed['roles']['account'] = [];
+        $renamed['access_role'] = 'account';
         $renamed['function_roles']['operations.caretaker'] = ['account'];
         $this->update($renamed);
         $this->assertSame([], $this->roles('940'), 'eine andere Zugangsrolle braucht eine neue Freigabe');
@@ -240,6 +244,7 @@ final class AccessRoleTest extends TestCase
         $this->publish(app(AccessConfigurations::class)->draft($this->schuleA, $this->glossary, [], true, $this->admin, self::ORDER, 'test-op'), false);
         $access = self::withMember(['operations.caretaker', 'operations.cleaner', 'pedagogy.teacher', 'pedagogy.class_teacher']);
         $access['roles']['member'] = ['terms.read'];
+        unset($access['access_role']);
         $this->update($access);
         $this->claims(['user' => ['id' => '947'], 'application' => ['client_id' => 'client-glossary']])->assertJsonPath('forwardedStatusCode', 403);   // auch lernend (OA4 c)
         $this->assertSame([], $this->roles('948'));
@@ -310,15 +315,55 @@ final class AccessRoleTest extends TestCase
         };
         $two = self::withMember(['pedagogy.teacher']);
         $two['roles']['guest'] = [];
-        $this->assertStringContainsString('Höchstens eine', $check($two));
+        $this->assertStringContainsString('«guest»', $check($two), 'nicht gekennzeichnet und nicht für die Governance');
+        $unmarked = self::withMember(['pedagogy.teacher']);
+        unset($unmarked['access_role']);
+        $this->assertStringContainsString('gekennzeichnete Zugangsrolle', $check($unmarked));
+        foreach (['reader', 'missing', ['member']] as $marked) {
+            $this->assertStringContainsString('access_role', $check([...$unmarked, 'access_role' => $marked]));
+        }
         // Rolle ohne Rechte allein für die Governance (z. B. `audit_hold` der Registry): keine Zugangsrolle
         $registry = self::withMember(['pedagogy.teacher']);
         $registry['roles']['audit_hold'] = [];
         $registry['function_roles']['governance.security_officer'] = ['audit_hold'];
         $this->assertSame('', $check($registry));
-        foreach (['pupil.student', 'parent.guardian', 'org_admin', 'external.specialist', 'board.president'] as $role) {
+        foreach (['pupil.student', 'parent.guardian', 'org_admin', 'external.specialist', 'board.president', 'governance.security_officer'] as $role) {
             $this->assertStringContainsString('nur für Mitarbeitende', $check(self::withMember([$role])), $role);
         }
+    }
+
+    /** Fassung aus der Zeit vor der Kennzeichnung (#180): keine Zugangsrolle, aber Tokens und Entwürfe gehen weiter. */
+    public function test_an_approved_manifest_without_the_mark_has_no_access_role(): void
+    {
+        $this->grant($this->person('985', $this->schuleA), 'pedagogy.teacher', $this->admin);
+        $this->grant($this->person('986', $this->schuleA), 'operations.caretaker', $this->admin);
+        $this->publish($this->draft(['pedagogy.teacher', 'operations.caretaker']));
+        $marked = self::withMember(['pedagogy.teacher', 'pedagogy.class_teacher', 'operations.caretaker']);
+        $old = $marked;
+        unset($old['access_role']);
+        DB::table('module_access_manifests')->where('module_id', $this->glossary->id)->where('fingerprint', AccessManifest::fingerprint($marked))->update(['access' => json_encode($old), 'fingerprint' => AccessManifest::fingerprint($old)]);
+
+        $this->assertSame(['reader'], $this->roles('985'));
+        $this->assertSame([], $this->roles('986'));
+        $this->refused(fn () => $this->draft(['pedagogy.teacher']), 'keine Zugangsrolle');
+        $this->assertArrayNotHasKey('operations.caretaker/member', AccessRole::snapshot($old)['@template'], 'gilt nie als freigegeben');
+
+        $this->update($marked);
+        $this->assertSame(['reader', 'member'], $this->roles('985'), 'gekennzeichnet: die Freigabe der Schule gilt weiter');
+        $this->assertSame(['member'], $this->roles('986'));
+    }
+
+    public function test_a_lost_mark_ends_the_release(): void
+    {
+        $this->grant($this->person('987', $this->schuleA), 'pedagogy.teacher', $this->admin);
+        $this->publish($this->draft(['pedagogy.teacher']));
+        $governance = self::access();
+        $governance['roles']['member'] = [];
+        $governance['function_roles']['governance.security_officer'] = ['member'];
+        $this->update($governance);
+        $this->assertSame(['reader'], $this->roles('987'));
+        $this->update(self::withMember(['pedagogy.teacher']));
+        $this->assertSame(['reader'], $this->roles('987'), 'wieder gekennzeichnet: neue Freigabe nötig (GR3)');
     }
 
     public function test_a_role_without_rights_for_governance_works_as_before(): void

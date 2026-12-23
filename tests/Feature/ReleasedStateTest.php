@@ -125,6 +125,7 @@ final class ReleasedStateTest extends TestCase
     {
         $this->update(function (array $access): array {
             $access['roles']['member'] = [];
+            $access['access_role'] = 'member';
 
             return $access;
         });
