@@ -78,6 +78,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 |---|---|
 | Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, Entwurfs-PR | Im Test |
 | Zweite Runde: 14 Mängel behoben, zweite Admin-Person über die vorgesetzte Stelle (#188), Mails ab Werk aus (#192), alte Admin-Rollen (#103); Befunde B1–B13 im Plan | Im Test |
+| Dritte Runde: Erste Person einer Schule ohne Edulog, Konto für Betreiberpersonen (#188), Befunde C1–C6 und D1–D7 im Plan | Im Test |
 | Fragenliste mit den selbst getroffenen Entscheiden durchgehen | Offen |
 | Erprobung auf test (#191) | Offen |
 

@@ -58,13 +58,15 @@ final class PortalRoles
     public function options(string $organizationId): array
     {
         $out = [];
+        $parents = $this->access->roles($organizationId);
         foreach ([...RoleCatalog::assignable(), ...array_keys($this->own($organizationId))] as $role) {
             if (! $this->offered($role, $organizationId)) {
                 continue;
             }
+            $base = CustomRole::base($role, $parents) ?? $role;   // eigene Rollen erben die Pflicht zum Enddatum
             $out[] = ['key' => $role, 'label' => $this->label($role, $organizationId), 'area' => self::area($role),
                 'second_person' => $this->assignments->needsSecondPerson($role, $organizationId), 'basis' => RoleCatalog::basisRequired($role),
-                'expiry' => AssignmentRules::problems($this->probe($role, 'organization', null)) !== AssignmentRules::problems($this->probe($role, 'organization', new DateTimeImmutable('@86400'))),
+                'expiry' => AssignmentRules::problems($this->probe($base, 'organization', null)) !== AssignmentRules::problems($this->probe($base, 'organization', new DateTimeImmutable('@86400'))),
                 'scopes' => $this->scopes($role)];
         }
 

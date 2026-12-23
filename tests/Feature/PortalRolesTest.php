@@ -41,6 +41,7 @@ class PortalRolesTest extends TestCase
         $this->assertSame($status, array_column($result['rows'], 'status'));
         $this->assertFalse($result['applied']);
         $this->assertSame($result['rows'][3]['message'], $result['rows'][4]['message'], 'fremd und unbekannt sehen gleich aus');
+        $this->assertSame(['31.02.2027', '1.8.27', '31.07.2099'], [$result['rows'][6]['until'], ...array_values(array_intersect_key($this->post('/portal/schule/import', ['rows' => [[...$rows[0], 'from' => '1.8.27']]])->inertiaProps('result')['rows'][0], ['from' => 1, 'until' => 1]))], 'die Fehlerdatei verliert keine Angabe');
         $this->assertDatabaseCount('role_assignments', 2);
 
         $result = $this->post('/portal/schule/import', ['rows' => $rows, 'apply' => true])->assertOk()->inertiaProps('result');

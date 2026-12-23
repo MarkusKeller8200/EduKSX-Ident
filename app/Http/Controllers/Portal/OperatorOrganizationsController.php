@@ -240,7 +240,10 @@ final class OperatorOrganizationsController extends PortalController
                 return 'Einladung zurückgezogen. Der Link gilt nicht mehr.';
             }
             DB::transaction(function () use ($current, $data, &$confirmed): void {
-                Organization::query()->whereKey($current->id)->lockForUpdate()->first();
+                $organization = Organization::query()->whereKey($current->id)->lockForUpdate()->firstOrFail();
+                if ($organization->portal_enabled_at === null) {
+                    throw new ProblemException(409, 'portal_closed', 'Bitte zuerst das Portal für diese Schule freischalten.');
+                }
                 if (app(RoleAssignments::class)->hasOrgAdmin($current)) {
                     throw new ProblemException(409, 'has_admin', 'Diese Schule hat eine Admin-Person. Sie bestätigt ihre Personen selbst.');
                 }
@@ -250,7 +253,7 @@ final class OperatorOrganizationsController extends PortalController
                     throw new ProblemException(403, 'portal_own_account', 'Sich selbst können Sie nicht bestätigen. Das übernimmt eine andere Person des Betriebs.');
                 }
                 app(Memberships::class)->confirm($membership, null, [], 'member');
-                $this->context->recordOperator('membership.confirmed', (string) $current->id, ['membership_id' => $membership->id, 'order' => $data['order']]);
+                $this->context->recordOperator('first_admin.member_confirmed', (string) $current->id, ['membership_id' => $membership->id, 'order' => $data['order']]);
                 $confirmed = $membership->account;
             });
             PortalMail::membership($current, $confirmed, PortalMail::CONFIRMED);

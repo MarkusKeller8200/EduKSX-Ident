@@ -145,6 +145,8 @@ return [
             'ident.portal.config' => 'roles',
             'ident.portal.invitation.accepted' => 'roles',
             'ident.portal.invitation.declined' => 'roles',
+            'ident.first_admin.invited' => 'roles',   // Betrieb im Auftrag der Schule: gleiche Frist wie deren eigene Entscheide
+            'ident.first_admin.member_confirmed' => 'roles',
             'ident.portal_' => 'roles',   // Freischaltung und Sperre je Schule mit Auftrag (VS16)
         ],
         'end_actions' => [],

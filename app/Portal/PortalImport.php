@@ -46,7 +46,8 @@ final class PortalImport
             $roleText = trim((string) ($row['role'] ?? ''));
             $role = $known[mb_strtolower($roleText)] ?? null;
             $line = ['line' => $i + 1, 'person' => $person, 'role' => $role === null ? $roleText : $this->roles->label($role, $this->context->organizationId()),
-                'from' => null, 'until' => null, 'basis' => trim((string) ($row['basis'] ?? '')), 'status' => 'error', 'message' => ''];
+                // Rohwert, bis er als Datum gelesen ist: Sonst fehlte er in der Fehlerdatei und die Rolle gälte beim nächsten Mal unbefristet
+                'from' => self::text($row['from'] ?? null), 'until' => self::text($row['until'] ?? null), 'basis' => trim((string) ($row['basis'] ?? '')), 'status' => 'error', 'message' => ''];
             $account = null;
             try {
                 foreach (self::LENGTHS as $key => $length) {
@@ -132,6 +133,13 @@ final class PortalImport
         }
 
         return $out;
+    }
+
+    private static function text(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 
     /** Datum als JJJJ-MM-TT oder wie in der Schweiz üblich als T.M.JJJJ. */

@@ -14,7 +14,9 @@ use App\Portal\PortalOperators;
 use App\Portal\PortalRoles;
 use EduKSX\Core\Eloquent\StaleModel;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 
@@ -36,7 +38,12 @@ abstract class PortalController
             $this->context->record('refused', null, ['step' => $name, 'cause' => $e instanceof ProblemException ? $e->problemCode : 'module_rejected'], 'denied');
 
             return back(303)->with('error', PortalMessage::clean($e->getMessage()));
-        } catch (StaleModel|UniqueConstraintViolationException) {
+        } catch (StaleModel|QueryException|DeadlockException $e) {
+            // zwei Personen am selben Datensatz: doppelter Eintrag, Verklemmung oder gescheiterte Reihenfolge; alles andere ist ein Fehler
+            if ($e instanceof QueryException && ! $e instanceof UniqueConstraintViolationException && ! in_array((string) $e->getCode(), ['40P01', '40001'], true)) {
+                throw $e;
+            }
+
             return back(303)->with('error', 'Der Stand hat sich inzwischen geändert. Bitte prüfen und den Schritt wiederholen.');
         }
 

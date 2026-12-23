@@ -1,6 +1,6 @@
 import { Alert, Button, Combobox, Field, Input, NativeSelect } from '@eduksx/ui';
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import CopyField from '@/components/copy-field';
 import Layout from '@/components/layout';
@@ -32,6 +32,13 @@ export default function FirstAdmin({ organization, members, waiting, request, pr
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const url = `/portal/betrieb/schulen/${organization.id}/erste-admin-person`;
+    const once = useRef<HTMLDivElement>(null);
+    // Link und Code erscheinen oben und nur einmal, der Knopf dazu steht weiter unten
+    useEffect(() => {
+        if (issued !== null) {
+            once.current?.scrollIntoView({ block: 'center' });
+        }
+    }, [issued]);
     const [person, setPerson] = useState<string | null>(null);
     const eligible = waiting.filter((item) => !item.own);
     const [chosen, setChosen] = useState(eligible.length === 1 ? eligible[0].id : '');
@@ -65,21 +72,23 @@ export default function FirstAdmin({ organization, members, waiting, request, pr
             <PageBand title={title} back={{ href: `/portal/betrieb/schulen/${organization.id}`, label: organization.name }}>
                 {second ? 'Solange eine Schule nur eine Admin-Person hat, kann dort niemand die zweite genehmigen.' : 'Die Schule bestätigt selbst, wer sie verwaltet.'} Dafür erhält eine vorgesetzte Stelle einen Link und einen Code, auf zwei verschiedenen Wegen.
             </PageBand>
-            {issued?.kind === 'invitation' ? (
-                <Alert variant="success" title="Link für die eingeladene Person" announce>
-                    <div className="flex flex-col gap-2">
-                        <span>Erscheint nur jetzt. Senden Sie ihn der Person. Nach dem Annehmen bestätigen Sie sie hier.</span>
-                        <CopyField value={issued.value} about="Link" />
-                    </div>
-                </Alert>
-            ) : issued ? (
-                <Alert variant="success" title={issued.kind === 'link' ? 'Link für die bestätigende Stelle' : 'Code für die bestätigende Stelle'} announce>
-                    <div className="flex flex-col gap-2">
-                        <span>Erscheint nur jetzt. {issued.kind === 'link' ? 'Senden Sie ihn auf dem gewählten Weg.' : 'Übermitteln Sie ihn auf einem anderen Weg als den Link.'}</span>
-                        <CopyField value={issued.value} about={issued.kind === 'link' ? 'Link' : 'Code'} />
-                    </div>
-                </Alert>
-            ) : null}
+            <div ref={once} className="empty:hidden">
+                {issued?.kind === 'invitation' ? (
+                    <Alert variant="success" title="Link für die eingeladene Person" announce>
+                        <div className="flex flex-col gap-2">
+                            <span>Erscheint nur jetzt. Senden Sie ihn der Person. Nach dem Annehmen bestätigen Sie sie hier.</span>
+                            <CopyField value={issued.value} about="Link" />
+                        </div>
+                    </Alert>
+                ) : issued ? (
+                    <Alert variant="success" title={issued.kind === 'link' ? 'Link für die bestätigende Stelle' : 'Code für die bestätigende Stelle'} announce>
+                        <div className="flex flex-col gap-2">
+                            <span>Erscheint nur jetzt. {issued.kind === 'link' ? 'Senden Sie ihn auf dem gewählten Weg.' : 'Übermitteln Sie ihn auf einem anderen Weg als den Link.'}</span>
+                            <CopyField value={issued.value} about={issued.kind === 'link' ? 'Link' : 'Code'} />
+                        </div>
+                    </Alert>
+                ) : null}
+            </div>
             {request ? (
                 <PageSection title="Offene Bestätigung" columns={1}>
                     <dl className="grid gap-3 text-sm sm:grid-cols-3">
@@ -187,13 +196,13 @@ function FirstPerson({ url, organization, proposals, invitation, enabled }: Pick
 
     return (
         <>
-            {proposals.length > 0 ? (
+            {proposals.length > 0 && enabled ? (
                 <form onSubmit={confirm}>
                     <PageSection title="Zugehörigkeit bestätigen" description={<p>Bestätigen Sie nur die Person, die im Auftrag der Schule steht. Sie erhält damit noch keine Rolle.</p>}>
                         <Field label="Person" hint={picked?.traits} required error={errors.membership_id}>
                             <Combobox options={proposals.map((item) => ({ value: item.id, label: item.person }))} value={chosen} onChange={setChosen} placeholder="Person suchen" emptyText="Niemand gefunden" />
                         </Field>
-                        <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required>
+                        <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>
                             <Input value={confirmOrder} maxLength={100} onChange={(e) => setConfirmOrder(e.target.value)} />
                         </Field>
                         <div className="sm:col-span-2">
@@ -205,8 +214,8 @@ function FirstPerson({ url, organization, proposals, invitation, enabled }: Pick
                 </form>
             ) : null}
             {!enabled ? (
-                <Alert variant="info" title="Einladen geht nach dem Freischalten">
-                    Schalten Sie zuerst bei «{organization.name}» das Portal frei. Dazu gehört der Datenschutzhinweis der Schule.
+                <Alert variant="info" title="Zuerst das Portal freischalten">
+                    Einladen und bestätigen geht erst, wenn das Portal für «{organization.name}» frei ist. Dazu gehört der Datenschutzhinweis der Schule.
                 </Alert>
             ) : (
                 <form onSubmit={invite}>
@@ -224,7 +233,7 @@ function FirstPerson({ url, organization, proposals, invitation, enabled }: Pick
                         <Field label="E-Mail-Adresse" hint="Die Adresse aus dem Auftrag der Schule" required error={errors.email}>
                             <Input type="email" value={email} maxLength={254} autoComplete="off" onChange={(e) => setEmail(e.target.value)} />
                         </Field>
-                        <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required>
+                        <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>
                             <Input value={order} maxLength={100} onChange={(e) => setOrder(e.target.value)} />
                         </Field>
                         <div className="sm:col-span-2">

@@ -11,11 +11,11 @@ export function Flash() {
     const invalid = Object.values(errors ?? {});
 
     useEffect(() => {
-        if ((flash.success || flash.error) && ref.current) {
+        if ((flash.success || flash.error || invalid.length > 0) && ref.current) {
             ref.current.scrollIntoView({ block: 'center' });
             ref.current.focus({ preventScroll: true });
         }
-    }, [flash]);
+    }, [flash, errors]);
 
     if (!flash.error && !flash.success && invalid.length === 0) {
         return null;

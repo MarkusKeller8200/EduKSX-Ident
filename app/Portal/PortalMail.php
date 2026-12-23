@@ -89,7 +89,9 @@ final class PortalMail
     /** Adressen in Mails kommen aus `APP_URL`, nie aus den Kopfzeilen der Anfrage. */
     private static function address(string $url): string
     {
-        return rtrim((string) config('app.url'), '/').strstr(substr($url, strpos($url, '//') + 2), '/');
+        $parts = parse_url((string) config('app.url'));
+
+        return 'https://'.($parts['host'] ?? '').(isset($parts['port']) ? ":{$parts['port']}" : '').strstr(substr($url, strpos($url, '//') + 2), '/');
     }
 
     /** true = versendet, false = diese Adresse abgewiesen, null = Server nicht erreichbar oder Anmeldung gescheitert */

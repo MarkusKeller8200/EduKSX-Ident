@@ -70,11 +70,23 @@ Meldungen auf Deutsch und weitere). Danach unabhängige Prüfung von P12, P14 un
 | Nr. | Schwere | Mangel | Umsetzung | Status |
 | --- | --- | --- | --- | --- |
 | C1 | blockierend | Eine Schule ohne Edulog kam nie zu ihrer ersten Person, eine Betreiberperson ohne Edulog nie zu einem Konto | Einladung und Bestätigung der ersten Person im Betreiberbereich, `ident:accounts add` | Im Test |
-| C2 | Hinweis | Zwei Admin-Personen konnten sich gleichzeitig gegenseitig entziehen | Beide Zugehörigkeiten gesperrt und Recht danach nochmals geprüft; nicht mit zwei Verbindungen nachgestellt | Im Test |
+| C2 | Hinweis | Zwei Admin-Personen konnten sich gleichzeitig gegenseitig entziehen | Beide Zugehörigkeiten gesperrt und Recht danach nochmals geprüft; auf PostgreSQL 25-mal gleichzeitig versucht, immer gelang nur einer der beiden Entzüge | Im Test |
 | C3 | Hinweis | Entwurf bot «Veröffentlichen» an, obwohl eine Genehmigung nötig ist | Vermerk aus dem Speichern zählt mit | Im Test |
 | C4 | Hinweis | Abgelaufene Einladung sperrte ihre Adresse; Ablehnen meldete Erfolg, obwohl nichts mehr offen war | Abgelaufene enden vor einer neuen; ehrliche Meldung | Im Test |
 | C5 | Hinweis | Ein geöffneter Einladungslink blockierte die gewöhnliche Anmeldung | «Später entscheiden» | Im Test |
 | C6 | Hinweis | Adressen in Mails kamen aus den Kopfzeilen der Anfrage | Immer aus `APP_URL` | Im Test |
+
+Danach eine weitere Prüfung der neuen Teile, ohne blockierenden Befund:
+
+| Nr. | Schwere | Mangel | Umsetzung | Status |
+| --- | --- | --- | --- | --- |
+| D1 | vor dem Echtbetrieb | Fehlerdatei des Rollenimports verlor ungültige Zeiträume; ein zweiter Import hätte die Rolle unbefristet vergeben | Angaben bleiben, wie sie in der Datei stehen | Im Test |
+| D2 | Hinweis | Einladung und Bestätigung durch den Betrieb nur 1 Jahr im Protokoll | 5 Jahre wie die Entscheide der Schule | Im Test |
+| D3 | Hinweis | Verklemmung in der Datenbank bei gleichzeitigen Schritten ergab eine Fehlerseite | Meldung «Bitte wiederholen», nichts halb gespeichert | Im Test |
+| D4 | Hinweis | Eingabefehler und neuer Link standen ausserhalb des sichtbaren Bereichs | Seite rollt dorthin, Fehler auch am Feld | Im Test |
+| D5 | Hinweis | Eigene Rollen zeigten «unbefristet», obwohl ihre Grundrolle ein Enddatum verlangt | Pflicht von der Grundrolle übernommen | Im Test |
+| D6 | Hinweis | Vorschau des Imports prüft Zeilen nicht gegeneinander; beim Übernehmen kommt eine Meldung je Zeile | So belassen: Eine Prüfung im Ganzen würde andere Schritte der Schule sekundenlang aufhalten | Offen |
+| D7 | Hinweis | Betrieb konnte vor der Freischaltung bestätigen (VS16) | Erst nach dem Freischalten | Im Test |
 
 ## Getroffene Wahl
 
