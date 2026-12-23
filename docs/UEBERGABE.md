@@ -27,6 +27,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.2; Mei
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #144 | 0.4.0 | Im Test | Meldungen des Planers im Protokoll; BETRIEB §15 |
 | #147 | 0.4.0 | Im Test | Tabelle `settings` für den Zeitplan des Core; auf test 10 Minuten ohne `relation … does not exist`; BETRIEB §15 |
+| #149 | 0.4.0 | `triage` | Core auf 0.11 heben: Aufräumen nach Frist im Zeitplan bricht mit 0.10 ab; vor prod nötig |
 | #146 | 0.5.0 | `triage` | Organisation einer Anmeldung über die Anwendung bestimmen (AN17) |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus |
@@ -58,7 +59,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
 | Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; Entscheid in EduKSX-Architektur #335 | Offen |
 | 0.4.0-beta.1 auf test ausrollen (Freigabe 22.12.2026) | Offen |
-| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. `eduksx:debug --expire=1` scheitert jede Minute, im Core mit 0.11 behoben (Core #401) | Im Test |
+| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Mit Core 0.10 brechen `eduksx:debug --expire` und die `--prune`-Läufe des Core im Zeitplan ab, behoben mit Core 0.11 (#149) | Im Test |
 
 ### Sitzung 22.12.2026 (Nacht) – Zugriffstoken für Dienste (#132)
 
