@@ -7,13 +7,17 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Zweite Person bei neuen Plattformrechten (#173, Architektur KONZEPT-ROLLEN §8k FS9):** Gewinnt eine Plattformrolle durch
+  eine neue Fassung des Manifests geschützte Rechte, beantragt `ident:module approve-access` die Fassung nur noch; eine
+  zweite Person ohne diese Rolle bestätigt mit `confirm-access`. Weniger Rechte gelten weiter sofort. Migration
+  `2026_12_23_090000`: neue Spalten in zwei Tabellen; Vermerke `link_email` aus 0.4.0-beta.6 fallen weg.
 - **Bestandsabgleich je Konto ohne Organisation (#169, Architektur KONZEPT-BESTANDSABGLEICH BA17):** Eine Instanz fragt
   entweder mit oder ohne `organization_id`. Die Form ohne Organisation ist für Installationen gedacht, die beim Konto keine
   Schule speichern; der Betrieb schaltet sie je Instanz frei (`ident:instance form`, zweite Person bestätigt mit
   `approve-form`). Gemischte oder nicht erlaubte Form: 422. Migration `2026_12_23_070000`: neue Spalten an den Instanzen.
 - **Vermerke je Anwendung (#170, Architektur KONZEPT-ANMELDUNG OA4, VK13):** `ident:client allow … login_only` erlaubt ein
   Token ohne Rollen für Module, die Ident nur zum Anmelden nutzen, `link_email` die E-Mail-Adresse beim Verknüpfen. Nur
-  durch den Betrieb, mit Auftrag und Eintrag im Sicherheitsprotokoll. Migration `2026_12_23_080000`: eine neue Tabelle.
+  durch den Betrieb, mit Auftrag und Eintrag im Sicherheitsprotokoll; `link_email` bestätigt eine zweite Person (FA8). Migration `2026_12_23_080000`: eine neue Tabelle.
 - **Freigegebener Stand der Rechte (#166, Architektur KONZEPT-IDENT IA10, KONZEPT-ROLLEN §8k):** `GET /api/v1/access/state`
   liefert mit `released=1` je Modulrolle die freigegebenen Rechte mit Fingerabdruck, für die Plattform die genehmigte
   Fassung. Der Core kann neue Rechte aus einem Update damit zurückhalten, bis die Schule sie freigibt (Core #468). Ohne

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Access\RoleAssignments;
 use App\Instances\AccountForms;
+use App\Instances\ClientPermits;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
 use App\Models\Account;
@@ -64,6 +65,7 @@ final class ManageInstances extends Command
         if ($action === 'prune-audit') {
             $this->line($instances->pruneAudit((int) config('ident.instances.audit_retention_days', 365)).' Eintrag/Einträge im Audit gelöscht.');
             $this->line(app(AccountForms::class)->expire('planer').' Antrag/Anträge zur Form verfallen.');
+            app(ClientPermits::class)->expire();
 
             return self::SUCCESS;
         }

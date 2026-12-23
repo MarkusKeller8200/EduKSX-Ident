@@ -2,10 +2,16 @@
 
 namespace App\Access;
 
+use App\Audit\OperatorLog;
+use App\Instances\ActingAccount;
+use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleAccessManifest;
+use App\Models\PlatformAssignment;
+use App\Models\RoleAssignment;
 use EduKSX\Core\Access\AccessManifest;
 use EduKSX\Core\Access\CustomRole;
+use EduKSX\Core\Access\ManifestRelease;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class AccessRegister
 {
+    /** Anträge ohne Entscheid verfallen. */
+    public const REQUEST_DAYS = 30;
+
+    /** Zuweisungen, die eine neue Fassung mit Rechten versorgen könnte. */
+    private const LIVE = [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED];
+
     /**
      * Fassung aus dem Steckbrief im Register festhalten. Ungültige Manifeste werden nicht übernommen.
      *
@@ -49,34 +61,174 @@ final class AccessRegister
      *
      * Abgewiesen wird eine Fassung, die `org_admin` oder `ict.system_admin` das Recht für den Halt oder die
      * eingeschränkte Bearbeitung gibt (Auflage A7/B1): Bestehende Zuweisungen erhielten es sonst ohne zweite Person.
+     *
+     * Gewinnt eine Plattformrolle geschützte Rechte ({@see platformGains()}), geht es nur mit {@see request()} und
+     * {@see confirm()} (#173, KONZEPT-ROLLEN §8k FS9).
      */
     public function approve(ConnectedModule $module, string $fingerprint, string $operator): bool
     {
-        $release = ModuleAccessManifest::query()->where('module_id', $module->id)->where('fingerprint', $fingerprint)->first();
+        $release = $this->find($module, $fingerprint);
         if ($release === null) {
             return false;
         }
+        $this->assertNoSpecial($release);
+        DB::transaction(function () use ($module, $release, $operator) {
+            $this->lock($module);
+            if ($this->platformGains($module, $release) !== []) {
+                $this->refuse('Mit dieser Fassung gewinnt eine Plattformrolle geschützte Rechte; das braucht einen Antrag und eine zweite Person des Betriebs (FS9).');
+            }
+            $this->publish($module, $release, $operator);
+        });
+
+        return true;
+    }
+
+    /** Antrag auf eine Fassung mit neuen Plattformrechten; er gibt noch nichts frei. */
+    public function request(ConnectedModule $module, string $fingerprint, Account $by, string $operator): void
+    {
+        $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): void {
+            ActingAccount::assert($by, 'invalid_access_manifest');
+            $this->assertNoSpecial($release);
+            if ($release->requested_at !== null) {
+                $this->refuse('Für diese Fassung ist schon ein Antrag offen.');
+            }
+            $release->forceFill(['requested_by' => $by->id, 'requested_operator' => $operator, 'requested_at' => Carbon::now(),
+                'requested_against' => $this->current($module)?->fingerprint])->save();
+        });
+    }
+
+    /** Zweite Person: anderes Konto und Kürzel, ohne eine Plattformrolle, die dadurch Rechte gewinnt. */
+    public function confirm(ConnectedModule $module, string $fingerprint, Account $by, string $operator): void
+    {
+        $this->step($module, $fingerprint, function (ModuleAccessManifest $release) use ($module, $by, $operator): void {
+            ActingAccount::assert($by, 'invalid_access_manifest');
+            $this->assertNoSpecial($release);
+            if ($release->requested_at === null || $release->requested_at < Carbon::now()->subDays(self::REQUEST_DAYS)) {
+                $this->refuse('Für diese Fassung ist kein Antrag offen.');
+            }
+            if ($release->requested_by === null) {
+                $this->refuse('Das antragstellende Konto gibt es nicht mehr; der Antrag muss neu gestellt werden (F57).');
+            }
+            if ($release->requested_against !== $this->current($module)?->fingerprint) {
+                $this->refuse('Seit dem Antrag gilt eine andere Fassung; bitte ablehnen und neu beantragen.');
+            }
+            if ($by->id === $release->requested_by || OperatorLog::same($operator, $release->requested_operator)) {
+                $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (FS9).');
+            }
+            $gaining = array_keys($this->platformGains($module, $release));
+            if (PlatformAssignment::query()->where('module_id', $module->id)->where('account_id', $by->id)->whereIn('role', $gaining)->whereIn('state', self::LIVE)->exists()) {
+                $this->refuse('Dieses Konto hat eine Plattformrolle, die mit der Fassung Rechte gewinnt, und bestätigt sie darum nicht (FS9).');
+            }
+            $this->publish($module, $release, $operator);
+        });
+    }
+
+    public function reject(ConnectedModule $module, string $fingerprint): void
+    {
+        $this->step($module, $fingerprint, function (ModuleAccessManifest $release): void {
+            if ($release->requested_at === null) {
+                $this->refuse('Für diese Fassung ist kein Antrag offen.');
+            }
+            $release->forceFill(self::closed())->save();
+        });
+    }
+
+    /** Verfallene Anträge leeren (täglich); gibt deren Anzahl zurück. */
+    public function expire(): int
+    {
+        $expired = 0;
+        foreach (ModuleAccessManifest::query()->where('requested_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->get(['id', 'module_id', 'fingerprint', 'requested_at']) as $release) {
+            if (ModuleAccessManifest::query()->whereKey($release->id)->where('requested_at', '<', Carbon::now()->subDays(self::REQUEST_DAYS))->update(self::closed()) > 0) {
+                OperatorLog::record('planer', 'module.access_expired', null, ['module_id' => $release->module_id, 'fingerprint' => $release->fingerprint]);
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
+    /**
+     * Geschützte Rechte (Freigabe, nicht `normal`, `sensitive`), die eine Plattformrolle gegenüber der wirksamen Fassung
+     * gewinnt; auch, wenn ein bestehendes Recht so eingestuft oder sonst geändert wird. Eine Rolle, die es noch nicht gab
+     * und die niemand hat, gewinnt nichts: Ihre Vergabe verlangt selbst zwei Personen (E41) oder bei fachlichen Plattformrollen die Sichtung
+     * durch eine zweite (E88).
+     *
+     * @return array<string, list<string>>
+     */
+    public function platformGains(ConnectedModule $module, ModuleAccessManifest $release): array
+    {
+        $previous = $this->current($module);
+        [$before, $after] = [ManifestRelease::snapshot($previous->access ?? []), ManifestRelease::snapshot($release->access)];
+        $known = PlatformManifest::roles($previous->access ?? []);
+        $held = PlatformAssignment::query()->where('module_id', $module->id)->whereIn('state', self::LIVE)->distinct()->pluck('role')->all();
+        $out = [];
+        foreach (PlatformManifest::roles($release->access) as $role) {
+            if (! in_array($role, $known, true) && ! in_array($role, $held, true)) {
+                continue;
+            }
+            $gained = array_filter(array_keys(array_diff_assoc($after[$role] ?? [], $before[$role] ?? [])),
+                fn (string $ability): bool => AccessConfigurations::isProtected($release->access, $ability));
+            if ($gained !== []) {
+                $out[$role] = array_values($gained);
+            }
+        }
+
+        return $out;
+    }
+
+    private function find(ConnectedModule $module, string $fingerprint): ?ModuleAccessManifest
+    {
+        return ModuleAccessManifest::query()->where('module_id', $module->id)->where('fingerprint', $fingerprint)->first();
+    }
+
+    /** Fassungen des Moduls gesperrt (zwei Instanzen; Auflage C2/C3). */
+    private function lock(ConnectedModule $module): void
+    {
+        ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    /** @param  callable(ModuleAccessManifest): void  $step */
+    private function step(ConnectedModule $module, string $fingerprint, callable $step): void
+    {
+        DB::transaction(function () use ($module, $fingerprint, $step): void {
+            $this->lock($module);
+            $step($this->find($module, $fingerprint) ?? $this->refuse('Diese Fassung kennt das Register nicht.'));
+        });
+    }
+
+    /** @return array<string, null> */
+    private static function closed(): array
+    {
+        return ['requested_by' => null, 'requested_operator' => null, 'requested_at' => null, 'requested_against' => null];
+    }
+
+    private function refuse(string $message): never
+    {
+        throw new ProblemException(422, 'invalid_access_manifest', $message);
+    }
+
+    private function assertNoSpecial(ModuleAccessManifest $release): void
+    {
         foreach (RoleAssignments::NEVER_FOR_SPECIAL as $role) {
             if (self::grantsSpecial($release->access, $role)) {
                 throw new ProblemException(422, 'invalid_access_manifest',
                     "Diese Fassung gibt «{$role}» das Recht für den Halt bzw. die eingeschränkte Bearbeitung; das ist nie zulässig (A7, EA1).");
             }
         }
-        // Freigabe und Verlust gemeinsam, Fassungen des Moduls gesperrt (zwei Instanzen; Auflage C2/C3)
-        DB::transaction(function () use ($module, $release, $operator) {
-            ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->lockForUpdate()->get();
-            // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt); je
-            // Organisation bleibt der bisherige Stand der Vorlage, bis die Schule freigibt (E74), Entzüge gelten sofort (C3)
-            $previous = $this->current($module);
-            app(AccessConfigurations::class)->switchManifest($module, $previous,
-                fn () => $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator])->save());
-            $platform = [...PlatformManifest::roles($previous->access ?? []), ...PlatformManifest::roles($release->access)];
-            if ($previous !== null && $previous->fingerprint !== $release->fingerprint && $platform !== []) {
-                app(AccessChanges::class)->record(null, 'configuration', 'replaced', $release->fingerprint, [$module->module_key]);   // E62
-            }
-        });
+    }
 
-        return true;
+    /** Freigabe und Verlust gemeinsam, innerhalb der Transaktion und nach {@see lock()}. */
+    private function publish(ConnectedModule $module, ModuleAccessManifest $release, string $operator): void
+    {
+        // auch eine früher schon freigegebene Fassung wird so wieder die wirksame (zuletzt freigegeben gilt); je
+        // Organisation bleibt der bisherige Stand der Vorlage, bis die Schule freigibt (E74), Entzüge gelten sofort (C3)
+        $previous = $this->current($module);
+        app(AccessConfigurations::class)->switchManifest($module, $previous,
+            fn () => $release->forceFill(['approved_at' => Carbon::now(), 'approved_by' => $operator, ...self::closed()])->save());
+        $platform = [...PlatformManifest::roles($previous->access ?? []), ...PlatformManifest::roles($release->access)];
+        if ($previous !== null && $previous->fingerprint !== $release->fingerprint && $platform !== []) {
+            app(AccessChanges::class)->record(null, 'configuration', 'replaced', $release->fingerprint, [$module->module_key]);   // E62
+        }
     }
 
     /** Zuletzt freigegebene Fassung oder null. */
