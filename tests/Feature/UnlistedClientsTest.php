@@ -3,13 +3,17 @@
 namespace Tests\Feature;
 
 use App\Claims\TokenRefused;
+use App\Instances\LoginServiceClients;
+use App\Instances\ModuleInstances;
 use App\Instances\UnlistedClients;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\LoginServiceClient;
+use App\Models\ModuleInstance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use InvalidArgumentException;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
 
@@ -108,6 +112,17 @@ final class UnlistedClientsTest extends TestCase
         $this->assertSame(1, $this->login('request', $this->first, client: 'client-glossary'));
         $this->assertSame(0, $this->login('request', $this->first));
         $this->artisan('ident:module', ['action' => 'set-client', 'module' => 'glossary', '--client-id' => self::CONSOLE, '--operator' => 'op-1'])->assertFailed();
+        $this->moduleInstance('glossary-listed', 'ident:access.state', $this->schuleA);
+        $instance = ModuleInstance::query()->where('name', 'glossary-listed')->sole();
+        try {
+            app(ModuleInstances::class)->configure($instance, null, self::CONSOLE);
+            $this->fail('gehört zum Anmeldedienst');
+        } catch (InvalidArgumentException) {
+            $this->assertNull($instance->refresh()->oidc_client_id);
+        }
+        $this->assertSame(0, app(LoginServiceClients::class)->listedModules());
+        $instance->forceFill(['oidc_client_id' => self::CONSOLE])->save();
+        $this->assertSame(1, app(LoginServiceClients::class)->listedModules());
         $this->assertSame(1, $this->login('request', $this->first, options: ['--label' => ''], client: 'client-neu'));
         $this->assertSame(1, $this->login('request', $this->first, options: ['--purpose' => 'fragen an erika@schule.example'], client: 'client-neu'));
     }

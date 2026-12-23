@@ -56,7 +56,8 @@ final class ManageLoginClients extends Command
         }
         $id = $this->option('by');
         $by = is_string($id) && Str::isUuid($id) ? Account::query()->find($id) : null;
-        $details = ['client_id' => $client, 'by' => $by?->id, 'order' => $order];
+        // nie freien Text ins Protokoll: Mit Punkt könnte es eine E-Mail-Adresse sein
+        $details = ['client_id' => preg_match(LoginServiceClients::CLIENT, $client) === 1 && ! str_contains($client, '.') ? $client : null, 'by' => $by?->id, 'order' => $order];
         try {
             $event = match ($action) {
                 'request' => $this->requested($clients, $client, $this->acting($by), $order, $operator),
@@ -122,6 +123,7 @@ final class ManageLoginClients extends Command
 
     private function unlisted(): int
     {
+        $this->line('Höchstens die 500 neusten Zeilen.');
         $this->line(UnlistedClients::refuses() ? 'Anwendungen ohne Eintrag werden abgewiesen.' : 'Anwendungen ohne Eintrag werden nur gemeldet, noch nicht abgewiesen (nur für test).');
         $this->table(['Tag (UTC)', 'Anwendung', 'Anfragen'], DB::table('unlisted_client_requests')->orderByDesc('day')->orderBy('client_id')->limit(500)->get()
             ->map(fn (object $r) => [substr((string) $r->day, 0, 10), $r->client_id, $r->requests])->all());
@@ -136,6 +138,9 @@ final class ManageLoginClients extends Command
         $seen = DB::table('unlisted_client_requests')->where('day', Carbon::yesterday()->toDateString())->count();
         if ($seen > 0) {
             Log::warning('ident.clients.unlisted', ['clients' => $seen, 'refused' => UnlistedClients::refuses()]);
+        }
+        if (($both = $clients->listedModules()) > 0) {
+            Log::error('ident.clients.listed_module', ['clients' => $both]);
         }
         $this->info("Anwendungen ohne Eintrag gestern: {$seen}; {$expired} Anträge verfallen, {$deleted} Zahlen gelöscht.");
 

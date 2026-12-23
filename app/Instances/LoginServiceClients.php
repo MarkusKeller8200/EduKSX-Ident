@@ -8,6 +8,7 @@ use App\Models\ConnectedModule;
 use App\Models\LoginServiceClient;
 use App\Models\ModuleInstance;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class LoginServiceClients
 {
+    public const CLIENT = '/^[A-Za-z0-9@._-]{1,255}$/D';
+
     /** Anträge ohne Entscheid verfallen. */
     public const REQUEST_DAYS = 30;
 
@@ -33,7 +36,7 @@ final class LoginServiceClients
 
     public function request(string $clientId, string $label, string $purpose, Account $by, string $order, string $operator): LoginServiceClient
     {
-        if (preg_match('/^[A-Za-z0-9@._-]{1,255}$/', $clientId) !== 1) {
+        if (preg_match(self::CLIENT, $clientId) !== 1) {
             $this->refuse('Client-ID fehlt oder ist ungültig.');
         }
         foreach (['Bezeichnung' => [$label, 100], 'Zweck' => [$purpose, 200]] as $field => [$value, $max]) {
@@ -42,17 +45,21 @@ final class LoginServiceClients
             }
         }
 
-        return DB::transaction(function () use ($clientId, $label, $purpose, $by, $order, $operator): LoginServiceClient {
-            ActingAccount::assert($by, 'invalid_login_client');
-            $this->assertNoModule($clientId);
-            if (LoginServiceClient::query()->where('client_id', $clientId)->lockForUpdate()->exists()) {
-                $this->refuse('Diese Anwendung steht schon auf der Liste oder ist beantragt.');
-            }
+        try {
+            return DB::transaction(function () use ($clientId, $label, $purpose, $by, $order, $operator): LoginServiceClient {
+                ActingAccount::assert($by, 'invalid_login_client');
+                $this->assertNoModule($clientId);
+                if (LoginServiceClient::query()->where('client_id', $clientId)->lockForUpdate()->exists()) {
+                    $this->refuse('Diese Anwendung steht schon auf der Liste oder ist beantragt.');
+                }
 
-            return LoginServiceClient::query()->create(['client_id' => $clientId, 'label' => trim($label), 'purpose' => trim($purpose),
-                'state' => LoginServiceClient::REQUESTED, 'requested_by' => $by->id, 'requested_operator' => $operator,
-                'requested_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator]);
-        });
+                return LoginServiceClient::query()->create(['client_id' => $clientId, 'label' => trim($label), 'purpose' => trim($purpose),
+                    'state' => LoginServiceClient::REQUESTED, 'requested_by' => $by->id, 'requested_operator' => $operator,
+                    'requested_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            $this->refuse('Diese Anwendung ist eben von einer anderen Person beantragt worden.');
+        }
     }
 
     public function requestRemoval(string $clientId, Account $by, string $operator): void
@@ -130,6 +137,13 @@ final class LoginServiceClients
         }
 
         return $expired;
+    }
+
+    /** Einträge, die zugleich ein Modul führt (gleichzeitige Änderung, altes Release beim Ausrollen): Das Modul gilt, der Eintrag muss weg. */
+    public function listedModules(): int
+    {
+        return LoginServiceClient::query()->where(fn ($q) => $q->whereIn('client_id', ConnectedModule::query()->whereNotNull('oidc_client_id')->select('oidc_client_id'))
+            ->orWhereIn('client_id', ModuleInstance::query()->whereNotNull('oidc_client_id')->select('oidc_client_id')))->count();
     }
 
     private const CLOSED = ['requested_by' => null, 'requested_operator' => null, 'requested_at' => null];
