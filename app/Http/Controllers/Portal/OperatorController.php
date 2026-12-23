@@ -55,7 +55,7 @@ final class OperatorController extends PortalController
     /** Konto über die genaue Adresse oder ID; keine Suche über Teile und Namen. Jeder Aufruf steht im Protokoll. */
     public function accounts(Request $request): Response
     {
-        $search = trim((string) ($request->validate(['konto' => ['nullable', 'string', 'max:254']])['konto'] ?? ''));
+        $search = $request->isMethod('post') ? trim((string) ($request->validate(['konto' => ['nullable', 'string', 'max:254']])['konto'] ?? '')) : '';
         $found = [];
         if ($search !== '') {
             $accounts = Str::isUuid($search) ? Account::query()->whereKey(strtolower($search))->get()

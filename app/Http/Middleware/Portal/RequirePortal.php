@@ -17,6 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RequirePortal
 {
+    /** @var list<string> Suchen: POST, damit Name und E-Mail-Adresse nie in einer Adresse stehen; sie ändern nichts */
+    private const SEARCHES = ['portal.people.search', 'portal.operator.accounts.search'];
+
     public function __construct(private readonly PortalContext $context) {}
 
     public function handle(Request $request, Closure $next, string $area, string ...$rights): Response
@@ -43,7 +46,7 @@ final class RequirePortal
             $this->context->record('refused', null, ['route' => (string) $request->route()?->getName()], 'denied');
             abort(403);
         }
-        if (! $request->isMethodSafe() && $session->freshUntil() === null) {
+        if (! $request->isMethodSafe() && ! $request->routeIs(...self::SEARCHES) && $session->freshUntil() === null) {
             $this->context->record('refused', null, ['route' => (string) $request->route()?->getName(), 'cause' => 'not_fresh'], 'denied');
 
             return back(303)->with('error', 'Die Bestätigung mit Passkey ist abgelaufen. Bitte oben neu bestätigen und den Schritt wiederholen.');

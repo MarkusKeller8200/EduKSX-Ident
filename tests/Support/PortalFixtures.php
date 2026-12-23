@@ -86,10 +86,13 @@ trait PortalFixtures
         $this->post('/portal/schule-waehlen', ['organization' => ($organization ?? $this->schuleA)->id])->assertRedirect(route('portal.school'));
     }
 
-    /** @param  callable(AssertableInertia): mixed|null  $check */
-    private function page(string $url, string $component, ?callable $check = null): TestResponse
+    /**
+     * @param  callable(AssertableInertia): mixed|null  $check
+     * @param  array<string, string>|null  $search  Suche: POST statt GET
+     */
+    private function page(string $url, string $component, ?callable $check = null, ?array $search = null): TestResponse
     {
-        return $this->get($url)->assertOk()->assertInertia(function (AssertableInertia $page) use ($component, $check): void {
+        return ($search === null ? $this->get($url) : $this->post($url, $search))->assertOk()->assertInertia(function (AssertableInertia $page) use ($component, $check): void {
             $page->component($component);
             if ($check !== null) {
                 $check($page);

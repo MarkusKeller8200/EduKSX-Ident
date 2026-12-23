@@ -130,9 +130,11 @@ class PortalOperatorTest extends TestCase
     public function test_account_lookup_needs_the_exact_address(): void
     {
         $this->operator($this->anna);
-        $this->page('/portal/betrieb/konten?konto=beat@schule.example', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 1)->where('found.0.id', $this->beat->id)->where('found.0.memberships.0.organization', 'Schule Rollen A'));
-        $this->page('/portal/betrieb/konten?konto='.$this->beat->id, 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 1));
-        $this->page('/portal/betrieb/konten?konto=beat', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 0));
+        $this->page('/portal/betrieb/konten', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 1)->where('found.0.id', $this->beat->id)->where('found.0.memberships.0.organization', 'Schule Rollen A'), ['konto' => 'beat@schule.example']);
+        $this->page('/portal/betrieb/konten', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 1), ['konto' => $this->beat->id]);
+        $this->page('/portal/betrieb/konten', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 0), ['konto' => 'beat']);
+        // in der Adresse gilt eine E-Mail-Adresse nicht: Sie stünde in Verlauf und Zugriffsprotokoll
+        $this->page('/portal/betrieb/konten?konto=beat@schule.example', 'operator/accounts', fn (AssertableInertia $p) => $p->has('found', 0)->where('search', ''));
         $this->assertTrue($this->audited('ident.portal.account.viewed'));
     }
 

@@ -23,8 +23,8 @@ class PortalPeopleTest extends TestCase
         $response = $this->page('/portal/schule/personen', 'school/people', fn (AssertableInertia $p) => $p->has('people', 3)->where('pagination.total', 3)->where('people.0.name', 'Anna Admin')
             ->where('people.0.roles.0.label', 'Organisations-Admin'));
         $response->assertDontSee('Fritz Fremd')->assertDontSee('schule.example');
-        $this->page('/portal/schule/personen?suche=carl', 'school/people', fn (AssertableInertia $p) => $p->has('people', 1)->where('people.0.name', 'Carla Beispiel'));
-        $this->page('/portal/schule/personen?suche=%25', 'school/people', fn (AssertableInertia $p) => $p->has('people', 0));
+        $this->page('/portal/schule/personen', 'school/people', fn (AssertableInertia $p) => $p->has('people', 1)->where('people.0.name', 'Carla Beispiel'), ['suche' => 'carl']);
+        $this->page('/portal/schule/personen', 'school/people', fn (AssertableInertia $p) => $p->has('people', 0), ['suche' => '%']);
         $this->page('/portal/schule/personen?rolle=org_admin', 'school/people', fn (AssertableInertia $p) => $p->has('people', 2));
     }
 

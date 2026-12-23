@@ -59,7 +59,8 @@ final class PeopleController extends PortalController
     {
         $filter = $request->validate(['suche' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:confirmed,proposed,rejected'], 'rolle' => ['nullable', 'string', 'max:120']]);
         $id = $this->context->organizationId();
-        $search = mb_strtolower(trim((string) ($filter['suche'] ?? '')));
+        $text = $request->isMethod('post') ? trim((string) ($filter['suche'] ?? '')) : '';   // ein Name in der Adresse gilt nicht
+        $search = mb_strtolower($text);
         $role = (string) ($filter['rolle'] ?? '');
         $page = Membership::query()->where('memberships.organization_id', $id)->join('accounts', 'accounts.id', '=', 'memberships.account_id')
             ->when($filter['status'] ?? null, fn ($q, $status) => $q->where('memberships.status', $status), fn ($q) => $q->where('memberships.status', '!=', Membership::REJECTED))
@@ -73,7 +74,7 @@ final class PeopleController extends PortalController
             'people' => array_map(fn (Membership $m): array => [...$this->person($m), 'roles' => ($assignments[$m->account_id] ?? collect())
                 ->map(fn (RoleAssignment $a): array => ['label' => $this->roles->label($a->function_role, $id), 'state' => $a->state])->values()->all()], $page->items()),
             'pagination' => ['page' => $page->currentPage(), 'pages' => $page->lastPage(), 'total' => $page->total()],
-            'filter' => ['suche' => $filter['suche'] ?? '', 'status' => $filter['status'] ?? '', 'rolle' => $role],
+            'filter' => ['suche' => $text, 'status' => $filter['status'] ?? '', 'rolle' => $role],
             'roleOptions' => $this->current($id)->distinct()->pluck('function_role')->map(fn ($key): array => ['value' => (string) $key, 'label' => $this->roles->label((string) $key, $id)])
                 ->sortBy('label')->values()->all(),
         ]);

@@ -56,6 +56,7 @@ Route::prefix('schule')->group(function () use ($module, $right) {
 
     Route::middleware($right(AccessAdministration::ASSIGNMENTS_READ))->group(function () {
         Route::get('personen', [PeopleController::class, 'index'])->name('people');
+        Route::post('personen', [PeopleController::class, 'index'])->name('people.search');   // Namen nie in der Adresse
         Route::get('personen/{membership}', [PeopleController::class, 'show'])->whereUuid('membership')->name('person');
         Route::get('betrieb', [AuditController::class, 'operator'])->name('operator-steps');
     });
@@ -102,6 +103,7 @@ Route::prefix('betrieb')->name('operator')->middleware('portal:operator')->group
     Route::get('/', [OperatorController::class, 'overview']);
     Route::name('.')->group(function () use ($module) {
         Route::get('konten', [OperatorController::class, 'accounts'])->name('accounts');
+        Route::post('konten', [OperatorController::class, 'accounts'])->name('accounts.search');   // E-Mail-Adressen nie in der Adresse
         Route::get('angaben', [OperatorController::class, 'settings'])->name('settings');
         Route::post('angaben', [OperatorController::class, 'saveSettings'])->name('settings.save');
 

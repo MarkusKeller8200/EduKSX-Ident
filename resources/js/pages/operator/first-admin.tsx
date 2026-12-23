@@ -1,0 +1,125 @@
+import { Alert, Button, Combobox, Field, Input, NativeSelect } from '@eduksx/ui';
+import { usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import CopyField from '@/components/copy-field';
+import Layout from '@/components/layout';
+import { PageBand, PageSection } from '@/components/page-layout';
+import StepButton from '@/components/step-button';
+import { day } from '@/lib/format';
+import { useRights } from '@/lib/rights';
+import { useSend } from '@/lib/send';
+import type { Option, Shared } from '@/types';
+
+type Props = {
+    organization: { id: string; name: string; admins: number };
+    members: Option[];
+    request: { person: string; function: string; expires_at: string | null } | null;
+    channels: Option[];
+    issued: { kind: 'link' | 'code'; value: string } | null;
+};
+
+/** Erste Admin-Person: Der Betrieb beantragt, eine Stelle der Schule bestätigt mit Link und Code auf zwei verschiedenen Wegen. */
+export default function FirstAdmin({ organization, members, request, channels, issued }: Props) {
+    const { errors } = usePage<Shared>().props;
+    const { fresh } = useRights();
+    const { busy, send } = useSend();
+    const url = `/portal/betrieb/schulen/${organization.id}/erste-admin-person`;
+    const [person, setPerson] = useState<string | null>(null);
+    const [position, setPosition] = useState('');
+    const [channel, setChannel] = useState('');
+    const [codeChannel, setCodeChannel] = useState('');
+    const [order, setOrder] = useState('');
+    const create = (event: FormEvent): void => {
+        event.preventDefault();
+        void send(url, { action: 'create', account_id: person, function: position, channel, order });
+    };
+    const code = (event: FormEvent): void => {
+        event.preventDefault();
+        void send(url, { action: 'code', channel: codeChannel });
+    };
+    const select = (value: string, set: (value: string) => void) => (
+        <NativeSelect value={value} placeholder="Bitte wählen" onChange={(e) => set(e.target.value)}>
+            {channels.map((option) => (
+                <option key={option.value} value={option.value}>
+                    {option.label}
+                </option>
+            ))}
+        </NativeSelect>
+    );
+
+    return (
+        <Layout title="Erste Admin-Person" changes={organization.admins === 0}>
+            <PageBand title="Erste Admin-Person" back={{ href: `/portal/betrieb/schulen/${organization.id}`, label: organization.name }}>
+                Die Schule bestätigt selbst, wer sie verwaltet. Dafür erhält eine vorgesetzte Stelle einen Link und einen Code, auf zwei verschiedenen Wegen.
+            </PageBand>
+            {issued ? (
+                <Alert variant="success" title={issued.kind === 'link' ? 'Link für die bestätigende Stelle' : 'Code für die bestätigende Stelle'} announce>
+                    <div className="flex flex-col gap-2">
+                        <span>Erscheint nur jetzt. {issued.kind === 'link' ? 'Senden Sie ihn auf dem gewählten Weg.' : 'Übermitteln Sie ihn auf einem anderen Weg als den Link.'}</span>
+                        <CopyField value={issued.value} about={issued.kind === 'link' ? 'Link' : 'Code'} />
+                    </div>
+                </Alert>
+            ) : null}
+            {organization.admins > 0 ? (
+                <Alert variant="info">Diese Schule hat schon eine Admin-Person. Weitere beantragt die Schule selbst bei «Personen».</Alert>
+            ) : request ? (
+                <PageSection title="Offene Bestätigung" columns={1}>
+                    <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                        <div>
+                            <dt className="text-muted-foreground">Vorgesehen</dt>
+                            <dd className="font-medium">{request.person}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-muted-foreground">Bestätigt durch</dt>
+                            <dd className="font-medium">{request.function}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-muted-foreground">Gültig bis</dt>
+                            <dd className="font-medium">{day(request.expires_at)}</dd>
+                        </div>
+                    </dl>
+                    <form onSubmit={code} className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
+                        <Field label="Weg für den Code" hint="Ein anderer Weg als beim Link." error={errors.channel} className="sm:w-64">
+                            {select(codeChannel, setCodeChannel)}
+                        </Field>
+                        <Button type="submit" loading={busy} disabled={!fresh || codeChannel === ''}>
+                            Code erstellen
+                        </Button>
+                    </form>
+                    <div>
+                        <StepButton variant="outline" url={url} data={{ action: 'withdraw' }} confirm={{ title: 'Antrag zurückziehen?', text: 'Link und Code gelten danach nicht mehr.', label: 'Zurückziehen' }}>
+                            Antrag zurückziehen
+                        </StepButton>
+                    </div>
+                </PageSection>
+            ) : members.length === 0 ? (
+                <Alert variant="warning" title="Noch keine bestätigte Person">
+                    Die vorgesehene Person muss zuerst zur Schule gehören. Sie meldet sich einmal an; danach bestätigt der Betrieb die Zugehörigkeit im Auftrag der Schule auf der Befehlszeile.
+                </Alert>
+            ) : (
+                <form onSubmit={create}>
+                    <PageSection title="Bestätigung vorbereiten">
+                        <Field label="Vorgesehene Person" required error={errors.account_id}>
+                            <Combobox options={members} value={person} onChange={setPerson} placeholder="Person suchen" emptyText="Niemand gefunden" />
+                        </Field>
+                        <Field label="Bestätigende Stelle" hint="Funktion, kein Name, z. B. Schulpräsidium" required error={errors.function}>
+                            <Input value={position} maxLength={100} onChange={(e) => setPosition(e.target.value)} />
+                        </Field>
+                        <Field label="Weg für den Link" required error={errors.channel}>
+                            {select(channel, setChannel)}
+                        </Field>
+                        <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>
+                            <Input value={order} maxLength={100} onChange={(e) => setOrder(e.target.value)} />
+                        </Field>
+                        <div className="sm:col-span-2">
+                            <Button type="submit" loading={busy} disabled={!fresh || person === null || position.trim() === '' || channel === '' || order.trim() === ''}>
+                                Link erstellen
+                            </Button>
+                        </div>
+                    </PageSection>
+                </form>
+            )}
+        </Layout>
+    );
+}
