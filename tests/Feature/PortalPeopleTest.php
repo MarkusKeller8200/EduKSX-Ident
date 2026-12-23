@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Membership;
+use App\Models\Organization;
 use App\Models\RoleAssignment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -31,7 +33,7 @@ class PortalPeopleTest extends TestCase
     public function test_other_schools_do_not_exist(): void
     {
         $other = $this->staff('fremd', 'Fritz Fremd', $this->schuleB);
-        $membership = $this->membership($other);
+        $membership = $this->membership($other, $this->schuleB);
         $assignment = $this->install($other, 'pedagogy.teacher', $this->schuleB);
         $this->signIn($this->anna);
 
@@ -212,8 +214,8 @@ class PortalPeopleTest extends TestCase
         $this->assertNotNull($assignment->refresh()->reviewed_at);
     }
 
-    private function membership($account): Membership
+    private function membership(Account $account, ?Organization $organization = null): Membership
     {
-        return Membership::query()->where('account_id', $account->id)->where('organization_id', $this->schuleA->id)->sole();
+        return Membership::query()->where('account_id', $account->id)->where('organization_id', ($organization ?? $this->schuleA)->id)->sole();
     }
 }
