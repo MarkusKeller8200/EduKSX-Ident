@@ -33,7 +33,7 @@ final class HandlePortalRequests extends Middleware
             ],
             'school' => $this->context->inSchool() ? ['name' => $this->context->organization()->name, 'rights' => $this->context->rights()] : null,
             'flash' => ['success' => $request->session()->get('success'), 'error' => $request->session()->get('error')],
-            'nav' => fn (): array => array_values(array_filter(PortalSitemap::visible($this->context), fn (array $area): bool => $area['area'] !== 'public')),
+            'nav' => fn (): array => array_values(array_filter(PortalSitemap::visible($this->context), fn (array $area): bool => $area['area'] !== 'public' && ($area['area'] !== 'operator' || $session?->passkey()))),
             'footer' => fn (): array => InfoController::footer(),
         ];
     }

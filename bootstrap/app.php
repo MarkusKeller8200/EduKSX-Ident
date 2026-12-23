@@ -7,12 +7,15 @@ use App\Http\Middleware\Portal\IdentifyPerson;
 use App\Http\Middleware\Portal\RequirePortal;
 use App\Http\Middleware\RequireAppliedRegister;
 use App\Http\Middleware\VerifyZitadelSignature;
+use App\Portal\ErrorPage;
 use EduKSX\Core\Http\Problem;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,4 +47,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return false;
         });
+        // Fehlerseiten des Portals im gleichen Bild wie die übrigen Seiten (#190)
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request): Response => ErrorPage::for($response, $request));
     })->create();

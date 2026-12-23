@@ -96,7 +96,7 @@ export default function Configuration({ configuration, module, impact, outdated 
                         {impact.approval
                             ? submitted && configuration.own
                                 ? 'Genehmigen muss eine andere Person.'
-                                : 'Diese Änderung gibt wichtige Rechte. Eine zweite Person muss sie genehmigen.'
+                                : 'Eine zweite Person muss diese Änderung genehmigen.'
                             : 'Diese Änderung braucht keine Genehmigung. Sie gilt, sobald Sie sie veröffentlichen.'}
                     </Alert>
                     <PageSection title="Wirkung" panel={false} description={<p>Was sich gegenüber der geltenden Zuordnung ändert.</p>}>

@@ -53,7 +53,7 @@ export default function People({ people, pagination, filter, roleOptions }: Prop
                 </Field>
                 <Field label="Zugehörigkeit" className="sm:w-48">
                     <NativeSelect value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                        <option value="">Alle offenen und bestätigten</option>
+                        <option value="">Alle</option>
                         <option value="proposed">Vorgeschlagen</option>
                         <option value="confirmed">Bestätigt</option>
                         <option value="rejected">Entzogen</option>

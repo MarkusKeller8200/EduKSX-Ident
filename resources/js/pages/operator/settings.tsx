@@ -10,6 +10,8 @@ import type { Shared } from '@/types';
 
 type SettingField = { key: string; label: string; type: string; value: string | null };
 
+const MULTILINE = ['operator_address'];
+
 export default function Settings({ fields }: { fields: SettingField[] }) {
     const { errors } = usePage<Shared>().props;
     const { fresh } = useRights();
@@ -27,8 +29,8 @@ export default function Settings({ fields }: { fields: SettingField[] }) {
             <form onSubmit={submit}>
                 <PageSection title="Angaben">
                     {fields.map((field) => (
-                        <Field key={field.key} label={field.label} error={errors[field.key]} className={field.type === 'text' ? 'sm:col-span-2' : undefined}>
-                            {field.type === 'text' ? (
+                        <Field key={field.key} label={field.label} error={errors[field.key]} className={MULTILINE.includes(field.key) ? 'sm:col-span-2' : undefined}>
+                            {MULTILINE.includes(field.key) ? (
                                 <Textarea rows={3} value={values[field.key]} maxLength={300} onChange={(e) => setValues({ ...values, [field.key]: e.target.value })} />
                             ) : (
                                 <Input type={field.type === 'email' ? 'email' : 'text'} value={values[field.key]} maxLength={300} onChange={(e) => setValues({ ...values, [field.key]: e.target.value })} />

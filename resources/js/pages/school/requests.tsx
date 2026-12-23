@@ -30,7 +30,7 @@ export default function Requests({ requests, configurations }: { requests: Reque
                         {requests.map((item) => (
                             <li key={item.id}>
                                 <Card>
-                                    <CardContent className="flex flex-col gap-3 pt-4">
+                                    <CardContent className="flex flex-col gap-3">
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div>
                                                 <h3 className="font-semibold">
@@ -89,7 +89,7 @@ export default function Requests({ requests, configurations }: { requests: Reque
                         {configurations.map((item) => (
                             <li key={item.id}>
                                 <Card>
-                                    <CardContent className="pt-4">
+                                    <CardContent>
                                         <h3 className="font-semibold">
                                             <Link href={`/portal/schule/zuordnungen/${item.id}`} className={`underline underline-offset-4 ${FOCUS_RING}`}>
                                                 {item.name}, Version {item.version}

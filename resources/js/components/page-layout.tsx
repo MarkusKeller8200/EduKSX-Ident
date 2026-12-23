@@ -130,7 +130,7 @@ export function PageSection({
             {panel ? (
                 <div
                     className={cn(
-                        'grid min-w-0 content-start gap-4 rounded-lg border border-border bg-card p-4 sm:p-5',
+                        'grid min-w-0 content-start items-start gap-4 rounded-lg border border-border bg-card p-4 sm:p-5',
                         columns === 2 && 'sm:grid-cols-2',
                     )}
                 >

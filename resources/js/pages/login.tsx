@@ -12,7 +12,7 @@ export default function Login({ configured }: { configured: boolean }) {
     return (
         <div className="flex min-h-screen flex-col">
             <Head title="Anmelden" />
-            <div className="flex-1">
+            <main className="flex-1">
                 <AuthLayout title="Anmelden" description="Personen und Rollen Ihrer Schule verwalten oder nachsehen, welche Rollen Sie haben." suffix="Ident">
                     <div className="flex flex-col gap-4">
                         <Flash />
@@ -39,7 +39,7 @@ export default function Login({ configured }: { configured: boolean }) {
                         </Link>
                     </div>
                 </AuthLayout>
-            </div>
+            </main>
             <PortalFooter />
         </div>
     );

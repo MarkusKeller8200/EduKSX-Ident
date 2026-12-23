@@ -28,13 +28,14 @@ final class OwnRolesController extends PortalController
         });
     }
 
-    public function rename(Request $request, string $role, OrganizationRoles $roles): RedirectResponse
+    public function rename(Request $request, string $role, OrganizationRoles $roles, PortalOwnRoles $own): RedirectResponse
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:100']], ['name.required' => 'Bitte einen Namen angeben.']);
         $current = $this->find($role);
 
-        return $this->attempt('role.rename', function () use ($current, $roles, $data): string {
-            DB::transaction(function () use ($current, $roles, $data): void {
+        return $this->attempt('role.rename', function () use ($current, $roles, $own, $data): string {
+            DB::transaction(function () use ($current, $roles, $own, $data): void {
+                $own->assertFree(trim($data['name']), $current->role_key);
                 $roles->rename($current, trim($data['name']), PortalContext::reference(), PortalOperators::SCHOOL);
                 $this->context->record('role.renamed', ['type' => 'role', 'id' => (string) $current->id], ['role' => $current->role_key]);
             });

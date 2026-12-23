@@ -28,7 +28,7 @@ export default function Invitation({ invitation, identity }: Props) {
     return (
         <div className="flex min-h-screen flex-col">
             <Head title="Einladung" />
-            <div className="flex-1">
+            <main className="flex-1">
                 <AuthLayout
                     title={invitation ? `Einladung: ${invitation.organization}` : 'Einladung'}
                     description={invitation ? `Die Schule lädt Sie als Mitarbeiterin oder Mitarbeiter ein. Gültig bis ${day(invitation.expires_at)}.` : undefined}
@@ -78,7 +78,7 @@ export default function Invitation({ invitation, identity }: Props) {
                         ) : null}
                     </div>
                 </AuthLayout>
-            </div>
+            </main>
             <PortalFooter />
         </div>
     );

@@ -35,7 +35,7 @@ export default function Accounts({ search, found }: { search: string; found: Acc
                     {found.map((account) => (
                         <li key={account.id}>
                             <Card>
-                                <CardHeader level={2} title={account.name} description={account.login} action={account.locked ? <Badge variant="destructive">Gesperrt</Badge> : <Badge variant="success">Offen</Badge>} />
+                                <CardHeader level={2} title={account.name} description={account.login} action={account.locked ? <Badge variant="destructive">Gesperrt</Badge> : <Badge variant="success">Nicht gesperrt</Badge>} />
                                 <CardContent className="flex flex-col gap-4 text-sm">
                                     <CopyField value={account.id} about={`ID von ${account.name}`} />
                                     {account.linked ? null : <p>Noch nie angemeldet.</p>}

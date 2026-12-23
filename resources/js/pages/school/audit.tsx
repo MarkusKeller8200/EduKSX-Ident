@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Badge, Button, EmptyState, Field, Input, NativeSelect, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@eduksx/ui';
+import { Badge, Button, DatePicker, EmptyState, Field, NativeSelect, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@eduksx/ui';
 import { History } from '@eduksx/ui/lucide';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -40,10 +40,10 @@ export default function Audit({ entries, page, more, filter, groups }: Props) {
                     </NativeSelect>
                 </Field>
                 <Field label="Von" className="sm:w-44">
-                    <Input type="date" value={form.von} max={today()} onChange={(e) => setForm({ ...form, von: e.target.value })} />
+                    <DatePicker value={form.von || null} max={today()} onChange={(value) => setForm({ ...form, von: value ?? '' })} />
                 </Field>
                 <Field label="Bis" className="sm:w-44">
-                    <Input type="date" value={form.bis} min={form.von || undefined} max={today()} onChange={(e) => setForm({ ...form, bis: e.target.value })} />
+                    <DatePicker value={form.bis || null} min={form.von || undefined} max={today()} onChange={(value) => setForm({ ...form, bis: value ?? '' })} />
                 </Field>
                 <div className="flex gap-2">
                     <Button type="submit" variant="outline">

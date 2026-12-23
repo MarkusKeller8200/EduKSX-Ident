@@ -23,6 +23,7 @@ final class PortalOwnRoles
         $name = trim($name);
 
         return DB::transaction(function () use ($name, $parent): OrganizationRole {
+            $this->assertFree($name);
             $role = $this->own->create($this->context->organization(), $this->key($name, $parent), $parent, $name, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL);
             $this->context->record('role.created', ['type' => 'role', 'id' => (string) $role->id], ['role' => $role->role_key, 'parent' => $parent]);
 
@@ -78,6 +79,17 @@ final class PortalOwnRoles
             DB::rollBack();
 
             return ['error', PortalMessage::clean($e->getMessage())];
+        }
+    }
+
+    /** Gleich heissende Rollen liessen sich in Listen und beim Import nicht unterscheiden. */
+    public function assertFree(string $name, ?string $except = null): void
+    {
+        $key = mb_strtolower($name);
+        foreach ($this->roles->options($this->context->organizationId()) as $option) {
+            if ($option['key'] !== $except && mb_strtolower($option['label']) === $key) {
+                throw new ProblemException(409, 'name_taken', "Eine Rolle «{$option['label']}» gibt es schon. Bitte einen anderen Namen wählen.");
+            }
         }
     }
 

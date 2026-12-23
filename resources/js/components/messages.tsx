@@ -17,8 +17,12 @@ export function Flash() {
         }
     }, [flash]);
 
+    if (!flash.error && !flash.success && invalid.length === 0) {
+        return null;
+    }
+
     return (
-        <div ref={ref} tabIndex={-1} className="flex flex-col gap-3 outline-none empty:hidden">
+        <div ref={ref} tabIndex={-1} className="flex flex-col gap-3 outline-none">
             {flash.error ? (
                 <Alert variant="destructive" announce>
                     {flash.error}

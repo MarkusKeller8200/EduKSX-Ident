@@ -100,13 +100,13 @@ export default function FirstAdmin({ organization, members, request, channels, i
             ) : (
                 <form onSubmit={create}>
                     <PageSection title="Bestätigung vorbereiten">
-                        <Field label="Vorgesehene Person" required error={errors.account_id}>
+                        <Field label="Vorgesehene Person" hint="Bestätigtes Mitglied der Schule" required error={errors.account_id}>
                             <Combobox options={members} value={person} onChange={setPerson} placeholder="Person suchen" emptyText="Niemand gefunden" />
                         </Field>
                         <Field label="Bestätigende Stelle" hint="Funktion, kein Name, z. B. Schulpräsidium" required error={errors.function}>
                             <Input value={position} maxLength={100} onChange={(e) => setPosition(e.target.value)} />
                         </Field>
-                        <Field label="Weg für den Link" required error={errors.channel}>
+                        <Field label="Weg für den Link" hint="Der Code geht später auf einem anderen Weg." required error={errors.channel}>
                             {select(channel, setChannel)}
                         </Field>
                         <Field label="Auftrag der Schule" hint="Referenz ohne Leerzeichen, z. B. A-2026-14" required error={errors.order}>

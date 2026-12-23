@@ -173,7 +173,7 @@ function AssignmentCard({ item, person }: { item: Assignment & { effects: Effect
 
     return (
         <Card>
-            <CardContent className="flex flex-col gap-3 pt-4">
+            <CardContent className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h3 className="flex flex-wrap items-center gap-2 font-semibold">

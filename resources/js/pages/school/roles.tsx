@@ -115,39 +115,45 @@ export default function Roles({ roles, archived, parents, parentOf }: Props) {
                     )}
                 </p>
                 {areas.length === 0 ? <EmptyState title="Keine Rolle gefunden" description="Versuchen Sie einen anderen Begriff." /> : null}
-                {areas.map(([area, list]) => (
-                    <TablePanel key={area}>
-                        <Table scrollLabel={`Tabelle der Rollen: ${area}`} className="table-fixed">
-                            <TableCaption className="px-3 pt-3 text-left font-semibold">{area}</TableCaption>
+                {areas.length > 0 ? (
+                    <TablePanel>
+                        <Table scrollLabel="Tabelle der Rollen">
+                            <TableCaption className="sr-only">Rollen nach Bereich</TableCaption>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-1/2">Rolle</TableHead>
+                                    <TableHead>Rolle</TableHead>
                                     <TableHead>Besonderes</TableHead>
-                                    <TableHead numeric className="w-24">
-                                        Personen
-                                    </TableHead>
+                                    <TableHead numeric>Personen</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
-                                {list.map((role) => (
-                                    <TableRow key={role.key}>
-                                        <TableCell className="font-medium">
-                                            <RoleName role={role} onOpen={setOpen} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <span className="flex flex-wrap gap-1.5">
-                                                {role.administration ? <Badge variant="info">Verwaltung</Badge> : null}
-                                                {role.second_person ? <Badge variant="outline">Mit Genehmigung</Badge> : null}
-                                                {role.expiry ? <Badge variant="outline">Befristet</Badge> : null}
-                                            </span>
-                                        </TableCell>
-                                        <TableCell numeric>{role.holders}</TableCell>
+                            {areas.map(([area, list]) => (
+                                <TableBody key={area}>
+                                    <TableRow className="bg-muted/60">
+                                        <TableHead scope="rowgroup" colSpan={3}>
+                                            {area}
+                                        </TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
+                                    {list.map((role) => (
+                                        <TableRow key={role.key}>
+                                            <TableCell className="min-w-52 font-medium">
+                                                <RoleName role={role} onOpen={setOpen} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <span className="flex flex-wrap gap-1.5">
+                                                    {role.administration ? <Badge variant="info">Verwaltung</Badge> : null}
+                                                    {role.second_person ? <Badge variant="outline">Mit Genehmigung</Badge> : null}
+                                                    {role.expiry ? <Badge variant="outline">Befristet</Badge> : null}
+                                                    {role.basis ? <Badge variant="outline">Mit Grundlage</Badge> : null}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell numeric>{role.holders}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            ))}
                         </Table>
                     </TablePanel>
-                ))}
+                ) : null}
             </PageSection>
             <Dialog open={open !== null} onOpenChange={(value) => (value ? null : setOpen(null))} title={open?.label ?? ''} description={open ? `${open.area}. ${count(open.holders, 'Person hat', 'Personen haben')} diese Rolle.` : undefined} size="lg">
                 {open ? <Effects effects={open.effects} /> : null}

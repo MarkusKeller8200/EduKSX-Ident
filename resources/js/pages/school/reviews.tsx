@@ -18,7 +18,7 @@ export default function Reviews({ due, deadline }: { due: Due[]; deadline: strin
     return (
         <Layout title="Überprüfung" changes={due.length > 0}>
             <PageBand title="Überprüfung">
-                Einmal im Jahr, zum Schuljahreswechsel, bestätigen Sie jede Rolle oder entziehen sie. Frist: {day(deadline)}. Was danach nicht bestätigt ist, wird ausgesetzt.
+                Einmal im Jahr, zum Schuljahreswechsel, bestätigen Sie jede Rolle oder entziehen sie. Frist in diesem Schuljahr: {day(deadline)}. Was danach nicht bestätigt ist, wird ausgesetzt.
             </PageBand>
             {due.length === 0 ? (
                 <EmptyState icon={<ClipboardCheck className="size-6" aria-hidden />} title="Alles überprüft" description="Im Moment ist keine Rolle zu bestätigen." />

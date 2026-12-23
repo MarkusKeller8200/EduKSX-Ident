@@ -51,8 +51,11 @@ export default function Layout({ title, changes = false, children }: { title: st
     const active = current(nav, path);
     const content = (
         <main id="inhalt" tabIndex={-1} className={cn('flex w-full flex-1 flex-col gap-6 p-4 outline-none sm:p-6', viewAlignClass(align, signedIn), viewWidthClass(view))}>
-            <Flash />
-            {changes ? <FreshNotice /> : null}
+            {/* Das Kopfband der Seite reicht bis an den Rand: Abstand hier wieder zugeben */}
+            <div className="mb-4 flex flex-col gap-3 empty:hidden sm:mb-6">
+                <Flash />
+                {changes ? <FreshNotice /> : null}
+            </div>
             {children}
         </main>
     );

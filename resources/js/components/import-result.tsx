@@ -96,7 +96,7 @@ export default function ImportResult<T extends ResultRow>({
                                 <TableRow key={row.line}>
                                     <TableCell numeric>{row.line}</TableCell>
                                     {columns.map((column) => (
-                                        <TableCell key={column.title} className="wrap-anywhere">
+                                        <TableCell key={column.title} className="min-w-32 wrap-break-word">
                                             {column.cell(row)}
                                         </TableCell>
                                     ))}
