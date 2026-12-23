@@ -52,8 +52,11 @@ final class PortalInvitations
             throw new ProblemException(409, 'notice_missing', 'Für Ihre Schule ist noch kein Datenschutzhinweis hinterlegt. Ohne ihn sind keine Einladungen möglich.');
         }
 
-        return DB::transaction(function () use ($addresses, $organization, $version): array {
+        return DB::transaction(function () use ($addresses, $organization): array {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->first();   // Obergrenze auch bei zwei Admins gleichzeitig
+            foreach (Invitation::query()->where('organization_id', $organization->id)->where('state', Invitation::OPEN)->where('expires_at', '<=', Carbon::now())->lockForUpdate()->get() as $old) {
+                self::expire($old);   // sonst sperrt eine abgelaufene ihre Adresse bis zum stündlichen Lauf
+            }
             $free = (int) config('ident.portal.invitations_per_day', 50)
                 - Invitation::query()->where('organization_id', $organization->id)->where('created_at', '>', Carbon::now()->subDay())->count();
             $members = Membership::query()->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->with('account')->get()
@@ -73,16 +76,72 @@ final class PortalInvitations
 
                     continue;
                 }
-                $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-                $invitation = Invitation::query()->create(['organization_id' => $organization->id, 'email' => $email, 'email_hash' => self::hash($organization, $email),
-                    'token_hash' => hash('sha256', $token), 'state' => Invitation::OPEN, 'invited_by' => $this->context->account()->id, 'notice_version' => $version,
-                    'expires_at' => Carbon::now()->addDays((int) config('ident.portal.invitation_days', 14))]);
+                [$invitation, $link] = self::issue($organization, $email, ['invited_by' => $this->context->account()->id]);
                 $this->context->record('invitation.created', ['type' => 'invitation', 'id' => (string) $invitation->id], ['staff_declared' => true]);
-                $created[] = ['id' => (string) $invitation->id, 'email' => $email, 'link' => route('portal.invitation').'#'.$token];
+                $created[] = ['id' => (string) $invitation->id, 'email' => $email, 'link' => $link];
             }
 
             return ['created' => $created, 'skipped' => $skipped];
         });
+    }
+
+    /**
+     * Erste Person einer Schule ohne Admin-Person (#188): Ohne Edulog gibt es sonst niemanden, der jemanden einladen könnte. Der
+     * Betrieb handelt im Auftrag der Schule. Eine neue Einladung ersetzt die bisherige; die Admin-Rolle entsteht daraus nicht (E54).
+     */
+    public function inviteFirst(Organization $organization, #[\SensitiveParameter] string $email, string $order): string
+    {
+        $email = mb_strtolower(trim($email));
+
+        return DB::transaction(function () use ($organization, $email, $order): string {
+            $current = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            if ($current->portal_enabled_at === null || (string) $current->privacy_notice_version === '') {
+                throw new ProblemException(409, 'portal_closed', 'Bitte zuerst das Portal für diese Schule freischalten.');
+            }
+            if ($this->assignments->hasOrgAdmin($current)) {
+                throw new ProblemException(409, 'has_admin', 'Diese Schule hat eine Admin-Person. Weitere Personen lädt sie selbst ein.');
+            }
+            if (Membership::query()->where('organization_id', $current->id)->where('status', '!=', Membership::REJECTED)->with('account')->get()->contains(fn (Membership $m): bool => mb_strtolower((string) $m->account?->email) === $email)) {
+                throw new ProblemException(409, 'already_member', 'Diese Adresse gehört schon zu einer Person dieser Schule. Eine Einladung braucht es nicht.');
+            }
+            foreach (Invitation::query()->where('organization_id', $current->id)->where('state', Invitation::OPEN)
+                ->where(fn (Builder $q) => $q->where('by_operator', true)->orWhere('email_hash', self::hash($current, $email)))->lockForUpdate()->get() as $old) {
+                self::end($old, Invitation::WITHDRAWN);
+            }
+            [$invitation, $link] = self::issue($current, $email, ['by_operator' => true]);
+            $this->context->recordOperator('first_admin.invited', (string) $current->id, ['invitation_id' => $invitation->id, 'order' => $order]);
+
+            return $link;
+        });
+    }
+
+    public function withdrawFirst(Organization $organization): void
+    {
+        DB::transaction(function () use ($organization): void {
+            $current = self::first($organization) ?? throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
+            self::end($this->open((string) $current->id), Invitation::WITHDRAWN);
+            $this->context->recordOperator('first_admin.uninvited', (string) $organization->id, ['invitation_id' => $current->id]);
+        });
+    }
+
+    /** Offene Einladung des Betriebs an die erste Person */
+    public static function first(Organization $organization): ?Invitation
+    {
+        return Invitation::query()->where('organization_id', $organization->id)->where('by_operator', true)->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->first();
+    }
+
+    /**
+     * @param  array{invited_by?: string, by_operator?: bool}  $by
+     * @return array{0: Invitation, 1: string} Einladung und Link; der Klartext steht nur hier
+     */
+    private static function issue(Organization $organization, string $email, array $by): array
+    {
+        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $invitation = Invitation::query()->create(['organization_id' => $organization->id, 'email' => $email, 'email_hash' => self::hash($organization, $email),
+            'token_hash' => hash('sha256', $token), 'state' => Invitation::OPEN, 'notice_version' => (string) $organization->privacy_notice_version,
+            'expires_at' => Carbon::now()->addDays((int) config('ident.portal.invitation_days', 14)), ...$by]);
+
+        return [$invitation, route('portal.invitation').'#'.$token];
     }
 
     public function withdraw(Invitation $invitation): void
@@ -236,8 +295,7 @@ final class PortalInvitations
             DB::transaction(function () use ($id, &$expired): void {
                 $current = Invitation::query()->whereKey($id)->where('state', Invitation::OPEN)->lockForUpdate()->first();
                 if ($current !== null) {
-                    self::end($current, Invitation::EXPIRED);
-                    SecurityLog::step('ident.portal.invitation.expired', ['type' => 'invitation', 'id' => (string) $id], 'ok', (string) $current->organization_id, [], null, new Actor('system'));
+                    self::expire($current);
                     $expired++;
                 }
             });
@@ -250,6 +308,12 @@ final class PortalInvitations
     {
         return Invitation::query()->whereKey($id)->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->lockForUpdate()->first()
             ?? throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
+    }
+
+    private static function expire(Invitation $invitation): void
+    {
+        self::end($invitation, Invitation::EXPIRED);
+        SecurityLog::step('ident.portal.invitation.expired', ['type' => 'invitation', 'id' => (string) $invitation->id], 'ok', (string) $invitation->organization_id, [], null, new Actor('system'));
     }
 
     private static function end(Invitation $invitation, string $state, ?Account $account = null): void

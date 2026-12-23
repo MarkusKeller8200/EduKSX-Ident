@@ -84,9 +84,14 @@ export default function Invitation({ invitation, identity }: Props) {
                             </>
                         )}
                         {invitation ? (
-                            <Button variant="ghost" disabled={busy} onClick={() => void send('/portal/einladung/ablehnen')}>
-                                Einladung ablehnen
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                                <Button variant="ghost" disabled={busy} onClick={() => void send('/portal/einladung/spaeter')}>
+                                    Später entscheiden
+                                </Button>
+                                <Button variant="ghost" disabled={busy} onClick={() => void send('/portal/einladung/ablehnen')}>
+                                    Einladung ablehnen
+                                </Button>
+                            </div>
                         ) : null}
                     </div>
                 </AuthLayout>

@@ -79,6 +79,7 @@ final class Memberships
         $moduleRoles = $this->rules->validate($moduleRoles);
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by, $moduleRoles, $orgRole) {
+            $this->holdDecision($membership, $by);
             $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $wasAdmin = $wasConfirmed && $membership->org_role === 'admin';
             $membership->update([
@@ -104,6 +105,7 @@ final class Memberships
         $this->assertMayDecide($membership, $by);
 
         return $this->decidedBy($by, fn () => DB::transaction(function () use ($membership, $by) {
+            $this->holdDecision($membership, $by);
             $wasConfirmed = $membership->status === Membership::CONFIRMED;
             $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
             [$before] = $this->replaceModuleRoles($membership, []);
@@ -233,6 +235,15 @@ final class Memberships
             return $callback();
         } finally {
             DataChanges::resolveActorUsing(null);
+        }
+    }
+
+    /** Zwei Admin-Personen, die sich gleichzeitig entziehen, kommen nacheinander dran; die zweite darf dann nicht mehr. */
+    private function holdDecision(Membership $membership, ?Account $by): void
+    {
+        if ($by !== null) {
+            Membership::query()->where('organization_id', $membership->organization_id)->whereIn('account_id', [$membership->account_id, $by->id])->orderBy('id')->lockForUpdate()->get();
+            $this->assertMayDecide($membership, $by);
         }
     }
 

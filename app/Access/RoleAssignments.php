@@ -655,12 +655,11 @@ final class RoleAssignments
     public function assertFirstAdmin(Organization $organization, Account $account): RoleAssignment
     {
         $id = strtolower((string) $organization->id);
-        $locked = fn (string $accountId): bool => DB::table('account_locks')->where('account_id', $accountId)->exists();
-        if ($this->effectiveQuery($id)->where('function_role', 'org_admin')->get()->contains(fn (RoleAssignment $a): bool => ! $locked((string) $a->account_id))) {
+        if ($this->hasOrgAdmin($organization)) {
             $this->refuse('Die Organisation hat einen wirksamen Organisations-Admin; weitere vergibt sie selbst (E54).');
         }
         $this->assertMember($organization, $account, 'Das vorgesehene Konto');
-        if ($locked((string) $account->id)) {
+        if (DB::table('account_locks')->where('account_id', $account->id)->exists()) {
             $this->refuse('Das vorgesehene Konto ist gesperrt.');
         }
         $draft = new RoleAssignment(['organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => 'org_admin',
@@ -668,6 +667,13 @@ final class RoleAssignments
         $this->fail($this->ruleProblems($draft, $account, $organization));
 
         return $draft;
+    }
+
+    /** Hat die Organisation einen wirksamen, nicht gesperrten Organisations-Admin? */
+    public function hasOrgAdmin(Organization $organization): bool
+    {
+        return $this->effectiveQuery(strtolower((string) $organization->id))->where('function_role', 'org_admin')
+            ->whereNotIn('account_id', DB::table('account_locks')->select('account_id'))->exists();
     }
 
     /** Von der Schule bestätigten ersten Organisations-Admin wirksam setzen ({@see FirstAdmin::decide()}). */

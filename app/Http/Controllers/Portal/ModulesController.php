@@ -125,7 +125,7 @@ final class ModulesController extends PortalController
             'configuration' => ['id' => $current->id, 'version' => $current->version, 'state' => $current->state, 'requested_by' => $this->actor($current->requested_by),
                 'own' => $current->requested_by === $this->context->account()->id, 'created_at' => PortalDates::show($current->created_at), 'open' => $open, 'needs_approval' => $current->needs_approval],
             'module' => ['key' => $module->module_key, 'name' => PortalRoles::moduleName($module)],
-            'impact' => $impact === null ? null : ['approval' => $impact['approval'], 'access' => array_map(fn (array $roles): array => array_map(fn (string $r): string => $this->roles->label($r, $id), $roles), $impact['access']),
+            'impact' => $impact === null ? null : ['approval' => $impact['approval'] || $current->needs_approval, 'access' => array_map(fn (array $roles): array => array_map(fn (string $r): string => $this->roles->label($r, $id), $roles), $impact['access']),
                 'task' => $current->access_release['task'] ?? null, 'updates' => $this->updates($impact['updates'], $manifest),
                 'roles' => array_map(fn (string $role, array $change): array => ['role' => $this->roles->label($role, $id), 'gained' => self::labels($manifest, $change['gained']), 'lost' => self::labels($manifest, $change['lost']),
                     'people' => $this->holders($role)], array_keys($impact['roles']), $impact['roles'])],

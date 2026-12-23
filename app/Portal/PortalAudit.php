@@ -64,6 +64,8 @@ final class PortalAudit
         'ident.membership.roles_changed' => 'Modulrollen geändert',
         'ident.first_admin.create' => 'Bestätigung einer Admin-Person durch die Schule beantragt',
         'ident.first_admin.members_viewed' => 'Angaben zur Bestätigung einer Admin-Person angesehen',
+        'ident.first_admin.invited' => 'Erste Person der Schule eingeladen',
+        'ident.first_admin.uninvited' => 'Einladung der ersten Person zurückgezogen',
         'ident.first_admin.code' => 'Code für die bestätigende Stelle ausgestellt',
         'ident.first_admin.withdraw' => 'Bestätigung einer Admin-Person zurückgezogen',
         'ident.first_admin.withdrawn' => 'Bestätigung einer Admin-Person zurückgezogen',

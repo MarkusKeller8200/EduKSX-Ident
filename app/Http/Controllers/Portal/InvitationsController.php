@@ -7,6 +7,7 @@ use App\Portal\PortalDates;
 use App\Portal\PortalInvitations;
 use App\Portal\PortalMail;
 use App\Portal\PortalSession;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -68,7 +69,7 @@ final class InvitationsController extends PortalController
         $limit = (int) config('ident.portal.invitations_per_day', 50);
 
         return Inertia::render('school/invitations', [
-            'open' => $open->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by),
+            'open' => $open->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by, ! $i->by_operator),
                 'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at)])->values()->all(),
             'ended' => $ended->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
                 'person' => $i->accepted_by === null ? null : $this->actor($i->accepted_by), 'ended_at' => PortalDates::show($i->decided_at ?? $i->expires_at)])->values()->all(),
@@ -122,14 +123,24 @@ final class InvitationsController extends PortalController
         }, route('portal.home'));
     }
 
+    /** Seite verlassen, ohne zu entscheiden: Die Einladung bleibt offen, und die gewöhnliche Anmeldung geht wieder. */
+    public function later(Request $request): RedirectResponse
+    {
+        PortalInvitations::forget($request->session());
+
+        return redirect()->route('portal.login', [], 303)->with('success', 'Nichts entschieden. Der Link gilt weiterhin.');
+    }
+
     public function decline(Request $request, PortalInvitations $invitations): RedirectResponse
     {
         $invitation = PortalInvitations::pending($request->session());
 
         return $this->attempt('invitation.decline', function () use ($request, $invitations, $invitation): string {
-            if ($invitation !== null) {
-                $invitations->decline($invitation);
+            if ($invitation === null) {
+                PortalInvitations::forget($request->session());
+                throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
             }
+            $invitations->decline($invitation);
             PortalInvitations::forget($request->session());
 
             return 'Einladung abgelehnt. Ihre Adresse ist hier gelöscht. Haben Sie sich schon angemeldet, bleibt das Konto beim Anmeldedienst bestehen.';

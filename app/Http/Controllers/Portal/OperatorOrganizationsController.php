@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Access\FirstAdmin;
 use App\Access\RoleAssignments;
+use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\FirstAdminRequest;
 use App\Models\Membership;
@@ -13,6 +14,7 @@ use App\Models\RoleAssignment;
 use App\Outbox\IdentEvents;
 use App\Portal\PortalDates;
 use App\Portal\PortalInvitations;
+use App\Portal\PortalMail;
 use EduKSX\Core\Access\GuestAccess;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
@@ -165,10 +167,14 @@ final class OperatorOrganizationsController extends PortalController
     public function actFirstAdmin(Request $request, string $organization, FirstAdmin $first): Response|RedirectResponse
     {
         $current = Organization::query()->findOrFail($organization);
-        $data = $request->validate(['action' => ['required', 'in:create,code,withdraw'], 'account_id' => ['required_if:action,create', 'nullable', 'uuid'], 'assignment_id' => ['nullable', 'uuid'], 'function' => ['required_if:action,create', 'nullable', 'string', 'max:100'],
-            'channel' => ['required_unless:action,withdraw', 'nullable', 'in:'.implode(',', array_keys(self::CHANNELS))], 'order' => ['required_if:action,create', 'nullable', ...array_slice(OperatorController::order(), 1)]],
+        $data = $request->validate(['action' => ['required', 'in:create,code,withdraw,invite,uninvite,confirm'], 'email' => ['required_if:action,invite', 'nullable', 'string', 'email:rfc', 'max:254'], 'membership_id' => ['required_if:action,confirm', 'nullable', 'uuid'], 'account_id' => ['required_if:action,create', 'nullable', 'uuid'], 'assignment_id' => ['nullable', 'uuid'], 'function' => ['required_if:action,create', 'nullable', 'string', 'max:100'],
+            'channel' => ['required_if:action,create,code', 'nullable', 'in:'.implode(',', array_keys(self::CHANNELS))], 'order' => ['required_if:action,create,invite,confirm', 'nullable', ...array_slice(OperatorController::order(), 1)]],
             [...OperatorController::ORDER_MESSAGES, 'order.required_if' => 'Bitte die Referenz des Auftrags angeben.', 'account_id.required_if' => 'Bitte die Person wählen.', 'function.required_if' => 'Bitte die bestätigende Stelle angeben.',
-                'channel.required_unless' => 'Bitte wählen, auf welchem Weg es zur Schule geht.']);
+                'email.required_if' => 'Bitte die E-Mail-Adresse angeben.', 'email.email' => 'Bitte eine gültige E-Mail-Adresse angeben.', 'membership_id.required_if' => 'Bitte die Person wählen.',
+                'channel.required_if' => 'Bitte wählen, auf welchem Weg es zur Schule geht.']);
+        if (in_array($data['action'], ['invite', 'uninvite', 'confirm'], true)) {
+            return $this->firstPerson($current, $data);
+        }
         $issued = null;
         $response = $this->attempt("first_admin.{$data['action']}", function () use ($data, $current, $first, &$issued): string {
             $operator = $this->context->operatorCode();
@@ -212,6 +218,49 @@ final class OperatorOrganizationsController extends PortalController
         return $issued === null ? $response : $this->firstAdminPage($current, $issued);
     }
 
+    /**
+     * Erste Person einer Schule ohne Admin-Person: einladen und nach der Annahme als Mitglied bestätigen, im Auftrag der Schule.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function firstPerson(Organization $current, array $data): Response|RedirectResponse
+    {
+        $issued = null;
+        $confirmed = null;
+        $response = $this->attempt("first_admin.{$data['action']}", function () use ($current, $data, &$issued, &$confirmed): string {
+            $invitations = app(PortalInvitations::class);
+            if ($data['action'] === 'invite') {
+                $issued = ['kind' => 'invitation', 'value' => $invitations->inviteFirst($current, (string) $data['email'], (string) $data['order'])];
+
+                return '';
+            }
+            if ($data['action'] === 'uninvite') {
+                $invitations->withdrawFirst($current);
+
+                return 'Einladung zurückgezogen. Der Link gilt nicht mehr.';
+            }
+            DB::transaction(function () use ($current, $data, &$confirmed): void {
+                Organization::query()->whereKey($current->id)->lockForUpdate()->first();
+                if (app(RoleAssignments::class)->hasOrgAdmin($current)) {
+                    throw new ProblemException(409, 'has_admin', 'Diese Schule hat eine Admin-Person. Sie bestätigt ihre Personen selbst.');
+                }
+                $membership = Membership::query()->where('organization_id', $current->id)->whereKey($data['membership_id'])->where('status', Membership::PROPOSED)->lockForUpdate()->first()
+                    ?? throw new ProblemException(409, 'membership_not_proposed', 'Dieser Vorschlag ist nicht mehr offen.');
+                if ($membership->account_id === $this->context->account()->id) {
+                    throw new ProblemException(403, 'portal_own_account', 'Sich selbst können Sie nicht bestätigen. Das übernimmt eine andere Person des Betriebs.');
+                }
+                app(Memberships::class)->confirm($membership, null, [], 'member');
+                $this->context->recordOperator('membership.confirmed', (string) $current->id, ['membership_id' => $membership->id, 'order' => $data['order']]);
+                $confirmed = $membership->account;
+            });
+            PortalMail::membership($current, $confirmed, PortalMail::CONFIRMED);
+
+            return 'Zugehörigkeit bestätigt. Jetzt können Sie die Bestätigung als Admin-Person vorbereiten.';
+        });
+
+        return $issued === null ? $response : $this->firstAdminPage($current, $issued);
+    }
+
     /** @param  array{kind: string, value: string}|null  $issued */
     private function firstAdminPage(Organization $o, ?array $issued): Response
     {
@@ -219,6 +268,7 @@ final class OperatorOrganizationsController extends PortalController
         $admins = $this->admins()[$o->id] ?? 0;
         // Namen der Schule nur, solange der Betrieb jemanden vorschlagen muss, und mit Eintrag bei der Schule (VS12)
         $choose = $open === null && $admins === 0;
+        $invitation = PortalInvitations::first($o);
         $waiting = $open === null && $admins > 0 ? $this->waiting($o) : collect();
         if ($choose || $open !== null || $waiting->isNotEmpty()) {
             $this->context->recordOperator('first_admin.members_viewed', (string) $o->id);
@@ -228,6 +278,11 @@ final class OperatorOrganizationsController extends PortalController
             'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $admins],
             'members' => ! $choose ? [] : Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->where('account_id', '!=', $this->context->account()->id)->with('account')->get()
                 ->map(fn (Membership $m): array => ['value' => $m->account_id, 'label' => self::name($m->account)])->sortBy('label')->values()->all(),
+            'proposals' => ! $choose ? [] : Membership::query()->where('organization_id', $o->id)->where('status', Membership::PROPOSED)->where('account_id', '!=', $this->context->account()->id)->with('account')->get()
+                // Adresse nur bei Eingeladenen: Vorschläge aus Edulog können viele sein und haben einen geprüften Namen
+                ->map(fn (Membership $m): array => ['id' => $m->id, 'person' => self::name($m->account), 'traits' => $m->source === 'invitation' && $m->account !== null ? FirstAdmin::traits($m->account, (string) $o->id) : 'Vorschlag aus Edulog'])->sortBy('person')->values()->all(),
+            'invitation' => $choose && $invitation !== null ? ['email' => $invitation->email, 'expires_at' => PortalDates::show($invitation->expires_at)] : null,
+            'enabled' => $o->portal_enabled_at !== null && $o->privacy_notice_version !== null,
             'waiting' => $waiting->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'account_id' => $a->account_id, 'person' => self::name($a->account),
                 'traits' => FirstAdmin::traits($a->account, (string) $o->id), 'involved' => app(RoleAssignments::class)->bodyInvolved($a), 'requested_at' => PortalDates::show($a->created_at),
                 'requested_by' => $this->requester($a), 'own' => in_array($this->context->account()->id, [$a->account_id, $a->requested_by], true)])->values()->all(),

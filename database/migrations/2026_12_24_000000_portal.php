@@ -32,6 +32,7 @@ return new class extends Migration
             $t->string('token_hash', 64)->nullable()->unique();
             $t->string('state', 20);
             $t->foreignUuid('invited_by')->nullable()->index()->constrained('accounts')->nullOnDelete();
+            $t->boolean('by_operator')->default(false);   // Einladung des Betriebs an die erste Person einer Schule ohne Admin-Person
             $t->foreignUuid('accepted_by')->nullable()->index()->constrained('accounts')->nullOnDelete();
             $t->string('notice_version', 40);
             $t->string('address_match', 20)->nullable();

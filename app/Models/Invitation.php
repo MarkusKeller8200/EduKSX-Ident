@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $token_hash
  * @property string $state
  * @property ?string $invited_by
+ * @property bool $by_operator
  * @property ?string $accepted_by
  * @property string $notice_version
  * @property ?string $address_match
@@ -54,7 +55,7 @@ class Invitation extends Model
 
     protected function casts(): array
     {
-        return ['email' => 'encrypted', 'expires_at' => 'datetime', 'decided_at' => 'datetime'];
+        return ['email' => 'encrypted', 'by_operator' => 'boolean', 'expires_at' => 'datetime', 'decided_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Organization, $this> */

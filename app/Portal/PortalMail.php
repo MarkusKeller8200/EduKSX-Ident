@@ -35,7 +35,7 @@ final class PortalMail
     {
         $from = (string) config('mail.from.address');
 
-        return (bool) config('ident.portal.mail') && in_array(config('mail.mailers.'.config('mail.default').'.transport'), self::TRANSPORTS, true)
+        return (bool) config('ident.portal.mail') && str_starts_with((string) config('app.url'), 'https://') && in_array(config('mail.mailers.'.config('mail.default').'.transport'), self::TRANSPORTS, true)
             && filter_var($from, FILTER_VALIDATE_EMAIL) !== false && ! str_ends_with($from, '@example.com');
     }
 
@@ -55,7 +55,7 @@ final class PortalMail
             $mail = new PortalMessageMail('Einladung', $organization->name, [
                 "{$organization->name} lädt Sie als Mitarbeiterin oder Mitarbeiter ein.",
                 "Mit diesem Link nehmen Sie die Einladung an oder lehnen sie ab. Er gilt {$days} Tage und nur für Sie:",
-                $item['link'],
+                self::address($item['link']),
                 ...($organization->privacy_notice_url === null ? [] : ["Was mit Ihren Daten geschieht, lesen Sie im Datenschutzhinweis der Schule:\n{$organization->privacy_notice_url}"]),
                 'Erwarten Sie keine Einladung? Dann ignorieren Sie diese Mail oder fragen Sie bei der Schule nach. Ohne Ihre Annahme entsteht kein Konto.',
             ]);
@@ -79,11 +79,17 @@ final class PortalMail
             return;
         }
         [$subject, $text] = match ($kind) {
-            self::CONFIRMED => ['Zugehörigkeit bestätigt', "{$organization->name} hat Ihre Zugehörigkeit bestätigt. Ihre Rollen sehen Sie hier:\n".route('portal.home')],
+            self::CONFIRMED => ['Zugehörigkeit bestätigt', "{$organization->name} hat Ihre Zugehörigkeit bestätigt. Ihre Rollen sehen Sie hier:\n".self::address(route('portal.home'))],
             self::REJECTED => ['Zugehörigkeit nicht bestätigt', "{$organization->name} hat Ihre Zugehörigkeit nicht bestätigt."],
             default => ['Zugehörigkeit beendet', "{$organization->name} hat Ihre Zugehörigkeit beendet. Ihre Rollen an dieser Schule gelten nicht mehr."],
         };
         self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Stimmt das nicht, melden Sie sich bitte bei der Schule.']));
+    }
+
+    /** Adressen in Mails kommen aus `APP_URL`, nie aus den Kopfzeilen der Anfrage. */
+    private static function address(string $url): string
+    {
+        return rtrim((string) config('app.url'), '/').strstr(substr($url, strpos($url, '//') + 2), '/');
     }
 
     /** true = versendet, false = diese Adresse abgewiesen, null = Server nicht erreichbar oder Anmeldung gescheitert */

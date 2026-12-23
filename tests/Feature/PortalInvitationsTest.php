@@ -63,11 +63,13 @@ class PortalInvitationsTest extends TestCase
         Mail::assertNothingSent();
 
         config(['mail.default' => 'smtp']);
+        $this->page('/portal/schule/einladungen', 'school/invitations', fn (AssertableInertia $p) => $p->where('mail', false));   // ohne Adresse von Ident
+        config(['app.url' => 'https://ident.betrieb.example']);
         $issued = $this->post('/portal/schule/einladungen', $data)->assertOk()->inertiaProps('issued');
         $this->assertSame([['a@schule.example', 'b@schule.example'], [], false], [$issued['sent'], $issued['created'], $issued['failed']]);
         Mail::assertSent(PortalMessageMail::class, function (PortalMessageMail $mail): bool {
             $text = $mail->render();
-            $this->assertStringContainsString('/portal/einladung#', $text);
+            $this->assertStringContainsString('https://ident.betrieb.example/portal/einladung#', $text);
             $this->assertStringContainsString('https://schule-a.example/datenschutz', $text);
             $this->assertStringNotContainsString('Anna Admin', $text);
 
@@ -87,7 +89,7 @@ class PortalInvitationsTest extends TestCase
 
     public function test_a_failed_mail_leaves_the_link(): void
     {
-        config(['ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.from.address' => 'ident@betrieb.example']);
+        config(['app.url' => 'https://ident.betrieb.example', 'ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.from.address' => 'ident@betrieb.example']);
         $this->signIn($this->anna);
         $issued = $this->post('/portal/schule/einladungen', ['staff' => true, 'mail' => true, 'addresses' => ['a@schule.example', 'b@schule.example']])->assertOk()->inertiaProps('issued');
         $this->assertSame([[], true, 2], [$issued['sent'], $issued['failed'], count($issued['created'])]);
@@ -152,6 +154,32 @@ class PortalInvitationsTest extends TestCase
         $this->assertSame(Invitation::DECLINED, Invitation::query()->sole()->state);
         $this->assertSame($accounts, Account::query()->count());
         $this->post('/portal/einladung/annehmen', ['notice' => true, 'version' => '2026-12'])->assertSessionHas('error');
+    }
+
+    public function test_later_keeps_the_invitation_and_frees_the_login(): void
+    {
+        $token = $this->invited('neu@schule.example');
+        $this->post('/portal/einladung', ['token' => $token]);
+        $this->login('beat')->assertRedirect(route('portal.invitation'));
+        $this->post('/portal/einladung/spaeter')->assertRedirect(route('portal.login'));
+        $this->assertSame(Invitation::OPEN, Invitation::query()->sole()->state);
+        $this->login('beat')->assertRedirect(route('portal.home'));
+    }
+
+    public function test_an_expired_invitation_does_not_block_the_address(): void
+    {
+        $this->invited('neu@schule.example');
+        Invitation::query()->sole()->forceFill(['expires_at' => now()->subMinute()])->save();
+        $this->invited('neu@schule.example');
+        $this->assertEqualsCanonicalizing([Invitation::EXPIRED, Invitation::OPEN], Invitation::query()->pluck('state')->all());
+    }
+
+    public function test_decline_says_when_the_invitation_is_no_longer_open(): void
+    {
+        $token = $this->invited('neu@schule.example');
+        $this->post('/portal/einladung', ['token' => $token]);
+        Invitation::query()->sole()->forceFill(['state' => Invitation::WITHDRAWN, 'email' => null, 'email_hash' => null, 'token_hash' => null])->save();
+        $this->post('/portal/einladung/ablehnen')->assertSessionHas('error');
     }
 
     public function test_withdraw_ends_the_link(): void

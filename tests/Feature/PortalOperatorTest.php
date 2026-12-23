@@ -100,6 +100,72 @@ class PortalOperatorTest extends TestCase
         $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('request', null));
     }
 
+    public function test_operator_invites_and_confirms_the_first_person(): void
+    {
+        $this->operator($this->anna);
+        $url = "/portal/betrieb/schulen/{$this->schuleB->id}/erste-admin-person";
+        $invite = ['action' => 'invite', 'email' => 'erste@schule.example', 'order' => 'A-7'];
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('enabled', false));
+        $this->post($url, $invite)->assertSessionHas('error');
+        $this->schuleB->update(['portal_enabled_at' => now(), 'privacy_notice_url' => 'https://b.example/ds', 'privacy_notice_version' => '1']);
+        $this->post($url, [...$invite, 'email' => 'kaputt'])->assertSessionHasErrors('email');
+        $old = $this->post($url, [...$invite, 'email' => 'falsch@schule.example'])->assertOk()->inertiaProps('issued.value');
+        $link = $this->post($url, $invite)->assertOk()->inertiaProps('issued');
+        $this->assertSame('invitation', $link['kind']);
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('issued', null)->where('invitation.email', 'erste@schule.example')->where('proposals', []));
+        // eine Schule mit Admin-Person lädt selbst ein
+        $this->post("/portal/betrieb/schulen/{$this->schuleA->id}/erste-admin-person", $invite)->assertSessionHas('error');
+
+        $this->flushSession();
+        $this->post('/portal/einladung', ['token' => explode('#', $old)[1]])->assertSessionHas('error');
+        $this->post('/portal/einladung', ['token' => explode('#', $link['value'])[1]]);
+        $this->ident->extraClaims = ['name' => 'Eva Erste', 'email' => 'erste@schule.example', 'email_verified' => true];
+        $this->login('eva')->assertRedirect(route('portal.invitation'));
+        $this->post('/portal/einladung/annehmen', ['notice' => true, 'version' => '1'])->assertSessionHas('success');
+        $membership = Membership::query()->where('organization_id', $this->schuleB->id)->sole();
+        $this->assertSame(Membership::PROPOSED, $membership->status);
+
+        $this->ident->extraClaims = [];
+        $this->operator($this->anna);
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('invitation', null)->where('proposals.0.person', 'Eva Erste')->where('proposals.0.traits', 'erste@schule.example, Anmeldung mit Konto bei Ident'));
+        $confirm = ['action' => 'confirm', 'membership_id' => $membership->id, 'order' => 'A-7'];
+        $this->post("/portal/betrieb/schulen/{$this->schuleA->id}/erste-admin-person", $confirm)->assertSessionHas('error');
+        $this->post($url, $confirm)->assertSessionHas('success');
+        $this->assertSame([Membership::CONFIRMED, 'member'], [$membership->refresh()->status, $membership->org_role]);
+        $this->post($url, $confirm)->assertSessionHas('error');
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('members.0.label', 'Eva Erste')->where('proposals', []));
+        foreach (['first_admin.invited', 'membership.confirmed'] as $action) {
+            $this->assertDatabaseHas('security_events', ['action' => "ident.{$action}", 'organization_id' => $this->schuleB->id, 'actor_type' => 'operator']);
+        }
+    }
+
+    public function test_operator_cannot_confirm_the_own_membership_and_withdraws_an_invitation(): void
+    {
+        $this->operator($this->anna);
+        $url = "/portal/betrieb/schulen/{$this->schuleB->id}/erste-admin-person";
+        $this->schuleB->update(['portal_enabled_at' => now(), 'privacy_notice_url' => 'https://b.example/ds', 'privacy_notice_version' => '1']);
+        $own = Membership::query()->create(['account_id' => $this->anna->id, 'organization_id' => $this->schuleB->id, 'status' => Membership::PROPOSED, 'org_role' => 'admin', 'source' => 'edulog']);
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('proposals', []));
+        $this->post($url, ['action' => 'confirm', 'membership_id' => $own->id, 'order' => 'A-8'])->assertSessionHas('error');
+        $this->assertSame(Membership::PROPOSED, $own->refresh()->status);
+        $this->post($url, ['action' => 'invite', 'email' => 'erste@schule.example', 'order' => 'A-8'])->assertOk();
+        $this->post($url, ['action' => 'uninvite'])->assertSessionHas('success');
+        $this->post($url, ['action' => 'uninvite'])->assertSessionHas('error');
+        $this->page($url, 'operator/first-admin', fn (AssertableInertia $p) => $p->where('invitation', null));
+    }
+
+    public function test_account_of_an_operator_without_edulog(): void
+    {
+        $this->artisan('ident:accounts', ['action' => 'add', '--subject' => 'olga@schule.example', '--operator' => 'op-a'])->assertFailed();
+        $this->artisan('ident:accounts', ['action' => 'add', '--subject' => 'olga', '--operator' => 'op-a'])->assertSuccessful();
+        $this->artisan('ident:accounts', ['action' => 'add', '--subject' => 'olga', '--operator' => 'op-a'])->assertSuccessful();
+        $olga = Account::query()->where('subject', 'olga')->sole();
+        $this->operator($olga);
+        $this->get('/portal/betrieb')->assertOk();
+        $this->artisan('ident:accounts', ['action' => 'prune-unlinked'])->assertSuccessful();
+        $this->assertModelExists($olga);
+    }
+
     public function test_the_school_confirms_the_second_admin_when_nobody_else_can(): void
     {
         $carla = $this->staff('carla', 'Carla Beispiel', $this->schuleB);

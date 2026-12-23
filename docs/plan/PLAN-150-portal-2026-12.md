@@ -65,6 +65,17 @@ Meldungen auf Deutsch und weitere). Danach unabhängige Prüfung von P12, P14 un
 | B12 | Hinweis | Name bei offener Bestätigung ohne Eintrag im Protokoll | Jede Ansicht mit Namen protokolliert | Im Test |
 | B13 | Hinweis | Lokales Sendmail galt als Versandweg | Nur SMTP mit TLS | Im Test |
 
+## Dritte Prüfung (23.12.2026, nachts)
+
+| Nr. | Schwere | Mangel | Umsetzung | Status |
+| --- | --- | --- | --- | --- |
+| C1 | blockierend | Eine Schule ohne Edulog kam nie zu ihrer ersten Person, eine Betreiberperson ohne Edulog nie zu einem Konto | Einladung und Bestätigung der ersten Person im Betreiberbereich, `ident:accounts add` | Im Test |
+| C2 | Hinweis | Zwei Admin-Personen konnten sich gleichzeitig gegenseitig entziehen | Beide Zugehörigkeiten gesperrt und Recht danach nochmals geprüft; nicht mit zwei Verbindungen nachgestellt | Im Test |
+| C3 | Hinweis | Entwurf bot «Veröffentlichen» an, obwohl eine Genehmigung nötig ist | Vermerk aus dem Speichern zählt mit | Im Test |
+| C4 | Hinweis | Abgelaufene Einladung sperrte ihre Adresse; Ablehnen meldete Erfolg, obwohl nichts mehr offen war | Abgelaufene enden vor einer neuen; ehrliche Meldung | Im Test |
+| C5 | Hinweis | Ein geöffneter Einladungslink blockierte die gewöhnliche Anmeldung | «Später entscheiden» | Im Test |
+| C6 | Hinweis | Adressen in Mails kamen aus den Kopfzeilen der Anfrage | Immer aus `APP_URL` | Im Test |
+
 ## Getroffene Wahl
 
 Zu bestätigen anhand der Fragenliste; jede Wahl lässt sich ändern.
@@ -74,6 +85,7 @@ Zu bestätigen anhand der Fragenliste; jede Wahl lässt sich ändern.
 | Eigene Verwaltungsseiten in Ident statt des gemeinsamen Bausteins (VS2, E55) | Im Core und in der UI gibt es ihn noch nicht. Die Seiten sind so getrennt, dass er sie später ersetzt (#193) | Offen |
 | Wer kommt in den Betreiberbereich? | Nur Konten aus `IDENT_PORTAL_OPERATORS` in der Umgebung, nie über das Portal änderbar | Offen |
 | Organisations-Admin und `org_role` (#103) | Bei Schulen mit Portal führt die Zuweisung `org_admin`; `org_role` folgt ihr. Früher entstandene Admin-Rollen zeigt ein Bericht; umgestellt wird nichts von selbst, weil die Schule ihre Admin-Personen bestätigt | Offen |
+| Erste Person einer Schule ohne Edulog | Der Betrieb lädt sie auf Auftrag ein und bestätigt nur die Zugehörigkeit; die Admin-Rolle bestätigt weiter die Schule (E54) | Offen |
 | Schule mit nur einer Admin-Person | Die vorgesetzte Stelle bestätigt die zweite. Eine Genehmigung durch den Betrieb schliesst das Rollenkonzept aus (E26) | Offen |
 | Module anschliessen, Schlüssel wechseln | Bleibt auf der Befehlszeile: Der Schlüssel gehört nie in einen Browser | Offen |
 | Betreiberschritte mit zweiter Person | Wie bei den Befehlen: Plattformrollen und neue geschützte Rechte brauchen zwei Betreiberpersonen | Offen |

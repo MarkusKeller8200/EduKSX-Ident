@@ -41,6 +41,7 @@ Route::get('einladung', [InvitationsController::class, 'show'])->name('invitatio
 Route::middleware('throttle:portal-invitation')->group(function () {
     Route::post('einladung', [InvitationsController::class, 'redeem'])->name('invitation.redeem');
     Route::post('einladung/annehmen', [InvitationsController::class, 'accept'])->name('invitation.accept');
+    Route::post('einladung/spaeter', [InvitationsController::class, 'later'])->name('invitation.later');
     Route::post('einladung/ablehnen', [InvitationsController::class, 'decline'])->name('invitation.decline');
 });
 

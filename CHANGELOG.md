@@ -23,6 +23,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Zweite Admin-Person (#188, Rollenkonzept E26):** Kann an einer Schule niemand sonst den Antrag genehmigen, bestätigt die
   vorgesetzte Stelle mit Link und Code; der Betrieb vermittelt nur. Migration `2026_12_24_010000`: neue Spalte
   `first_admin_requests.assignment_id`.
+- **Erste Person einer Schule ohne Edulog (#188):** Der Betrieb lädt sie im Auftrag der Schule ein und bestätigt sie als Mitglied,
+  nur solange die Schule keine Admin-Person hat. `ident:accounts add` legt das Konto einer Betreiberperson an.
 - **Alte Admin-Rollen (#103):** `ident:assign admins` zeigt, wo Admin-Rolle der Zugehörigkeit und Zuweisung `org_admin` nicht
   übereinstimmen. Bei Schulen mit Portal führt allein die Zuweisung: `ident:confirm` macht dort niemanden zum Admin, auch nicht
   nach einem Vorschlag aus Edulog, und `ident:assign approve` verlangt für `org_admin` das Recht zum Genehmigen.
