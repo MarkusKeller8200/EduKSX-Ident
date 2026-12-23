@@ -164,12 +164,12 @@ final class RoleAssignmentsTest extends TestCase
         $this->grant($teacher, 'pedagogy.teacher', $by, null, $this->schuleB);
         $body = ['user' => ['id' => '171'], 'application' => ['client_id' => 'client-glossary']];
 
-        $without = self::appended($this->claims($body)->assertOk());
-        $this->assertArrayNotHasKey('eduksx_roles', $without, 'zwei Organisationen, keine angefordert: verweigern statt raten');
-        $this->assertCount(2, $without['eduksx_orgs']);
-        $this->assertArrayNotHasKey('role', $without['eduksx_orgs'][0], 'A8');
+        $without = self::appended($this->claims($body)->assertOk()->assertJsonPath('forwardedStatusCode', 403));
+        $this->assertSame([], $without, 'zwei Organisationen, keine angefordert: kein Token statt raten (#162, OA4)');
 
         $claims = self::appended($this->claims([...$body, 'scopes' => ['openid', 'urn:eduksx:org:'.$this->schuleA->id]])->assertOk());
+        $this->assertCount(2, $claims['eduksx_orgs']);
+        $this->assertArrayNotHasKey('role', $claims['eduksx_orgs'][0], 'A8');
         $roles = $claims['eduksx_roles'];
         $this->assertSame(strtolower((string) $this->schuleA->id), $roles['organization_id']);
         $this->assertSame(['glossary'], array_keys($roles['modules']));
@@ -488,7 +488,7 @@ final class RoleAssignmentsTest extends TestCase
         $body = ['user' => ['id' => '321'], 'application' => ['client_id' => 'client-glossary']];
 
         $foreign = self::appended($this->claims([...$body, 'scopes' => ['urn:eduksx:org:'.$this->schuleB->id]])->assertOk());
-        $this->assertArrayNotHasKey('eduksx_roles', $foreign, 'fremde Organisation angefordert');
+        $this->assertSame([], $foreign, 'fremde Organisation angefordert: kein Token (#162)');
         $this->assertArrayHasKey('eduksx_roles', self::appended($this->claims($body)->assertOk()), 'eine Organisation: eindeutig');
 
         $this->glossary->forceFill(['active' => false])->save();

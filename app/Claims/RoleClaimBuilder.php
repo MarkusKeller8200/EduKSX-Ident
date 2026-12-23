@@ -7,6 +7,7 @@ use App\Access\OrganizationAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
 use App\Models\Account;
+use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
@@ -27,7 +28,9 @@ use Illuminate\Support\Facades\Log;
  *   `eduksx_roles`: verweigern statt raten,
  * - Einträge aus den wirksamen Zuweisungen, aufgelöst mit dem Baustein des Core (R44); `pupil` und `relation` stehen
  *   nie im Token (E45),
- * - `eduksx_orgs` nur als Auswahl der Organisationen, in denen das Modul eingetragen ist, ohne `role` (A8).
+ * - `eduksx_orgs` nur als Auswahl der Organisationen, in denen das Modul eingetragen ist, ohne `role` (A8),
+ * - kein Token statt eines Tokens ohne Rollen (#162, KONZEPT-ANMELDUNG §4b OA4): {@see bound()} für eine fest
+ *   zugeordnete Anwendung, sonst wenn die Organisation nicht bestimmbar ist.
  *
  * Vor der Ausgabe liest der Baustein des Core den Claim wie ein Modul (`RoleClaim::read`); besteht er das nicht,
  * gibt Ident keine Rollen aus.
@@ -44,33 +47,91 @@ final class RoleClaimBuilder
     }
 
     /**
+     * Anwendung ohne feste Zuordnung. Es zählen nur Organisationen mit einem Eintrag für dieses Modul; bei mehreren ohne
+     * Anforderung gibt es kein Token, bis die Person wählen kann (OA3, #146). Hat die Person nirgends einen Eintrag,
+     * bleibt es vorerst beim Token ohne Rollen: Module, die Ident nur zum Anmelden nutzen, brauchen es noch.
+     *
      * @param  list<string>  $requested  angeforderte Organisationen (aus den Scopes der Anmeldung)
      * @return array{eduksx_orgs: list<array{id: string, name: string}>, eduksx_roles?: array<string, mixed>}
      */
     public function build(Account $account, ConnectedModule $module, array $requested, DateTimeImmutable $now): array
     {
+        $this->assertUnlocked($account);
         $orgs = $this->organizations($account, $module);
         $out = ['eduksx_orgs' => array_values($orgs)];
-        $organizationId = $this->choose(array_keys($orgs), $requested);
-        if ($organizationId === null) {
-            return $out;
+        $claims = array_filter(array_map(fn (string $id): ?array => $this->roles($account, $module, $id, $now), array_combine(array_keys($orgs), array_keys($orgs))));
+        $assigned = array_filter($claims, fn (array $roles): bool => $roles['modules'][$module->module_key] !== []);
+        if ($requested !== []) {
+            $roles = count($requested) === 1 ? $assigned[$requested[0]] ?? null : null;
+            if ($roles === null) {
+                throw new TokenRefused(count($requested) === 1 ? 'no_assignment' : 'several');
+            }
+        } elseif (count($assigned) > 1) {
+            throw new TokenRefused('several');
+        } else {
+            $roles = $assigned !== [] ? array_first($assigned) : (count($orgs) === 1 ? array_first($claims) : null);
         }
+        if ($roles !== null && $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
+            $out['eduksx_roles'] = $roles;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Fest zugeordnete Anwendung (#162, OA2): nur diese Organisation, auch in `eduksx_orgs`, und nur mit mindestens einem
+     * Eintrag für das Modul. Jede andere Lage endet ohne Token.
+     *
+     * @param  list<string>  $requested
+     * @return array{eduksx_orgs: list<array{id: string, name: string}>, eduksx_roles: array<string, mixed>}
+     */
+    public function bound(?Account $account, ClientBinding $binding, array $requested, DateTimeImmutable $now): array
+    {
+        $module = $binding->module;
+        $id = $binding->organization_id === null ? null : strtolower($binding->organization_id);
+        if ($binding->state !== ClientBinding::ACTIVE || $module === null || $id === null) {
+            throw new TokenRefused('binding_ended');
+        }
+        if ($this->manifestFor($module) === null) {
+            throw new TokenRefused('module_unavailable');
+        }
+        if (array_diff($requested, [$id]) !== []) {
+            throw new TokenRefused('other_organization');
+        }
+        if ($account !== null) {
+            $this->assertUnlocked($account);
+        }
+        $organization = $account === null ? null : $this->organizations($account, $module)[$id] ?? null;
+        $roles = $account === null || $organization === null ? null : $this->roles($account, $module, $id, $now);
+        if ($account === null || $organization === null || $roles === null || $roles['modules'][$module->module_key] === []) {
+            throw new TokenRefused('no_assignment');
+        }
+        if (! $this->selfCheck($account, $module, [$organization], $roles, $now)) {
+            throw new TokenRefused('claim_invalid');
+        }
+
+        return ['eduksx_orgs' => [$organization], 'eduksx_roles' => $roles];
+    }
+
+    /** Sperre des Kontos bei jeder Ausstellung und Erneuerung prüfen (OA4), nicht nur über den Sperrstand der Module. */
+    private function assertUnlocked(Account $account): void
+    {
+        if (DB::table('account_locks')->where('account_id', $account->id)->exists()) {
+            throw new TokenRefused('account_locked');
+        }
+    }
+
+    /** @return ?array{organization_id: string, version: string, actor: string, modules: array<string, list<array<string, mixed>>>} */
+    private function roles(Account $account, ConnectedModule $module, string $organizationId, DateTimeImmutable $now): ?array
+    {
         $current = $this->access->snapshot($module, $organizationId);
-        if ($current === null) {
-            return $out;
-        }
-        $roles = [
+
+        return $current === null ? null : [
             'organization_id' => $organizationId,
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
             'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now)],
         ];
-        if (! $this->selfCheck($account, $module, $out['eduksx_orgs'], $roles, $now)) {
-            return $out;
-        }
-        $out['eduksx_roles'] = $roles;
-
-        return $out;
     }
 
     /**
@@ -119,26 +180,6 @@ final class RoleClaimBuilder
         }
 
         return $out;
-    }
-
-    /**
-     * Genau eine Organisation: die angeforderte, wenn sie zur Auswahl gehört; ohne Anforderung nur, wenn es genau eine
-     * gibt. Mehrere angeforderte oder eine fremde: keine (E23).
-     *
-     * @param  list<string>  $available
-     * @param  list<string>  $requested
-     */
-    private function choose(array $available, array $requested): ?string
-    {
-        $requested = array_values(array_unique(array_map('strtolower', $requested)));
-        if (count($requested) > 1) {
-            return null;
-        }
-        if (count($requested) === 1) {
-            return in_array($requested[0], $available, true) ? $requested[0] : null;
-        }
-
-        return count($available) === 1 ? $available[0] : null;
     }
 
     /**

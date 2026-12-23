@@ -27,7 +27,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.3; Mei
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
 | #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test, sobald das Glossary `member` im Manifest führt. Ansicht im Portal: #150 |
-| #162 | 0.4.0 | Offen | Installation fest einer Organisation zuordnen (Teil A aus #146), freigegeben; zuerst Plan mit Datenschutzprüfung |
+| #162 | 0.4.0 | Im Test | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; auf test `interruptOnError` belegen |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
@@ -61,7 +61,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 |---|---|
 | Zweck und verantwortliche Person je Dienst, Folgen beim Ausscheiden, Ablauf im Protokoll, Sperre und Entzug im Sperrstand (DT5, DT7, DT8) | Im Test |
 | Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
-| Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; entschieden (OA2, OA3): feste Zuordnung je Anwendung oder Wahl der Person in Ident, Umsetzung mit #162 (freigegeben) und #146 (`triage`) | Offen |
+| Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; entschieden (OA2, OA3): feste Zuordnung je Anwendung oder Wahl der Person in Ident, Umsetzung mit #162 (im Test) und #146 (`triage`) | Offen |
 | 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 (23.12.2026) ebenso; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
 | Tabelle `settings` für den Zeitplan des Core (#147), auf test belegt | Erledigt 🟢 |
 | Ausrollen auf test: nach `test-freigeben` den Ablauf `stacks-ausrollen` in MarKusSX-Operation mit `eduksx-test/ident` starten, Komodo übernimmt das Image nicht von selbst | Hinweis |

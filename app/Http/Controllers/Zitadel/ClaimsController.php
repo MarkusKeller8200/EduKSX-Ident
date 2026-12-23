@@ -6,14 +6,19 @@ use App\Accounts\AccountLinker;
 use App\Claims\ClaimsBuilder;
 use App\Claims\RoleClaimBuilder;
 use App\Claims\ServiceClaimBuilder;
+use App\Claims\TokenRefused;
+use App\Instances\ClientBindings;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Passkeys\EnforcementStates;
 use App\Passkeys\PasskeyDuty;
+use EduKSX\Core\Data\Actor;
+use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -29,6 +34,10 @@ use Throwable;
  * und eine Organisation ({@see RoleClaimBuilder}); sonst wie bisher Version 1 (Auflage A9). Die Organisation fordert
  * das Modul mit dem Scope `urn:eduksx:org:<ID>` an; ohne Scope gilt sie nur, wenn es genau eine gibt. Hat das Konto im
  * Modul eine Plattformrolle, kommt `eduksx_platform` dazu (E61), unabhängig von der Organisation.
+ *
+ * Feste Zuordnung (#162, KONZEPT-ANMELDUNG §4b): Ist oder war die Anwendung einer Organisation zugeordnet, entscheidet
+ * allein diese Zuordnung, vor der Suche nach dem Modul. Stellt Ident kein Token aus ({@see TokenRefused}), bricht Zitadel
+ * ab (`forwardedStatusCode`, setzt `interruptOnError` voraus); die Meldung lautet immer gleich (OA8).
  *
  * `eduksx_passkey_required` (#118, PM1, PM2): nur mit `preuserinfo` (ID-Token und Userinfo, nie Access-Token), nie für
  * Dienstkonten, nur für Clients, die es brauchen (PD6). Scheitert die Berechnung, fehlt das Merkmal: Das Modul behandelt
@@ -68,12 +77,32 @@ final class ClaimsController
 
         $account = $accounts->forZitadelUser($issuer, $subject, is_string($techId) ? $techId : null);
 
+        $client = $request->input('application.client_id');
+        $binding = is_string($client) && $client !== '' ? ClientBindings::forClient($client) : null;
+        $requested = self::requestedOrganizations($request);
+        if ($binding !== null) {
+            try {
+                $c = $v2->bound($account, $binding, $requested, Carbon::now()->toDateTimeImmutable());
+            } catch (TokenRefused $e) {
+                return $this->refused($e, $account, (string) $client);
+            }
+
+            return response()->json(['append_claims' => [
+                ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
+                ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
+                ...$this->passkey($request, $account, $binding->module, $duty, $states),
+            ]]);
+        }
+
         $module = $this->module($request);
         $manifest = $module === null ? null : $v2->manifestFor($module);
         $passkey = $this->passkey($request, $account, $module, $duty, $states);
         if ($module !== null && $manifest !== null) {
-            $c = $account === null ? ['eduksx_orgs' => []]
-                : $v2->build($account, $module, self::requestedOrganizations($request), Carbon::now()->toDateTimeImmutable());
+            try {
+                $c = $account === null ? ['eduksx_orgs' => []] : $v2->build($account, $module, $requested, Carbon::now()->toDateTimeImmutable());
+            } catch (TokenRefused $e) {
+                return $this->refused($e, $account, (string) $client);
+            }
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
                 $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];
@@ -94,6 +123,20 @@ final class ClaimsController
             ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
             ...$passkey,
         ]]);
+    }
+
+    /**
+     * Kein Token. Im Sicherheitsprotokoll nur Konto-ID, Anwendung und Grund, gleiche höchstens einmal je Stunde und ohne
+     * Organisation: Sonst sähe eine Schule in ihrem Protokoll Versuche fremder Personen (OA8).
+     */
+    private function refused(TokenRefused $e, ?Account $account, string $client): JsonResponse
+    {
+        $id = $account?->id;
+        if (Cache::add('ident.token.refused.'.hash('sha256', "{$id}|{$client}|{$e->reason}"), 1, 3600)) {
+            SecurityLog::record('ident.token.refused', null, ['account_id' => $id, 'client_id' => $client, 'reason' => $e->reason, 'result' => 'denied'], 'Brücke', Actor::system());
+        }
+
+        return response()->json(['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE]);
     }
 
     /** @return list<array{key: string, value: bool}> */

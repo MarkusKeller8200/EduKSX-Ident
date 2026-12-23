@@ -7,6 +7,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Feste Organisation je Anwendung (#162, Architektur KONZEPT-ANMELDUNG §4b, OA2, OA4, OA8):** Die Anwendung einer
+  Schul-Installation gehört in Ident fest zu einer Organisation und einem Modul (`ident:binding`, Antrag und Bestätigung
+  durch zwei Personen). Tokens tragen dann nur diese Organisation; ohne Zuweisung dort gibt es kein Token. Einmal
+  zugeordnet, dient die Anwendung nie einer anderen Schule und nie wieder ohne Zuordnung. Migration `2026_12_23_050000`:
+  eine neue Tabelle. Voraussetzung ist `interruptOnError` am Ziel in Zitadel (BETRIEB §9a).
 - **Zugangsrolle eines Moduls (#161, Architektur KONZEPT-ROLLEN §8j, RO27):** Ein Modul darf eine Modulrolle ohne Rechte
   führen (im Glossary `member`), damit Mitarbeitende bei der ersten Anmeldung ein Konto erhalten. Ident gibt sie nur aus,
   wenn die Schule sie je Funktionsrolle freigegeben hat (`ident:access-config draft --access=…`, immer mit zweiter
@@ -15,6 +20,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Kein Token statt eines Tokens ohne Rollen (#162, OA4):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn
+  die Person an mehreren Schulen Zuweisungen für das Modul hat und keine Organisation bestimmt ist, wenn sie an der
+  angeforderten keine hat oder wenn ihr Konto gesperrt ist. Zugehörigkeiten ohne Zuweisung zählen nicht mehr. Wer
+  nirgends eine Zuweisung hat, erhält vorerst weiterhin ein Token ohne Rollen (#146).
 - **eduksx/core auf `^0.11`** (v0.11.0, #149): Das geplante Aufräumen nach Frist (Sicherheitsprotokoll, Protokollpakete,
   Sicherungen) und das Beenden des befristeten Debug laufen wieder; mit 0.10 brachen die Befehle ab (Core #401). Beim ersten Lauf entfernen sie
   alles, was inzwischen fällig ist. Referenzen auf Konten im Sicherheitsprotokoll tragen neu ein Salz je Eintrag, das mit
