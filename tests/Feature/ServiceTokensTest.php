@@ -156,7 +156,7 @@ final class ServiceTokensTest extends TestCase
         $claims = $this->tokenOf();
         $this->assertSame(['scope', 'eduksx_platform'], array_keys($claims));
         $this->assertSame('service', $claims['eduksx_platform']['actor']);
-        $read = PlatformClaim::read([...self::frame(), 'eduksx_platform' => [...$claims['eduksx_platform'], 'modules' => (object) []]], 'glossary', 'glossary');
+        $read = PlatformClaim::read([...self::frame(), ...$claims, 'eduksx_platform' => [...$claims['eduksx_platform'], 'modules' => (object) []]], 'glossary', 'glossary');
         $this->assertSame(RoleClaim::SERVICE, $read->actor);
 
         // das Token nennt keine Instanz: mit einer zweiten gälte es bei beiden
