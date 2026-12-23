@@ -144,6 +144,27 @@ return [
     ],
 
     /*
+    | Portal (#150, KONZEPT-IDENT §3b): Verwaltung durch die Schule und den Betrieb im Browser. Vorgabe aus; ohne `enabled`
+    | gibt es keine Seite unter `/portal`. `client_id`: Anwendung «Portal» beim Anbieter der Anmeldung (Aussteller ist
+    | `ident.issuer`, nur https); ihr Geheimnis steht in EDUKSX_FEDERATION_PORTAL_SECRET. `operators`: Betreiberpersonen mit
+    | Zugang zum Betreiberbereich als «Kürzel:Konto-ID», durch Komma getrennt; leer = niemand. Zeiten in Sekunden:
+    | Leerlauf und Höchstdauer der Sitzung (KONZEPT-ANMELDUNG §3), Alter der Bestätigung für ändernde Schritte (VS5).
+    */
+    'portal' => [
+        'enabled' => (bool) env('IDENT_PORTAL_ENABLED', false),
+        'client_id' => env('IDENT_PORTAL_CLIENT_ID'),
+        'operators' => env('IDENT_PORTAL_OPERATORS', ''),
+        'session_idle' => 1800,
+        'session_max' => 43200,
+        'factor_max_age' => 600,
+        // Einladungen (EL3, SL3): Gültigkeit in Tagen; Obergrenze je Organisation in 24 Stunden (darüber braucht es eine zweite Person, #192)
+        'invitation_days' => 14,
+        'invitations_per_day' => 50,
+        // Nennt der Anbieter der Anmeldung die Adresse verlässlich als bestätigt (EL6)? Vorgabe nein: Dann wartet die Zugehörigkeit auf die Schule
+        'trust_verified_email' => (bool) env('IDENT_PORTAL_TRUST_VERIFIED_EMAIL', false),
+    ],
+
+    /*
     | Zuweisungen von Funktionsrollen (#36): beendete und abgelehnte Zuweisungen werden so viele Jahre nach dem Ende
     | gelöscht (Auflage A4, Vorgabe nach Core F38; Frist ZU PRÜFEN, A5).
     */

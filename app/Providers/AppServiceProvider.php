@@ -69,12 +69,15 @@ class AppServiceProvider extends ServiceProvider
 
         DataClasses::define([
             'organizations' => ['id' => $i, 'name' => DataClass::Public, 'canton' => DataClass::Public,
-                'lock_version' => $i] + $timestamps,
+                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'lock_version' => $i] + $timestamps,
             'organization_aliases' => ['id' => $i, 'organization_id' => $i, 'alias' => DataClass::Public,
                 'alias_normalized' => DataClass::Public] + $timestamps,
             'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
                 'email' => DataClass::Personal, 'lock_version' => $i] + $timestamps,
+            // Einladungen (#152, EL8): Adresse verschlüsselt, Hash mit Schlüssel; beides leer, sobald die Einladung endet (EL9)
+            'invitations' => ['id' => $i, 'organization_id' => $i, 'email' => DataClass::Personal, 'email_hash' => DataClass::Personal, 'token_hash' => DataClass::Secret,
+                'state' => $i, 'invited_by' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
                 'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)

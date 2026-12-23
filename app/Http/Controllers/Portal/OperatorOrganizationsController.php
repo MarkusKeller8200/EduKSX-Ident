@@ -1,0 +1,237 @@
+<?php
+
+namespace App\Http\Controllers\Portal;
+
+use App\Access\FirstAdmin;
+use App\Models\FirstAdminRequest;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\OrganizationAlias;
+use App\Models\RoleAssignment;
+use App\Outbox\IdentEvents;
+use App\Portal\PortalDates;
+use EduKSX\Core\Access\GuestAccess;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Schulen im Betreiberbereich (#188): erfassen, umbenennen, Kürzel, Portal freischalten (VS16), erste Admin-Person (E54). */
+final class OperatorOrganizationsController extends PortalController
+{
+    public const CANTONS = ['AG', 'AI', 'AR', 'BE', 'BL', 'BS', 'FR', 'GE', 'GL', 'GR', 'JU', 'LU', 'NE', 'NW', 'OW', 'SG', 'SH', 'SO', 'SZ', 'TG', 'TI', 'UR', 'VD', 'VS', 'ZG', 'ZH'];
+
+    private const CHANNELS = [GuestAccess::MAIL => 'E-Mail', GuestAccess::SMS => 'SMS', GuestAccess::LETTER => 'Brief', GuestAccess::IN_PERSON => 'Persönlich', GuestAccess::PHONE => 'Telefon'];
+
+    public function index(): Response
+    {
+        $members = Membership::query()->where('status', Membership::CONFIRMED)->selectRaw('organization_id, count(*) as n')->groupBy('organization_id')->pluck('n', 'organization_id');
+        $admins = $this->admins();
+
+        return Inertia::render('operator/organizations', [
+            'organizations' => Organization::query()->orderBy('name')->get()->map(fn (Organization $o): array => ['id' => $o->id, 'name' => $o->name, 'canton' => $o->canton,
+                'enabled' => $o->portal_enabled_at !== null, 'members' => (int) ($members[$o->id] ?? 0), 'admins' => (int) ($admins[$o->id] ?? 0)])->all(),
+            'cantons' => self::CANTONS,
+        ]);
+    }
+
+    /** @return array<string, int> */
+    private function admins(): array
+    {
+        return RoleAssignment::query()->where('function_role', 'org_admin')->where('state', RoleAssignment::ACTIVE)->where('valid_from', '<=', now())
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->selectRaw('organization_id, count(distinct account_id) as n')->groupBy('organization_id')->pluck('n', 'organization_id')->all();
+    }
+
+    public function store(Request $request, IdentEvents $events): RedirectResponse
+    {
+        $data = $this->names($request);
+        $id = null;
+        $response = $this->attempt('organization.create', function () use ($data, $events, &$id): string {
+            DB::transaction(function () use ($data, $events, &$id): void {
+                $this->assertFree($data['name']);
+                $organization = Organization::query()->create(['name' => $data['name'], 'canton' => $data['canton'] ?? null]);
+                $events->organization('created', $organization);
+                $this->context->recordOperator('organization.created', (string) $organization->id);
+                $id = $organization->id;
+            });
+
+            return 'Schule erfasst.';
+        });
+
+        return $id === null ? $response : $response->setTargetUrl(route('portal.operator.organization', $id));
+    }
+
+    public function show(string $organization): Response
+    {
+        $o = Organization::query()->with('aliases')->findOrFail($organization);
+
+        return Inertia::render('operator/organization', [
+            'organization' => ['id' => $o->id, 'name' => $o->name, 'canton' => $o->canton, 'enabled_at' => PortalDates::show($o->portal_enabled_at), 'notice_url' => $o->privacy_notice_url,
+                'notice_version' => $o->privacy_notice_version, 'members' => Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->count(),
+                'admins' => $this->admins()[$o->id] ?? 0],
+            'aliases' => $o->aliases->sortBy('alias')->map(fn (OrganizationAlias $a): array => ['id' => $a->id, 'alias' => $a->alias])->values()->all(),
+            'cantons' => self::CANTONS,
+        ]);
+    }
+
+    /** Der bisherige Name bleibt als weitere Schreibweise: Edulog meldet die Schule sonst nicht mehr richtig zu. */
+    public function update(Request $request, string $organization, IdentEvents $events): RedirectResponse
+    {
+        $current = Organization::query()->findOrFail($organization);
+        $data = $this->names($request);
+
+        return $this->attempt('organization.update', function () use ($current, $data, $events): string {
+            DB::transaction(function () use ($current, $data, $events): void {
+                $this->assertFree($data['name'], $current);
+                $old = $current->name;
+                $current->update(['name' => $data['name'], 'canton' => $data['canton'] ?? null]);
+                if (Organization::normalize($old) !== Organization::normalize($data['name'])) {
+                    $current->addAlias($old);
+                }
+                $events->organization('updated', $current);
+                $this->context->recordOperator('organization.updated', (string) $current->id);
+            });
+
+            return 'Angaben gespeichert.';
+        });
+    }
+
+    public function addAlias(Request $request, string $organization, IdentEvents $events): RedirectResponse
+    {
+        $current = Organization::query()->findOrFail($organization);
+        $alias = trim((string) $request->validate(['alias' => ['required', 'string', 'max:255']], ['alias.required' => 'Bitte eine Schreibweise angeben.'])['alias']);
+
+        return $this->attempt('organization.alias', function () use ($current, $alias, $events): string {
+            DB::transaction(function () use ($current, $alias, $events): void {
+                $this->assertFree($alias, $current);
+                $current->addAlias($alias);
+                $events->organization('updated', $current);
+                $this->context->recordOperator('organization.updated', (string) $current->id);
+            });
+
+            return 'Schreibweise erfasst.';
+        });
+    }
+
+    public function removeAlias(string $organization, string $alias, IdentEvents $events): RedirectResponse
+    {
+        $current = Organization::query()->findOrFail($organization);
+        $row = $current->aliases()->findOrFail($alias);
+
+        return $this->attempt('organization.alias', function () use ($current, $row, $events): string {
+            DB::transaction(function () use ($current, $row, $events): void {
+                $row->delete();
+                $events->organization('updated', $current);
+                $this->context->recordOperator('organization.updated', (string) $current->id);
+            });
+
+            return 'Schreibweise entfernt.';
+        });
+    }
+
+    /** Freischalten nur mit dem Datenschutzhinweis der Schule und deren Zustimmung als Referenz (VS16). */
+    public function portal(Request $request, string $organization): RedirectResponse
+    {
+        $current = Organization::query()->findOrFail($organization);
+        $data = $request->validate(['enabled' => ['required', 'boolean'], 'notice_url' => ['required_if:enabled,true', 'nullable', 'url:https', 'max:300'],
+            'notice_version' => ['required_if:enabled,true', 'nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/D'], 'order' => OperatorController::order()],
+            [...OperatorController::ORDER_MESSAGES, 'notice_url.required_if' => 'Bitte die Adresse des Datenschutzhinweises angeben.', 'notice_url.url' => 'Bitte eine Adresse mit https:// angeben.',
+                'notice_version.required_if' => 'Bitte die Fassung angeben, z. B. 2026-12.', 'notice_version.regex' => 'Nur Buchstaben, Ziffern, Punkt und Bindestrich, z. B. 2026-12.']);
+
+        return $this->attempt('organization.portal', function () use ($current, $data): string {
+            DB::transaction(function () use ($current, $data): void {
+                $data['enabled'] ? $current->update(['portal_enabled_at' => $current->portal_enabled_at ?? now(), 'privacy_notice_url' => $data['notice_url'], 'privacy_notice_version' => $data['notice_version']])
+                    : $current->update(['portal_enabled_at' => null]);
+                $this->context->recordOperator($data['enabled'] ? 'portal_enabled' : 'portal_disabled', (string) $current->id, ['order' => $data['order'], 'notice_version' => $current->privacy_notice_version]);
+            });
+
+            return $data['enabled'] ? 'Das Portal ist für diese Schule freigeschaltet.' : 'Das Portal ist für diese Schule gesperrt.';
+        });
+    }
+
+    public function firstAdmin(string $organization): Response
+    {
+        return $this->firstAdminPage(Organization::query()->findOrFail($organization), null);
+    }
+
+    /** Antwort ohne Weiterleitung: Link und Code erscheinen genau einmal und stehen nie in der Sitzung. */
+    public function actFirstAdmin(Request $request, string $organization, FirstAdmin $first): Response|RedirectResponse
+    {
+        $current = Organization::query()->findOrFail($organization);
+        $data = $request->validate(['action' => ['required', 'in:create,code,withdraw'], 'account_id' => ['required_if:action,create', 'nullable', 'uuid'], 'function' => ['required_if:action,create', 'nullable', 'string', 'max:100'],
+            'channel' => ['required_unless:action,withdraw', 'nullable', 'in:'.implode(',', array_keys(self::CHANNELS))], 'order' => ['required_if:action,create', 'nullable', ...array_slice(OperatorController::order(), 1)]],
+            [...OperatorController::ORDER_MESSAGES, 'order.required_if' => 'Bitte die Referenz des Auftrags angeben.', 'account_id.required_if' => 'Bitte die Person wählen.', 'function.required_if' => 'Bitte die bestätigende Stelle angeben.',
+                'channel.required_unless' => 'Bitte wählen, auf welchem Weg es zur Schule geht.']);
+        $issued = null;
+        $response = $this->attempt("first_admin.{$data['action']}", function () use ($data, $current, $first, &$issued): string {
+            $operator = $this->context->operatorCode();
+            if ($data['action'] === 'create') {
+                $member = Membership::query()->where('organization_id', $current->id)->where('account_id', $data['account_id'])->with('account')->first();
+                $account = $member?->account;
+                if ($account === null) {
+                    throw new ProblemException(422, 'unknown_account', 'Diese Person gehört nicht zur Schule.');
+                }
+                DB::transaction(function () use ($first, $current, $account, $data, $operator, &$issued): void {
+                    ['request' => $request, 'token' => $token] = $first->create($current, $account, (string) $data['function'], (string) $data['channel'], (string) $data['order'], $operator);
+                    $this->context->recordOperator('first_admin.create', (string) $current->id, ['request_id' => $request->id, 'account_id' => $request->account_id, 'channel' => $data['channel'], 'order' => $data['order']]);
+                    $issued = ['kind' => 'link', 'value' => route('first-admin').'#'.$token];
+                });
+
+                return '';
+            }
+            $open = $this->openRequest($current) ?? throw new ProblemException(409, 'no_request', 'Es ist kein Antrag offen.');
+            if ($data['action'] === 'code') {
+                $code = $first->code($open, (string) $data['channel']);
+                $this->context->recordOperator('first_admin.code', (string) $current->id, ['request_id' => $open->id, 'channel' => $data['channel']]);
+                $issued = ['kind' => 'code', 'value' => $code];
+
+                return '';
+            }
+            $first->withdraw($open, $operator);
+
+            return 'Antrag zurückgezogen. Der Link gilt nicht mehr.';
+        });
+
+        return $issued === null ? $response : $this->firstAdminPage($current, $issued);
+    }
+
+    /** @param  array{kind: string, value: string}|null  $issued */
+    private function firstAdminPage(Organization $o, ?array $issued): Response
+    {
+        $open = $this->openRequest($o);
+
+        return Inertia::render('operator/first-admin', [
+            'organization' => ['id' => $o->id, 'name' => $o->name, 'admins' => $this->admins()[$o->id] ?? 0],
+            'members' => Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->with('account')->get()
+                ->map(fn (Membership $m): array => ['value' => $m->account_id, 'label' => self::name($m->account)])->sortBy('label')->values()->all(),
+            'request' => $open === null ? null : ['person' => self::name($open->account), 'function' => $open->confirming_function, 'expires_at' => PortalDates::show($open->expires_at)],
+            'channels' => array_map(fn (string $v, string $l): array => ['value' => $v, 'label' => $l], array_keys(self::CHANNELS), self::CHANNELS),
+            'issued' => $issued,
+        ]);
+    }
+
+    private function openRequest(Organization $o): ?FirstAdminRequest
+    {
+        return FirstAdminRequest::query()->where('organization_id', $o->id)->where('state', FirstAdminRequest::OPEN)->where('expires_at', '>', now())->with('account')->first();
+    }
+
+    /** @return array{name: string, canton?: ?string} */
+    private function names(Request $request): array
+    {
+        /** @var array{name: string, canton?: ?string} $data */
+        $data = $request->validate(['name' => ['required', 'string', 'max:200'], 'canton' => ['nullable', 'in:'.implode(',', self::CANTONS)]], ['name.required' => 'Bitte den Namen der Schule angeben.']);
+
+        return [...$data, 'name' => trim((string) preg_replace('/\s+/u', ' ', $data['name']))];
+    }
+
+    /** Name und Schreibweisen führen Anmeldungen aus Edulog zur Schule; jede darf nur einmal vorkommen. */
+    private function assertFree(string $name, ?Organization $self = null): void
+    {
+        $other = Organization::findByInstitution($name);
+        if ($other !== null && $other->id !== $self?->id) {
+            throw new ProblemException(409, 'organization_exists', 'Diesen Namen oder diese Schreibweise hat schon eine andere Schule.');
+        }
+    }
+}

@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Http\Controllers\Portal;
+
+use App\Models\Invitation;
+use App\Portal\PortalDates;
+use App\Portal\PortalInvitations;
+use App\Portal\PortalSession;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Einladungen (#152): Liste und Versand der Links durch die Schule, dazu die Seite der eingeladenen Person. */
+final class InvitationsController extends PortalController
+{
+    public function index(): Response
+    {
+        return $this->list(null);
+    }
+
+    /** Antwort ohne Weiterleitung: So stehen die Links nie in der Sitzung, und Neuladen zeigt sie nicht nochmals. */
+    public function store(Request $request, PortalInvitations $invitations): Response|RedirectResponse
+    {
+        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:300'], 'staff' => ['accepted']],
+            ['addresses.required' => 'Bitte mindestens eine E-Mail-Adresse angeben.', 'addresses.max' => 'Höchstens 500 Adressen auf einmal.',
+                'staff.accepted' => 'Bitte bestätigen, dass alle Personen an der Schule arbeiten.']);
+        $result = null;
+        $response = $this->attempt('invitation.create', function () use ($invitations, $data, &$result): ?string {
+            $result = $invitations->invite(array_values(array_filter($data['addresses'], is_string(...))));
+
+            return null;
+        });
+
+        return $result === null ? $response : $this->list($result);
+    }
+
+    public function withdraw(string $invitation, PortalInvitations $invitations): RedirectResponse
+    {
+        $current = $this->own(Invitation::class, $invitation);
+
+        return $this->attempt('invitation.withdraw', function () use ($current, $invitations): string {
+            $invitations->withdraw($current);
+
+            return 'Einladung zurückgezogen. Der Link gilt nicht mehr.';
+        });
+    }
+
+    /** @param  array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>}|null  $issued */
+    private function list(?array $issued): Response
+    {
+        $organization = $this->context->organization();
+        $rows = Invitation::query()->where('organization_id', $organization->id)->orderByDesc('created_at')->orderByDesc('id')->limit(500)->get();
+        $open = fn (Invitation $i): bool => $i->state === Invitation::OPEN && $i->expires_at > now();
+        $limit = (int) config('ident.portal.invitations_per_day', 50);
+
+        return Inertia::render('school/invitations', [
+            'open' => $rows->filter($open)->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by),
+                'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at)])->values()->all(),
+            'ended' => $rows->reject($open)->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
+                'person' => $i->accepted_by === null ? null : $this->actor($i->accepted_by), 'ended_at' => PortalDates::show($i->decided_at ?? $i->expires_at)])->values()->all(),
+            'issued' => $issued,
+            'limit' => $limit,
+            'free' => max(0, $limit - Invitation::query()->where('organization_id', $organization->id)->where('created_at', '>', now()->subDay())->count()),
+            'days' => (int) config('ident.portal.invitation_days', 14),
+            'keepDays' => PortalInvitations::KEEP_DAYS,
+            'notice' => $organization->privacy_notice_version === null ? null : ['url' => $organization->privacy_notice_url, 'version' => $organization->privacy_notice_version],
+        ]);
+    }
+
+    /** Seite der eingeladenen Person: Ohne eingelösten Link zeigt sie nichts über eine Einladung. */
+    public function show(Request $request): Response
+    {
+        $invitation = PortalInvitations::pending($request->session());
+        $identity = $invitation === null ? null : PortalInvitations::identity($request->session());
+
+        return Inertia::render('invitation', [
+            'invitation' => $invitation === null ? null : ['organization' => $invitation->organization->name, 'expires_at' => PortalDates::show($invitation->expires_at),
+                'notice' => ['url' => $invitation->organization->privacy_notice_url, 'version' => $invitation->notice_version]],
+            'identity' => $identity === null ? null : ['name' => $identity['name'], 'email' => $identity['email']],
+        ]);
+    }
+
+    public function redeem(Request $request, PortalInvitations $invitations): RedirectResponse
+    {
+        $data = $request->validate(['token' => ['required', 'string', 'max:200']]);
+
+        return $invitations->enter($request->session(), $data['token']) ? redirect()->route('portal.invitation', [], 303)
+            : redirect()->route('portal.invitation', [], 303)->with('error', 'Dieser Link gilt nicht oder nicht mehr. Bitte bei der Schule einen neuen verlangen.');
+    }
+
+    public function accept(Request $request, PortalInvitations $invitations): RedirectResponse
+    {
+        $request->validate(['notice' => ['accepted']], ['notice.accepted' => 'Bitte bestätigen, dass Sie den Datenschutzhinweis gelesen haben.']);
+        $invitation = PortalInvitations::pending($request->session());
+        $identity = PortalInvitations::identity($request->session());
+        if ($invitation === null || $identity === null) {
+            return redirect()->route('portal.invitation', [], 303)->with('error', 'Bitte den Link aus der Einladung nochmals öffnen und neu anmelden.');
+        }
+
+        return $this->attempt('invitation.accept', function () use ($request, $invitations, $invitation, $identity): string {
+            $result = $invitations->accept($invitation, $identity);
+            (new PortalSession($request->session()))->start((string) $result['account']->id, $identity['passkey'], $identity['at'], $identity['id_token']);
+
+            return $result['confirmed'] ? 'Willkommen! Sie gehören jetzt zu '.$invitation->organization->name.'.'
+                : 'Danke! Ihre Schule muss die Zugehörigkeit noch bestätigen. Danach sehen Sie hier Ihre Rollen.';
+        }, route('portal.home'));
+    }
+
+    public function decline(Request $request, PortalInvitations $invitations): RedirectResponse
+    {
+        $invitation = PortalInvitations::pending($request->session());
+
+        return $this->attempt('invitation.decline', function () use ($request, $invitations, $invitation): string {
+            if ($invitation !== null) {
+                $invitations->decline($invitation);
+            }
+            PortalInvitations::forget($request->session());
+
+            return 'Einladung abgelehnt. Es ist kein Konto entstanden, und Ihre Adresse ist gelöscht.';
+        }, route('portal.invitation'));
+    }
+}

@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Portal;
+
+use EduKSX\Core\Access\AccessAdministration;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Seiten des Portals an einer Stelle (#190): Navigation, Sitemap und Test lesen dieselbe Liste. Jede GET-Route steht hier
+ * oder in {@see EXCEPT} mit Grund.
+ */
+final class PortalSitemap
+{
+    /** @var array<string, string> Route → warum sie nicht in der Übersicht steht */
+    public const EXCEPT = [
+        'portal.login.start' => 'leitet zum Anmeldedienst weiter',
+        'portal.callback' => 'Rückkehr vom Anmeldedienst',
+        'portal.confirm' => 'leitet zum Anmeldedienst weiter',
+        'portal.person' => 'über «Personen»',
+        'portal.module' => 'über «Module»',
+        'portal.config' => 'über «Module»',
+        'portal.invitation' => 'nur mit dem Link aus einer Einladung',
+        'portal.operator.organization' => 'über «Schulen»',
+        'portal.operator.first-admin' => 'über «Schulen»',
+        'portal.operator.module' => 'über «Module der Plattform»',
+        'portal.info' => 'steht je Seite unter «Hilfe und Rechtliches»',
+    ];
+
+    /**
+     * Bereiche mit ihren Seiten: Route, Bezeichnung, nötige Rechte (eines genügt).
+     *
+     * @return list<array{area: string, title: string, pages: list<array{route: string, label: string, text: string, rights: list<string>, icon: string}>}>
+     */
+    public static function areas(): array
+    {
+        $page = fn (string $route, string $label, string $icon, string $text, string ...$rights): array => ['route' => $route, 'label' => $label, 'icon' => $icon, 'text' => $text, 'rights' => array_values($rights)];
+
+        return [
+            ['area' => 'person', 'title' => 'Mein Bereich', 'pages' => [
+                $page('portal.home', 'Meine Schulen und Rollen', 'home', 'Wo Sie dazugehören und welche Rollen Sie haben.'),
+            ]],
+            ['area' => 'school', 'title' => 'Schule verwalten', 'pages' => [
+                $page('portal.school', 'Übersicht', 'overview', 'Was zu tun ist, auf einen Blick.'),
+                $page('portal.people', 'Personen', 'people', 'Zugehörigkeiten bestätigen, Rollen vergeben und entziehen.', AccessAdministration::ASSIGNMENTS_READ),
+                $page('portal.invitations', 'Einladungen', 'invitations', 'Neue Personen einladen.', AccessAdministration::ASSIGNMENTS_CREATE),
+                $page('portal.requests', 'Anträge', 'requests', 'Anträge als zweite Person genehmigen oder ablehnen.', AccessAdministration::APPROVALS_REVIEW),
+                $page('portal.reviews', 'Überprüfung', 'reviews', 'Rollen zum Schuljahreswechsel bestätigen.', AccessAdministration::REVIEWS_MANAGE),
+                $page('portal.roles', 'Rollen', 'roles', 'Was jede Rolle darf; eigene Rollen der Schule.', AccessAdministration::ROLES_READ),
+                $page('portal.modules', 'Module', 'modules', 'Welche Rolle in welchem Modul welche Rechte gibt.', AccessAdministration::MAPPINGS_READ),
+                $page('portal.import', 'Rollen importieren', 'import', 'Viele Rollen auf einmal aus einer Liste vergeben.', AccessAdministration::ASSIGNMENTS_CREATE),
+                $page('portal.roles.import', 'Eigene Rollen importieren', 'import', 'Eigene Rollen aus einer Liste erstellen.', AccessAdministration::ROLES_CREATE),
+                $page('portal.operator-steps', 'Schritte des Betriebs', 'operator', 'Was der Betrieb für Ihre Schule getan hat, mit Auftrag.', AccessAdministration::ASSIGNMENTS_READ),
+                $page('portal.audit', 'Protokoll', 'audit', 'Wer hat wann was geändert?', AccessAdministration::AUDIT_READ),
+            ]],
+            ['area' => 'operator', 'title' => 'Betrieb', 'pages' => [
+                $page('portal.operator', 'Übersicht des Betriebs', 'overview', 'Offene Schritte der Plattform.'),
+                $page('portal.operator.organizations', 'Schulen', 'schools', 'Schulen erfassen, Portal freischalten, erste Admin-Person.'),
+                $page('portal.operator.modules', 'Module der Plattform', 'modules', 'Steckbriefe und Berechtigungen der angeschlossenen Module.'),
+                $page('portal.operator.platform', 'Plattformrollen', 'roles', 'Rollen des Betriebs in den Modulen.'),
+                $page('portal.operator.accounts', 'Konto nachschlagen', 'people', 'Ein Konto über die genaue Adresse oder ID finden.'),
+                $page('portal.operator.settings', 'Angaben zur Betreiberin', 'settings', 'Impressum und Kontakt für den Datenschutz.'),
+            ]],
+            ['area' => 'public', 'title' => 'Hilfe und Rechtliches', 'pages' => [
+                $page('portal.login', 'Anmelden', 'login', 'Mit Passkey oder über Edulog.'),
+                $page('portal.sitemap', 'Alle Seiten', 'sitemap', 'Diese Übersicht.'),
+            ]],
+        ];
+    }
+
+    /**
+     * Bereiche, die diese Person öffnen darf. Ein Recht zu haben heisst nicht, dass die Sitzung schon einen Passkey belegt.
+     *
+     * @return list<array{area: string, title: string, pages: list<array{href: string, label: string, text: string, icon: string}>}>
+     */
+    public static function visible(PortalContext $context): array
+    {
+        $out = [];
+        foreach (self::areas() as $area) {
+            $open = match ($area['area']) {
+                'person' => $context->known(),
+                'school' => $context->inSchool(),
+                'operator' => $context->operator() !== null,
+                default => true,
+            };
+            if (! $open) {
+                continue;
+            }
+            $pages = [];
+            foreach ($area['pages'] as $page) {
+                if (($page['rights'] === [] || array_intersect($page['rights'], $context->rights()) !== []) && ! ($page['route'] === 'portal.login' && $context->known())) {
+                    $pages[] = ['href' => route($page['route'], [], false), 'label' => $page['label'], 'text' => $page['text'], 'icon' => $page['icon']];
+                }
+            }
+            if ($area['area'] === 'public') {
+                foreach (InfoPages::footer() as $group) {
+                    foreach ($group['links'] as $link) {
+                        if (str_starts_with($link['href'], '/portal/info/')) {
+                            $pages[] = [...$link, 'text' => $link['text'], 'icon' => 'info'];
+                        }
+                    }
+                }
+            }
+            $out[] = ['area' => $area['area'], 'title' => $area['title'], 'pages' => $pages];
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> GET-Routen des Portals, die weder in der Liste noch in den Ausnahmen stehen */
+    public static function missing(): array
+    {
+        $listed = array_merge(...array_map(fn (array $a): array => array_column($a['pages'], 'route'), self::areas()));
+
+        return array_values(array_filter(array_map(fn (RoutingRoute $r): string => (string) $r->getName(), array_filter(Route::getRoutes()->getRoutes(),
+            fn (RoutingRoute $r): bool => in_array('GET', $r->methods(), true) && ($r->uri() === 'portal' || str_starts_with($r->uri(), 'portal/')))),
+            fn (string $name): bool => ! in_array($name, $listed, true) && ! array_key_exists($name, self::EXCEPT)));
+    }
+}

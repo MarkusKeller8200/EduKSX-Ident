@@ -103,6 +103,20 @@ final class AccessConfigurations
         });
     }
 
+    /**
+     * Wirkung ansehen, ohne den Stand zu ändern (#187); wirft wie {@see validate()}, wenn der Entwurf veraltet oder unzulässig ist.
+     *
+     * @return array{roles: array<string, array{gained: list<string>, lost: list<string>}>, updates: array<string, list<string>>, access: array{gained: list<string>, lost: list<string>}, approval: bool}
+     */
+    public function preview(AccessConfiguration $configuration): array
+    {
+        $manifest = $this->manifest($configuration->module ?? $this->refuse('Dieses Modul gibt es nicht mehr.'));
+        $this->assertBase($configuration);
+        $this->assertValid($manifest->access, $configuration->organization_id, $configuration->content);
+
+        return $this->impact($configuration, $manifest);
+    }
+
     public function submit(AccessConfiguration $configuration, string $order, string $operator): void
     {
         $this->step($configuration, [AccessConfiguration::VALIDATED], $order, $operator,

@@ -243,10 +243,57 @@ final class Memberships
         if ($by->id === $membership->account_id) {
             throw new ProblemException(403, 'self_confirmation', 'Die eigene Zugehörigkeit kann nicht selbst bestätigt werden.');
         }
-        $isAdmin = Membership::query()->where('account_id', $by->id)->where('organization_id', $membership->organization_id)
-            ->where('status', Membership::CONFIRMED)->where('org_role', 'admin')->exists();
-        if (! $isAdmin) {
+        $own = Membership::query()->where('account_id', $by->id)->where('organization_id', $membership->organization_id)
+            ->where('status', Membership::CONFIRMED)->first();
+        // Admin über die Zugehörigkeit oder über eine wirksame Zuweisung `org_admin` (#103, #150)
+        if ($own === null || ($own->org_role !== 'admin' && ! $this->holdsOrgAdmin($by, (string) $membership->organization_id))) {
             throw new ProblemException(403, 'not_organization_admin', 'Nur Admins der Organisation dürfen bestätigen.');
+        }
+    }
+
+    private function holdsOrgAdmin(Account $account, string $organizationId): bool
+    {
+        foreach ($this->assignments->effective($account, $organizationId) as $assignment) {
+            if ($assignment->function_role === 'org_admin' && array_keys($assignment->scopes) === ['organization']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Offenen Vorschlag ablehnen und mit seinen Angaben löschen (#150, VS7). Ein neuer Vorschlag entsteht erst bei der
+     * nächsten Anmeldung über Edulog; das Konto selbst bleibt.
+     */
+    public function discard(Membership $membership, Account $by): void
+    {
+        $this->assertMayDecide($membership, $by);
+        $this->decidedBy($by, fn () => DB::transaction(function () use ($membership): void {
+            $current = Membership::query()->whereKey($membership->id)->lockForUpdate()->first();
+            if ($current === null || $current->status !== Membership::PROPOSED) {
+                throw new ProblemException(409, 'membership_not_proposed', 'Dieser Vorschlag ist nicht mehr offen.');
+            }
+            $this->assignments->endMembership($current->account_id, $current->organization_id, 'portal');
+            $current->delete();
+        }));
+    }
+
+    /**
+     * Rolle in der Organisation nach der wirksamen Zuweisung `org_admin` nachführen (#103): Das Portal vergibt `admin` nur
+     * über diese Zuweisung (VS8). Ändert nichts, wenn beides schon übereinstimmt.
+     */
+    public function syncOrgRole(string $accountId, string $organizationId, Account $by): void
+    {
+        $membership = Membership::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
+            ->where('status', Membership::CONFIRMED)->first();
+        $account = $membership?->account;
+        if ($membership === null || $account === null) {
+            return;
+        }
+        $role = $this->holdsOrgAdmin($account, $organizationId) ? 'admin' : 'member';
+        if ($membership->org_role !== $role) {
+            $this->decidedBy($by, fn () => $membership->update(['org_role' => $role, 'admin_since' => $role === 'admin' ? now() : null]));
         }
     }
 }

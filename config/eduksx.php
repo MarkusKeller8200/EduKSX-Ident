@@ -134,6 +134,13 @@ return [
         ],
         'categories' => [
             'ident.hold_' => 'holds',
+            // Entscheide im Portal (#150–#152, #187) wie Rollenentscheide 5 Jahre; Anmeldung und Ansichten 1 Jahr
+            'ident.portal.member' => 'roles',
+            'ident.portal.assignment' => 'roles',
+            'ident.portal.import' => 'roles',
+            'ident.portal.role' => 'roles',
+            'ident.portal.config' => 'roles',
+            'ident.portal.invitation.accepted' => 'roles',
         ],
         'end_actions' => [],
         'max_days' => 3650,

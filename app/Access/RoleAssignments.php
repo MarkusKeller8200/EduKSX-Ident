@@ -72,9 +72,10 @@ final class RoleAssignments
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
      *
      * @param  array<string, string>  $scopes  Typ → ID
+     * @param  bool  $secondPerson  immer als Antrag, auch wenn die Regeln keine zweite Person verlangen (Portal, #151, VS8)
      */
     public function request(Organization $organization, Account $account, string $role, array $scopes,
-        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator): RoleAssignment
+        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator, bool $secondPerson = false): RoleAssignment
     {
         $this->assertMember($organization, $account, 'Das Konto');
         $this->assertMember($organization, $requestedBy, 'Das antragstellende Konto');
@@ -87,7 +88,7 @@ final class RoleAssignments
             'scopes' => $scopes, 'valid_from' => $from, 'valid_until' => $until, 'basis' => $basis,
         ]);
 
-        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator) {
+        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator, $secondPerson) {
             // erst sperren, dann bewerten: eine gleichzeitige Veröffentlichung der Zuordnung ändert, was sensibel ist
             $this->holdConfiguration();
             $this->assertRole($organization, $role);
@@ -97,7 +98,7 @@ final class RoleAssignments
             if ($special && OrganizationAccess::neverSpecial($role, $parents)) {
                 $this->refuse(self::NEVER_MESSAGE);
             }
-            $needsSecond = $special || CustomRole::base($role, $parents) === self::PRESIDENT
+            $needsSecond = $secondPerson || $special || CustomRole::base($role, $parents) === self::PRESIDENT
                 || AssignmentRules::grantProblems($draft->toCore(), (string) $requestedBy->id, null, $this->sensitive($role, (string) $organization->id)) !== [];
             $now = Carbon::now();
             $draft->forceFill([
@@ -110,6 +111,16 @@ final class RoleAssignments
 
             return $draft;
         });
+    }
+
+    /**
+     * Braucht die Vergabe dieser Rolle im Portal eine zweite Person (#151, VS8)? Neben den Regeln oben auch jede Rolle mit
+     * Rechten der Rechteverwaltung: `org_admin`, die Kontrollrollen und die übrigen Rollen der Vorlage.
+     */
+    public function needsSecondPerson(string $role, string $organizationId): bool
+    {
+        return AccessAdministration::rights($role) !== [] || $this->special($role, $organizationId) || $this->sensitive($role, $organizationId)
+            || CustomRole::base($role, $this->access->roles($organizationId)) === self::PRESIDENT;
     }
 
     /** Antrag durch eine unabhängige zweite Person genehmigen (R32, E26, E36). */

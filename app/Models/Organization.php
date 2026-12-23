@@ -6,6 +6,7 @@ use EduKSX\Core\Eloquent\OptimisticLocking;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Organisation (Schule, Schulgemeinde, Gemeinde). `id` ist die Plattform-ID (DB-Standard E3).
@@ -13,12 +14,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $id
  * @property string $name
  * @property ?string $canton
+ * @property ?Carbon $portal_enabled_at Portal eingeschaltet (#150, VS16)
+ * @property ?string $privacy_notice_url
+ * @property ?string $privacy_notice_version
  */
 class Organization extends Model
 {
     use HasUuids, OptimisticLocking;
 
     protected $guarded = ['id', 'lock_version'];
+
+    protected function casts(): array
+    {
+        return ['portal_enabled_at' => 'datetime'];
+    }
 
     /** @return HasMany<OrganizationAlias, $this> */
     public function aliases(): HasMany

@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Portal;
+
+use App\Access\RoleAssignments;
+use App\Membership\Memberships;
+use App\Models\Account;
+use App\Models\Invitation;
+use App\Models\Membership;
+use App\Models\Organization;
+use EduKSX\Core\Access\AccessAdministration;
+use EduKSX\Core\Data\Actor;
+use EduKSX\Core\Federation\Identity;
+use EduKSX\Core\Problem\ProblemException;
+use EduKSX\Core\Security\PseudonymousKey;
+use EduKSX\Core\Security\SecurityLog;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Einladungen (#152, KONZEPT-IDENT EL1–EL13, SL1–SL3). Ident verschickt noch keine Mails (EL12, #192): Die Admin-Person
+ * erhält den Link genau einmal und gibt ihn selbst weiter. Der Schlüssel steht im Link hinter «#» und erreicht so weder
+ * Zugriffsprotokolle noch fremde Seiten.
+ */
+final class PortalInvitations
+{
+    /** Beendete Zeilen bleiben so lange sichtbar (EL9). */
+    public const KEEP_DAYS = 30;
+
+    private const SESSION = 'portal_invitation';
+
+    private const IDENTITY = 'portal_invitation_identity';
+
+    public function __construct(private readonly PortalContext $context, private readonly Memberships $memberships, private readonly RoleAssignments $assignments) {}
+
+    /**
+     * Einladungen aussprechen; der Klartext des Links steht nur in dieser Antwort.
+     *
+     * @param  list<string>  $addresses
+     * @return array{created: list<array{email: string, link: string}>, skipped: list<array{email: string, reason: string}>}
+     */
+    public function invite(array $addresses): array
+    {
+        if (! $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)) {
+            throw new ProblemException(403, 'portal_missing_right', 'Für diesen Schritt fehlt Ihnen das Recht.');
+        }
+        $organization = $this->context->organization();
+        $version = (string) $organization->privacy_notice_version;
+        if ($version === '') {
+            throw new ProblemException(409, 'notice_missing', 'Für Ihre Schule ist noch kein Datenschutzhinweis hinterlegt. Ohne ihn sind keine Einladungen möglich.');
+        }
+
+        return DB::transaction(function () use ($addresses, $organization, $version): array {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->first();   // Obergrenze auch bei zwei Admins gleichzeitig
+            $free = (int) config('ident.portal.invitations_per_day', 50)
+                - Invitation::query()->where('organization_id', $organization->id)->where('created_at', '>', Carbon::now()->subDay())->count();
+            $members = Membership::query()->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->with('account')->get()
+                ->map(fn (Membership $m): string => mb_strtolower((string) $m->account?->email))->filter()->flip();
+            $created = [];
+            $skipped = [];
+            foreach (array_values(array_unique(array_filter(array_map(fn (string $a): string => mb_strtolower(trim($a)), $addresses), fn (string $a): bool => $a !== ''))) as $email) {
+                $reason = match (true) {
+                    strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false => 'Keine gültige E-Mail-Adresse.',
+                    isset($members[$email]) => 'Gehört schon zu Ihrer Schule.',
+                    Invitation::query()->where('organization_id', $organization->id)->where('email_hash', self::hash($organization, $email))->exists() => 'Eine Einladung ist schon offen.',
+                    count($created) >= $free => 'Die Obergrenze von '.(int) config('ident.portal.invitations_per_day', 50).' Einladungen in 24 Stunden ist erreicht.',
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $skipped[] = ['email' => mb_substr($email, 0, 254), 'reason' => $reason];
+
+                    continue;
+                }
+                $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+                $invitation = Invitation::query()->create(['organization_id' => $organization->id, 'email' => $email, 'email_hash' => self::hash($organization, $email),
+                    'token_hash' => hash('sha256', $token), 'state' => Invitation::OPEN, 'invited_by' => $this->context->account()->id, 'notice_version' => $version,
+                    'expires_at' => Carbon::now()->addDays((int) config('ident.portal.invitation_days', 14))]);
+                $this->context->record('invitation.created', ['type' => 'invitation', 'id' => (string) $invitation->id], ['staff_declared' => true]);
+                $created[] = ['email' => $email, 'link' => route('portal.invitation').'#'.$token];
+            }
+
+            return ['created' => $created, 'skipped' => $skipped];
+        });
+    }
+
+    public function withdraw(Invitation $invitation): void
+    {
+        if (! $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)) {
+            throw new ProblemException(403, 'portal_missing_right', 'Für diesen Schritt fehlt Ihnen das Recht.');
+        }
+        DB::transaction(function () use ($invitation): void {
+            $this->end($this->open((string) $invitation->id), Invitation::WITHDRAWN);
+            $this->context->record('invitation.withdrawn', ['type' => 'invitation', 'id' => (string) $invitation->id]);
+        });
+    }
+
+    /** Link einlösen: merkt die Einladung in der Sitzung. Falsch, benutzt und verfallen sehen gleich aus. */
+    public function enter(Session $session, #[\SensitiveParameter] string $token): bool
+    {
+        $invitation = strlen($token) > 100 ? null : Invitation::query()->where('token_hash', hash('sha256', $token))->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->first();
+        if ($invitation === null) {
+            SecurityLog::step('ident.portal.invitation.refused', null, 'denied', null, []);
+
+            return false;
+        }
+        $session->put(self::SESSION, ['id' => (string) $invitation->id, 'hash' => $invitation->token_hash]);
+        $session->forget(self::IDENTITY);
+
+        return true;
+    }
+
+    /** Offene Einladung dieser Sitzung; der Hash bindet sie an den eingelösten Link. */
+    public static function pending(Session $session): ?Invitation
+    {
+        $data = $session->get(self::SESSION);
+        if (! is_array($data) || ! is_string($data['id'] ?? null) || ! is_string($data['hash'] ?? null)) {
+            return null;
+        }
+
+        return Invitation::query()->whereKey($data['id'])->where('token_hash', $data['hash'])->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->with('organization')->first();
+    }
+
+    /** @param  array{identity: Identity, claims: array<string, mixed>, passkey: bool, authenticated_at: int, confirm: bool, id_token: string}  $login */
+    public static function remember(Session $session, #[\SensitiveParameter] array $login): void
+    {
+        $session->regenerate();
+        $text = fn (string $key, int $max): ?string => is_string($login['claims'][$key] ?? null) && trim($login['claims'][$key]) !== '' ? mb_substr(trim($login['claims'][$key]), 0, $max) : null;
+        $session->put(self::IDENTITY, ['issuer' => $login['identity']->issuer, 'subject' => $login['identity']->subject, 'name' => $text('name', 200), 'email' => $text('email', 254),
+            'verified' => ($login['claims']['email_verified'] ?? false) === true, 'passkey' => $login['passkey'], 'at' => $login['authenticated_at'], 'id_token' => $login['id_token'], 'seen' => Carbon::now()->getTimestamp()]);
+    }
+
+    /** @return array{issuer: string, subject: string, name: ?string, email: ?string, verified: bool, passkey: bool, at: int, id_token: string, seen: int}|null */
+    public static function identity(Session $session): ?array
+    {
+        /** @var array{issuer: string, subject: string, name: ?string, email: ?string, verified: bool, passkey: bool, at: int, id_token: string, seen: int}|null $data */
+        $data = $session->get(self::IDENTITY);
+
+        return is_array($data) && Carbon::now()->getTimestamp() - $data['seen'] <= 1800 ? $data : null;
+    }
+
+    public static function forget(Session $session): void
+    {
+        $session->forget([self::SESSION, self::IDENTITY]);
+    }
+
+    /** Ablehnen geht auch ohne Anmeldung: Der Link genügt (EL4). */
+    public function decline(Invitation $invitation): void
+    {
+        DB::transaction(function () use ($invitation): void {
+            $this->end($this->open((string) $invitation->id), Invitation::DECLINED);
+            SecurityLog::step('ident.portal.invitation.declined', ['type' => 'invitation', 'id' => (string) $invitation->id], 'ok', (string) $invitation->organization_id, [], null, new Actor('guest'));
+        });
+    }
+
+    /**
+     * Annehmen (EL5, EL6): Konto nur bei Bedarf, Zugehörigkeit mit Quelle `invitation`. Wirksam wird sie sofort nur, wenn
+     * der Anbieter genau die eingeladene Adresse verlässlich bestätigt; sonst bestätigt die Schule.
+     *
+     * @param  array{issuer: string, subject: string, name: ?string, email: ?string, verified: bool, passkey: bool, at: int, id_token: string, seen: int}  $identity
+     * @return array{account: Account, confirmed: bool}
+     */
+    public function accept(Invitation $invitation, #[\SensitiveParameter] array $identity): array
+    {
+        return DB::transaction(function () use ($invitation, $identity): array {
+            $current = $this->open((string) $invitation->id);
+            $address = $current->email;
+            $inviter = $current->invited_by === null ? null : Account::query()->find($current->invited_by);
+            $account = Account::query()->where('issuer', $identity['issuer'])->where('subject', $identity['subject'])->first();
+            if ($account !== null && (PortalRights::locked($account) || $this->assignments->isPupilOrGuardian($account))) {
+                throw new ProblemException(403, 'invitation_refused', 'Mit diesem Konto lässt sich die Einladung nicht annehmen. Bitte bei der Schule melden.');
+            }
+            $account ??= Account::query()->create(['issuer' => $identity['issuer'], 'subject' => $identity['subject'], 'display_name' => $identity['name'], 'email' => $identity['email']]);
+            $membership = Membership::query()->where('account_id', $account->id)->where('organization_id', $current->organization_id)->lockForUpdate()->first();
+            if ($membership !== null && $membership->status === Membership::REJECTED) {
+                $membership->update(['status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'invitation']);
+            }
+            $membership ??= Membership::query()->create(['account_id' => $account->id, 'organization_id' => $current->organization_id, 'status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'invitation']);
+            $trusted = (bool) config('ident.portal.trust_verified_email') && $identity['verified'] && $address !== null && mb_strtolower((string) $identity['email']) === $address;
+            if ($membership->status === Membership::PROPOSED && $trusted && $inviter !== null && $inviter->id !== $account->id) {
+                try {
+                    $membership = $this->memberships->confirm($membership, $inviter, [], 'member');
+                } catch (ProblemException) {
+                    // die einladende Person verwaltet die Schule nicht mehr: Dann entscheidet die Schule wie bei jedem Vorschlag
+                }
+            }
+            $this->end($current, Invitation::ACCEPTED, $account);
+            SecurityLog::step('ident.portal.invitation.accepted', ['type' => 'invitation', 'id' => (string) $current->id], 'ok', (string) $current->organization_id,
+                ['membership_id' => $membership->id, 'confirmed' => $membership->status === Membership::CONFIRMED], null, new Actor('person', (string) $account->id));
+
+            return ['account' => $account, 'confirmed' => $membership->status === Membership::CONFIRMED];
+        });
+    }
+
+    /**
+     * Stündlich: abgelaufene Einladungen verfallen, beendete nach {@see KEEP_DAYS} Tagen löschen (EL9).
+     *
+     * @return array{expired: int, deleted: int}
+     */
+    public function maintain(): array
+    {
+        $expired = 0;
+        foreach (Invitation::query()->where('state', Invitation::OPEN)->where('expires_at', '<=', Carbon::now())->pluck('id') as $id) {
+            DB::transaction(function () use ($id, &$expired): void {
+                $current = Invitation::query()->whereKey($id)->where('state', Invitation::OPEN)->lockForUpdate()->first();
+                if ($current !== null) {
+                    $this->end($current, Invitation::EXPIRED);
+                    SecurityLog::step('ident.portal.invitation.expired', ['type' => 'invitation', 'id' => (string) $id], 'ok', (string) $current->organization_id, [], null, new Actor('system'));
+                    $expired++;
+                }
+            });
+        }
+
+        return ['expired' => $expired, 'deleted' => (int) Invitation::query()->where('decided_at', '<', Carbon::now()->subDays(self::KEEP_DAYS))->delete()];
+    }
+
+    private function open(string $id): Invitation
+    {
+        return Invitation::query()->whereKey($id)->where('state', Invitation::OPEN)->where('expires_at', '>', Carbon::now())->lockForUpdate()->first()
+            ?? throw new ProblemException(409, 'invitation_closed', 'Diese Einladung ist nicht mehr offen.');
+    }
+
+    private function end(Invitation $invitation, string $state, ?Account $account = null): void
+    {
+        $invitation->forceFill(['state' => $state, 'decided_at' => Carbon::now(), 'accepted_by' => $account?->id, 'email' => null, 'email_hash' => null, 'token_hash' => null])->save();
+    }
+
+    private static function hash(Organization $organization, string $email): string
+    {
+        return PseudonymousKey::of('ident-invitation', $organization->id.'|'.$email);
+    }
+}
