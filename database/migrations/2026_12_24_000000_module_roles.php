@@ -22,9 +22,11 @@ return new class extends Migration
     public function up(): void
     {
         // Freigabe der Schule (VM3, VM4, VM19): vergebbare Rollen, vergebende Funktionen, Aufgabe, Auftrag; leer = nicht freigegeben
-        StrictSchema::addColumns('access_configurations', function (Blueprint $t) {
-            $t->json('assignable_release')->nullable();
-        });
+        if (! Schema::hasColumn('access_configurations', 'assignable_release')) {   // bleibt beim Zurückrollen bestehen
+            StrictSchema::addColumns('access_configurations', function (Blueprint $t) {
+                $t->json('assignable_release')->nullable();
+            });
+        }
 
         Schema::create('module_assignments', function (Blueprint $t) {
             $t->uuid('id')->primary();

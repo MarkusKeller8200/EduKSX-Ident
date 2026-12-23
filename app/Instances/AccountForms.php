@@ -63,7 +63,11 @@ final class AccountForms
             ConnectedModule::query()->whereKey($i->module_id)->update(['account_form' => $form]);
             if ($form === ModuleInstance::FORM_ACCOUNT) {
                 // ohne Schule beim Konto keine Vergabe im Modul (#183, VM8); zurück braucht es eine neue Freigabe der Schule
-                AccessConfiguration::query()->where('module_id', $i->module_id)->whereNotNull('assignable_release')->update(['assignable_release' => null]);
+                foreach (AccessConfiguration::query()->where('module_id', $i->module_id)->whereNotNull('assignable_release')->orderBy('id')->lockForUpdate()->get() as $configuration) {
+                    $roles = $configuration->assignable_release['roles'] ?? [];
+                    $configuration->forceFill(['assignable_release' => null])->save();
+                    OperatorLog::record($operator, 'access_config.assignable_withdrawn', $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version, 'roles' => $roles]);
+                }
             }
         });
     }

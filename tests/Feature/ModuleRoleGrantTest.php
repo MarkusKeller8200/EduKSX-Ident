@@ -21,6 +21,7 @@ use EduKSX\Core\Security\SecurityLog;
 use EduKSX\Core\Security\SecurityRetention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ModuleRoleFixtures;
 use Tests\TestCase;
@@ -542,6 +543,7 @@ final class ModuleRoleGrantTest extends TestCase
         $this->assertSame(['reader'], $this->roles($this->teacher));
         $this->denied(fn () => $this->step('assign', $free, 'editor', 50), 'no_right');
         $this->assertNull(AccessConfiguration::query()->where('organization_id', $this->schuleA->id)->where('state', AccessConfiguration::PUBLISHED)->firstOrFail()->assignable_release);
+        $this->assertSame(1, DB::table(SecurityLog::table())->where('action', 'like', '%access_config.assignable_withdrawn')->where('organization_id', $this->schuleA->id)->count());
         app(ModuleRoles::class)->withdraw($this->suspension($this->teacher), $this->owner, self::ORDER, 'test-op');
         $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
     }
@@ -601,5 +603,27 @@ final class ModuleRoleGrantTest extends TestCase
         $this->artisan('ident:module-role', $base)->assertFailed();
         $this->artisan('ident:module-role', [...$base, '--org' => $this->schuleB->id])->doesntExpectOutputToContain('im Modul vergeben')->assertSuccessful();
         $this->artisan('ident:module-role', ['action' => 'list', '--org' => $this->schuleA->id, '--module' => 'glossary', '--operator' => 'test-op'])->expectsOutputToContain('--order fehlt')->assertFailed();
+    }
+
+    public function test_migration_can_be_rolled_back_and_repeated(): void
+    {
+        $migration = require database_path('migrations/2026_12_24_000000_module_roles.php');
+        $migration->down();
+        $this->assertFalse(Schema::hasTable('module_assignments'));
+        $migration->up();
+        $this->release();
+        $free = $this->person('969', $this->schuleA);
+        $this->assertSame('assigned', $this->step('assign', $free, 'editor'));
+    }
+
+    public function test_requests_expire_even_while_the_module_is_switched_off(): void
+    {
+        $this->release();
+        $free = $this->person('968', $this->schuleA);
+        $this->step('assign', $free, 'lead', 200);
+        $this->glossary->forceFill(['active' => false])->save();
+        $this->travel(91)->days();
+        app(ModuleRoleUpkeep::class)->maintain();
+        $this->assertSame('request_expired', $this->assignment($free, 'lead')->end_reason);
     }
 }

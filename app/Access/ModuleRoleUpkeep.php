@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Was bei Modulzuweisungen und Aussetzungen von selbst geschieht (#183; KONZEPT-ROLLEN §8m VM3, VM6, VM14): enden mit der
  * Zugehörigkeit, dem Modul, der Kennzeichnung oder der Freigabe der Schule, ruhen bei neuen weitreichenden Rechten,
- * ablaufen und nach Frist aus dem Bestand fallen. Token und Abfragen prüfen dasselbe zusätzlich selbst, darum gibt eine
- * noch nicht nachgeführte Zeile nie ein Recht.
+ * ablaufen und nach Frist aus dem Bestand fallen. Frist, Freigabe, Kennzeichnung und Zugehörigkeit prüft auch jedes Token
+ * selbst; wird jemand als Lernende oder Erziehungsberechtigte geführt, wirkt das mit dem nächsten Lauf (5 Minuten).
  */
 final class ModuleRoleUpkeep
 {
@@ -80,14 +80,21 @@ final class ModuleRoleUpkeep
         });
     }
 
-    /** Zugehörigkeit zur Schule endet: alles des Kontos an dieser Schule endet mit (VM6). Innerhalb der Transaktion des Aufrufers. */
-    public function endMembership(string $accountId, string $organizationId): void
+    /**
+     * Sperrstand jedes Moduls der Schule sperren, bevor eine Zugehörigkeit und ihre Zuweisungen enden: dieselbe Reihenfolge
+     * wie bei jedem Schritt. Eine gleichzeitige Vergabe wartet und sieht danach das Ende.
+     */
+    public function holdSchool(string $organizationId): void
     {
-        // zuerst der Sperrstand jedes Moduls der Schule, wie bei jedem Schritt: Eine gleichzeitige Vergabe wartet und sieht danach das Ende
         foreach (ConnectedModule::query()->whereIn('id', DB::table('module_instances')->join('module_instance_organizations', 'module_instance_organizations.instance_id', '=', 'module_instances.id')
             ->where('module_instance_organizations.organization_id', strtolower($organizationId))->select('module_instances.module_id'))->orderBy('module_key')->pluck('module_key') as $key) {
             $this->changes->hold(strtolower($organizationId), $key);
         }
+    }
+
+    /** Zugehörigkeit zur Schule endet: alles des Kontos an dieser Schule endet mit (VM6). Innerhalb der Transaktion des Aufrufers, nach {@see holdSchool()}. */
+    public function endMembership(string $accountId, string $organizationId): void
+    {
         $open = [
             ...ModuleAssignment::query()->with(['module', 'organization'])->where(['account_id' => $accountId, 'organization_id' => $organizationId])
                 ->whereIn('state', [ModuleAssignment::REQUESTED, ...ModuleAssignment::RUNNING])->orderBy('id')->lockForUpdate()->get()->all(),
@@ -198,12 +205,12 @@ final class ModuleRoleUpkeep
 
         return match (true) {
             $row->valid_until <= Carbon::now() => 'expired',
+            $request && $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
             ! $connected => 'module_ended',
             $scope === null || $person === null => null,   // Modul abgeschaltet oder ohne Manifest: gibt schon jetzt kein Recht, kann aber wiederkommen
             ! in_array($row->role, $scope->assignable(), true) => 'release_ended',
             ! $person->member => 'membership_ended',
             $person->excluded => 'not_eligible',
-            $request && $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
             $request && self::requesterLost($scope, $people, $row->granted_by) => 'requester_lost_right',
             default => null,
         };
@@ -216,10 +223,10 @@ final class ModuleRoleUpkeep
 
         return match (true) {
             $row->until <= Carbon::now() => 'expired',
+            $request && $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
             // eine laufende Aussetzung endet nie, weil sich Modul, Manifest oder Freigabe ändern: Sonst wirkte die Rolle unbemerkt wieder
             ! $request || $scope === null => null,
             ! $scope->suspendable($row->role) => 'not_suspendable',
-            $row->created_at < Carbon::now()->subDays(self::REQUEST_DAYS) => 'request_expired',
             self::requesterLost($scope, $people, $row->suspended_by) => 'requester_lost_right',
             default => null,
         };

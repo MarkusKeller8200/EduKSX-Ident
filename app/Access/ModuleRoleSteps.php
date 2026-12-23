@@ -132,7 +132,7 @@ final class ModuleRoleSteps
             $step->forceFill(['outcome' => $outcome, 'browser_hash' => null])->save();
 
             return $step;
-        });
+        }, 3);   // PostgreSQL darf bei gleichzeitigen Änderungen einmal abbrechen
     }
 
     /** Adresse dieser Seiten immer aus der Einstellung, nie aus der Kopfzeile der Anfrage. */

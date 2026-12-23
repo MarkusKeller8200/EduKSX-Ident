@@ -318,5 +318,9 @@ final class ModuleRoleStepTest extends TestCase
             $page = $this->page((string) $this->page($callback, $cookie)->headers->get('Location'), $cookie)->assertOk();
             $person === $this->teacher ? $page->assertSee('auch aus ihrer Funktion') : $page->assertDontSee('auch aus ihrer Funktion');
         }
+        // gesperrte Funktion: Die Seite sagt nichts dazu
+        DB::table('role_assignments')->where('account_id', $this->teacher->id)->update(['state' => 'suspended']);
+        [$callback, $cookie] = $this->signIn((string) $this->begin(['subject' => $this->teacher->subject, 'action' => 'revoke', 'until' => null])->json('url'));
+        $this->page((string) $this->page($callback, $cookie)->headers->get('Location'), $cookie)->assertOk()->assertDontSee('auch aus ihrer Funktion');
     }
 }

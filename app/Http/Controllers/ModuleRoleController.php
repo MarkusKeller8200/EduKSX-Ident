@@ -6,6 +6,7 @@ use App\Access\ModulePeople;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleSteps;
 use App\Models\ModuleRoleStep;
+use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
 use App\Zitadel\PasskeyLogin;
 use EduKSX\Core\Federation\FederationFailed;
@@ -116,7 +117,9 @@ final class ModuleRoleController
         $people = app(ModulePeople::class);
         $scope = $people->scope($row->instance->module, $row->organization);
 
-        return $scope !== null && $row->account_id !== null && isset($people->load($scope, [$row->account_id])[strtolower($row->account_id)]->fromFunctions[$row->role]);
+        // eine gesperrte Zuweisung zählt nicht: Die Aussage wäre falsch und verriete die Sperre
+        return $scope !== null && $row->account_id !== null
+            && array_any($people->load($scope, [$row->account_id])[strtolower($row->account_id)]->fromFunctions[$row->role] ?? [], fn (RoleAssignment $a): bool => $a->state === RoleAssignment::ACTIVE);
     }
 
     private function result(ModuleRoleStep $row): Response

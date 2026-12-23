@@ -140,10 +140,11 @@ final class ModuleRolesController
         if ($new === []) {
             return;   // heute schon gezählt
         }
-        if (RateLimiter::attempts($key) + count($new) > max(self::MAX_SUBJECTS + 1, (int) config('ident.module_roles.people_per_day', 1000))) {
+        // zuerst zählen, dann prüfen: So hilft auch gleichzeitiges Abfragen nicht über die Grenze
+        if (RateLimiter::increment($key, 86400, count($new)) > max(self::MAX_SUBJECTS + 1, (int) config('ident.module_roles.people_per_day', 1000))) {
+            RateLimiter::decrement($key, 86400, count($new));
             $this->tooMany($instance, 'people', $key);
         }
-        RateLimiter::increment($key, 86400, count($new));
         foreach ($new as $entry) {
             Cache::put($entry, 1, 86400);
         }

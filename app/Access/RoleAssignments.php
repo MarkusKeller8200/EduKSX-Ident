@@ -246,6 +246,7 @@ final class RoleAssignments
      */
     public function endMembership(string $accountId, string $organizationId, string $operator): int
     {
+        app(ModuleRoleUpkeep::class)->holdSchool($organizationId);
         $ended = 0;
         $open = RoleAssignment::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
