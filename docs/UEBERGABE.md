@@ -32,6 +32,8 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.3; Mei
 | #110, #112 | – | Im Test | Startseite auf test prüfen |
 | #68 | – | In Arbeit | Folgenabschätzung: Prüfung durch Fachperson und Einreichen offen |
 
+Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/PRUEFUNG-0-4-0-testlisten-2026-12.md).
+
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 **Hinweise für die Arbeit**
@@ -56,7 +58,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Zweck und verantwortliche Person je Dienst, Folgen beim Ausscheiden, Ablauf im Protokoll, Sperre und Entzug im Sperrstand (DT5, DT7, DT8) | Im Test |
 | Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
 | Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; entschieden (OA2, OA3): feste Zuordnung je Anwendung oder Wahl der Person in Ident, Umsetzung mit #146 (`triage`) | Offen |
-| 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 folgt; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
+| 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 (23.12.2026) ebenso; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
 | Tabelle `settings` für den Zeitplan des Core (#147), auf test belegt | Erledigt 🟢 |
 | Ausrollen auf test: nach `test-freigeben` den Ablauf `stacks-ausrollen` in MarKusSX-Operation mit `eduksx-test/ident` starten, Komodo übernimmt das Image nicht von selbst | Hinweis |
 | Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Die geplanten Läufe des Core gelingen seit Core 0.11 (#149, 0.4.0-beta.3) | Im Test |
