@@ -6,7 +6,9 @@ use App\Access\RoleAssignments;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
+use EduKSX\Core\Eloquent\StaleModel;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +56,8 @@ final class PortalImport
                 $line = [...$line, ...$this->grant($account, $role, $line['from'], $line['until'], trim((string) ($row['basis'] ?? '')), $apply)];
             } catch (ProblemException $e) {
                 $line = [...$line, 'status' => $e->problemCode === 'already_assigned' ? 'same' : 'error', 'message' => PortalMessage::clean($e->getMessage())];
+            } catch (StaleModel|UniqueConstraintViolationException) {
+                $line = [...$line, 'status' => 'error', 'message' => 'Der Stand hat sich inzwischen geändert. Bitte die Liste nochmals prüfen.'];
             }
             $out[] = $line;
         }

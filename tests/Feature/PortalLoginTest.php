@@ -63,6 +63,30 @@ class PortalLoginTest extends TestCase
         $this->get('/portal/schule')->assertRedirect(route('portal.home'));
     }
 
+    public function test_the_menu_follows_the_rights(): void
+    {
+        $paths = fn (string $url, string $component): array => collect($this->page($url, $component)->inertiaProps('nav'))->flatMap(fn (array $area) => array_column($area['pages'], 'href'))->all();
+        $this->assertSame([], preg_grep('#^/portal/(schule|betrieb)#', $paths('/portal/anmelden', 'login')));
+        $this->login('anna', passkey: false);
+        $this->assertSame([], preg_grep('#^/portal/(schule|betrieb)#', $paths('/portal', 'home')));
+        $this->signIn($this->anna);
+        $menu = $paths('/portal/schule', 'school/overview');
+        $this->assertContains('/portal/schule/personen', $menu);
+        $this->assertNotContains('/portal/schule/protokoll', $menu);
+        $this->assertSame([], preg_grep('#^/portal/betrieb#', $menu));
+    }
+
+    public function test_error_pages_stay_in_the_portal_and_name_no_address(): void
+    {
+        $this->signIn($this->anna);
+        foreach (['/portal/gibt-es-nicht' => 404, '/portal/schule/protokoll' => 403] as $url => $status) {
+            $response = $this->get($url)->assertStatus($status)->assertInertia(fn (AssertableInertia $p) => $p->component('error', false)->where('status', $status));
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        }
+        $this->getJson('/portal/gibt-es-nicht')->assertNotFound()->assertHeaderMissing('X-Inertia');
+        $this->assertStringNotContainsString('data-page', (string) $this->get('/gibt-es-nicht')->assertNotFound()->getContent());
+    }
+
     public function test_unknown_and_locked_accounts_get_the_same_answer(): void
     {
         $this->login('nobody')->assertRedirect(route('portal.login'));

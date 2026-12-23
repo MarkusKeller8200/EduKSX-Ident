@@ -36,6 +36,7 @@ export default function PersonPage({ person, assignments, past, options, scopeLa
     const { may } = useRights();
     const base = `/portal/schule/personen/${person.id}`;
     const confirmed = person.status === 'confirmed';
+    const invited = person.source === 'invitation';
 
     return (
         <Layout title={person.name} changes={!person.self}>
@@ -68,7 +69,7 @@ export default function PersonPage({ person, assignments, past, options, scopeLa
             >
                 {person.email ? <p>Mehrere Personen heissen so. E-Mail-Adresse: {person.email}</p> : null}
                 <p>
-                    {person.status === 'proposed' ? `Vorgeschlagen durch Edulog am ${day(person.since)}.` : `Dabei seit ${day(person.since)}.`}
+                    {person.status === 'proposed' ? `${invited ? 'Einladung angenommen' : 'Vorgeschlagen durch Edulog'} am ${day(person.since)}.` : `Dabei seit ${day(person.since)}.`}
                     {person.decided_by && person.status !== 'proposed' ? ` ${confirmed ? 'Bestätigt' : 'Entzogen'} von ${person.decided_by} am ${day(person.decided_at)}.` : ''}
                 </p>
             </PageBand>
@@ -135,12 +136,13 @@ function Confirm({ person, base }: { person: Person; base: string }) {
     const [staff, setStaff] = useState(false);
     const [admin, setAdmin] = useState(false);
     const again = person.status === 'rejected';
+    const invited = person.source === 'invitation';
 
     return (
         <PageSection
             title={again ? 'Wieder aufnehmen' : 'Zugehörigkeit bestätigen'}
             columns={1}
-            description={<p>{again ? 'Die Zugehörigkeit wurde entzogen. Frühere Rollen kommen nicht zurück.' : 'Edulog hat diese Person Ihrer Schule zugeordnet. Rechte gibt es erst nach Ihrer Bestätigung und mit einer Rolle.'}</p>}
+            description={<p>{again ? 'Die Zugehörigkeit wurde entzogen. Frühere Rollen kommen nicht zurück.' : `${invited ? 'Diese Person hat Ihre Einladung angenommen.' : 'Edulog hat diese Person Ihrer Schule zugeordnet.'} Rechte gibt es erst nach Ihrer Bestätigung und mit einer Rolle.`}</p>}
         >
             <Checkbox label={`${person.name} arbeitet an unserer Schule.`} checked={staff} onChange={(e) => setStaff(e.target.checked)} />
             {person.suggested_admin ? (
@@ -154,7 +156,7 @@ function Confirm({ person, base }: { person: Person; base: string }) {
                     <StepButton
                         variant="outline"
                         url={`${base}/ablehnen`}
-                        confirm={{ title: 'Vorschlag ablehnen?', text: `${person.name} gehört dann nicht zu Ihrer Schule, der Vorschlag wird gelöscht. Meldet Edulog die Person wieder, erscheint ein neuer Vorschlag.`, label: 'Ablehnen', destructive: true }}
+                        confirm={{ title: 'Vorschlag ablehnen?', text: `${person.name} gehört dann nicht zu Ihrer Schule, der Vorschlag wird gelöscht.${invited ? '' : ' Meldet Edulog die Person wieder, erscheint ein neuer Vorschlag.'}`, label: 'Ablehnen', destructive: true }}
                     >
                         Ablehnen
                     </StepButton>

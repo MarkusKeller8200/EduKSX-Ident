@@ -68,6 +68,12 @@ class PortalRolesTest extends TestCase
             && $r['effects'][0]['rights'] === ['Begriffe lesen'])));
         $this->post("/portal/schule/rollen/{$role->role_key}/umbenennen", ['name' => 'Klassenleitung'])->assertSessionHas('success');
         $this->assertSame('Klassenleitung', $role->refresh()->name);
+        $this->post('/portal/schule/rollen', ['name' => 'klassenleitung', 'parent' => 'pedagogy.teacher'])->assertSessionHas('error');
+        $this->assertSame(1, OrganizationRole::query()->count());
+        $this->post('/portal/schule/rollen', ['name' => 'Fachschaft', 'parent' => 'pedagogy.teacher'])->assertSessionHas('success');
+        $second = OrganizationRole::query()->where('name', 'Fachschaft')->sole();
+        $this->post("/portal/schule/rollen/{$second->role_key}/umbenennen", ['name' => 'Klassenleitung'])->assertSessionHas('error');
+        $this->assertSame('Fachschaft', $second->refresh()->name);
         $this->post("/portal/schule/rollen/{$role->role_key}/archivieren")->assertSessionHas('success');
         $this->assertNotNull($role->refresh()->archived_at);
         $this->post('/portal/schule/rollen', ['name' => 'Zweite Admin', 'parent' => 'org_admin'])->assertSessionHas('error');

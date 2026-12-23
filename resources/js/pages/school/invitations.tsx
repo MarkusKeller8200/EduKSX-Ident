@@ -50,7 +50,7 @@ export default function Invitations({ open, ended, issued, limit, free, days, ke
 
     return (
         <Layout title="Einladungen" changes>
-            <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen gehören sie zur Schule; Rollen vergeben Sie danach.</PageBand>
+            <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen bestätigen Sie die Person unter «Personen» und geben ihr Rollen.</PageBand>
             {issued ? (
                 <PageSection title="Neue Links" panel={false}>
                     {issued.created.length > 0 ? (

@@ -13,6 +13,7 @@ type Row = {
     organization_id: string;
     organization: string;
     status: string;
+    source: string;
     since: string | null;
     roles: { id: string; label: string; state: string; until: string | null }[];
     manages: boolean;
@@ -40,10 +41,10 @@ export default function Home({ memberships }: { memberships: Row[] }) {
                     {memberships.map((row) => (
                         <li key={row.organization_id}>
                             <Card className="h-full">
-                                <CardHeader level={2} title={row.organization} description={row.status === 'proposed' ? 'Gemeldet, noch nicht bestätigt' : `Dabei seit ${day(row.since)}`} action={<MemberState status={row.status} />} />
+                                <CardHeader level={2} title={row.organization} description={row.status === 'proposed' ? 'Noch nicht bestätigt' : `Dabei seit ${day(row.since)}`} action={<MemberState status={row.status} />} />
                                 <CardContent className="flex flex-col gap-4">
                                     {row.status === 'proposed' ? (
-                                        <p className="text-sm text-muted-foreground">Edulog hat Sie dieser Schule zugeordnet. Rollen gibt es, sobald die Schule die Zugehörigkeit bestätigt.</p>
+                                        <p className="text-sm text-muted-foreground">{row.source === 'invitation' ? 'Sie haben die Einladung angenommen.' : 'Edulog hat Sie dieser Schule zugeordnet.'} Rollen gibt es, sobald die Schule die Zugehörigkeit bestätigt.</p>
                                     ) : row.roles.length === 0 ? (
                                         <p className="text-sm text-muted-foreground">Sie haben hier noch keine Rolle.</p>
                                     ) : (
