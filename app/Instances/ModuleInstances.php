@@ -118,6 +118,9 @@ final class ModuleInstances
         if ($clientId !== null && ModuleInstance::query()->where('oidc_client_id', $clientId)->whereKeyNot($instance->id)->exists()) {
             throw new InvalidArgumentException('Diesen Client führt schon eine andere Instanz.');
         }
+        if ($clientId !== null && LoginServiceClients::reserved($clientId)) {
+            throw new InvalidArgumentException('Dieser Client gehört zum Anmeldedienst selbst (ident:login-client list).');
+        }
         $baseUrl = $baseUrl === null ? null : rtrim($baseUrl, '/');
         // neue Adresse: wieder liefern, bis zwei Lesungen dort keinen Bedarf zeigen (PD7); der letzte Stand bleibt für die Meldung (PD9)
         $reset = $baseUrl === $instance->base_url ? [] : ['passkey_delivers' => true, 'passkey_tried_at' => null,

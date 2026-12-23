@@ -11,6 +11,8 @@ use App\Claims\ServiceClaimBuilder;
 use App\Claims\TokenRefused;
 use App\Instances\ClientBindings;
 use App\Instances\ClientPermits;
+use App\Instances\LoginServiceClients;
+use App\Instances\UnlistedClients;
 use App\Models\Account;
 use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
@@ -64,6 +66,9 @@ final class ClaimsController
     /** Action, deren Claims im Zugriffstoken stehen. */
     private const ACCESS_TOKEN_FUNCTION = 'function/preaccesstoken';
 
+    /** Zitadel bricht ab und zeigt der Person diese Meldung, immer dieselbe (OA8). */
+    private const REFUSAL = ['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE];
+
     public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services, ProfileGuard $profile, AccessRegister $register): JsonResponse
     {
         $subject = (string) $request->input('user.id', $request->input('userinfo.sub', ''));
@@ -75,6 +80,21 @@ final class ClaimsController
 
             return response()->json(['append_claims' => array_map(fn (string $key): array => ['key' => $key, 'value' => $c[$key]], array_keys($c))]);
         }
+        $client = $request->input('application.client_id');
+        $client = is_string($client) && $client !== '' ? $client : null;
+        $binding = $client === null ? null : ClientBindings::forClient($client);
+        $module = $binding === null ? $this->module($request) : null;
+        $unlisted = $binding === null && $module === null;
+        if ($unlisted) {
+            if ($client !== null && LoginServiceClients::has($client)) {
+                return response()->json(['append_claims' => []]);   // Anmeldedienst selbst: nie Organisationen oder Rollen (OA10)
+            }
+            UnlistedClients::count($client);
+            if (UnlistedClients::refuses()) {
+                return response()->json(self::REFUSAL);   // ohne Eintrag zur Person, auch nicht im Sicherheitsprotokoll
+            }
+        }
+
         $techId = null;
         foreach ((array) $request->input('user_metadata', []) as $meta) {
             if (($meta['key'] ?? '') === 'edulog_techid') {
@@ -84,8 +104,6 @@ final class ClaimsController
 
         $account = $accounts->forZitadelUser($issuer, $subject, is_string($techId) ? $techId : null);
 
-        $client = $request->input('application.client_id');
-        $binding = is_string($client) && $client !== '' ? ClientBindings::forClient($client) : null;
         $requested = self::requestedOrganizations($request);
         if ($binding !== null) {
             try {
@@ -104,7 +122,6 @@ final class ClaimsController
             ]]);
         }
 
-        $module = $this->module($request);
         $manifest = $module === null ? null : $v2->manifestFor($module);
         $userinfo = (array) $request->input('userinfo', []);
         $passkey = $this->passkey($request, $account, $module, $duty, $states);
@@ -144,8 +161,8 @@ final class ClaimsController
             }
         }
 
-        // abgeschaltetes Modul: keine Rollen, auch nicht die aller Module aus Version 1 (Hinweis H2)
-        $c = $account === null || ($module !== null && ! $module->active) ? ClaimsBuilder::empty() : $claims->forAccount($account);
+        // abgeschaltetes Modul und Anwendung ohne Eintrag: keine Rollen, auch nicht die aller Module aus Version 1 (Hinweis H2, OA10)
+        $c = $account === null || $unlisted || ($module !== null && ! $module->active) ? ClaimsBuilder::empty() : $claims->forAccount($account);
 
         return response()->json(['append_claims' => [
             ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
@@ -165,7 +182,7 @@ final class ClaimsController
             SecurityLog::record('ident.token.refused', null, ['account_id' => $id, 'client_id' => $client, 'reason' => $e->reason, 'result' => 'denied'], 'Brücke', Actor::system());
         }
 
-        return response()->json(['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE]);
+        return response()->json(self::REFUSAL);
     }
 
     /** @return list<array{key: string, value: bool}> */

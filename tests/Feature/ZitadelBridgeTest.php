@@ -152,10 +152,10 @@ final class ZitadelBridgeTest extends TestCase
 
         $m = $account->memberships()->sole();
         $this->assertSame('admin', $m->org_role, 'Schulleitung: Vorschlag Organisations-Admin');
-        $this->connectModule('glossary');
+        $this->connectModule('glossary')->forceFill(['oidc_client_id' => 'client-glossary'])->save();
         app(Memberships::class)->confirm($m, null, ['glossary' => ['editor', 'reader']]);
 
-        $r = $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-42']])->assertOk();
+        $r = $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-42'], 'application' => ['client_id' => 'client-glossary']])->assertOk();
         $r->assertJsonPath('append_claims.0.value.0', ['id' => $org->id, 'name' => 'Sekundarschule Musterhausen', 'role' => 'admin'])
             ->assertJsonPath('append_claims.1.value', ['glossary' => ['editor', 'reader']]);
     }

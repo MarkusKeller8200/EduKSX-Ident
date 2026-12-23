@@ -188,9 +188,10 @@ final class RoleAssignmentsTest extends TestCase
         $this->assertTrue($decision->allowed);
     }
 
-    public function test_module_without_manifest_or_unknown_client_keeps_claim_v1(): void
+    public function test_module_without_manifest_keeps_claim_v1(): void
     {
         $teacher = $this->person('180', $this->schuleA);
+        $this->connectModule('codex')->forceFill(['oidc_client_id' => 'client-anderes'])->save();
         $claims = self::appended($this->claims(['user' => ['id' => '180'], 'application' => ['client_id' => 'client-anderes']])->assertOk());
 
         $this->assertIsArray($claims['eduksx_orgs']);
