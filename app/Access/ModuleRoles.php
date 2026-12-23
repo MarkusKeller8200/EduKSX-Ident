@@ -72,7 +72,7 @@ final class ModuleRoles
                     self::ASSIGN => $this->assign($scope, $target, $actor->id, $role, self::end((string) $until), $outcome === 'requested'),
                     self::REVOKE => $this->revoke($scope, $target, $role, 'revoked'),
                     self::SUSPEND => $this->suspend($scope, $target, $actor->id, $role, self::end((string) $until), (string) $reason, $outcome === 'requested'),
-                    self::RESUME => $this->resume($target, $role, 'resumed'),
+                    default => $this->resume($target, $role, 'resumed'),
                 };
                 $kind = $outcome === 'requested' && $action === self::SUSPEND ? 'suspend_requested' : $outcome;
                 DB::table('module_role_acts')->insert(['id' => (string) Str::uuid7(), 'organization_id' => $organization->id, 'module_id' => $module->id,

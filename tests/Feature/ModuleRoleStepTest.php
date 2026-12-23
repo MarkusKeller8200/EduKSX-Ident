@@ -40,7 +40,7 @@ final class ModuleRoleStepTest extends TestCase
         $this->moduleRoleSetUp();
         $this->release();
         $this->free = $this->person('960', $this->schuleA);
-        $this->token = $this->moduleInstance('module-roles-api', 'ident:access.module-roles', $this->schuleA);
+        $this->token = $this->moduleInstance('module-roles-api', 'ident:access.module_roles', $this->schuleA);
         $this->provider = FakeIdent::install('ident', clientId: self::CLIENT);
         Account::query()->update(['issuer' => FakeIdent::ISSUER]);
         config(['ident.issuer' => FakeIdent::ISSUER, 'ident.module_roles.client_id' => self::CLIENT, 'app.url' => 'https://ident.example']);
@@ -165,7 +165,7 @@ final class ModuleRoleStepTest extends TestCase
         }
         $this->assertSame(0, ModuleAssignment::query()->count());
         $this->assertNull($this->outcome($ok->json('id')));
-        $other = $this->moduleInstance('module-roles-other', 'ident:access.module-roles', $this->schuleA);
+        $other = $this->moduleInstance('module-roles-other', 'ident:access.module_roles', $this->schuleA);
         $this->getJson('/api/v1/access/module-roles/steps/'.$ok->json('id'), ['Authorization' => "Bearer {$other}"])->assertNotFound();
     }
 

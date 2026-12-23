@@ -58,7 +58,7 @@ Pull Request nicht gemergt ist.
 
 ## Schnittstelle für Module
 
-Dienst-Token einer Instanz (#91), Scope `ident:access.module-roles`. Das Modul und seine Schulen kommen nur aus dem Token.
+Dienst-Token einer Instanz (#91), Scope `ident:access.module_roles`. Das Modul und seine Schulen kommen nur aus dem Token.
 
 | Aufruf | Zweck |
 | --- | --- |

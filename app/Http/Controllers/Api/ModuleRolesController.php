@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
 
 /**
  * Rollen eines Moduls im Modul vergeben (#183; Architektur KONZEPT-ROLLEN §8m VM7, VM8), mit dem Dienst-Token einer Instanz
- * (Scope `ident:access.module-roles`). Modul und Schulen kommen nur aus dem Token.
+ * (Scope `ident:access.module_roles`). Modul und Schulen kommen nur aus dem Token.
  *
  * - `POST …/people`: Rollen der genannten Personen in diesem Modul, nur mit einer handelnden Person, die vergeben darf.
  *   `actor` ist eine Behauptung des Moduls und gibt nie mehr als diese Antwort; jede Änderung verlangt den Beleg der Person.

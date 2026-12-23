@@ -879,6 +879,433 @@
           }
         }
       }
+    },
+    "/api/v1/access/module-roles/people": {
+      "post": {
+        "operationId": "moduleRolePeople",
+        "tags": [
+          "access"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rollen des eigenen Moduls für genannte Personen",
+        "description": "#183 (EduKSX-Architektur KONZEPT-ROLLEN §8m VM7, VM8): Für die Seite der Vergabe im Modul, im Namen der angemeldeten Person (`actor`), die vergeben darf; sonst 403. Je Person nur Rollen dieses Moduls mit Herkunft, Gültigkeit, Zustand und möglichen Schritten. Nie Funktionsrollen, Gründe, handelnde Personen oder Sperren. Unbekannte, schulfremde und nicht zugelassene Personen sehen gleich aus. Das Modul speichert und protokolliert die Antwort nicht. `Cache-Control: no-store`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRolePeopleRequest"
+              },
+              "example": {
+                "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                "actor": "300000000000000001",
+                "subjects": [
+                  "300000000000000002"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rollen je Person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleRolePeople"
+                },
+                "example": {
+                  "organization": "0193a1b2-0000-7000-8000-00000000a001",
+                  "people": [
+                    {
+                      "id": "300000000000000002",
+                      "self": false,
+                      "roles": [
+                        {
+                          "role": "editor",
+                          "sources": [
+                            {
+                              "origin": "module",
+                              "valid_from": "2026-12-01T08:00:00Z",
+                              "valid_until": "2027-07-31T22:00:00Z"
+                            }
+                          ],
+                          "state": "active",
+                          "pending": null,
+                          "suspension": null,
+                          "actions": [
+                            "assign",
+                            "revoke",
+                            "suspend"
+                          ]
+                        }
+                      ],
+                      "assignable": [
+                        "lead"
+                      ]
+                    }
+                  ],
+                  "assignable_roles": [
+                    {
+                      "role": "editor",
+                      "second_person": false
+                    },
+                    {
+                      "role": "lead",
+                      "second_person": true
+                    }
+                  ],
+                  "review_pending": false,
+                  "limits": {
+                    "earliest_end": "2026-12-24",
+                    "assign_until": "2027-12-23",
+                    "suspend_alone_until": "2027-01-22",
+                    "suspend_until": "2027-03-23"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope fehlt oder die handelnde Person darf in diesem Modul nicht vergeben (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Schule unbekannt oder der Instanz nicht zugeordnet, Modul ohne `access.assignable_roles` oder Schule ohne Freigabe (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage passt nicht zum Schema (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Abfragen je Instanz und Minute, bei Personen auch je Schule und Tag (`too_many_requests`, `Retry-After`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nicht eingeschaltet oder Bestätigungsseite nicht eingerichtet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/access/module-roles/steps": {
+      "post": {
+        "operationId": "moduleRoleStart",
+        "tags": [
+          "access"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Schritt an einer Rolle anstossen",
+        "description": "#183 (EduKSX-Architektur KONZEPT-ROLLEN §8m VM7, VM8): Ändert nichts. Die Antwort nennt die Seite von Ident, auf der die handelnde Person mit Passkey bestätigt (10 Minuten gültig). Ob der Schritt möglich ist, zeigt erst diese Seite. Danach führt sie zu `return_path` im Modul zurück, ergänzt um `ident_step`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleRoleStepRequest"
+              },
+              "example": {
+                "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                "actor": "300000000000000001",
+                "subject": "300000000000000002",
+                "role": "editor",
+                "action": "assign",
+                "until": "2027-07-31",
+                "return_path": "/verwaltung/rollen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Vorgang angelegt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "url",
+                    "expires_at"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "id": "0193a1b2-0000-7000-8000-0000000000b1",
+                  "url": "https://ident.example/rollen/0193a1b2-0000-7000-8000-0000000000b1",
+                  "expires_at": "2026-12-24T09:10:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:access.module_roles` fehlt (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Schule unbekannt oder der Instanz nicht zugeordnet, Modul ohne `access.assignable_roles` oder Schule ohne Freigabe (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage passt nicht zum Schema (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Abfragen je Instanz und Minute, bei Personen auch je Schule und Tag (`too_many_requests`, `Retry-After`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nicht eingeschaltet oder Bestätigungsseite nicht eingerichtet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/access/module-roles/steps/{step}": {
+      "get": {
+        "operationId": "moduleRoleResult",
+        "tags": [
+          "access"
+        ],
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Ausgang eines angestossenen Schritts",
+        "description": "#183 (EduKSX-Architektur KONZEPT-ROLLEN §8m VM7, VM8): nur für die Instanz, die ihn angestossen hat, höchstens 24 Stunden. `id` ist zugleich die Referenz im Sicherheitsprotokoll von Ident.",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stand des Vorgangs; `outcome` ist leer, solange er offen ist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "action",
+                    "state",
+                    "outcome"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "assign",
+                        "revoke",
+                        "suspend",
+                        "resume"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "done"
+                      ]
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "assigned",
+                        "requested",
+                        "revoked",
+                        "suspended",
+                        "resumed",
+                        "cancelled",
+                        "not_possible",
+                        "limit_reached",
+                        "review_pending",
+                        "changed",
+                        "unavailable",
+                        null
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "id": "0193a1b2-0000-7000-8000-0000000000b1",
+                  "action": "assign",
+                  "state": "done",
+                  "outcome": "assigned"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:access.module_roles` fehlt (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vorgang unbekannt, abgelaufen oder von einer anderen Instanz (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Abfragen je Instanz und Minute, bei Personen auch je Schule und Tag (`too_many_requests`, `Retry-After`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nicht eingeschaltet oder Bestätigungsseite nicht eingerichtet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1232,6 +1659,318 @@
           "generated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ModuleRolePeopleRequest": {
+        "type": "object",
+        "required": [
+          "organization_id",
+          "actor",
+          "subjects"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+$",
+            "description": "`sub` der angemeldeten Person."
+          },
+          "subjects": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^@\\s]+$"
+            }
+          }
+        }
+      },
+      "ModuleRoleStepRequest": {
+        "type": "object",
+        "required": [
+          "organization_id",
+          "actor",
+          "subject",
+          "role",
+          "action",
+          "return_path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+$"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+$"
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "assign",
+              "revoke",
+              "suspend",
+              "resume"
+            ]
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "description": "Letzter Tag; Pflicht bei `assign` und `suspend`, sonst nicht erlaubt."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "task_paused",
+              "long_absence",
+              "responsibility_unclear",
+              "requested_by_person"
+            ],
+            "description": "Pflicht bei `suspend`, sonst nicht erlaubt."
+          },
+          "return_path": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^/(?!/)",
+            "description": "Pfad im Modul; die Adresse des Moduls kennt Ident."
+          }
+        }
+      },
+      "ModuleRolePeople": {
+        "type": "object",
+        "required": [
+          "organization",
+          "people",
+          "assignable_roles",
+          "review_pending",
+          "limits"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "self",
+                "roles",
+                "assignable"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "pattern": "^[^@\\s]+$"
+                },
+                "self": {
+                  "type": "boolean"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "role",
+                      "sources",
+                      "state",
+                      "pending",
+                      "suspension",
+                      "actions"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$",
+                        "maxLength": 64
+                      },
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "origin",
+                            "valid_from",
+                            "valid_until"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "function",
+                                "module"
+                              ]
+                            },
+                            "valid_from": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "valid_until": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time",
+                              "description": "Exklusiv; leer = unbefristet."
+                            }
+                          }
+                        }
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "suspended",
+                          "resting",
+                          "inactive"
+                        ]
+                      },
+                      "pending": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "assign",
+                          "suspend",
+                          null
+                        ]
+                      },
+                      "suspension": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "required": [
+                          "since",
+                          "until"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "since": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "until": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        }
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "assign",
+                            "revoke",
+                            "suspend",
+                            "resume"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "assignable": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          },
+          "assignable_roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "role",
+                "second_person"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "maxLength": 64
+                },
+                "second_person": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "review_pending": {
+            "type": "boolean",
+            "description": "Frühere Schritte sind seit über 30 Tagen nicht gesichtet: nur noch entziehen und aufheben."
+          },
+          "limits": {
+            "type": "object",
+            "required": [
+              "earliest_end",
+              "assign_until",
+              "suspend_alone_until",
+              "suspend_until"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "earliest_end": {
+                "type": "string",
+                "format": "date"
+              },
+              "assign_until": {
+                "type": "string",
+                "format": "date"
+              },
+              "suspend_alone_until": {
+                "type": "string",
+                "format": "date"
+              },
+              "suspend_until": {
+                "type": "string",
+                "format": "date"
+              }
+            }
           }
         }
       }

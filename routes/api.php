@@ -34,7 +34,7 @@ Route::post('v1/access/staffing', AccessStaffingController::class)
     ->middleware(['eduksx.service-token:ident:access.staffing', 'ident.instance']);
 
 // Rollen eines Moduls im Modul vergeben (#183, KONZEPT-ROLLEN §8m VM7, VM8): Personen abfragen, Schritt anstossen, Ergebnis holen
-Route::prefix('v1/access/module-roles')->middleware(['eduksx.service-token:ident:access.module-roles', 'ident.instance'])->group(function () {
+Route::prefix('v1/access/module-roles')->middleware(['eduksx.service-token:ident:access.module_roles', 'ident.instance'])->group(function () {
     Route::post('people', [ModuleRolesController::class, 'people']);
     Route::post('steps', [ModuleRolesController::class, 'start']);
     Route::get('steps/{step}', [ModuleRolesController::class, 'result'])->whereUuid('step');
