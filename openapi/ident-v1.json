@@ -559,6 +559,18 @@
               ]
             },
             "description": "Ohne Angabe `organization`."
+          },
+          {
+            "name": "released",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "description": "1 = freigegebenen Stand der Rechte als `released` beilegen (#166, KONZEPT-IDENT IA10): Modulrolle → Recht → SHA-256-Fingerabdruck; ohne Angabe bleibt die Antwort unverändert."
           }
         ],
         "responses": {

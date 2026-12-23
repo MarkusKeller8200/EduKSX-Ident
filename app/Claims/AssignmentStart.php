@@ -14,7 +14,7 @@ use DateTimeImmutable;
  *
  * - Es zählt der späteste von Gültigkeitsbeginn, Entscheid und letzter Entsperrung: Vorher gab die Zuweisung kein Recht.
  *   Eine Kontosperre zählt nicht: Die Zuweisung gilt weiter, und Fehlversuche Dritter sollen keine Freigaben aufhalten.
- * - Nur Datum (UTC), höchstens {@see MAX_DAYS} Tage zurück: Das Modul erfährt nicht, wie lange jemand eine Rolle hat.
+ * - Nur Datum (UTC), höchstens {@see MAX_DAYS} Tage zurück: Das Token verrät nicht, wie lange jemand eine Rolle schon hat.
  * - Nur für eingeschaltete Module: Ein Modul mit einem Core ohne dieses Feld weist das ganze Token ab.
  */
 final class AssignmentStart

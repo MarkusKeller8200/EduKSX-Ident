@@ -142,6 +142,10 @@ final class AssignmentStartTest extends TestCase
         $assignment = $service->resume($assignment->refresh(), $b, self::ORDER, 'op-2');
         $this->assertSame(RoleAssignment::ACTIVE, $assignment->state);
         $this->assertSame('2036-01-16', $this->entries('870', 'eduksx_platform')[0][AssignmentStart::KEY]);
+
+        $this->travelTo(Carbon::parse('2036-02-17T09:00:00Z'));
+        $service->run('test-op');
+        $this->assertNull($assignment->refresh()->resumed_at, 'nur so lange wie nötig');
     }
 
     private function hybridManifest(): void

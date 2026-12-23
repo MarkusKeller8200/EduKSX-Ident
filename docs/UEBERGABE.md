@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.4; Meilenstein 0.4.0 im Beta-Test.
+Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.5; Meilenstein 0.4.0 im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -10,7 +10,7 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.4; Mei
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.4** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161 und #162; sie
+  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.5** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166 und #168; sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.11) plus `'ident.hold_' => 'holds'`
