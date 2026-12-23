@@ -12,8 +12,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   (`ident:login-client`, Aufnehmen und Entfernen mit zweiter Person), nie mit Organisationen oder Rollen.
   `ident:login-client unlisted` zeigt je Tag, welche Anwendungen ohne Eintrag angefragt haben, ohne Angaben zu Personen. In den
   Vorabversionen vor 0.4.0 meldet Ident nur und liefert keine Organisationen und Rollen (`IDENT_UNLISTED_CLIENTS`); ab der
-  fertigen 0.4.0 weist es immer ab. **Vor 0.4.0 belegen**, dass die Anmeldung an der Verwaltung von Zitadel weiter geht
-  (BETRIEB §9c). Migration `2026_12_23_100000`: zwei neue Tabellen.
+  fertigen 0.4.0 weist es immer ab. **Vor 0.4.0 belegen**: Anmeldung an der Verwaltung von Zitadel bei gefüllter Liste und der
+  Rückweg bei stehendem Ident (BETRIEB §9c, KONZEPT-ANMELDUNG PP16). Migration `2026_12_23_100000`: zwei neue Tabellen.
 - **Zweite Person bei neuen Plattformrechten (#173, Architektur KONZEPT-ROLLEN §8k FS9):** Gewinnt eine Plattformrolle durch
   eine neue Fassung des Manifests geschützte Rechte, beantragt `ident:module approve-access` die Fassung nur noch; eine
   zweite Person ohne diese Rolle bestätigt mit `confirm-access`. Weniger Rechte gelten weiter sofort. Migration
