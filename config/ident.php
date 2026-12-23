@@ -203,6 +203,8 @@ return [
     */
     'module_roles' => [
         'enabled' => (bool) env('IDENT_MODULE_ROLES', false),
+        // Aussetzen erst nach dem Beleg auf test, dass ein weitergereichtes Token das Ausgesetzte nicht liefert (VM22 l)
+        'suspending' => (bool) env('IDENT_MODULE_ROLES_SUSPENDING', false),
         'suspensions_per_day' => (int) env('IDENT_MODULE_ROLES_SUSPENSIONS_PER_DAY', 5),
         'per_minute' => (int) env('IDENT_MODULE_ROLES_PER_MINUTE', 60),
         'people_per_day' => (int) env('IDENT_MODULE_ROLES_PEOPLE_PER_DAY', 1000),

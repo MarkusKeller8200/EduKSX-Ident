@@ -8,6 +8,7 @@ use App\Access\ModuleRoleDirectory;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleSteps;
 use App\Access\ModuleScope;
+use App\Access\ModuleSessions;
 use App\Http\Middleware\AuthenticateInstance;
 use App\Models\Account;
 use App\Models\ModuleInstance;
@@ -28,7 +29,8 @@ use Illuminate\Support\Str;
  * (Scope `ident:access.module_roles`). Modul und Schulen kommen nur aus dem Token.
  *
  * - `POST …/people`: Rollen der genannten Personen in diesem Modul, nur mit einer handelnden Person, die vergeben darf.
- *   `actor` ist eine Behauptung des Moduls und gibt nie mehr als diese Antwort; jede Änderung verlangt den Beleg der Person.
+ *   `actor` ist eine Behauptung des Moduls: Ident antwortet nur, wenn es dieser Person hier eben erst Angaben für ein Token
+ *   geliefert hat ({@see ModuleSessions}), und jede Änderung verlangt den Beleg der Person.
  * - `POST …/steps`: Schritt anstossen. Die Antwort ist immer gleich, auch wenn er nicht möglich ist; das zeigt erst die
  *   Bestätigungsseite der angemeldeten Person.
  * - `GET …/steps/{id}`: Ausgang, nur für die Instanz, die angestossen hat.
@@ -41,7 +43,7 @@ final class ModuleRolesController
 
     private const SUBJECT = '/^[^@\s]+$/Du';
 
-    public function people(Request $request, ModulePeople $people, ModuleRoleDirectory $directory): JsonResponse
+    public function people(Request $request, ModulePeople $people, ModuleRoleDirectory $directory, ModuleSessions $sessions): JsonResponse
     {
         $instance = $this->admit($request, 'people');
         $body = $request->json()->all();
@@ -55,11 +57,13 @@ final class ModuleRolesController
         /** @var list<string> $subjects */
         $this->limitPeople($instance, $scope, array_values(array_unique([(string) $body['actor'], ...$subjects])));   // auch die behauptete handelnde Person zählt
         $ids = $this->accounts([(string) $body['actor'], ...$subjects]);
-        $data = $directory->for($scope, $ids[(string) $body['actor']] ?? null, array_combine($subjects, array_map(fn (string $s): ?string => $ids[$s] ?? null, $subjects)));
-        if ($data === null) {
-            $this->fail($instance, 'people', $scope->organization->id, 'no_right', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'), ['claimed_actor' => $ids[(string) $body['actor']] ?? null]);
+        $actor = $ids[(string) $body['actor']] ?? null;
+        $data = $directory->for($scope, $actor, array_combine($subjects, array_map(fn (string $s): ?string => $ids[$s] ?? null, $subjects)));
+        // ohne Nachweis der Sitzung (VM22 k) dieselbe Antwort wie ohne Recht; den Unterschied kennt nur das Protokoll
+        if ($data === null || $actor === null || ! $sessions->recent($actor, $scope)) {
+            $this->fail($instance, 'people', $scope->organization->id, $data === null ? 'no_right' : 'no_session', ProblemException::common(403, 'forbidden', 'Diese Person darf in diesem Modul keine Rollen vergeben.'), ['claimed_actor' => $actor]);
         }
-        $this->log($instance, 'people', $scope->organization->id, 'ok', ['count' => count($subjects), 'claimed_actor' => $ids[(string) $body['actor']] ?? null]);
+        $this->log($instance, 'people', $scope->organization->id, 'ok', ['count' => count($subjects), 'claimed_actor' => $actor]);
 
         return self::json($data);
     }

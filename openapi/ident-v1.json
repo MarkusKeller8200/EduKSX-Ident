@@ -892,7 +892,7 @@
           }
         ],
         "summary": "Rollen des eigenen Moduls für genannte Personen",
-        "description": "#183 (EduKSX-Architektur KONZEPT-ROLLEN §8m VM7, VM8): Für die Seite der Vergabe im Modul, im Namen der angemeldeten Person (`actor`), die vergeben darf; sonst 403. Je Person nur Rollen dieses Moduls mit Herkunft, Gültigkeit, Zustand und möglichen Schritten. Nie Funktionsrollen, Gründe, handelnde Personen oder Sperren. Unbekannte, schulfremde und nicht zugelassene Personen sehen gleich aus. Das Modul speichert und protokolliert die Antwort nicht. `Cache-Control: no-store`.",
+        "description": "#183 (EduKSX-Architektur KONZEPT-ROLLEN §8m VM7, VM8): Für die Seite der Vergabe im Modul, im Namen der angemeldeten Person (`actor`), die vergeben darf und der Ident für dieses Modul und diese Schule in den letzten 15 Minuten Angaben für ein Token geliefert hat (VM22 k); sonst 403. Nach 403 höchstens einmal das Token erneuern und erneut fragen. Je Person nur Rollen dieses Moduls mit Herkunft, Gültigkeit, Zustand und möglichen Schritten. Nie Funktionsrollen, Gründe, handelnde Personen oder Sperren. Unbekannte, schulfremde und nicht zugelassene Personen sehen gleich aus. Das Modul speichert und protokolliert die Antwort nicht. `Cache-Control: no-store`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -981,7 +981,7 @@
             }
           },
           "403": {
-            "description": "Scope fehlt oder die handelnde Person darf in diesem Modul nicht vergeben (`forbidden`).",
+            "description": "Scope fehlt, die handelnde Person darf in diesem Modul nicht vergeben, oder ihre letzte Lieferung liegt mehr als 15 Minuten zurück (`forbidden`, nicht unterscheidbar).",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -115,7 +115,8 @@ class AppServiceProvider extends ServiceProvider
             'module_role_steps' => ['id' => $i, 'instance_id' => $i, 'organization_id' => $i, 'actor_id' => $i, 'account_id' => $i, 'role' => $i, 'action' => $i, 'until' => $i,
                 'reason' => DataClass::Personal, 'return_path' => $i, 'outcome' => $i, 'state_hash' => $i, 'browser_hash' => $i, 'login_started_at' => $i,
                 'authenticated_at' => $i, 'expires_at' => $i, 'created_at' => $i],
-            'module_role_traces' => ['id' => $i, 'account_id' => $i, 'fingerprint' => $i, 'noted_on' => $i],
+            'module_role_traces' => ['id' => $i, 'account_id' => $i, 'kind' => $i, 'school' => $i, 'fingerprint' => $i, 'noted_on' => $i],
+            'module_role_sessions' => ['account_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'delivered_at' => $i],
             'assignment_token_ids' => ['assignment_id' => $i, 'module' => $i, 'token_id' => $i, 'created_at' => $i],
             // Sperrstand (#36, E52): Versionen und Verlauf; `ref` ist bei Konten das `sub` (pseudonyme Kennung)
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,

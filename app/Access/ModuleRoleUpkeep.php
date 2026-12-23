@@ -132,7 +132,8 @@ final class ModuleRoleUpkeep
         $deleted = ModuleAssignment::query()->where('ended_at', '<', $limit)->delete() + RoleSuspension::query()->where('ended_at', '<', $limit)->delete()
             + DB::table('module_role_acts')->where('sighted_at', '<', $limit)->delete()
             + DB::table('module_role_traces')->where('noted_on', '<', Carbon::now()->subMonths(ModulePeople::TRACE_MONTHS)->toDateString())->delete()
-            + DB::table('module_role_steps')->where('created_at', '<', Carbon::now()->subDay())->delete();
+            + DB::table('module_role_steps')->where('created_at', '<', Carbon::now()->subDay())->delete()
+            + ModuleSessions::prune();
         // nie gesichtet: nach 12 Monaten ohne Personen, der Schritt sperrt die Vergabe weiter (VM13)
         DB::table('module_role_acts')->whereNull('sighted_at')->whereNotNull('account_id')->where('created_at', '<', Carbon::now()->subMonths(self::ACT_MONTHS))
             ->update(['account_id' => null, 'actor_id' => null]);

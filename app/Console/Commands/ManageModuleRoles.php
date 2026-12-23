@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Access\AssignableRoles;
+use App\Access\ModulePeople;
 use App\Access\ModuleRoleRefused;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleUpkeep;
@@ -14,6 +15,7 @@ use App\Models\Organization;
 use App\Models\RoleSuspension;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -151,6 +153,12 @@ final class ManageModuleRoles extends Command
             ...RoleSuspension::query()->with(['organization', 'module'])->where($key)->orderBy('created_at')->get()
                 ->map(fn (RoleSuspension $s): array => [$s->organization->name, $s->module->module_key, $s->role, 'ausgesetzt', $s->state, $s->since?->format('Y-m-d') ?? '–', ModuleRoles::day($s->until), RoleSuspension::REASONS[$s->reason] ?? $s->reason])->all(),
         ]);
+        // Spur für die Fristen (VM22 f): nur die Zeilen dieser Schule, ohne Rolle und handelnde Person (dort nur Prüfwerte)
+        $this->table(['Spur für die Fristen', 'Tag', 'Gelöscht nach'], DB::table('module_role_traces')->where('account_id', $account->id)->where('school', ModulePeople::school($organization->id))
+            ->orderBy('noted_on')->get(['kind', 'noted_on'])->map(fn (object $t): array => [$t->kind === 'granted' ? 'Rolle im Modul erhalten' : 'Rolle ausgesetzt', substr((string) $t->noted_on, 0, 10),
+                Carbon::parse($t->noted_on)->addMonths(ModulePeople::TRACE_MONTHS)->toDateString()])->all());
+        $session = DB::table('module_role_sessions')->where($key)->max('delivered_at');
+        $this->line('Letzte Lieferung für die Vergabe im Modul (höchstens 15 Minuten gespeichert): '.($session === null ? 'keine' : "{$session} UTC").'.');
         $this->audit('module_role.person', $organization->id, ['account_id' => $account->id, 'order' => $order]);
 
         return self::SUCCESS;

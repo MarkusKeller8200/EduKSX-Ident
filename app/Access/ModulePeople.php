@@ -90,6 +90,12 @@ final class ModulePeople
         return self::fingerprint(['suspended', $organizationId, $moduleId, $role]);
     }
 
+    /** Prüfwert der Schule: ordnet eine Spur für die Auskunft zu (VM22 f), ohne die Schule zu nennen. */
+    public static function school(string $organizationId): string
+    {
+        return self::fingerprint(['school', $organizationId]);
+    }
+
     /** @param  list<string>  $parts */
     private static function fingerprint(array $parts): string
     {

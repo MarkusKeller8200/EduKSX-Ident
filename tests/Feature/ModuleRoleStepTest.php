@@ -49,6 +49,7 @@ final class ModuleRoleStepTest extends TestCase
             'order_reference' => self::ORDER, 'operator' => 'test-op']);
         $this->provider->subject = $this->granter->subject;
         $this->provider->amr = ['user', 'mfa'];
+        $this->token($this->granter);   // Lieferung an die handelnde Person: Nachweis der Sitzung (VM22 k)
     }
 
     /** @param  array<string, mixed>  $body */
@@ -98,6 +99,33 @@ final class ModuleRoleStepTest extends TestCase
     }
 
     // --- Personen abfragen (VM8) ---
+
+    public function test_people_answers_only_shortly_after_a_delivery_to_the_actor(): void
+    {
+        $body = ['organization_id' => $this->schuleA->id, 'actor' => '902', 'subjects' => ['903']];
+        $this->api('people', $body)->assertOk();
+        $this->travel(16)->minutes();
+        $without = $this->api('people', $body)->assertForbidden();
+        $noRight = $this->api('people', [...$body, 'actor' => '903'])->assertForbidden();
+        $this->assertSame($noRight->json('detail'), $without->json('detail'));   // von aussen nicht zu unterscheiden
+        $this->assertStringContainsString('no_session', DB::table(SecurityLog::table())->where('action', 'ident.module_role_access')->get()->toJson());
+        app(ModuleRoleUpkeep::class)->maintain();
+        $this->assertSame(0, DB::table('module_role_sessions')->count());
+
+        $request = ['function' => 'function/preaccesstoken', 'user' => ['id' => '902'], 'application' => ['client_id' => 'client-glossary']];
+        $this->claims([...$request, 'actor' => ['user_id' => '903']])->assertOk();   // jemand anderes handelt für die Person
+        $this->claims([...$request, 'user' => ['id' => '903']])->assertOk();   // darf nicht vergeben: kein Eintrag
+        $this->assertSame(0, DB::table('module_role_sessions')->count());
+        $this->claims($request)->assertOk();
+        $this->claims($request)->assertOk();
+        $this->assertSame(1, DB::table('module_role_sessions')->count());
+        $this->api('people', $body)->assertOk();
+
+        DB::table('module_role_sessions')->delete();
+        config(['ident.module_roles.enabled' => false]);
+        $this->claims($request)->assertOk();
+        $this->assertSame(0, DB::table('module_role_sessions')->count());
+    }
 
     public function test_people_shows_only_roles_of_this_module(): void
     {

@@ -212,6 +212,7 @@ final class ModuleRoles
 
                 return 'assigned';
             }
+            self::assertSuspending();
             if (! $scope->suspendable($row->role) || isset($person->suspensions[$row->role])) {
                 self::no('not_suspendable', 'Diese Rolle lässt sich nicht (mehr) aussetzen (VM11).');
             }
@@ -313,6 +314,7 @@ final class ModuleRoles
 
     private function decideSuspend(ModuleScope $scope, GranterFacts $facts, ModulePerson $person, string $role, ?string $until, ?string $reason): string
     {
+        self::assertSuspending();
         if (! $scope->suspendable($role)) {
             self::no('not_suspendable', 'Diese Rolle lässt sich nicht aussetzen (VM11).');
         }
@@ -391,7 +393,7 @@ final class ModuleRoles
             $row->forceFill([...$fields, 'valid_from' => $now])->save();
         }
         if ($grantedBy !== null) {
-            $this->trace($person->accountId, ModulePeople::grantedBy($scope->organization->id, $grantedBy));
+            $this->trace($person->accountId, 'granted', $scope->organization->id, ModulePeople::grantedBy($scope->organization->id, $grantedBy));
         }
     }
 
@@ -420,7 +422,7 @@ final class ModuleRoles
         if (($person->running[$role]->state ?? null) === ModuleAssignment::ACTIVE) {
             $this->renewToken($person->running[$role], $scope->module->module_key);
         }
-        $this->trace($person->accountId, ModulePeople::suspended($scope->organization->id, $scope->module->id, $role));
+        $this->trace($person->accountId, 'suspended', $scope->organization->id, ModulePeople::suspended($scope->organization->id, $scope->module->id, $role));
     }
 
     private function resume(ModulePerson $person, string $role, string $reason): void
@@ -431,9 +433,9 @@ final class ModuleRoles
         }
     }
 
-    private function trace(string $accountId, string $fingerprint): void
+    private function trace(string $accountId, string $kind, string $organizationId, string $fingerprint): void
     {
-        DB::table('module_role_traces')->updateOrInsert(['account_id' => $accountId, 'fingerprint' => $fingerprint], ['noted_on' => Carbon::now()->toDateString()]);
+        DB::table('module_role_traces')->updateOrInsert(['account_id' => $accountId, 'fingerprint' => $fingerprint], ['kind' => $kind, 'school' => ModulePeople::school($organizationId), 'noted_on' => Carbon::now()->toDateString()]);
     }
 
     /**
@@ -508,6 +510,14 @@ final class ModuleRoles
     public static function day(CarbonInterface $until): string
     {
         return $until->toImmutable()->subSecond()->setTimezone(AssignmentReview::ZONE)->format('Y-m-d');
+    }
+
+    /** Aussetzen ist eigens einzuschalten (VM22 l): erst wenn belegt ist, dass ein weitergereichtes Token das Ausgesetzte nicht liefert. */
+    private static function assertSuspending(): void
+    {
+        if (! AssignableRoles::suspending()) {
+            self::no('suspending_off', 'Das Aussetzen ist in dieser Installation nicht eingeschaltet (IDENT_MODULE_ROLES_SUSPENDING).');
+        }
     }
 
     private static function unavailable(): ModuleRoleRefused

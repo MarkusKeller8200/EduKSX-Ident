@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Access\AccessConfigurations;
 use App\Access\AssignableRoles;
+use App\Access\ModuleRoleRefused;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleUpkeep;
 use App\Access\RoleAssignments;
@@ -625,5 +626,40 @@ final class ModuleRoleGrantTest extends TestCase
         $this->travel(91)->days();
         app(ModuleRoleUpkeep::class)->maintain();
         $this->assertSame('request_expired', $this->assignment($free, 'lead')->end_reason);
+    }
+
+    public function test_suspending_has_its_own_switch_and_running_suspensions_stay(): void
+    {
+        $this->release();
+        $this->step('suspend', $this->teacher, 'editor', 5);
+        config(['ident.module_roles.suspending' => false]);
+        try {
+            $this->step('suspend', $this->teacher, 'reader', 5);
+            $this->fail('Aussetzen ist abgeschaltet.');
+        } catch (ModuleRoleRefused $e) {
+            $this->assertSame('suspending_off', $e->cause);
+        }
+        $this->assertSame(['reader'], $this->roles($this->teacher));
+        $this->step('resume', $this->teacher, 'editor');
+        $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
+    }
+
+    public function test_suspended_roles_never_reach_someone_acting_for_the_person(): void
+    {
+        $this->release();
+        $this->step('suspend', $this->teacher, 'editor', 5);
+        $this->assertSame(['editor'], array_column($this->token($this->teacher)['suspended'], 'role'));
+        $claims = self::appended($this->claims(['function' => 'function/preuserinfo', 'actor' => ['user_id' => '902'], 'user' => ['id' => $this->teacher->subject],
+            'application' => ['client_id' => 'client-glossary']])->assertOk());
+        $this->assertArrayNotHasKey('suspended', $claims['eduksx_roles']);
+    }
+
+    public function test_information_names_the_trace_of_this_school_only(): void
+    {
+        $this->release();
+        $this->step('suspend', $this->teacher, 'editor', 5);
+        DB::table('module_role_traces')->insert(['account_id' => $this->teacher->id, 'kind' => 'granted', 'school' => str_repeat('a', 64), 'fingerprint' => str_repeat('b', 64), 'noted_on' => now()->toDateString()]);
+        $this->artisan('ident:module-role', ['action' => 'person', '--org' => $this->schuleA->id, '--account' => $this->teacher->id, '--order' => self::ORDER, '--operator' => 'test-op'])
+            ->expectsOutputToContain('Rolle ausgesetzt')->doesntExpectOutputToContain('Rolle im Modul erhalten')->assertSuccessful();
     }
 }

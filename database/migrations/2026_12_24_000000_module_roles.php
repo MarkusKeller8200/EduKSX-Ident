@@ -112,16 +112,36 @@ return new class extends Migration
             'module_role_acts_kind_check' => "\"kind\" in ('assigned', 'requested', 'revoked', 'suspended', 'suspend_requested', 'resumed')",
         ]);
 
-        // Rückblick von 12 Monaten (VM5, VM10) ohne Rolle, Modul und handelnde Person: nur ein Prüfwert mit Schlüssel
+        // Rückblick von 12 Monaten (VM5, VM10, VM22 f) ohne Rolle, Modul und handelnde Person: Art, Tag und Prüfwerte mit
+        // Schlüssel; `school` ordnet die Zeile für die Auskunft der Schule zu, ohne sie zu nennen
         Schema::create('module_role_traces', function (Blueprint $t) {
             $t->id();
             $t->foreignUuid('account_id')->constrained('accounts')->cascadeOnDelete();
+            $t->string('kind', 20);
+            $t->string('school', 64);
             $t->string('fingerprint', 64);
             $t->date('noted_on');
             $t->unique(['account_id', 'fingerprint']);
             $t->index('noted_on');
         });
-        StrictSchema::harden('module_role_traces', ['module_role_traces_fingerprint_check' => 'length("fingerprint") = 64']);
+        StrictSchema::harden('module_role_traces', [
+            'module_role_traces_kind_check' => "\"kind\" in ('granted', 'suspended')",
+            'module_role_traces_school_check' => 'length("school") = 64',
+            'module_role_traces_fingerprint_check' => 'length("fingerprint") = 64',
+        ]);
+
+        // Letzte Lieferung an Personen, die vergeben dürfen (VM22 k): Nachweis der Sitzung, nach 15 Minuten gelöscht
+        Schema::create('module_role_sessions', function (Blueprint $t) {
+            $t->foreignUuid('account_id')->constrained('accounts')->cascadeOnDelete();
+            $t->foreignUuid('module_id')->constrained('modules')->cascadeOnDelete();
+            $t->foreignUuid('organization_id')->constrained('organizations')->cascadeOnDelete();
+            $t->timestamp('delivered_at');
+            $t->primary(['account_id', 'module_id', 'organization_id']);
+            $t->index('module_id');
+            $t->index('organization_id');
+            $t->index('delivered_at');
+        });
+        StrictSchema::harden('module_role_sessions', []);
 
         // Kennung einer Zuweisung im Token eines Moduls, sobald sie von der Zuweisungs-ID abweicht (Aussetzen, VM10)
         Schema::create('assignment_token_ids', function (Blueprint $t) {
@@ -171,7 +191,7 @@ return new class extends Migration
     {
         DB::table('access_notices')->where('kind', 'like', 'module_roles%')->delete();
         StrictSchema::replaceChecks('access_notices', ['access_notices_kind_check' => self::KINDS]);
-        foreach (['module_role_steps', 'assignment_token_ids', 'module_role_traces', 'module_role_acts', 'role_suspensions', 'module_assignments'] as $table) {
+        foreach (['module_role_sessions', 'module_role_steps', 'assignment_token_ids', 'module_role_traces', 'module_role_acts', 'role_suspensions', 'module_assignments'] as $table) {
             Schema::dropIfExists($table);
         }
         // die leere Spalte bleibt: SQLite müsste die Tabelle neu aufbauen und verlöre STRICT und die CHECK-Regeln

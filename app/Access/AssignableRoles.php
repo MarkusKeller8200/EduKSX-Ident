@@ -78,6 +78,12 @@ final class AssignableRoles
         return (bool) config('ident.module_roles.enabled', false);
     }
 
+    /** Aussetzen eingeschaltet (VM22 l)? Betrifft nur neue Aussetzungen; Laufendes gilt weiter und lässt sich aufheben. */
+    public static function suspending(): bool
+    {
+        return self::enabled() && (bool) config('ident.module_roles.suspending', false);
+    }
+
     /**
      * Dürfen die neuen Felder an dieses Modul (`origin`, `suspended`, `released.assignable_roles`; VM20)?
      *

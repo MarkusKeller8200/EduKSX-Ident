@@ -12,7 +12,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Schritt braucht den Passkey auf einer Seite von Ident (`/rollen/…`), weitreichende Rollen zusätzlich eine zweite Person.
   Welche Rollen das sind, kennzeichnet das Modul (`access.assignable_roles`) und gibt die Schule frei
   (`ident:access-config draft --assignable=…`). Neu: `POST /api/v1/access/module-roles/people` und `…/steps`,
-  `ident:module-role`. **Ab Werk aus** (`IDENT_MODULE_ROLES`), Voraussetzungen in BETRIEB §9d. Migration
+  `ident:module-role`. Die Abfrage gelingt nur innert 15 Minuten nach einer
+  Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
+  `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
   `2026_12_24_000000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
 - **Anwendungen ohne Eintrag (#174, Architektur KONZEPT-ANMELDUNG §4b OA10):** Eine Anwendung, die in Zitadel, aber nicht im
   Modulverzeichnis steht, erhält kein Token. Ausgenommen sind nur die Anwendungen des Anmeldedienstes selbst
