@@ -80,7 +80,7 @@ final class InfoPages
                 'Für die Verwaltung brauchen Sie immer einen Passkey. Ihre eigenen Schulen und Rollen sehen Sie auch ohne.']],
             ['title' => 'Schritte mit Passkey bestätigen', 'text' => ['Vor einer Änderung verlangt das Portal eine frische Bestätigung mit Passkey. Danach können Sie 10 Minuten lang ändern. So kann niemand an einem offenen Gerät Rollen vergeben.']],
             ['title' => 'Personen aufnehmen', 'list' => ['Meldet sich jemand über Edulog an, erscheint ein Vorschlag unter «Personen». Bestätigen Sie nur Personen, die an Ihrer Schule arbeiten.',
-                'Personen ohne Edulog laden Sie unter «Einladungen» ein. Der Link gilt 14 Tage und nur einmal. Sie geben ihn selbst weiter, zum Beispiel per E-Mail.',
+                'Personen ohne Edulog laden Sie unter «Einladungen» ein. Der Link gilt 14 Tage und nur einmal. '.(PortalMail::available() ? 'Ident schickt ihn per E-Mail.' : 'Sie geben ihn selbst weiter, zum Beispiel per E-Mail.'),
                 'Lernende und Eltern gehören nicht in dieses Portal.']],
             ['title' => 'Rollen vergeben', 'list' => ['Öffnen Sie die Person und wählen Sie «Rolle vergeben». Unter der Rolle steht, was sie in den Modulen darf.',
                 'Manche Rollen brauchen eine zweite Person. Sie gelten erst, wenn jemand anderes den Antrag genehmigt.', 'Ihre eigenen Rollen können Sie nicht ändern.',
@@ -110,7 +110,8 @@ final class InfoPages
         return [
             ['title' => 'Wer ist verantwortlich?', 'text' => ['Verantwortlich für die Angaben zu Personen ist Ihre Schule. Die Betreiberin bearbeitet sie in deren Auftrag. Den Datenschutzhinweis Ihrer Schule finden Sie unter «Meine Schulen und Rollen».']],
             ['title' => 'Welche Angaben braucht das Portal?', 'list' => ['Name und E-Mail-Adresse Ihres Kontos', 'Zu welcher Schule Sie gehören und welche Rollen Sie dort haben', 'Wer eine Rolle vergeben, genehmigt oder entzogen hat und wann',
-                'Bei einer Einladung: die Adresse, an die sie geht, bis die Einladung endet']],
+                'Bei einer Einladung: die Adresse, an die sie geht, bis die Einladung endet',
+                ...(PortalMail::available() ? ['Für E-Mails von Ident: Ihre Adresse und der Name der Schule, auch beim Mailanbieter der Betreiberin'] : [])]],
             ['title' => 'Wie lange?', 'list' => ['Adressen aus Einladungen: bis zur Annahme oder Ablehnung, höchstens 14 Tage', 'Einträge zu Rollen im Protokoll: 5 Jahre', 'Einträge zu Anmeldungen: 1 Jahr', 'Ihre Sitzung: bis Sie sich abmelden, höchstens 12 Stunden']],
             ['title' => 'Cookies', 'text' => ['Das Portal setzt nur Cookies, die es für die Anmeldung und den Schutz der Formulare braucht. Es gibt keine Werbung und keine Auswertung Ihres Verhaltens. Ob die Seite hell oder dunkel ist, merkt sich nur Ihr Browser.']],
             ['title' => 'Ihre Rechte', 'text' => ['Sie können Auskunft über Ihre Angaben verlangen und falsche Angaben berichtigen lassen. Wenden Sie sich dafür an Ihre Schule.',
