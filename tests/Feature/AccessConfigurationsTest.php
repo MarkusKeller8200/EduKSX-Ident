@@ -65,6 +65,11 @@ final class AccessConfigurationsTest extends TestCase
         return self::appended($this->claims(['user' => ['id' => $subject], 'application' => ['client_id' => 'client-glossary']])->assertOk())['eduksx_roles'];
     }
 
+    private function refusedToken(string $subject): void
+    {
+        $this->claims(['user' => ['id' => $subject], 'application' => ['client_id' => 'client-glossary']])->assertOk()->assertJsonPath('forwardedStatusCode', 403);
+    }
+
     /** @param  callable(array<string, mixed>): array<string, mixed>  $change */
     private function update(callable $change): void
     {
@@ -87,21 +92,21 @@ final class AccessConfigurationsTest extends TestCase
         $this->assertCount(1, $this->rolesInToken('501')['modules']['glossary'], 'ein Entwurf gibt und nimmt nichts');
         $this->publish($draft);
 
-        $roles = $this->rolesInToken('501');
-        $this->assertSame([], $roles['modules']['glossary'], 'keine Zuordnung');
-        $this->assertNotSame($template['version'], $roles['version']);
+        $this->refusedToken('501');   // keine Zuordnung
         $state = $this->getJson('/api/v1/access/state?organization_id='.$this->schuleA->id, ['Authorization' => "Bearer {$token}"])->assertOk()->json();
-        $this->assertSame($roles['version'], $state['configuration_version'], 'E56');
+        $version = $state['configuration_version'];
+        $this->assertNotSame($template['version'], $version, 'E56');
         $since = $this->getJson('/api/v1/access/state?since=0&organization_id='.$this->schuleA->id, ['Authorization' => "Bearer {$token}"])->assertOk()->json();
         $this->assertSame([], Schemas::errors('access-state', $since, 'v2'));
         $event = json_decode((string) OutboxEvent::query()->where('type', 'ident.access.changed')->sole()->payload, true);
-        $this->assertSame([['kind' => 'configuration', 'effect' => 'replaced', 'id' => $roles['version']]], $event['data']['changes']);
+        $this->assertSame([['kind' => 'configuration', 'effect' => 'replaced', 'id' => $version]], $event['data']['changes']);
 
         // zurück zur Vorlage: wieder die Version der Vorlage, eine Sperre bleibt (R39)
         app(RoleAssignments::class)->suspend($assignment, self::ORDER, 'test-op');
         $this->publish($this->draft(['pedagogy.teacher' => null], $by));
-        $this->assertSame($template['version'], $this->rolesInToken('501')['version']);
-        $this->assertSame([], $this->rolesInToken('501')['modules']['glossary'], 'gesperrt bleibt gesperrt');
+        $this->refusedToken('501');   // gesperrt bleibt gesperrt
+        $this->grant($this->person('502', $this->schuleA), 'pedagogy.teacher', $by);
+        $this->assertSame($template['version'], $this->rolesInToken('502')['version'], 'E56');
         $this->assertSame(1, AccessConfiguration::query()->where('state', AccessConfiguration::PUBLISHED)->count());
     }
 
@@ -201,7 +206,7 @@ final class AccessConfigurationsTest extends TestCase
 
             return $access;
         });
-        $this->assertSame([], $this->rolesInToken('542')['modules']['glossary'], 'Entferntes ist sofort weg');
+        $this->refusedToken('542');   // Entferntes ist sofort weg
     }
 
     public function test_restricted_processing_never_reaches_administration_even_through_an_update(): void

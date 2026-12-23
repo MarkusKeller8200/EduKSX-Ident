@@ -115,6 +115,7 @@ class AppServiceProvider extends ServiceProvider
             'client_bindings' => ['id' => $i, 'client_id' => $i, 'instance_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'bound_organization' => $i,
                 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            'client_permits' => ['id' => $i, 'client_id' => $i, 'kind' => $i, 'order_reference' => $i, 'operator' => $i] + $timestamps,
             'service_grants' => ['id' => $i, 'name' => $i, 'issuer' => $i, 'subject' => $i, 'module_id' => $i, 'organization_id' => $i, 'scopes' => $i,
                 'state' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'release_reference' => $i,
                 'decided_at' => $i, 'ended_at' => $i, 'purpose' => $i, 'responsible_id' => $i, 'responsible_lost_at' => $i, 'last_issued_on' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,

@@ -213,7 +213,7 @@ final class ClientBindingsTest extends TestCase
         $this->grant($person, 'pedagogy.teacher', $this->person('903', $this->schuleB), null, $this->schuleB);
         $this->assertSame(['refused' => true], $this->token('910', 'client-glossary'), 'nie raten');
         $this->person('911', $this->schuleA, $this->schuleB);
-        $this->assertArrayNotHasKey('eduksx_roles', $this->token('911', 'client-glossary'), 'ohne Zuweisung vorerst wie bisher');
+        $this->assertSame(['refused' => true], $this->token('911', 'client-glossary'), 'ohne Zuweisung kein Token (#170)');
     }
 
     public function test_refusals_are_logged_without_names_and_once_per_hour(): void

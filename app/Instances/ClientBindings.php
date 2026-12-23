@@ -5,6 +5,7 @@ namespace App\Instances;
 use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\ClientBinding;
+use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
@@ -74,6 +75,7 @@ final class ClientBindings
             if ($instance === null || $instance->oidc_client_id !== $b->client_id || $this->organizationOf($instance)->id !== $b->organization_id) {
                 $this->refuse('Die Instanz passt nicht mehr zum Antrag; bitte ablehnen und neu beantragen.');
             }
+            ClientPermit::query()->where('client_id', $b->client_id)->where('kind', ClientPermit::LOGIN_ONLY)->delete();   // schliesst sich aus (#170)
             $b->forceFill(['state' => ClientBinding::ACTIVE, 'approved_by' => $by->id, 'decided_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator])->save();
         });
     }

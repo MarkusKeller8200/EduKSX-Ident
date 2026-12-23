@@ -79,12 +79,13 @@ final class PasskeyDutyTest extends TestCase
 
     public function test_claim_only_in_id_token_for_persons_and_boolean(): void
     {
+        $this->loginOnly();
         $account = $this->person('900', $this->schuleA);
         $this->assertFalse($this->token('900')[self::CLAIM]);
         $this->assertArrayNotHasKey(self::CLAIM, $this->token('900', 'function/preaccesstoken'));
         $this->assertArrayNotHasKey(self::CLAIM, $this->token('900', ''));
         $this->assertArrayNotHasKey(self::CLAIM, $this->token('900', extra: ['user' => ['id' => '900', 'machine' => ['name' => 'dienst']]]));
-        $this->assertFalse($this->token('unbekannt')[self::CLAIM]);
+        $this->assertSame([], $this->token('unbekannt'), 'ohne Konto kein Token (#170)');
 
         $this->enable($this->schuleA);
         $this->travel(31)->days();
@@ -302,6 +303,7 @@ final class PasskeyDutyTest extends TestCase
     {
         $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
         config(['ident.passkeys.per_client' => true]);
+        $this->loginOnly();
         $this->person('940', $this->schuleA);
         $this->assertArrayHasKey(self::CLAIM, $this->token('940'), 'Modul ohne Instanz: liefern');
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
@@ -348,6 +350,7 @@ final class PasskeyDutyTest extends TestCase
 
         // eigener Client der Instanz gehört zum Modul und hat den eigenen Stand
         $instance->forceFill(['oidc_client_id' => 'client-a'])->save();
+        $this->loginOnly('client-a');
         $this->assertArrayHasKey(self::CLAIM, $this->token('940', extra: ['application' => ['client_id' => 'client-a']]));
     }
 

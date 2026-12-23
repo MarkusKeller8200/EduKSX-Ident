@@ -389,6 +389,13 @@ final class RoleAssignments
         return $out;
     }
 
+    /** Führt Ident das Konto an irgendeiner Schule als Lernende oder Erziehungsberechtigte (OA4 c)? */
+    public function isPupilOrGuardian(Account $account): bool
+    {
+        return RoleAssignment::query()->where('account_id', $account->id)->distinct()->pluck('organization_id')
+            ->contains(fn (mixed $organizationId): bool => $this->pupilsOrGuardians((string) $organizationId, [(string) $account->id]) !== []);
+    }
+
     /**
      * Anträge ohne Entscheid nach {@see REQUEST_DAYS} Tagen ablehnen (H1) und beendete bzw. abgelehnte Zuweisungen nach
      * der Frist löschen (Auflage A4, Core F38); gibt die Anzahl gelöschter zurück.

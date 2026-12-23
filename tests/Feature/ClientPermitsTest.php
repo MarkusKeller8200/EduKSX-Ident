@@ -1,0 +1,191 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Access\AccessConfigurations;
+use App\Claims\TokenRefused;
+use App\Instances\ClientBindings;
+use App\Models\Account;
+use App\Models\ClientPermit;
+use App\Models\ModuleInstance;
+use App\Models\Organization;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\RoleFixtures;
+use Tests\TestCase;
+
+/** «Nur Anmeldung», Organisation des Tokens und Profilangaben (#170, KONZEPT-ANMELDUNG OA4, OA7, FA8, VK13). Nur erfundene Daten. */
+final class ClientPermitsTest extends TestCase
+{
+    use RefreshDatabase, RoleFixtures {
+        RoleFixtures::setUp as private rolesSetUp;
+    }
+
+    private const ORDER = 'BET-2026-170';
+
+    private const PROFILE = ['sub' => 'x', 'name' => 'Erika Muster', 'given_name' => 'Erika', 'family_name' => 'Muster', 'email' => 'erika@schule.example', 'email_verified' => true];
+
+    protected function setUp(): void
+    {
+        $this->rolesSetUp();
+        $this->moduleInstance('glossary-permits', 'ident:access.state', $this->schuleA, $this->schuleB);
+    }
+
+    private function permit(string $action, string $kind = ClientPermit::LOGIN_ONLY, string $client = 'client-glossary'): int
+    {
+        return $this->artisan('ident:client', ['action' => $action, 'client' => $client, 'kind' => $kind, '--order' => self::ORDER, '--operator' => 'op-1'])->run();
+    }
+
+    /**
+     * @param  array<string, mixed>  $userinfo
+     * @return array<string, mixed>|null null = kein Token
+     */
+    private function token(string $subject, array $userinfo = [], string $client = 'client-glossary'): ?array
+    {
+        $response = $this->claims(['function' => 'function/preuserinfo', 'user' => ['id' => $subject], 'application' => ['client_id' => $client],
+            'userinfo' => ['sub' => $subject, ...$userinfo]])->assertOk();
+        if ($response->json('forwardedStatusCode') !== null) {
+            $response->assertExactJson(['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE]);
+
+            return null;
+        }
+
+        return self::appended($response);
+    }
+
+    private function reason(): ?string
+    {
+        $details = DB::table('security_events')->where('action', 'ident.token.refused')->orderByDesc('id')->value('details');
+
+        return is_string($details) ? json_decode($details, true)['reason'] ?? null : null;
+    }
+
+    private function teacher(string $subject, Organization ...$schools): Account
+    {
+        $account = $this->person($subject, ...$schools);
+        foreach ($schools as $school) {
+            $this->grant($account, 'pedagogy.teacher', $this->person("{$subject}-{$school->id}", $school), null, $school);
+        }
+
+        return $account;
+    }
+
+    public function test_a_token_without_roles_only_for_login_only(): void
+    {
+        $this->person('920', $this->schuleA);
+        $this->assertNull($this->token('920'));
+        $this->assertSame('no_assignment', $this->reason());
+
+        $this->assertSame(0, $this->permit('allow'));
+        $claims = $this->token('920') ?? [];
+        $this->assertSame([], $claims['eduksx_orgs'], 'nennt nie eine Schule');
+        $this->assertArrayNotHasKey('eduksx_roles', $claims);
+        $this->assertArrayNotHasKey('eduksx_platform', $claims);
+
+        $this->assertSame(0, $this->permit('withdraw'));
+        $this->assertNull($this->token('920'), 'danach gilt OA4 ohne Ausnahme');
+        $this->assertSame(['ident.client_permit.allowed', 'ident.client_permit.withdrawn'],
+            DB::table('security_events')->where('action', 'like', 'ident.client_permit%')->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_login_only_works_with_several_schools_or_none_but_not_without_an_account(): void
+    {
+        $this->permit('allow');
+        $this->person('921', $this->schuleA, $this->schuleB);
+        $this->person('922');
+        $this->assertSame([], ($this->token('921') ?? [])['eduksx_orgs']);
+        $this->assertSame([], ($this->token('922') ?? [])['eduksx_orgs']);
+        $this->assertNull($this->token('923'), 'kein Konto in Ident');
+        $this->assertSame('unknown_account', $this->reason());
+    }
+
+    public function test_pupils_and_guardians_never_receive_a_token_without_roles(): void
+    {
+        $this->permit('allow');
+        $pupil = $this->person('924', $this->schuleA, $this->schuleB);
+        $assignment = $this->grant($pupil, 'pupil.student', $this->person('925', $this->schuleB), null, $this->schuleB);
+        $this->assertNull($this->token('924'));
+        $this->assertSame('excluded_group', $this->reason());
+        $assignment->forceFill(['state' => 'suspended'])->save();
+        $this->assertNull($this->token('924'), 'auch gesperrt');
+    }
+
+    public function test_login_only_does_not_open_a_locked_account_or_choose_a_school(): void
+    {
+        $this->permit('allow');
+        $both = $this->teacher('926', $this->schuleA, $this->schuleB);
+        $this->assertNull($this->token('926'), 'zwei Schulen mit Zuweisung: nie raten');
+        $single = $this->person('927', $this->schuleA);
+        DB::table('account_locks')->insert([['account_id' => $single->id, 'cause' => 'locked', 'created_at' => now()], ['account_id' => $both->id, 'cause' => 'locked', 'created_at' => now()]]);
+        $this->assertNull($this->token('927'));
+        $this->assertSame('account_locked', $this->reason());
+    }
+
+    public function test_orgs_name_only_the_school_of_the_token(): void
+    {
+        $person = $this->person('928', $this->schuleA, $this->schuleB);
+        $this->grant($person, 'pedagogy.teacher', $this->person('929', $this->schuleB), null, $this->schuleB);
+        $this->assertSame([$this->schuleB->id], array_column(($this->token('928') ?? [])['eduksx_orgs'], 'id'));
+    }
+
+    public function test_only_known_applications_without_a_school_can_be_login_only(): void
+    {
+        $this->assertSame(1, $this->permit('allow', client: 'client-unbekannt'));
+        $this->assertSame(1, $this->permit('allow', 'alles'));
+        $this->artisan('ident:client', ['action' => 'allow', 'client' => 'client-glossary', 'kind' => 'login_only', '--operator' => 'op-1'])->assertFailed();   // ohne Auftrag
+
+        $this->moduleInstance('schule-a', 'ident:access.state', $this->schuleA);
+        $instance = ModuleInstance::query()->where('name', 'schule-a')->sole();
+        $instance->forceFill(['oidc_client_id' => 'client-a'])->save();
+        $this->assertSame(0, $this->permit('allow', client: 'client-a'));
+        $bindings = app(ClientBindings::class);
+        $bindings->approve($bindings->request($instance, $this->person('930'), self::ORDER, 'op-1'), $this->person('931'), self::ORDER, 'op-2');
+        $this->assertSame(0, ClientPermit::query()->count(), 'die feste Organisation hebt den Vermerk auf');
+        $this->assertSame(1, $this->permit('allow', client: 'client-a'));
+    }
+
+    public function test_name_and_address_only_where_the_school_released_the_access_role(): void
+    {
+        $this->teacher('932', $this->schuleA);
+        $this->teacher('933', $this->schuleB);
+        $this->assertNotNull($this->token('932'));
+        $this->assertNull($this->token('932', self::PROFILE));
+        $this->assertSame('profile_not_released', $this->reason());
+        $this->assertNull($this->token('932', ['email' => 'erika@schule.example', 'email_verified' => true]));
+
+        $this->releaseAccessRole();
+        $this->assertNotNull($this->token('932', self::PROFILE));
+        $this->assertNull($this->token('933', self::PROFILE), 'die andere Schule hat nichts freigegeben');
+        $this->assertStringNotContainsString('Erika', (string) json_encode(DB::table('security_events')->get()));
+    }
+
+    public function test_the_operator_allows_only_the_address_for_linking(): void
+    {
+        $this->teacher('934', $this->schuleA);
+        $email = ['email' => 'erika@schule.example', 'email_verified' => true];
+        $this->permit('allow', ClientPermit::LINK_EMAIL);
+        $this->assertNotNull($this->token('934', $email));
+        $this->assertNull($this->token('934', self::PROFILE), 'nur die Adresse');
+    }
+
+    public function test_applications_outside_the_directory_are_not_affected(): void
+    {
+        $this->person('935', $this->schuleA);
+        $this->assertNotNull($this->token('935', self::PROFILE, 'client-verwaltung'), 'z. B. die Verwaltung des Anmeldedienstes');
+    }
+
+    private function releaseAccessRole(): void
+    {
+        $access = self::access();
+        $access['roles']['member'] = [];
+        $access['function_roles']['pedagogy.teacher'][] = 'member';
+        $this->approveAccess($access);
+        $service = app(AccessConfigurations::class);
+        [$by, $second] = [$this->person('936', $this->schuleA), $this->person('937', $this->schuleA)];
+        $c = $service->draft($this->schuleA, $this->glossary, [], true, $by, self::ORDER, 'op-1', ['for' => ['pedagogy.teacher'], 'task' => 'Fachbegriffe im Unterricht', 'confirmed' => true]);
+        $service->validate($c, self::ORDER, 'op-1');
+        $service->submit($c, self::ORDER, 'op-1');
+        $service->approve($c, $second, self::ORDER, 'op-2');
+        $service->publish($c, self::ORDER, 'op-1');
+    }
+}

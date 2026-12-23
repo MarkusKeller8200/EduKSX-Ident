@@ -7,6 +7,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Bestandsabgleich je Konto ohne Organisation (#169, Architektur KONZEPT-BESTANDSABGLEICH BA17):** Eine Instanz fragt
+  entweder mit oder ohne `organization_id`. Die Form ohne Organisation ist für Installationen gedacht, die beim Konto keine
+  Schule speichern; der Betrieb schaltet sie je Instanz frei (`ident:instance form`, zweite Person bestätigt mit
+  `approve-form`). Gemischte oder nicht erlaubte Form: 422. Migration `2026_12_23_070000`: neue Spalten an den Instanzen.
+- **Vermerke je Anwendung (#170, Architektur KONZEPT-ANMELDUNG OA4, VK13):** `ident:client allow … login_only` erlaubt ein
+  Token ohne Rollen für Module, die Ident nur zum Anmelden nutzen, `link_email` die E-Mail-Adresse beim Verknüpfen. Nur
+  durch den Betrieb, mit Auftrag und Eintrag im Sicherheitsprotokoll. Migration `2026_12_23_080000`: eine neue Tabelle.
 - **Freigegebener Stand der Rechte (#166, Architektur KONZEPT-IDENT IA10, KONZEPT-ROLLEN §8k):** `GET /api/v1/access/state`
   liefert mit `released=1` je Modulrolle die freigegebenen Rechte mit Fingerabdruck, für die Plattform die genehmigte
   Fassung. Der Core kann neue Rechte aus einem Update damit zurückhalten, bis die Schule sie freigibt (Core #468). Ohne
@@ -28,12 +35,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Ohne Zuweisung kein Token (#170, OA4, OA7):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn die Person
+  dort keine Rolle hat oder Ident sie nicht kennt, ausser die Anwendung ist als «nur Anmeldung» vermerkt; Lernende und
+  Erziehungsberechtigte erhalten auch dann keines. `eduksx_orgs` nennt nur noch die Organisation des Tokens. **Vor dem
+  Einspielen prüfen**, welche Module Ident nur zum Anmelden nutzen, und gleich danach den Vermerk setzen (BETRIEB §9b).
+- **Name und Adresse nur nach Freigabe (#170, FA8):** Verlangt eine Anwendung Profilangaben, bevor die Schule die
+  Zugangsrolle des Moduls freigegeben hat, gibt es kein Token. Zitadel legt die Angaben selbst ins Token, Ident kann sie
+  dort nicht entfernen.
 - **Konfigurationsversion (#166, FS3):** Sie ändert sich mit jeder Freigabe, auch wenn nur Rechte innerhalb einer
   Modulrolle dazukommen; bisher blieb sie dann gleich.
 - **Kein Token statt eines Tokens ohne Rollen (#162, OA4):** Bei Modulen mit Berechtigungsmanifest endet die Anmeldung, wenn
   die Person an mehreren Schulen Zuweisungen für das Modul hat und keine Organisation bestimmt ist, wenn sie an der
-  angeforderten keine hat oder wenn ihr Konto gesperrt ist. Zugehörigkeiten ohne Zuweisung zählen nicht mehr. Wer
-  nirgends eine Zuweisung hat, erhält vorerst weiterhin ein Token ohne Rollen (#146).
+  angeforderten keine hat oder wenn ihr Konto gesperrt ist. Zugehörigkeiten ohne Zuweisung zählen nicht mehr.
 - **eduksx/core auf `^0.11`** (v0.11.0, #149): Das geplante Aufräumen nach Frist (Sicherheitsprotokoll, Protokollpakete,
   Sicherungen) und das Beenden des befristeten Debug laufen wieder; mit 0.10 brachen die Befehle ab (Core #401). Beim ersten Lauf entfernen sie
   alles, was inzwischen fällig ist. Referenzen auf Konten im Sicherheitsprotokoll tragen neu ein Salz je Eintrag, das mit
@@ -247,6 +260,11 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),
+  meldete Ident als «ohne Zuweisung» (`unassigned`). Jetzt zählen bei Modulen mit Berechtigungsmanifest die Zuweisungen
+  und Plattformrollen, auch gesperrte.
+- **Beginn einer Zuweisung (#168, MX22):** Gibt eine Schule die Zuordnung einer Modulrolle zum ersten Mal ohne zweite Person
+  frei, zählt der Beginn ab diesem Tag; eine durch eine zweite Person bestätigte Änderung setzt ihn nicht neu.
 - **Meldungen des Planers (#144):** Was geplante Befehle protokollieren, auch für den Morgenbericht, steht wieder im
   Protokoll des Containers. Laravel verwarf es bisher.
 - **Tabelle `settings` (#147):** Der Zeitplan von `eduksx/core` liest sie jede Minute, in Ident fehlte sie, und die

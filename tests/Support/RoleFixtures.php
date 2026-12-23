@@ -7,6 +7,7 @@ use App\Access\RoleAssignments;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
 use App\Models\Account;
+use App\Models\ClientPermit;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
@@ -102,6 +103,12 @@ trait RoleFixtures
         return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), ModuleInstance::query()->where('name', $name)->sole(), 'test')['plain'];
     }
 
+    /** Vermerk «nur Anmeldung» (#170): Damit kommt auch ein Token ohne Rollen, dessen Inhalt ein Test prüfen will. */
+    private function loginOnly(string $client = 'client-glossary'): void
+    {
+        ClientPermit::query()->create(['client_id' => $client, 'kind' => ClientPermit::LOGIN_ONLY, 'order_reference' => 'SCH-2026-1', 'operator' => 'test-op']);
+    }
+
     /** @param  array<string, mixed>  $body */
     private function claims(array $body): TestResponse
     {
@@ -133,6 +140,12 @@ trait RoleFixtures
         $access['abilities']['rights.manage'] = self::ability(['context' => 'platform', 'scope_types' => [], 'protection' => 'privileged', 'step_up' => true,
             'inheritable' => false, 'delegable' => false, 'category' => 'access', 'label' => 'Rechte verwalten']);
         $access['roles']['platform_admin'] = ['rights.manage'];
+        $this->approveAccess($access);
+    }
+
+    /** @param  array<string, mixed>  $access */
+    private function approveAccess(array $access): void
+    {
         $this->travel(2)->seconds();   // zuletzt freigegeben gilt, auf die Sekunde genau
         $this->glossary->forceFill(['manifest' => [...$this->glossary->manifest, 'access' => $access]])->save();
         $register = app(AccessRegister::class);
