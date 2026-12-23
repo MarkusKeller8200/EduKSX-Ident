@@ -22,15 +22,19 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.3; Mei
 |---|---|---|---|
 | #36 | 0.4.0 | Im Test | Testliste auf test mit einem angebundenen Modul; [Plan](plan/PLAN-36-zuweisungen-2026-12.md) |
 | #118, #130 | 0.4.0 | Im Test | Pflicht ist ab Werk nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md) |
-| #29 | 0.4.0 | Im Test | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
+| #29 | 0.4.0 | Erledigt 🟢 | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
 | #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
 | #146 | 0.5.0 | `triage` | Organisation einer Anmeldung über die Anwendung bestimmen (AN17) |
+| #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
+| #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus |
 | #110, #112 | – | Im Test | Startseite auf test prüfen |
 | #68 | – | In Arbeit | Folgenabschätzung: Prüfung durch Fachperson und Einreichen offen |
+
+Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/PRUEFUNG-0-4-0-testlisten-2026-12.md).
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
@@ -56,7 +60,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Zweck und verantwortliche Person je Dienst, Folgen beim Ausscheiden, Ablauf im Protokoll, Sperre und Entzug im Sperrstand (DT5, DT7, DT8) | Im Test |
 | Der Core wendet den Sperrstand noch nicht auf Tokens von Diensten an | Offen |
 | Zitadel gibt den Scope `urn:eduksx:org:<ID>` nicht an die Brücke; entschieden (OA2, OA3): feste Zuordnung je Anwendung oder Wahl der Person in Ident, Umsetzung mit #146 (`triage`) | Offen |
-| 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 folgt; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
+| 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 (23.12.2026) ebenso; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
 | Tabelle `settings` für den Zeitplan des Core (#147), auf test belegt | Erledigt 🟢 |
 | Ausrollen auf test: nach `test-freigeben` den Ablauf `stacks-ausrollen` in MarKusSX-Operation mit `eduksx-test/ident` starten, Komodo übernimmt das Image nicht von selbst | Hinweis |
 | Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Die geplanten Läufe des Core gelingen seit Core 0.11 (#149, 0.4.0-beta.3) | Im Test |
