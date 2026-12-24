@@ -6,6 +6,7 @@ use App\Access\AccessChanges;
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Access\Staffing;
+use App\Access\Transitions;
 use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Organization;
@@ -64,7 +65,7 @@ final class ManageAssignments extends Command
         }
         if ($action === 'prune') {
             $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
-                .app(Staffing::class)->prune().' bereinigt; Admin-Rollen: '.app(Memberships::class)->reconcileOrgRoles().' nachgeführt.');
+                .app(Staffing::class)->prune().' bereinigt; Übertritte: '.app(Transitions::class)->purge().' gelöscht; Admin-Rollen: '.app(Memberships::class)->reconcileOrgRoles().' nachgeführt.');
 
             return self::SUCCESS;
         }

@@ -44,6 +44,7 @@ use Illuminate\Support\Facades\DB;
  *   `*.restrict_processing` (EA1); beide nie für `org_admin` und `ict.system_admin` (Auflage A7).
  * - Ohne Genehmigung wird eine Zuweisung nie wirksam und steht nie im Token (E67).
  * - Der letzte wirksame `org_admin` ist sperrbar, aber nicht entziehbar (E37, E69).
+ * - Eine Rolle im Übertritt gibt es nur zu einem gemeldeten, offenen Übertritt ({@see Transitions}, #37).
  * - Sperren und Entzüge gehen sofort an den Sperrstand der betroffenen Module (E52, {@see AccessChanges}).
  */
 final class RoleAssignments
@@ -66,7 +67,7 @@ final class RoleAssignments
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
     public function __construct(private readonly OrganizationAccess $access, private readonly AccessChanges $changes, private readonly Staffing $staffing,
-        private readonly AccessNotices $notices) {}
+        private readonly AccessNotices $notices, private readonly Transitions $transitions) {}
 
     /**
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
@@ -344,15 +345,21 @@ final class RoleAssignments
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($open as $assignment) {
-            if ($assignment->state === RoleAssignment::REQUESTED) {
-                $this->reject($assignment, 'membership-end', $operator);
-            } else {
-                $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', 'membership-end', $operator);
-            }
+            $this->endOne($assignment, 'membership-end', $operator);
             $ended++;
         }
 
         return $ended;
+    }
+
+    /** Zuweisung beenden, weil ihre Voraussetzung wegfällt: ein Antrag wird abgelehnt, alles andere entzogen. */
+    public function endOne(RoleAssignment $assignment, string $order, string $operator): void
+    {
+        if ($assignment->state === RoleAssignment::REQUESTED) {
+            $this->reject($assignment, $order, $operator);
+        } else {
+            $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', $order, $operator);
+        }
     }
 
     /**
@@ -710,7 +717,8 @@ final class RoleAssignments
         $asBase = $assignment->toCore($base($assignment->function_role));
 
         return [...AssignmentRules::problems($assignment->toCore()), ...AssignmentRules::combinationProblems($assignment->toCore(), $held),
-            ...AssignmentRules::problems($asBase), ...AssignmentRules::combinationProblems($asBase, array_values(array_unique(array_map($base, $held))))];
+            ...AssignmentRules::problems($asBase), ...AssignmentRules::combinationProblems($asBase, array_values(array_unique(array_map($base, $held)))),
+            ...$this->transitions->problems((string) $organization->id, $base($assignment->function_role), $assignment->scopes, $assignment->valid_until?->toDateTimeImmutable())];
     }
 
     /** Eine eigene Rolle muss die Organisation führen (R4); gesperrt gegen ein gleichzeitiges Archivieren (R24). */

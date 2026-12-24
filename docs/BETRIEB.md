@@ -414,6 +414,19 @@ Stelle; betreibt ein Dritter den Dienst, zuerst der Vertrag zur Auftragsbearbeit
 | Back-Channel-Abmeldung je Modul (Core #415) | In Zitadel an der OIDC-Anwendung des Moduls als Back-Channel-Logout-Adresse `https://<Modul>/anmelden/extern/ident/abmeldung` eintragen; im Modul `backchannel_logout` einschalten. Danach auf test prüfen: Abmelden beim Anmeldedienst beendet die Sitzung im Modul | Offen |
 | Auf test prüfen | Ein Dienst ruft die API eines Moduls mit Token auf; ein Token ohne Eintrag, nach `suspend` und mit fremdem Scope wird abgewiesen | Offen |
 
+## 14b. Übertritt (#37)
+
+Die Registry der aufnehmenden Schule meldet ihre Übertritte an Ident (EduKSX-Architektur KONZEPT-IDENT §3d, IA11).
+
+| Punkt | Vorgehen | Status |
+| --- | --- | --- |
+| Einschalten | `IDENT_TRANSITIONS_ENABLED=true`, vorerst nur auf test und mit erfundenen Daten. Vor dem ersten echten Übertritt beurteilt die Fachperson Datenschutz das Vorhaben (UT13) | Offen |
+| Zugang | Instanz der Registry mit `--scope=ident:transitions.report` eintragen (§9); Instanzen anderer Module erhalten 403 | Im Test |
+| Begrenzung | `IDENT_TRANSITIONS_PER_MINUTE` je Instanz, Vorgabe 60 | Im Test |
+| Rollen vergeben | `ident:assign` mit einer Rolle `transition.*` verlangt den gemeldeten Übertritt als Geltungsbereich `transition`, eine Grundlage und ein Ende spätestens am 31. Juli vor der Aufnahme. Das Konto braucht vorerst eine Zugehörigkeit zur Schule | Im Test |
+| 409 nach dem Zurückspielen einer Sicherung | Ident oder die Registry führt eine ältere Nummer. Die Antwort nennt den Stand von Ident; die Registry meldet mit einer höheren Nummer neu | Im Test |
+| Aufräumen | `ident:assign prune` löscht den Stand 12 Monate nach dem Abschluss, ohne Zuweisungen schon ab dem 31. Juli | Im Test |
+
 ## 15. Image und Container (#108)
 
 Das Image `ghcr.io/markuskeller8200/eduksx-ident` entsteht mit dem Workflow `image` nach bestandenen Tests auf `main`

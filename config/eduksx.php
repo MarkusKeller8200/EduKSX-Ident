@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Übertritt (#37)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -36,11 +36,12 @@ return [
             'ident:access.state' => 'Sperr- und Sicherheitsversionsstand (GET /api/v1/access/state, #36)',
             'ident:access.assignments' => 'Herkunft einer Zuweisung (GET /api/v1/access/assignments/{id}, #36)',
             'ident:access.staffing' => 'Besetzung als Stufe (POST /api/v1/access/staffing, #102)',
+            'ident:transitions.report' => 'Meldung zum Übertritt, nur für die Registry (PUT und GET /api/v1/transitions/{id}, #37)',
         ],
-        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate']],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate'], 'ident:transitions.report' => ['ident.operate']],
         // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
         // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
-        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],
+        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report'],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],
