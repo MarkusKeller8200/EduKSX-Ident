@@ -14,3 +14,4 @@ database/*.sqlite
 docs
 tests
 compose.yaml
+docker/lokal

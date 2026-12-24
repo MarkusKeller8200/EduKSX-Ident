@@ -16,6 +16,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
   `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
   `2026_12_24_030000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
+- **Lokale Anmeldeseite im EduKSX-Aussehen:** Logo, Farben und Texte wie auf test, ohne den Namen des Anmeldedienstes und ohne
+  Selbstregistrierung (`docker/lokal/gestaltung.php`).
+- **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.
+  Einmalpasswörter in `docker/lokal/ausgabe/anmeldung.txt`, nur auf dem eigenen Rechner (README «Lokal in Docker»).
 - **Portal: Kopf- und Fusszeile nach EduKSX-UI (#201):** Modulwechsel in der Kopfzeile mit den Modulen, in denen die Person an der
   gewählten Schule eine Rolle hat; «Quellcode (AGPL-3.0)» in der Fusszeile führt zum Quellcode der laufenden Version; die
   Übersicht aller Seiten heisst «Sitemap» und liegt unter `/portal/sitemap` (vorher `/portal/seiten`).
