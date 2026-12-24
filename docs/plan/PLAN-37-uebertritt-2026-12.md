@@ -32,7 +32,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | T8 | Rollen im Übertritt gelten in keinem anderen Modul, auch nicht für Personen der Schule | Im Test |
 | T9 | Die abgebende Schule wird bei der Vergabe ausdrücklich genannt (`sending_organization_id`) oder als «nicht in Ident» bezeichnet: Die gemeldeten Kennungen sind zufällig, Ident kann sie nicht zuordnen | Im Test |
 | T10 | Endet die Zugehörigkeit an der abgebenden Schule, endet die Zuweisung sofort. Jede Ausstellung prüft sie erneut, dazu die Kontosperre | Im Test |
-| T11 | Bestandsabgleich: gültige Zuweisung `active`, nach dem Ende `removed` | Im Test |
+| T11 | Bestandsabgleich: gültige Zuweisung `active`, nach dem Ende und bei gesperrtem Konto `removed`; nur bei Anfragen mit Organisation (Vorschlag BA18, EduKSX-Architektur PR 438, noch nicht beschlossen) | Im Test |
 | T12 | Portal: nie unter den Personen der Schule; eigene Liste in der Überprüfung, Abschnitt «Übertritt» im eigenen Bereich | Im Test |
 
 ## Getroffene Wahl
@@ -70,4 +70,5 @@ Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das 
 | Eigene Lehrperson mit Elternrolle anderswo wurde abgewiesen | behoben | Im Test |
 | Passkey-Pflicht zählt nur Zugehörigkeiten, für Personen ohne gilt keine | ZU PRÜFEN im Architektur-Repository | Offen |
 | Wird die abgebende Schule in der Datenbank gelöscht, verschwindet die Zuweisung ohne Meldung am Sperrstand | Token und Bestandsabgleich enden trotzdem; Ident löscht heute keine Schulen | Offen |
+| Gilt eine ausgesetzte Zuweisung im Abgleich als `active`? BA18 nennt den Fall nicht; gebaut ist ja, wie bei jeder Zuweisung (MX13) | in EduKSX-Architektur PR 438 zu klären | Offen |
 | Auskunft über die eigenen Daten nennt den Übertritt nicht | Die Auskunft gibt es in Ident noch nicht (DATENSCHUTZ-VERZEICHNIS) | Offen |

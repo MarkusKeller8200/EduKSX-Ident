@@ -280,7 +280,11 @@ final class TransitionGuestsTest extends TestCase
         $this->assertSame(AccountStatus::REMOVED, $this->accountStatus($this->guest));
         $before = app(AccountStatus::class)->inventory($this->instance);
         $assignment = $this->fromB();
-        $this->assertSame([AccountStatus::ACTIVE, AccountStatus::ACTIVE], [$this->accountStatus($this->guest), $this->accountStatus($this->guest, false)]);
+        $this->assertSame(AccountStatus::ACTIVE, $this->accountStatus($this->guest));
+        $this->assertSame(AccountStatus::REMOVED, $this->accountStatus($this->guest, false), 'ohne Organisation zählt der Übertritt nie (BA18)');
+        app(AccountAccess::class)->lock($this->guest, 'locked');
+        $this->assertSame(AccountStatus::REMOVED, $this->accountStatus($this->guest), 'gesperrtes Konto (BA18)');
+        app(AccountAccess::class)->unlock($this->guest, 'locked');
         $this->assertSame($before + 1, app(AccountStatus::class)->inventory($this->instance));
         app(RoleAssignments::class)->suspend($assignment, 'SCH-2026-1', 'test-op');
         $this->assertSame(AccountStatus::ACTIVE, $this->accountStatus($this->guest), 'Sperren ändern den Status nicht');

@@ -12,6 +12,7 @@ use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
 use App\Models\RoleAssignment;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Bestandsabgleich (#92, #169, KONZEPT-BESTANDSABGLEICH §4.1, BA9, BA10, BA17): Status je Eintrag für die anfragende
@@ -23,8 +24,8 @@ use App\Models\RoleAssignment;
  * 4. keine Zuweisung für das Modul der Instanz an genau dieser Zugehörigkeit → `unassigned` (R2),
  * 5. sonst `active`.
  *
- * Im Übertritt (#37, KONZEPT-IDENT UT12) ist eine gültige Zuweisung für die Registry `active`, auch ohne Zugehörigkeit; nach ihrem
- * Ende gilt wieder Punkt 3, also `removed`.
+ * Im Übertritt (#37, KONZEPT-IDENT UT12, Vorschlag BA18) ist eine gültige Zuweisung für die Registry `active`, auch ohne
+ * Zugehörigkeit; nach ihrem Ende und bei gesperrtem Konto gilt Punkt 3, also `removed`. Nur bei Anfragen mit Organisation.
  *
  * Ohne Organisation zählen alle Organisationen der Instanz zusammen, dazu eine gültige Plattformrolle für das Modul;
  * die Antwort nennt nie, was zutrifft.
@@ -72,13 +73,15 @@ final class AccountStatus
             }
         }
         $memberships = $accounts === [] ? [] : $this->memberships($instance, array_map('strval', array_keys($own)), array_values($accounts));
+        $transitions = $accounts === [] ? [] : $this->transitions($instance, array_map('strval', array_keys($own)), array_values($accounts));
         $platform = $accounts === [] ? [] : $this->platformAccounts($instance, array_values($accounts));
 
         $result = [];
         foreach ($entries as $entry) {
             $account = $accounts[$entry['subject']] ?? null;
             $status = isset($entry['organization_id'])
-                ? self::inOrganization($account, strtolower($entry['organization_id']), $own, $memberships)
+                ? (isset($transitions[$account ?? ''][strtolower($entry['organization_id'])]) ? self::ACTIVE
+                    : self::inOrganization($account, strtolower($entry['organization_id']), $own, $memberships))
                 : self::inInstance($account, $memberships, $platform);
             $result[] = [...$entry, 'status' => $status];
         }
@@ -153,17 +156,33 @@ final class AccountStatus
                 $out[$account][$organization] = isset($assigned[$account]);
             }
         }
-        foreach ($module->module_key === Transitions::MODULE ? $organizations : [] as $organization) {
+
+        return $out;
+    }
+
+    /**
+     * Konten ohne Zugehörigkeit mit einer gültigen Zuweisung im Übertritt (BA18): Konto → Organisation.
+     *
+     * @param  list<string>  $organizations
+     * @param  list<string>  $accounts
+     * @return array<string, array<string, true>>
+     */
+    private function transitions(ModuleInstance $instance, array $organizations, array $accounts): array
+    {
+        $out = [];
+        foreach ($instance->module->module_key === Transitions::MODULE ? $organizations : [] as $organization) {
             $guests = $this->guests->of($organization, $accounts, self::ASSIGNED);
-            $access = $guests === [] ? null : $this->access->for($module, $organization);
+            $access = $guests === [] ? null : $this->access->for($instance->module, $organization);
             foreach ($guests as $assignment) {
                 if ($access !== null && $this->assignments->entriesOf($assignment, $access) !== []) {
                     $out[$assignment->account_id][$organization] = true;
                 }
             }
         }
+        // anders als bei einer Zugehörigkeit (MX13): Bei gesperrtem Konto gilt die Zuweisung nicht
+        $locked = $out === [] ? [] : DB::table('account_locks')->whereIn('account_id', array_keys($out))->pluck('account_id')->all();
 
-        return $out;
+        return array_diff_key($out, array_flip($locked));
     }
 
     /**
