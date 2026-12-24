@@ -7,6 +7,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.
+  Einmalpasswörter in `docker/lokal/ausgabe/anmeldung.txt`, nur auf dem eigenen Rechner (README «Lokal in Docker»).
 - **Lokal in Docker:** `docker compose up -d --build --wait` baut Ident aus dem Quellcode und startet es mit PostgreSQL auf
   `http://localhost:8081`, mit sichtbarem Portal; `docker\aktualisieren.ps1` holt vorher den neusten Stand von GitHub. Nur für
   den eigenen Rechner (README «Lokal in Docker»).

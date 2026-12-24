@@ -3,50 +3,35 @@
 #
 #   docker compose up -d --build --wait     danach http://localhost:8081/portal
 #   docker\aktualisieren.ps1                holt vorher den neusten Stand von GitHub
+#
+# Mit dabei: Zitadel mit zwei erfundenen Konten. Die Einmalpasswörter stehen in docker/lokal/ausgabe/anmeldung.txt.
 name: eduksx-ident
 
+x-ident: &ident
+    image: eduksx-ident:lokal
+    build: .
+
+x-umgebung: &umgebung
+    APP_ENV: local
+    APP_URL: http://localhost:${IDENT_PORT:-8081}
+    APP_KEY_FILE: /schluessel/app_key
+    DB_HOST: db
+    DB_DATABASE: ident
+    DB_USERNAME: ident
+    DB_PASSWORD_FILE: /schluessel/db_password
+    IDENT_MIGRATE: 'true'
+    IDENT_PORTAL_ENABLED: 'true'
+    IDENT_ISSUER: https://localhost:8443
+
 services:
-    # Erzeugt beim ersten Start APP_KEY und Datenbankpasswort im Volume «schluessel», damit keine im Repository stehen
+    # Schlüssel, Passwörter und Zertifikat entstehen beim ersten Start im Volume «schluessel», nie im Repository
     schluessel:
-        image: eduksx-ident:lokal
-        build: .
-        entrypoint: ['sh', '-ec']
-        command:
-            - |
-                cd /schluessel
-                [ -s app_key ] || php -r 'echo "base64:".base64_encode(random_bytes(32));' > app_key
-                [ -s db_password ] || php -r 'echo bin2hex(random_bytes(24));' > db_password
+        <<: *ident
+        entrypoint: ['sh', '/lokal/schluessel.sh']
+        command: []
         volumes:
             - schluessel:/schluessel
-
-    app:
-        container_name: eduksx-ident
-        image: eduksx-ident:lokal
-        build: .
-        depends_on:
-            schluessel:
-                condition: service_completed_successfully
-            db:
-                condition: service_healthy
-        environment:
-            APP_ENV: local
-            APP_URL: http://localhost:${IDENT_PORT:-8081}
-            APP_KEY_FILE: /schluessel/app_key
-            DB_HOST: db
-            DB_DATABASE: ident
-            DB_USERNAME: ident
-            DB_PASSWORD_FILE: /schluessel/db_password
-            IDENT_MIGRATE: 'true'
-            # Portal sichtbar; anmelden geht erst mit Zitadel (docs/BETRIEB.md §16a). Werte dafür in die Datei .env
-            IDENT_PORTAL_ENABLED: 'true'
-            IDENT_ISSUER: ${IDENT_ISSUER:-}
-            IDENT_PORTAL_CLIENT_ID: ${IDENT_PORTAL_CLIENT_ID:-}
-            IDENT_PORTAL_OPERATORS: ${IDENT_PORTAL_OPERATORS:-}
-            EDUKSX_FEDERATION_PORTAL_SECRET: ${EDUKSX_FEDERATION_PORTAL_SECRET:-}
-        ports:
-            - '127.0.0.1:${IDENT_PORT:-8081}:80'
-        volumes:
-            - schluessel:/schluessel:ro
+            - ./docker/lokal:/lokal:ro
 
     db:
         image: postgres:18
@@ -66,6 +51,100 @@ services:
             interval: 3s
             timeout: 5s
             retries: 20
+
+    # Gleiche Version wie auf test (MarKusSX-Operation, stacks/eduksx-test/ident)
+    zitadel:
+        image: ghcr.io/zitadel/zitadel:v4.22.1@sha256:51439038cac3dfeaf866581875ef38152538cc9068f66eed8066581f303cb228
+        command: ['start-from-init', '--config', '/schluessel/zitadel.yaml', '--steps', '/schluessel/zitadel-steps.yaml', '--masterkeyFile', '/schluessel/zitadel_masterkey', '--tlsMode', 'external']
+        depends_on:
+            db:
+                condition: service_healthy
+        environment:
+            ZITADEL_EXTERNALDOMAIN: localhost
+            ZITADEL_EXTERNALPORT: '8443'
+            ZITADEL_EXTERNALSECURE: 'true'
+            ZITADEL_TLS_ENABLED: 'false'
+            ZITADEL_FIRSTINSTANCE_ORG_NAME: EduKSX lokal
+            ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
+            ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: 'true'
+            ZITADEL_FIRSTINSTANCE_PATPATH: /schluessel/zitadel/admin.pat
+            ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: einrichtung
+            ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Einrichtung lokal
+            ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: '2036-01-01T00:00:00Z'
+            ZITADEL_FIRSTINSTANCE_LOGINCLIENTPATPATH: /schluessel/zitadel/login-client.pat
+            ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login-client
+            ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: Login V2
+            ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: '2036-01-01T00:00:00Z'
+            ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: 'true'
+            ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:8083/ui/v2/login/
+            ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:8083/ui/v2/login/login?authRequest=
+            ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:8083/ui/v2/login/logout?post_logout_redirect=
+            ZITADEL_TELEMETRY_ENABLED: 'false'
+        volumes:
+            - schluessel:/schluessel
+        healthcheck:
+            test: ['CMD', '/app/zitadel', 'ready']
+            interval: 5s
+            timeout: 30s
+            retries: 40
+
+    zitadel-login:
+        image: ghcr.io/zitadel/zitadel-login:v4.22.1@sha256:a2a4cf615afddd950d775678c3dcde034f627ffecbfe325f8c9659972703e209
+        entrypoint: ['sh', '-c', 'export ZITADEL_SESSION_COOKIE_SECRET="$$(cat /schluessel/zitadel_cookie)"; exec /app/entrypoint.sh node apps/login/server.js']
+        user: '0'   # liest das Token, das Zitadel nur für sich lesbar ablegt
+        depends_on:
+            zitadel:
+                condition: service_healthy
+        environment:
+            ZITADEL_API_URL: http://zitadel:8080
+            NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+            ZITADEL_SERVICE_USER_TOKEN_FILE: /schluessel/zitadel/login-client.pat
+            CUSTOM_REQUEST_HEADERS: Host:localhost:8443,X-Forwarded-Proto:https
+            NEXT_TELEMETRY_DISABLED: '1'
+        volumes:
+            - schluessel:/schluessel:ro
+
+    # Einmal: Datenbank anlegen, Anwendung «Portal», Testkonten und erfundene Schule
+    einrichtung:
+        <<: *ident
+        command: ['php', '/lokal/einrichten.php']
+        depends_on:
+            zitadel:
+                condition: service_healthy
+        environment: *umgebung
+        volumes:
+            - schluessel:/schluessel
+            - ./docker/lokal:/lokal:ro
+            - ./docker/lokal/ausgabe:/ausgabe
+
+    app:
+        <<: *ident
+        container_name: eduksx-ident
+        # Apache nimmt auch die Aufrufe für Zitadel an: Der Aussteller https://localhost:8443 stimmt so im Browser und im Container
+        command:
+            - sh
+            - -ec
+            - |
+                a2enmod -q ssl proxy proxy_http
+                cp /schluessel/tls.crt /usr/local/share/ca-certificates/lokal.crt && update-ca-certificates > /dev/null
+                exec apache2-foreground
+        depends_on:
+            einrichtung:
+                condition: service_completed_successfully
+            zitadel-login:
+                condition: service_started
+        environment:
+            <<: *umgebung
+            IDENT_PORTAL_CLIENT_ID_FILE: /schluessel/portal_client_id
+            IDENT_PORTAL_OPERATORS_FILE: /schluessel/portal_operators
+            EDUKSX_FEDERATION_PORTAL_SECRET_FILE: /schluessel/portal_secret
+        ports:
+            - '127.0.0.1:${IDENT_PORT:-8081}:80'
+            - '127.0.0.1:8443:8443'
+            - '127.0.0.1:8083:8083'
+        volumes:
+            - schluessel:/schluessel:ro
+            - ./docker/lokal/apache-zitadel.conf:/etc/apache2/sites-enabled/zitadel.conf:ro
 
 volumes:
     datenbank:

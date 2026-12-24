@@ -17,6 +17,7 @@
 /public/build
 /public/fonts-manifest.dev.json
 /public/hot
+/docker/lokal/ausgabe
 /public/storage
 /storage/*.key
 /storage/pail
