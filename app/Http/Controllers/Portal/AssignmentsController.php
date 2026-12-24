@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
+use App\Access\TransitionGuests;
 use App\Models\AccessConfiguration;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
@@ -68,12 +69,12 @@ final class AssignmentsController extends PortalController
         $id = $this->context->organizationId();
         $me = $this->context->account()->id;
         $modules = $this->roles->modules();
-        $open = RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->with('account')->orderBy('created_at')->get();
+        $open = RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->with(['account', 'sendingOrganization'])->orderBy('created_at')->get();
         $members = $this->members($open->pluck('account_id')->all());
 
         return Inertia::render('school/requests', [
             'requests' => $open->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'person' => self::name($a->account), 'membership' => $members[$a->account_id] ?? null,
-                'requested_at' => PortalDates::show($a->created_at), 'blocked' => $a->requested_by === $me ? ($a->function_role === 'org_admin' && ! $assignments->hasApprover($a) ? 'nobody' : 'own') : ($a->account_id === $me ? 'self' : null),
+                'transition' => isset($a->scopes['transition']), 'sending' => $a->sendingOrganization?->name, 'requested_at' => PortalDates::show($a->created_at), 'blocked' => $a->requested_by === $me ? ($a->function_role === 'org_admin' && ! $assignments->hasApprover($a) ? 'nobody' : 'own') : ($a->account_id === $me ? 'self' : null),
                 'effects' => $this->roles->effects($a->function_role, $id)])->all(),
             'configurations' => AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->with('module')->orderBy('created_at')->get()
                 ->map(fn (AccessConfiguration $c): array => ['id' => $c->id, 'module' => $c->module->module_key, 'name' => $modules[$c->module->module_key] ?? $c->module->module_key,
@@ -81,7 +82,7 @@ final class AssignmentsController extends PortalController
         ]);
     }
 
-    public function reviews(AssignmentReview $review): Response
+    public function reviews(AssignmentReview $review, TransitionGuests $guests): Response
     {
         $id = $this->context->organizationId();
         $due = collect($review->due($id))->each(fn (RoleAssignment $a) => $a->loadMissing('account'));
@@ -91,18 +92,33 @@ final class AssignmentsController extends PortalController
         return Inertia::render('school/reviews', [
             'due' => $due->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'person' => self::name($a->account), 'membership' => $members[$a->account_id] ?? null,
                 'self' => $a->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
+            'guests' => array_map(fn (RoleAssignment $a): array => $this->guest($a), $guests->open($id)),
             'deadline' => PortalDates::lastDay($cycle->deadline),
         ]);
     }
 
     /**
+     * Zuweisung im Übertritt ohne Zugehörigkeit (#37, UT12): nur Name, Rolle, Geltungsbereich, Ende und abgebende Schule, nie
+     * Anmeldeweg, Adresse oder andere Schulen der Person.
+     *
+     * @return array<string, mixed>
+     */
+    private function guest(RoleAssignment $a): array
+    {
+        $all = $this->assignment($a);
+
+        return [...array_intersect_key($all, array_flip(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired'])), 'person' => self::name($a->account),
+            'sending' => $a->sendingOrganization?->name, 'self' => $a->account_id === $this->context->account()->id];
+    }
+
+    /**
      * @param  array<int, mixed>  $accounts
-     * @return array<string, string> Konto → Zugehörigkeit der eigenen Organisation
+     * @return array<string, string> Konto → bestätigte Zugehörigkeit der eigenen Organisation
      */
     private function members(array $accounts): array
     {
         /** @var array<string, string> */
-        return Membership::query()->where('organization_id', $this->context->organizationId())->whereIn('account_id', $accounts)->pluck('id', 'account_id')->all();
+        return Membership::query()->where('organization_id', $this->context->organizationId())->where('status', Membership::CONFIRMED)->whereIn('account_id', $accounts)->pluck('id', 'account_id')->all();
     }
 
     /** Alle Rollen mit den Rechten je Modul, dazu wie viele Personen sie haben. */

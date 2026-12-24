@@ -54,7 +54,9 @@ final class OrganizationAccess
         }
         $published = $this->published($module, $organizationId);
 
-        return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
+        $roles = $this->roles($organizationId);
+
+        return ['access' => self::withoutTransition(self::apply($manifest->access, $published, $roles), $module, $roles),
             'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published),
             'released' => self::released($manifest->access, $published)];
     }
@@ -71,7 +73,7 @@ final class OrganizationAccess
         foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
             $manifest = $this->register->current($module)?->access;
             if ($manifest !== null) {
-                $out[$module->module_key] = self::apply($manifest, $this->published($module, $organizationId), $roles);
+                $out[$module->module_key] = self::withoutTransition(self::apply($manifest, $this->published($module, $organizationId), $roles), $module, $roles);
             }
         }
 
@@ -220,6 +222,23 @@ final class OrganizationAccess
         $manifest['function_roles'] = $mapping;
 
         return $manifest;
+    }
+
+    /**
+     * Rollen im Übertritt gelten nur in der Registry (#37, KONZEPT-IDENT §3d UT12), auch wenn ein anderes Modul sie zuordnet.
+     *
+     * @param  array<string, mixed>  $access
+     * @param  array<string, string>  $roles
+     * @return array<string, mixed>
+     */
+    private static function withoutTransition(array $access, ConnectedModule $module, array $roles): array
+    {
+        if ($module->module_key !== Transitions::MODULE) {
+            $access['function_roles'] = array_filter((array) $access['function_roles'],
+                fn (string $role): bool => ! Transitions::isRole(CustomRole::base($role, $roles) ?? $role), ARRAY_FILTER_USE_KEY);
+        }
+
+        return $access;
     }
 
     /**

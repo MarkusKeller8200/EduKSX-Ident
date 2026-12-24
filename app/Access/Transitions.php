@@ -27,6 +27,9 @@ final class Transitions
 
     public const AREA = 'transition';
 
+    /** Rollen im Übertritt gelten nur in diesem Modul (UT12), und nur es meldet Übertritte (IA11). */
+    public const MODULE = 'registry';
+
     /** Handelnde Stelle an Zuweisungen, die eine Meldung beendet. */
     public const OPERATOR = 'modul-registry';
 
@@ -71,6 +74,12 @@ final class Transitions
         }, 3);   // eine Verklemmung mit einer gleichzeitigen Vergabe löst die Wiederholung
     }
 
+    /** Gehört die Rolle des Katalogs zum Übertritt? Eine eigene Rolle vorher auf ihre Grundrolle zurückführen. */
+    public static function isRole(string $baseRole): bool
+    {
+        return explode('.', $baseRole)[0] === self::AREA;
+    }
+
     public function find(string $id, string $organizationId): ?Transition
     {
         return Transition::query()->whereKey($id)->where('organization_id', $organizationId)->first();
@@ -85,8 +94,7 @@ final class Transitions
      */
     public function problems(string $organizationId, string $baseRole, array $scopes, ?DateTimeImmutable $until): array
     {
-        $inArea = explode('.', $baseRole)[0] === self::AREA;
-        if (! $inArea) {
+        if (! self::isRole($baseRole)) {
             return array_intersect(self::SCOPES, array_keys($scopes)) === [] ? []
                 : ['Geltungsbereiche des Übertritts gelten nur für Rollen im Übertritt.'];
         }

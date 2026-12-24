@@ -27,7 +27,7 @@ final class TransitionController
 {
     public const ACTION = 'ident.transition_report';
 
-    public const MODULE = 'registry';
+    public const MODULE = Transitions::MODULE;
 
     public const MAX_BYTES = 65536;
 

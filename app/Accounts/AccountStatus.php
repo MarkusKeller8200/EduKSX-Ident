@@ -6,9 +6,12 @@ use App\Access\AccessRegister;
 use App\Access\OrganizationAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
+use App\Access\TransitionGuests;
+use App\Access\Transitions;
 use App\Models\Account;
 use App\Models\Membership;
 use App\Models\ModuleInstance;
+use App\Models\RoleAssignment;
 
 /**
  * Bestandsabgleich (#92, #169, KONZEPT-BESTANDSABGLEICH §4.1, BA9, BA10, BA17): Status je Eintrag für die anfragende
@@ -19,6 +22,9 @@ use App\Models\ModuleInstance;
  * 3. keine bestätigte Zugehörigkeit zu dieser Organisation → `removed`,
  * 4. keine Zuweisung für das Modul der Instanz an genau dieser Zugehörigkeit → `unassigned` (R2),
  * 5. sonst `active`.
+ *
+ * Im Übertritt (#37, KONZEPT-IDENT UT12) ist eine gültige Zuweisung für die Registry `active`, auch ohne Zugehörigkeit; nach ihrem
+ * Ende gilt wieder Punkt 3, also `removed`.
  *
  * Ohne Organisation zählen alle Organisationen der Instanz zusammen, dazu eine gültige Plattformrolle für das Modul;
  * die Antwort nennt nie, was zutrifft.
@@ -37,8 +43,12 @@ final class AccountStatus
 
     public const UNKNOWN = 'unknown';
 
+    /** Gesperrte Zuweisungen zählen mit (MX13). */
+    private const ASSIGNED = [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED];
+
     public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access,
-        private readonly RoleAssignments $assignments, private readonly PlatformAssignments $platform) {}
+        private readonly RoleAssignments $assignments, private readonly PlatformAssignments $platform,
+        private readonly TransitionGuests $guests) {}
 
     /**
      * @param  list<array{subject: string, organization_id?: string}>  $entries  geprüft; Organisation wird so zurückgegeben, wie gesendet
@@ -76,11 +86,13 @@ final class AccountStatus
         return $result;
     }
 
-    /** Bestand der Instanz für die Mengenbegrenzung: bestätigte Zugehörigkeiten in ihren Organisationen. */
+    /** Bestand der Instanz für die Mengenbegrenzung: bestätigte Zugehörigkeiten in ihren Organisationen, an der Registry auch Konten im Übertritt. */
     public function inventory(ModuleInstance $instance): int
     {
-        return Membership::query()->whereIn('organization_id', $instance->organizationIds())
-            ->where('status', Membership::CONFIRMED)->count();
+        $members = Membership::query()->whereIn('organization_id', $instance->organizationIds())->where('status', Membership::CONFIRMED)->count();
+
+        return $members + ($instance->module->module_key === Transitions::MODULE ? array_sum(array_map(fn (string $id): int => count(array_unique(
+            array_column($this->guests->of($id, null, self::ASSIGNED), 'account_id'))), $instance->organizationIds())) : 0);
     }
 
     /**
@@ -139,6 +151,15 @@ final class AccountStatus
             $assigned = $access === null ? [] : $this->assignments->assigned((string) $organization, $access, $members);
             foreach ($members as $account) {
                 $out[$account][$organization] = isset($assigned[$account]);
+            }
+        }
+        foreach ($module->module_key === Transitions::MODULE ? $organizations : [] as $organization) {
+            $guests = $this->guests->of($organization, $accounts, self::ASSIGNED);
+            $access = $guests === [] ? null : $this->access->for($module, $organization);
+            foreach ($guests as $assignment) {
+                if ($access !== null && $this->assignments->entriesOf($assignment, $access) !== []) {
+                    $out[$assignment->account_id][$organization] = true;
+                }
             }
         }
 

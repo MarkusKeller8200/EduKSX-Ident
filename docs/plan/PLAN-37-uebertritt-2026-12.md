@@ -9,7 +9,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | Teil | Inhalt | Status |
 | --- | --- | --- |
 | 1 | Meldung der Registry annehmen, Zuweisungen am gemeldeten Stand halten und beenden, Löschfrist (UT2, UT3, UT7, UT8, UT11, IA11) | Im Test |
-| 2 | Anmeldung an der Registry ohne Zugehörigkeit, eigene Liste in Portal und Überprüfung, Bereich «Übertritt» der Person, Bestandsabgleich (UT12) | Offen |
+| 2 | Anmeldung an der Registry ohne Zugehörigkeit, eigene Liste in Portal und Überprüfung, Bereich «Übertritt» der Person, Bestandsabgleich (UT12) | Im Test |
 | 3 | Zuweisungen aus der Registry bestätigen (UT5, UT6) | Offen; Schnittstelle fehlt im Konzept, zuerst im Architektur-Repository klären |
 | 4 | Fall C: Zuweisung mit `transition_case` (UT7) | Offen; der Core kennt den Geltungsbereich noch nicht (EduKSX-Core #527) |
 
@@ -24,6 +24,17 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | T5 | Protokoll je Meldung mit Instanz, Organisation, Kennung des Übertritts, Nummer und Ergebnis; Kennungen einzelner Kinder nie in Protokoll, Antwort oder Fehler | Im Test |
 | T6 | Ab Werk aus (`IDENT_TRANSITIONS_ENABLED`) | Im Test |
 
+## Teil 2
+
+| Nr. | Regel | Status |
+| --- | --- | --- |
+| T7 | Ohne Zugehörigkeit stellt Ident ein Token nur für die Registry aus, nur an einer fest zugeordneten Anwendung (OA2), nur mit Rollen im Übertritt und nur mit dieser Schule; sonst Meldung wie OA8. Die Schule steht nie zur Wahl | Im Test |
+| T8 | Rollen im Übertritt gelten in keinem anderen Modul, auch nicht für Personen der Schule | Im Test |
+| T9 | Die abgebende Schule wird bei der Vergabe ausdrücklich genannt (`sending_organization_id`) oder als «nicht in Ident» bezeichnet: Die gemeldeten Kennungen sind zufällig, Ident kann sie nicht zuordnen | Im Test |
+| T10 | Endet die Zugehörigkeit an der abgebenden Schule, endet die Zuweisung sofort. Jede Ausstellung prüft sie erneut, dazu die Kontosperre | Im Test |
+| T11 | Bestandsabgleich: gültige Zuweisung `active`, nach dem Ende `removed` | Im Test |
+| T12 | Portal: nie unter den Personen der Schule; eigene Liste in der Überprüfung, Abschnitt «Übertritt» im eigenen Bereich | Im Test |
+
 ## Getroffene Wahl
 
 | Frage | Wahl | Status |
@@ -34,6 +45,9 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | Übertritt, dessen Abschluss nie gemeldet wird | gelöscht 12 Monate nach dem 31. Juli, an dem jede Zuweisung endet | Im Test; Dauer ZU PRÜFEN (Architektur #22) |
 | Bestehende Zuweisungen `transition.*` | Die erste Meldung ihres Übertritts beendet, was nicht zum Stand passt oder zu lange läuft. Nennen sie keinen Übertritt, bleiben sie bis zu ihrem Enddatum | Im Test |
 | Abgewiesene Meldung (ungültig oder fremd) | steht nur mit Instanz und Ergebnis im Protokoll, weil ihre Angaben ungeprüft sind | Im Test |
+| Vorschlag aus Edulog an der aufnehmenden Schule wird abgelehnt | Die Rolle im Übertritt bleibt, sie hing nicht an der Zugehörigkeit. Wird eine bestätigte Zugehörigkeit entzogen, endet sie mit | Im Test |
+| Konten von Lernenden oder Eltern | ausgeschlossen nur ohne Zugehörigkeit zur aufnehmenden Schule: Eine eigene Lehrperson darf anderswo Elternteil sein | Im Test |
+| «Nur Mitarbeitende» bei einer Schule ausserhalb von Ident | Ident kennt nur den Ausschluss von Lernenden und Eltern; alles andere bestätigt die Schule je Person (UT6) | Im Test |
 
 ## Prüfung der Umsetzung (24.12.2026)
 
@@ -45,3 +59,15 @@ Unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist kein
 | Aufräumen übersprang Zeilen bei mehr als 200 Übertritten | blättert nach Kennung | Im Test |
 | Verklemmung zwischen Meldung und Vergabe möglich (nicht nachgestellt) | Meldung wird bis zu dreimal versucht | Im Test |
 | Das Schema erlaubt ein Schuljahr bis 2100; ein Fehler der Registry hielte den Stand jahrzehntelang | Obergrenze (z. B. höchstens zwei Jahre voraus) im Architektur-Repository klären | Offen |
+
+Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist keine Freigabe. Die Korrekturen hat er nicht erneut geprüft.
+
+| Befund | Folge | Status |
+| --- | --- | --- |
+| Gehört die Person beiden Schulen an, prüfte die Ausstellung die abgebende nicht | gilt jetzt für alle Zuweisungen; der Lauf alle fünf Minuten beendet verwaiste | Im Test |
+| Eine nur vorgeschlagene Person erschien mit der Rolle unter den Personen der Schule | Rolle dort nie sichtbar, der Vorschlag selbst bleibt | Im Test |
+| Vergabe und gleichzeitiger Austritt | Vergabe hält die Zugehörigkeiten bis zum Abschluss (nicht nachgestellt) | Im Test |
+| Eigene Lehrperson mit Elternrolle anderswo wurde abgewiesen | behoben | Im Test |
+| Passkey-Pflicht zählt nur Zugehörigkeiten, für Personen ohne gilt keine | ZU PRÜFEN im Architektur-Repository | Offen |
+| Wird die abgebende Schule in der Datenbank gelöscht, verschwindet die Zuweisung ohne Meldung am Sperrstand | Token und Bestandsabgleich enden trotzdem; Ident löscht heute keine Schulen | Offen |
+| Auskunft über die eigenen Daten nennt den Übertritt nicht | Die Auskunft gibt es in Ident noch nicht (DATENSCHUTZ-VERZEICHNIS) | Offen |

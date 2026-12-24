@@ -68,7 +68,7 @@
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Erledigt | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
 | Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (ab Werk aus) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
-| Übertritt, Teil 1: Meldung der Registry, Ende der Zuweisungen (#37) | Im Test (Entwurf, ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d, IA11; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
+| Übertritt, Teile 1 und 2: Meldung der Registry, Ende der Zuweisungen, Anmeldung ohne Zugehörigkeit (#37) | Im Test (Entwurf, ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d (UT12), IA11; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant
