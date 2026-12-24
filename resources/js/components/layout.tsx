@@ -113,18 +113,18 @@ export default function Layout({ title, changes = false, children }: { title: st
                             detail={school?.name}
                             items={[
                                 { id: 'hilfe', label: 'Hilfe', onSelect: () => router.visit('/portal/info/hilfe') },
-                                { id: 'seiten', label: 'Alle Seiten', onSelect: () => router.visit('/portal/seiten') },
+                                { id: 'sitemap', label: 'Sitemap', onSelect: () => router.visit('/portal/sitemap') },
                                 { id: 'abmelden', label: 'Abmelden', separatorBefore: true, onSelect: () => router.post('/portal/abmelden') },
                             ]}
                         />
                     </>
                 }
                 topbar={
-                    <div className="flex min-h-9 items-center justify-between gap-2">
+                    <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
                         <InertiaLinks className="min-w-0">
                             <Trail active={active} path={path} title={title} />
                         </InertiaLinks>
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="ml-auto flex shrink-0 items-center gap-2">
                             <HeaderTools areas={nav} view={view} onViewChange={setView} sideNav />
                         </div>
                     </div>

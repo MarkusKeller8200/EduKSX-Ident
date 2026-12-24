@@ -16,6 +16,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
   `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
   `2026_12_24_030000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
+- **Portal: Kopf- und Fusszeile nach EduKSX-UI (#201):** Modulwechsel in der Kopfzeile mit den Modulen, in denen die Person an der
+  gewählten Schule eine Rolle hat; «Quellcode (AGPL-3.0)» in der Fusszeile führt zum Quellcode der laufenden Version; die
+  Übersicht aller Seiten heisst «Sitemap» und liegt unter `/portal/sitemap` (vorher `/portal/seiten`).
 - **Lokal in Docker:** `docker compose up -d --build --wait` baut Ident aus dem Quellcode und startet es mit PostgreSQL auf
   `http://localhost:8081`, mit sichtbarem Portal; `docker\aktualisieren.ps1` holt vorher den neusten Stand von GitHub. Nur für
   den eigenen Rechner (README «Lokal in Docker»).
@@ -330,6 +333,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Eigene Module (#203):** `GET /api/v1/me/modules` nennt auch Module, zu denen die Person über eine Zuweisung Zugang hat, und für ein
+  gesperrtes Konto keine mehr. Module, bei denen die Schule an keiner Instanz eingetragen ist, fehlen in der Abfrage und im
+  Modulwechsel des Portals, denn dort erhielte die Person kein Token.
 - **Kein Zugriffsprotokoll von Apache (#198):** Das Image schrieb jeden Aufruf mit IP-Adresse und Pfad ins Protokoll des
   Containers. Das ist ausgeschaltet; der Build bricht ab, wenn eines eingeschaltet ist.
 - **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),

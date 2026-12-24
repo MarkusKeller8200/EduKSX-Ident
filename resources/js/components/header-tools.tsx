@@ -1,14 +1,15 @@
-import { router } from '@inertiajs/react';
-import { APPEARANCE_COMMAND, AppearanceButton, ColorSchemeToggle, CommandPaletteButton, ContrastToggle, FullscreenButton, useColorScheme, useContrast, ViewAlignToggle, ViewWidthToggle } from '@eduksx/ui';
+import { router, usePage } from '@inertiajs/react';
+import { APPEARANCE_COMMAND, AppearanceButton, ColorSchemeToggle, CommandPaletteButton, ContrastToggle, FullscreenButton, ModuleSwitcher, useColorScheme, useContrast, ViewAlignToggle, ViewWidthToggle } from '@eduksx/ui';
 import type { CommandItem, ViewWidth } from '@eduksx/ui';
 import { useMemo } from 'react';
-import type { NavArea } from '@/types';
+import type { NavArea, Shared } from '@/types';
 
 /**
  * Werkzeuge der Kopfzeile wie in jedem Modul: Suche nach Seiten (nie nach Personen), Ansicht, Farbschema, Kontrast und
  * Erscheinungsbild. Alle Wahlen liegen nur im Browser.
  */
 export default function HeaderTools({ areas, view, onViewChange, sideNav = false }: { areas: NavArea[]; view: ViewWidth; onViewChange: (view: ViewWidth) => void; sideNav?: boolean }) {
+    const { modules } = usePage<Shared>().props;
     const [scheme, setScheme] = useColorScheme();
     const [contrast, setContrast] = useContrast();
     const items = useMemo<CommandItem[]>(
@@ -31,6 +32,7 @@ export default function HeaderTools({ areas, view, onViewChange, sideNav = false
             <ColorSchemeToggle value={scheme} onChange={setScheme} />
             <ContrastToggle value={contrast} onChange={setContrast} />
             <AppearanceButton />
+            <ModuleSwitcher modules={modules} current="ident" />
         </>
     );
 }

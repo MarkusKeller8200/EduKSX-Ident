@@ -20,6 +20,7 @@ export default function PortalFooter({ sideNav = false }: { sideNav?: boolean })
                 helpHref={href('Hilfe')}
                 privacyHref={href('Datenschutzhinweise')}
                 legalHref={href('Rechtliches')}
+                sourceUrl={footer.source}
                 issuesUrl={href('Fehler melden')}
                 links={links.filter((link) => !fixed.includes(link.label)).map((link) => ({ label: link.label, href: link.href, external: link.href.startsWith('https://') }))}
                 widthClassName={viewWidthClass(view)}

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Access\AccessConfigurations;
 use App\Access\AssignableRoles;
+use App\Access\MemberModules;
 use App\Access\ModuleRoleRefused;
 use App\Access\ModuleRoles;
 use App\Access\ModuleRoleUpkeep;
@@ -708,6 +709,21 @@ final class ModuleRoleGrantTest extends TestCase
         $ended = $get($row->token_id)->assertOk()->json();
         $this->assertMatchesSpec($ended, 'access-assignment');
         $this->assertSame('revoked', $ended['state']);
+    }
+
+    public function test_module_appears_among_the_own_modules_with_a_role_granted_there(): void
+    {
+        $this->release();
+        $person = $this->person('971', $this->schuleA);
+        $membership = Membership::query()->where('account_id', $person->id)->firstOrFail();
+        $keys = fn (): array => array_map(fn (array $m): string => $m['module']->module_key, app(MemberModules::class)->of($person, $membership));
+        $this->assertSame([], $keys());
+        $this->step('assign', $person, 'editor', 10);
+        $this->assertSame(['glossary'], $keys());
+        $this->step('suspend', $person, 'editor', 5);
+        $this->assertSame(['glossary'], $keys(), 'verrät keine Aussetzung');
+        $this->travel(11)->days();
+        $this->assertSame([], $keys(), 'abgelaufen');
     }
 
     public function test_origin_never_tells_of_a_suspension(): void

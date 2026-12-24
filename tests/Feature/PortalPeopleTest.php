@@ -31,6 +31,23 @@ class PortalPeopleTest extends TestCase
         $this->page('/portal/schule/personen?rolle=org_admin', 'school/people', fn (AssertableInertia $p) => $p->has('people', 2));
     }
 
+    public function test_module_switcher_shows_only_own_modules(): void
+    {
+        $this->connectModule('registry', ['reader']);
+        $this->connectModule('codex', ['reader']);
+        $this->membership($this->anna)->moduleRoles()->create(['module' => 'registry', 'role' => 'reader']);
+        $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
+        $this->signIn($this->anna);
+        $modules = fn (): array => $this->get('/portal/schule')->assertOk()->inertiaProps('modules');
+
+        // glossary aus der Zuweisung (Version 2), registry aus der alten Rolle (Version 1), codex ohne Rolle nicht
+        $this->assertSame(['glossary', 'registry'], array_column($modules(), 'key'));
+        $this->assertSame(['key', 'name', 'url'], array_keys($modules()[0]), 'keine Rollen, kein fremdes Symbol');
+
+        $this->glossary->update(['active' => false]);
+        $this->assertSame(['registry'], array_column($modules(), 'key'));
+    }
+
     public function test_other_schools_do_not_exist(): void
     {
         $other = $this->staff('fremd', 'Fritz Fremd', $this->schuleB);
