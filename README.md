@@ -96,6 +96,9 @@ erfundenen Personen und zwei Konten, die Schule und Betrieb verwalten. Einmalpas
 stehen in `docker/lokal/ausgabe/anmeldung.txt` (git ignoriert die Datei). Die Verwaltung verlangt einen Passkey, z. B. mit
 Windows Hello. Der Browser warnt einmal vor dem selbst erstellten Zertifikat von `https://localhost:8443`.
 
+Bricht das Einrichten beim ersten Start ab, hilft nur ein Neuanfang mit `docker compose down -v`. Das löscht auch die lokale
+Datenbank.
+
 Belegt sind die Ports 8081 (Ident), 8443 (Zitadel) und 8083 (Anmeldeseite). Die lokale Umgebung ruft die Ziele von Ident für
 Claims und Ereignisse nicht aus Zitadel auf, und Warteschlange und Planer laufen nicht mit (bei Bedarf
 `docker compose exec app php artisan queue:work` bzw. `schedule:work`). Die Schritte für test und prod stehen in
