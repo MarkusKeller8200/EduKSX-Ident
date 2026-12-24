@@ -64,7 +64,7 @@ final class PortalSitemap
             ]],
             ['area' => 'public', 'title' => 'Hilfe und Rechtliches', 'pages' => [
                 $page('portal.login', 'Anmelden', 'login', 'Mit Passkey oder über Edulog.'),
-                $page('portal.sitemap', 'Alle Seiten', 'sitemap', 'Diese Übersicht.'),
+                $page('portal.sitemap', 'Sitemap', 'sitemap', 'Alle Seiten auf einen Blick.'),
             ]],
         ];
     }

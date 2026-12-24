@@ -23,9 +23,9 @@ final class InfoController extends PortalController
         return Inertia::render('sitemap', ['groups' => PortalSitemap::visible($this->context)]);
     }
 
-    /** @return array{version: string, groups: list<array{title: string, links: list<array{label: string, href: string}>}>} */
+    /** @return array{version: string, source: string, groups: list<array{title: string, links: list<array{label: string, href: string}>}>} */
     public static function footer(): array
     {
-        return ['version' => InfoPages::version(), 'groups' => InfoPages::footer()];
+        return ['version' => InfoPages::version(), 'source' => InfoPages::source(), 'groups' => InfoPages::footer()];
     }
 }
