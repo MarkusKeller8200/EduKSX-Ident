@@ -324,6 +324,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Eigene Module (#203):** `GET /api/v1/me/modules` nennt auch Module, zu denen die Person über eine Zuweisung Zugang hat, und für ein
+  gesperrtes Konto keine mehr. Module, bei denen die Schule an keiner Instanz eingetragen ist, fehlen in der Abfrage und im
+  Modulwechsel des Portals, denn dort erhielte die Person kein Token.
 - **Kein Zugriffsprotokoll von Apache (#198):** Das Image schrieb jeden Aufruf mit IP-Adresse und Pfad ins Protokoll des
   Containers. Das ist ausgeschaltet; der Build bricht ab, wenn eines eingeschaltet ist.
 - **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),

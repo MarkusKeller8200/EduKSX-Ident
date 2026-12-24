@@ -36,6 +36,7 @@ class PortalPeopleTest extends TestCase
         $this->connectModule('registry', ['reader']);
         $this->connectModule('codex', ['reader']);
         $this->membership($this->anna)->moduleRoles()->create(['module' => 'registry', 'role' => 'reader']);
+        $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $this->signIn($this->anna);
         $modules = fn (): array => $this->get('/portal/schule')->assertOk()->inertiaProps('modules');
 

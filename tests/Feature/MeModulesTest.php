@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Access\AccessRegister;
+use App\Access\AccountAccess;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use App\Zitadel\AccessToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -99,6 +102,40 @@ final class MeModulesTest extends TestCase
         ]], $r->json());
         $this->assertStringNotContainsString('reader', (string) $r->getContent(), 'keine Rollen (D5)');
         $this->assertStringNotContainsString('z-43', (string) $r->getContent(), 'nichts über andere Personen');
+    }
+
+    /** #203: Mit freigegebenem Manifest zählt die wirksame Zuweisung, nicht die alte Modulrolle. */
+    public function test_modules_from_assignments(): void
+    {
+        $registry = ConnectedModule::findByKey('registry');
+        $this->assertNotNull($registry);
+        $registry->forceFill(['manifest' => ['module' => 'registry', 'name' => 'Registry', 'roles' => ['reader'], 'access' => [
+            'schema' => 2, 'mode' => 'organization', 'roles' => ['reader' => ['entries.read']], 'function_roles' => ['pedagogy.teacher' => ['reader']],
+            'abilities' => ['entries.read' => ['inheritable' => true, 'delegable' => true, 'protection' => 'normal', 'category' => 'functional', 'actors' => ['person'], 'sensitive' => false,
+                'approval' => false, 'step_up' => false, 'expiry_required' => false, 'audit' => true, 'scope_types' => ['organization'], 'label' => 'Einträge lesen']]]]])->save();
+        $register = app(AccessRegister::class);
+        $this->assertSame([], $register->record($registry));
+        $this->assertTrue($register->approve($registry, (string) $register->pending($registry)[0]->fingerprint, 'test-op'));
+
+        $member = $this->person('z-42', ['glossary' => ['reader'], 'registry' => ['reader']]);
+        $keys = fn (): array => array_column((array) $this->fetchModules($this->token(), $this->org->id)->assertOk()->json('modules'), 'module');
+        $this->assertSame(['glossary'], $keys(), 'alte Modulrolle zählt nicht mehr');
+
+        $assignment = new RoleAssignment;
+        $assignment->forceFill(['organization_id' => $this->org->id, 'account_id' => $member->account_id, 'function_role' => 'pedagogy.teacher', 'scopes' => ['organization' => (string) $this->org->id],
+            'state' => RoleAssignment::ACTIVE, 'valid_from' => now()->subDay(), 'requested_by' => $member->account_id, 'order_reference' => 'SCH-2026-1', 'operator' => 'test-op'])->save();
+        $this->assertSame(['glossary'], $keys(), 'Schule bei keiner Instanz eingetragen: Das Token würde abgelehnt');
+
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'registry-a', '--module' => 'registry', '--operator' => 'test-op',
+            '--scope' => ['ident:access.state'], '--organization' => [$this->org->name]])->assertSuccessful();
+        $this->assertSame(['glossary', 'registry'], $keys());
+
+        $assignment->forceFill(['valid_until' => now()->subMinute()])->save();
+        $this->assertSame(['glossary'], $keys(), 'abgelaufen');
+        $assignment->forceFill(['valid_until' => null])->save();
+
+        app(AccountAccess::class)->lock(Account::query()->findOrFail($member->account_id), 'locked');
+        $this->assertSame([], $keys(), 'gesperrtes Konto');
     }
 
     public function test_inactive_modules_and_other_organizations_are_left_out(): void
