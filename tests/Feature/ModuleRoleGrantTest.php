@@ -626,7 +626,7 @@ final class ModuleRoleGrantTest extends TestCase
 
     public function test_migration_can_be_rolled_back_and_repeated(): void
     {
-        $migration = require database_path('migrations/2026_12_24_000000_module_roles.php');
+        $migration = require database_path('migrations/2026_12_24_030000_module_roles.php');
         $migration->down();
         $this->assertFalse(Schema::hasTable('module_assignments'));
         $migration->up();

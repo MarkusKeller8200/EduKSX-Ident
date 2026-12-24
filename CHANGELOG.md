@@ -15,7 +15,39 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `ident:module-role`. Die Abfrage gelingt nur innert 15 Minuten nach einer
   Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
   `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
-  `2026_12_24_000000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
+  `2026_12_24_030000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
+- **Lokal in Docker:** `docker compose up -d --build --wait` baut Ident aus dem Quellcode und startet es mit PostgreSQL auf
+  `http://localhost:8081`, mit sichtbarem Portal; `docker\aktualisieren.ps1` holt vorher den neusten Stand von GitHub. Nur für
+  den eigenen Rechner (README «Lokal in Docker»).
+- **Portal zum Verwalten (#150, #151, Architektur KONZEPT-IDENT §3b):** Schulen verwalten ihre Personen und Rollen im Browser
+  unter `/portal`: Vorschläge bestätigen, Rollen vergeben, beantragen, genehmigen, aussetzen, entziehen und überprüfen.
+  Verwalten geht nur mit Passkey, jede Änderung mit einer Bestätigung der letzten 10 Minuten, nie am eigenen Konto. Ab
+  Werk aus (`IDENT_PORTAL_ENABLED`) und je Schule erst nach der Freischaltung (BETRIEB §16). Migration
+  `2026_12_24_000000`: neue Tabelle `invitations`, neue leere Spalten an `organizations` und `accounts`.
+- **Rollen importieren (#186):** Liste aus Excel als CSV, Spalten frei zuordnen, Vorschau je Zeile. Die Datei bleibt im Browser.
+- **Eigene Rollen und Zuordnung je Modul (#187):** erstellen, umbenennen, archivieren, als Liste einlesen; Änderungen an der
+  Zuordnung zeigen vor dem Veröffentlichen, wie viele Personen betroffen sind.
+- **Einladungen (#152):** Link je Person, einmal sichtbar und 14 Tage gültig. Den Link gibt die Schule weiter;
+  mit `IDENT_PORTAL_MAIL` verschickt ihn Ident über SMTP mit TLS und informiert Betroffene über Bestätigung, Ablehnung und
+  Entzug (#192). Ab Werk aus, vorher Vertrag mit dem Mailanbieter (BETRIEB §16b).
+- **Betreiberbereich (#188):** Schulen, Freischaltung, erste Admin-Person, Module, Plattformrollen und Kontosuche. Zugang nur
+  für Betreiberpersonen.
+- **Betreiberpersonen im Portal (#188):** Eine beantragt, eine zweite genehmigt; entziehen kann jede allein. Die ersten zwei stehen
+  in `IDENT_PORTAL_OPERATORS`. Migration `2026_12_24_020000`: neue Tabelle `portal_operators`, neue Spalte `modules.key_pending`.
+- **Link und Code von zwei Betreiberpersonen (#188):** Sobald es zwei gibt, stellt niemand beides aus, auch nicht mit
+  `ident:first-admin code`.
+- **Module im Portal erfassen (#188):** abgeschaltet und ohne Schlüssel; den stellt nur `ident:module issue-key` auf dem Server aus.
+- **Zweite Admin-Person (#188, Rollenkonzept E26):** Kann an einer Schule niemand sonst den Antrag genehmigen, bestätigt die
+  vorgesetzte Stelle mit Link und Code; der Betrieb vermittelt nur. Migration `2026_12_24_010000`: neue Spalte
+  `first_admin_requests.assignment_id`.
+- **Erste Person einer Schule ohne Edulog (#188):** Der Betrieb lädt sie im Auftrag der Schule ein und bestätigt sie als Mitglied,
+  nur solange die Schule keine Admin-Person hat. `ident:accounts add` legt das Konto einer Betreiberperson an.
+- **Alte Admin-Rollen (#103):** `ident:assign admins` zeigt, wo Admin-Rolle der Zugehörigkeit und Zuweisung `org_admin` nicht
+  übereinstimmen. Bei Schulen mit Portal führt allein die Zuweisung: `ident:confirm` macht dort niemanden zum Admin, auch nicht
+  nach einem Vorschlag aus Edulog, und `ident:assign approve` verlangt für `org_admin` das Recht zum Genehmigen.
+- **Sicherheitsprotokoll und Handlungen des Betriebs im Portal (#189), Pflichtseiten und Hilfe (#190).**
+- **Konten nach abgelehntem Vorschlag:** Kommt ein Konto in 30 Tagen zu keiner Schule, löscht es der tägliche Lauf von
+  `ident:accounts prune-unlinked`. Konten mit einer Zugehörigkeit, Zuweisung oder Plattformrolle sind nie betroffen.
 - **Anwendungen ohne Eintrag (#174, Architektur KONZEPT-ANMELDUNG §4b OA10):** Eine Anwendung, die in Zitadel, aber nicht im
   Modulverzeichnis steht, erhält kein Token. Ausgenommen sind nur die Anwendungen des Anmeldedienstes selbst
   (`ident:login-client`, Aufnehmen und Entfernen mit zweiter Person), nie mit Organisationen oder Rollen.
@@ -55,6 +87,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_23_040000`: eine neue, leere Spalte.
 
 ### Geändert
+- **Rolle in der Organisation folgt der Zuweisung (#150, #103):** Bei Schulen mit Portal führt `ident:assign prune` alle fünf
+  Minuten nach, ob eine Person Organisations-Admin ist (Beginn, Ablauf, Sperre). Über Befehle entstandene Admin-Rollen bleiben.
 - **Zugangsrolle im Manifest gekennzeichnet (#180, Architektur KONZEPT-ROLLEN §8j GR1, Core #493):** Zugangsrolle ist nur noch
   die Modulrolle, die das Manifest mit `access_role` nennt; «ohne Rechte» genügt nicht mehr. Jede andere Rolle ohne Rechte
   ist nur für Funktionen der Governance zulässig, sonst weist Ident das Manifest ab. Eine schon genehmigte Fassung ohne
@@ -296,6 +330,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `startup_failure` ab. Die Abläufe übernehmen die Workflows des GitHub-Blueprints.
 
 ### Behoben
+- **Kein Zugriffsprotokoll von Apache (#198):** Das Image schrieb jeden Aufruf mit IP-Adresse und Pfad ins Protokoll des
+  Containers. Das ist ausgeschaltet; der Build bricht ab, wenn eines eingeschaltet ist.
 - **Bestandsabgleich mit Funktionsrollen (#169):** Personen, deren Rollen aus Funktionsrollen stammen (Claim Version 2),
   meldete Ident als «ohne Zuweisung» (`unassigned`). Jetzt zählen bei Modulen mit Berechtigungsmanifest die Zuweisungen
   und Plattformrollen, auch gesperrte.

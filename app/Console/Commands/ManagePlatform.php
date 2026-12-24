@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\PlatformAssignment;
 use App\Models\RoleAssignment;
+use App\Portal\OperatorAccess;
 use DateTimeImmutable;
 use DateTimeZone;
 use EduKSX\Core\Problem\ProblemException;
@@ -103,6 +104,8 @@ final class ManagePlatform extends Command
     {
         $r = $platform->run((string) $this->operatorId);
         $deleted = $platform->purge();
+        OperatorAccess::expire((string) $this->operatorId);
+        OperatorAccess::purge();   // beendete Zugänge zum Betreiberbereich (#188)
         app(AccessRegister::class)->expire();   // Anträge auf neue Plattformrechte (#173)
         // Morgenbericht: nur Anzahlen, keine Kennungen
         $open = array_filter(['last' => $r['last'], 'requests' => $r['requests'], 'unsighted' => $r['unsighted'], 'reviews' => $r['reviews'], 'suspended' => $r['suspended']]);

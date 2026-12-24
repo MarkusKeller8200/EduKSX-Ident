@@ -71,12 +71,15 @@ class AppServiceProvider extends ServiceProvider
 
         DataClasses::define([
             'organizations' => ['id' => $i, 'name' => DataClass::Public, 'canton' => DataClass::Public,
-                'lock_version' => $i] + $timestamps,
+                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'lock_version' => $i] + $timestamps,
             'organization_aliases' => ['id' => $i, 'organization_id' => $i, 'alias' => DataClass::Public,
                 'alias_normalized' => DataClass::Public] + $timestamps,
             'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
-                'email' => DataClass::Personal, 'lock_version' => $i] + $timestamps,
+                'email' => DataClass::Personal, 'unassigned_since' => $i, 'lock_version' => $i] + $timestamps,
+            // Einladungen (#152, EL8): Adresse verschlüsselt, Hash mit Schlüssel; beides leer, sobald die Einladung endet (EL9)
+            'invitations' => ['id' => $i, 'organization_id' => $i, 'email' => DataClass::Personal, 'email_hash' => DataClass::Personal, 'token_hash' => DataClass::Secret,
+                'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
                 'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
@@ -87,7 +90,7 @@ class AppServiceProvider extends ServiceProvider
             // Modulverzeichnis (#8): keine Personendaten; Signaturschlüssel geheim (verschlüsselt gespeichert)
             'modules' => ['id' => $i, 'module_key' => $i, 'base_url' => $i, 'webhook_url' => $i,
                 'signing_key' => DataClass::Secret, 'signing_key_previous' => DataClass::Secret, 'active' => $i,
-                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'lock_version' => $i] + $timestamps,
+                'manifest' => DataClass::Public, 'manifest_fetched_at' => $i, 'signing_key_rotated_at' => $i, 'oidc_client_id' => $i, 'account_form' => $i, 'key_pending' => $i, 'lock_version' => $i] + $timestamps,
             // Register der Rechte (#36, E24): Manifest wie im öffentlichen Steckbrief, Freigabe mit Betreiberkürzel
             'module_access_manifests' => ['requested_by' => $i, 'requested_operator' => $i, 'requested_at' => $i, 'requested_against' => $i, 'id' => $i, 'module_id' => $i, 'fingerprint' => $i, 'access' => DataClass::Public,
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
@@ -127,6 +130,9 @@ class AppServiceProvider extends ServiceProvider
                 'valid_from' => $i, 'valid_until' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i,
                 'decided_at' => $i, 'resumed_at' => $i, 'sighted_by' => $i, 'sighted_at' => $i, 'reviewed_by' => $i, 'reviewed_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            // Betreiberpersonen aus dem Portal (#188): Kürzel, beide handelnden Personen und Auftrag
+            'portal_operators' => ['id' => $i, 'account_id' => $i, 'code' => $i, 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'approved_operator' => $i,
+                'decided_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'lock_version' => $i] + $timestamps,
             // Rechte der Dienste (#132): Dienstkonten sind keine Personen; Personenbezug nur über handelnde Konten, nie ein Geheimnis
             'client_bindings' => ['id' => $i, 'client_id' => $i, 'instance_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'bound_organization' => $i,
                 'state' => $i, 'requested_by' => $i, 'requested_operator' => $i, 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i,
@@ -141,7 +147,7 @@ class AppServiceProvider extends ServiceProvider
             'platform_access_changes' => ['id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,
                 'effect' => $i, 'ref' => DataClass::Personal, 'effective_at' => $i],
             // Erster Organisations-Admin (#36 T8, E54): bestätigende Stelle nur als Funktion; Link und Code nur als Hash
-            'first_admin_requests' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'confirming_function' => $i, 'guest_access_id' => $i,
+            'first_admin_requests' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'confirming_function' => $i, 'guest_access_id' => $i, 'assignment_id' => $i,
                 'state' => $i, 'expires_at' => $i, 'decided_at' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             // Ursachen einer Kontosperre aus Zitadel (#36): nur Konto-ID und Art
             'account_locks' => ['account_id' => $i, 'cause' => $i, 'created_at' => $i],

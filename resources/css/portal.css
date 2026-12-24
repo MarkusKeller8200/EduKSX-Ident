@@ -1,0 +1,8 @@
+/* Portal (#150): Farben, Schrift und Abstände nur über die Tokens aus @eduksx/ui (KONZEPT-DESIGN), keine eigenen Farbwerte. */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@eduksx/ui/tokens.css';
+@import '@eduksx/ui/theme.css';
+
+@source '../views';
+@source '../../node_modules/@eduksx/ui/dist';

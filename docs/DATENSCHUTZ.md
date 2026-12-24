@@ -54,6 +54,9 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 | Neue Plattformrechte (#173, FS9) | Der Antrag nennt Konto und Kürzel der antragstellenden Person bis zum Entscheid, höchstens 30 Tage. Danach stehen beide Konten und Kürzel im Sicherheitsprotokoll (1 Jahr); das Kürzel der bestätigenden Person bleibt bei der freigegebenen Fassung bzw. beim Vermerk, solange es sie gibt. Gilt auch für neue fachliche Plattformrollen (#177) und den Vermerk für die E-Mail-Adresse; dessen Entfernen protokolliert Kürzel und einen festen Grund, keinen freien Text | Im Test |
 | Bestandsabgleich ohne Organisation (#169, BA17) | Die Antwort nennt nur Kennung und Status, nie eine Schule. Jede Instanz hat eine Form; die Form ohne Organisation bestätigt eine zweite Person. Eine Instanz erfährt je Konto auch ohne gemeinsame Schule, ob es eine Plattformrolle für ihr Modul hat (`active`, so in BA17 festgelegt) | Im Test |
 | Module ohne Berechtigungsmanifest (#162) | Erhalten Claim Version 1 mit allen Organisationen der Person in diesem Modul; er prüft eine Sperre des Kontos nicht (gesperrte Konten hält dort nur der Anmeldedienst auf). Entfällt mit dem Umstieg des Moduls auf das Rollenmodell | Offen |
+| Portal (#150) | Sitzung nur unter `/portal`, verschlüsselt, ohne IP-Adresse; 30 Minuten Leerlauf, höchstens 12 Stunden. E-Mail-Adressen nur bei gleichen Namen und bei offenen Einladungen; Suche nie in der Adresszeile; keine Statistik, keine fremden Dienste | Im Test |
+| Einladungen (#152) | Adresse verschlüsselt und nur bis zum Ende der Einladung (höchstens 14 Tage), übrige Angaben 30 Tage länger; im Sicherheitsprotokoll nie die Adresse, aber die bestätigte Fassung des Hinweises (5 Jahre) | Im Test |
+| Konten nach abgelehntem Vorschlag (#150) | Nach 30 Tagen in Ident gelöscht, mit Eintrag im Löschregister. Konten nach einer entzogenen Zugehörigkeit und das Konto beim Anmeldedienst: #194 | In Arbeit |
 | Plattformrollen (#36, T8) | Je Zuweisung Konto, Modul, Rolle, Stufe, Gültigkeit, Zustand, handelnde Konten und Kürzel, Auftrag als Referenz; ohne Organisation. Claim `eduksx_platform` nur mit wirksamer Rolle und nur für das Modul der Anmeldung. Sperrstand der Plattform nur mit technischen IDs an die Instanzen dieses Moduls. Beendete Rollen 5 Jahre, bei Löschung des Kontos sofort; Einträge im Sicherheitsprotokoll nennen Konto-IDs und bleiben 1 Jahr | Im Test |
 | Erster Organisations-Admin (#36, T8, E54) | Antrag mit Organisation, vorgesehenem Konto, Funktion der bestätigenden Stelle und Auftragsreferenz, 5 Jahre nach dem Entscheid, bei Löschung des Kontos sofort (Sicherheitsprotokoll mit Konto-ID 1 Jahr). Der Antrag speichert weder Namen noch Adressen; Link und Code nur als Hash, Hülle 30 Tage nach dem Ende. Die Seite `/bestaetigung` setzt keine Cookies; Name (sonst E-Mail-Adresse) der vorgesehenen Person zeigt sie erst nach Link und Code, damit die Schule ein falsch erfasstes Konto erkennt. Die IP-Adresse dient nur der Begrenzung (1 Minute im Cache). Link und Code stellt der Betrieb ausserhalb von Ident zu; Kontaktangaben stehen nur im Auftrag. Die Seite nimmt den Schlüssel nur aus dem Teil der Adresse hinter «#», der keinen Server erreicht | Im Test |
 | Zustellung von Link und Code (#36, T8) | Kanäle, Anbieter und Aufbewahrung der Kontaktangaben ausserhalb von Ident im Vertrag über das Bearbeiten im Auftrag festlegen | Offen |
@@ -102,8 +105,8 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.
 
 **Status: OFFEN**
 
-- Rollen und Rechte: wer sieht und ändert welche Daten?
-- Anmeldung, Mehrfaktor, Protokollierung der Zugriffe.
+- Rollen und Rechte: wer sieht und ändert welche Daten? Im Portal nur mit den Rechten `access.*` der eigenen Schule; der Betrieb nur mit Eintrag auf dem Server oder mit einem Zugang, den eine zweite Betreiberperson genehmigt hat ([BETRIEB.md](BETRIEB.md) §16). Status: Im Test.
+- Anmeldung, Mehrfaktor, Protokollierung der Zugriffe. Im Portal Passkey-Pflicht zum Verwalten; Änderungen und abgewiesene Versuche im Sicherheitsprotokoll. Lesezugriffe auf einzelne Personen durch die Schule: Entscheid offen.
 - Administratorzugänge und Notfallzugriff.
 
 ## 4. Drittanbieter und KI-Dienste

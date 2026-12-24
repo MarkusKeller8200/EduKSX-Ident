@@ -1,5 +1,9 @@
 # EduKSX-Ident – Projektstand
 
+> **Stand 24.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.11 mit eduksx/core 0.12.0-beta.12 und `@eduksx/ui` 0.13.0.
+> 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. 0.4.0 und das Portal (0.7.0) sind
+> im Test, die Erprobung des Portals mit Zitadel steht aus (#191). Die Nachträge darunter zeigen den Verlauf.
+
 > Stand 13.11.2026 (23:30): Brücke 0.1 im Pull Request (#2–#6); gegen das PoC-Zitadel (v4.20.3, Login V2, Edulog-Ersatz)
 > von Anfang bis Ende geprüft. Als Nächstes: S4-Ereignisse an die Module, Portal für Organisations-Admins.
 
@@ -31,22 +35,26 @@
 > und 0.4.0-beta.6 mit dem Bestandsabgleich je Konto (#169) und ohne Token ohne Rollen (#170),
 > danach 0.4.0-beta.7 mit der zweiten Person bei neuen Plattformrechten (#173),
 > 0.4.0-beta.8 mit den Anwendungen ohne Eintrag (#174), 0.4.0-beta.9 mit der zweiten Person bei fachlichen Plattformrollen (#177)
-> und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180).
+> und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180);
+> 0.4.0-beta.11 mit eduksx/core 0.12.0-beta.12 und dem Portal, ab Werk aus (#150–#152, #186–#190).
+
+> Nachtrag 23.12.2026 (abends): Portal für Schulen und Betrieb in `main` (#150, #151, #152, #186–#190), ab Werk aus.
+> Offen: Erprobung mit Zitadel auf test (#191), Mailversand (#192). Die Fragenliste ist entschieden ([Plan](plan/PLAN-150-portal-2026-12.md) «Entscheide»).
 
 ## Umgesetzt
 
 | Bereich | Stand | Seit Version | Konzept |
 |---|---|---|---|
-| Grundgerüst mit eduksx/core | im PR | 0.1.0 | EduKSX-Architektur KONZEPT-IDENT |
-| Organisationen, Konten, Zugehörigkeiten | im PR | 0.1.0 | KONZEPT-IDENT 2.1, I7, I14 |
-| Claims, Edulog-Abbildung, Ereignisse | im PR | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
+| Grundgerüst mit eduksx/core | Erledigt | 0.1.0 | EduKSX-Architektur KONZEPT-IDENT |
+| Organisationen, Konten, Zugehörigkeiten | Erledigt | 0.1.0 | KONZEPT-IDENT 2.1, I7, I14 |
+| Claims, Edulog-Abbildung, Ereignisse | Erledigt | 0.1.0 | KONZEPT-IDENT 2.2, P4–P6 |
 | Umstieg auf eduksx/core 0.8, Datenklassen, OpenAPI-Vertrag, Wiederholschutz | Erledigt | 0.2.0 | Modulvorlage, DB-Standard B2, API-Standard B7 |
-| Brücke für zwei Instanzen: Konto-Anlage gegen Gleichzeitigkeit, `/health` für den Proxy, Migrationsregel (#62) | Im Test | 0.3.0 | VERGLEICH-BRUECKE-AUSFALL-2026-12, [BETRIEB.md](BETRIEB.md) |
-| Historie der Zugehörigkeiten (`data_changes`, `ident:history`, #13) | Im Test | 0.3.0 | DB-Standard A7, B2 |
-| Modulverzeichnis mit Steckbrief, SSRF-Schutz (`ident:module`, #8) | Im Test (PR 73) | 0.3.0 | Plattform S4/S5 |
-| Modulrollen streng nach Schema und Steckbrief (#12) | Im Test (PR 73) | 0.3.0 | oidc-claims.schema.json |
-| S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Im Test (PR 73) | 0.3.0 | Plattform S4, SP6 |
-| Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Im Test (PR 73) | 0.3.0 | KONZEPT-IDENT I7 |
+| Brücke für zwei Instanzen: Konto-Anlage gegen Gleichzeitigkeit, `/health` für den Proxy, Migrationsregel (#62) | Erledigt | 0.3.0 | VERGLEICH-BRUECKE-AUSFALL-2026-12, [BETRIEB.md](BETRIEB.md) |
+| Historie der Zugehörigkeiten (`data_changes`, `ident:history`, #13) | Erledigt | 0.3.0 | DB-Standard A7, B2 |
+| Modulverzeichnis mit Steckbrief, SSRF-Schutz (`ident:module`, #8) | Erledigt | 0.3.0 | Plattform S4/S5 |
+| Modulrollen streng nach Schema und Steckbrief (#12) | Erledigt | 0.3.0 | oidc-claims.schema.json |
+| S4-Ereignisse: Ausgangswarteschlange, Zustellung, Arten (`ident:events`, #9, #10, #51) | Erledigt | 0.3.0 | Plattform S4, SP6 |
+| Entziehen und Rollen ändern (`ident:revoke`, `ident:roles`, #11) | Erledigt | 0.3.0 | KONZEPT-IDENT I7 |
 | Zuweisungen, Claim Version 2, Sperrstand (#36, T1–T4) | Im Test (PR 104) | 0.4.0 | Rollenkonzept Core 1.28, KONZEPT-IDENT IA1–IA7 |
 | Herkunft, Zuordnung je Schule, Überprüfung, Plattformrollen, erster Organisations-Admin (#36, T5–T8) | Im Test | 0.4.0 | Rollenkonzept Core E14, E24, E25, E28, E41, E53, E54 |
 | Zugriffstoken für Dienste mit Art und Rechten (#132) | Im Test | 0.4.0 | Plattform S2, API-Standard C1, Rollenkonzept Core E36, E60, E64 |
@@ -59,18 +67,17 @@
 | Rollen eines Moduls im Modul vergeben, in Ident gespeichert (#183) | In Arbeit (Entwurf, Merge nach 0.4.0) | 0.5.0 | KONZEPT-ROLLEN §8m (RO30); ab Werk aus |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
-| Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Im Test (PR 107) | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
+| Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Erledigt | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
+| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (ab Werk aus) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant
 
-- Folge-Issues aus der Datenschutzprüfung von PR 73: #76 (Schlüsselwechsel mit Frist), #77 (Betreiberbefehle
-  nachvollziehbar), #78 (Bindung an die geprüfte Adresse hinter einem Proxy) – alle `triage`
 - Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
   Ereignisse aus `ident.events.zitadel` abonnieren
-- Portal für Organisations-Admins (Bestätigen, Rollen, Einladungen); bis dahin `php artisan ident:confirm`
+- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Fusszeile, Modulwechsel und Sitemap nach EduKSX-UI (#201), Konten beim Anmeldedienst löschen (#194)
 
 ## Technik
 
-- Laravel 13, PHP 8.5, `eduksx/core`; Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
+- Laravel 13, PHP 8.5, `eduksx/core`; Portal mit Inertia 3, React 19 und `@eduksx/ui` (`routes/portal.php`, `resources/js`). Routen in `routes/api.php` (`/api/v1/zitadel/*`, signiert).
 - Prüfen: `composer ci:check`; PostgreSQL wie im README.

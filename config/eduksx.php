@@ -141,6 +141,22 @@ return [
         'categories' => [
             'ident.hold_' => 'holds',
             'ident.module_role.' => 'sensitive',   // Entscheide 5 Jahre ab dem Eintrag (`roles` rechnete ab dem Ende des Kontos, also bis 10 Jahre); abgewiesene (`ident.module_role_refused`) 1 Jahr (#183, VM14)
+            // Entscheide im Portal (#150–#152, #187) wie Rollenentscheide 5 Jahre; Anmeldung und Ansichten 1 Jahr
+            'ident.portal.member' => 'roles',
+            'ident.portal.assignment' => 'roles',
+            'ident.portal.import' => 'roles',
+            'ident.portal.role' => 'roles',
+            'ident.portal.config' => 'roles',
+            'ident.portal.invitation.accepted' => 'roles',
+            'ident.portal.invitation.declined' => 'roles',
+            'ident.first_admin.invited' => 'roles',   // Betrieb im Auftrag der Schule: gleiche Frist wie deren eigene Entscheide
+            'ident.first_admin.member_confirmed' => 'roles',
+            'ident.operator_access.requested' => 'roles',   // wer Zugang zum Betreiberbereich hat, mit beiden Personen
+            'ident.operator_access.approved' => 'roles',
+            'ident.operator_access.rejected' => 'roles',
+            'ident.operator_access.expired' => 'roles',
+            'ident.operator_access.revoked' => 'roles',
+            'ident.portal_' => 'roles',   // Freischaltung und Sperre je Schule mit Auftrag (VS16)
         ],
         'end_actions' => [],
         'max_days' => 3650,

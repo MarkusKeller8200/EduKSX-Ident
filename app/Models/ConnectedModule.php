@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property ?array<string, mixed> $manifest
  * @property ?Carbon $manifest_fetched_at
  * @property ?Carbon $signing_key_rotated_at
+ * @property bool $key_pending im Portal erfasst, Schlüssel noch nicht ausgestellt (#188)
  * @property ?string $oidc_client_id
  * @property string $account_form Form des Bestandsabgleichs für neue Instanzen (#169)
  */
@@ -41,6 +42,7 @@ class ConnectedModule extends Model
             'signing_key' => 'encrypted',
             'signing_key_previous' => 'encrypted',
             'active' => 'boolean',
+            'key_pending' => 'boolean',
             'manifest' => 'array',
             'manifest_fetched_at' => 'datetime',
             'signing_key_rotated_at' => 'datetime',

@@ -1,16 +1,16 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Meilenstein 0.4.0 im Beta-Test.
+Stand: **24.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Meilensteine 0.4.0 und 0.7.0 (Portal) im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe 2026-12-22)
+## Start nächster Chat (Übergabe 2026-12-24)
 
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.10** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177 und #180; sie
+  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.11** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.12) plus `'ident.hold_' => 'holds'`
@@ -40,16 +40,30 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.10; Me
 | #183 | 0.5.0 | In Arbeit | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): auf eigenem Branch vorgebaut, Entwurf eines Pull Requests, **Merge erst nach der fertigen 0.4.0**; ab Werk aus. Wahl W1–W19 und Nachweis der Sitzung vorläufig in KONZEPT-ROLLEN VM22, Bestätigung offen; Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
-| #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
+| #150, #151, #152 | 0.7.0 | Im Test | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
+| #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
+| #198 | 0.4.0 | Im Test | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test nach dem Update prüfen und alte Protokolle löschen |
+| #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
+| #192 | 0.8.0 | In Arbeit | Mails gebaut, ab Werk aus; offen sind Vertrag, Absender und Sammelversand über 50 mit zweiter Person |
+| #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
+| #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
+| #201 | 0.8.0 | `triage` | Fusszeile (Quellcode der laufenden Version), Modulwechsel und Sitemap an EduKSX-UI angleichen |
+| #155 | – | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
+| #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
+| #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig |
-| #110, #112 | – | Im Test | Startseite auf test prüfen |
-| #68 | – | In Arbeit | Folgenabschätzung: Prüfung durch Fachperson und Einreichen offen |
+| #112 | 0.4.0 | Im Test | Startseite auf test prüfen |
+| #110 | – | `triage` | Durch #112 abgelöst (Startseite statt 404); Vorschlag: als «Nicht geplant» schliessen |
+| #68 | – | geschlossen, ZU PRÜFEN | Testliste abgehakt, die Folgenabschätzung nennt die Prüfung durch die Fachperson aber weiterhin OFFEN: eines von beiden stimmt nicht |
 
 Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/PRUEFUNG-0-4-0-testlisten-2026-12.md).
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 **Hinweise für die Arbeit**
+- Portal: Rechte nur über `App\Portal\PortalContext`, Schritte über `attempt()` im Controller, jede neue Seite in
+  `PortalSitemap`. Tests mit `Tests\Support\PortalFixtures`; sie brauchen keine gebauten Dateien. Oberfläche:
+  `npm run build` prüft Typen und baut.
 - Tests schliessen Module mit `connectModule()` (tests/TestCase.php) an; ohne angeschlossenes Modul weist die
   Bestätigung Rollen ab (#12). TestCase ersetzt die Namensauflösung des SSRF-Schutzes.
 - Ereignisse nur über `App\Outbox\IdentEvents` innerhalb der Transaktion der Änderung auslösen.
@@ -63,6 +77,27 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 24.12.2026 – Prüfung der Verwaltung
+
+| Punkt | Status |
+|---|---|
+| Portal gegen EduKSX-UI geprüft (24 Seiten, ohne Einzelseiten zu Schule, Modul und Einladung; hell am Desktop und dunkel auf dem Handy, axe-core WCAG 2.1 AA): nur der Kontrast der Wortmarke aus `@eduksx/ui` (EduKSX-UI #266) | Erledigt 🟢 |
+| Abweichungen bei Fusszeile, Modulwechsel und Sitemap als #201 | Offen |
+| Projektstand, Übergabe, Issues #38, #92, #110, #112, #150–#152, #155, #190, #192, #193 und Meilensteine 0.6.0, 0.7.0 nachgeführt | Erledigt 🟢 |
+| Meilenstein 0.3.0: alle Issues geschlossen, nie einzeln veröffentlicht; schliessen oder veröffentlichen | Offen |
+| Konzept im Architektur-Repository: 15 Abweichungen des Portals (EduKSX-Architektur #412) | Offen |
+
+### Sitzung 23.12.2026 (abends) – Portal (#150–#152, #186–#190)
+
+| Punkt | Status |
+|---|---|
+| Portal gebaut, Auflagen der Datenschutzprüfung umgesetzt, gemergt mit PR 196 | Im Test |
+| Zweite Runde: 14 Mängel behoben, zweite Admin-Person über die vorgesetzte Stelle (#188), Mails ab Werk aus (#192), alte Admin-Rollen (#103); Befunde B1–B13 im Plan | Im Test |
+| Dritte Runde: Erste Person einer Schule ohne Edulog, Konto für Betreiberpersonen (#188), Befunde C1–C6 und D1–D7 im Plan | Im Test |
+| Fragenliste: alle 15 Entscheide getroffen, siehe Plan «Entscheide» | Erledigt 🟢 |
+| Aus den Entscheiden: Betreiberpersonen und Module im Portal, Link und Code von zwei Betreiberpersonen (#188) | Im Test |
+| Erprobung auf test (#191) | Offen |
 
 ### Sitzung 23.12.2026 – Dienste nach KONZEPT-ROLLEN §8i (#132)
 
@@ -132,6 +167,7 @@ Bericht: [pruefung/PRUEFUNG-118-passkeys-zitadel-schulkonten-2026-12.md](pruefun
 - Kachel Markus: erster PR mit T1–T4, T5–T8 folgen je als eigener PR unter #36. Kachel: Manifest der Rechte als
   Abschnitt `access` im Steckbrief (Architektur PR 268 IA7, Core #344).
 - Gebaut gegen eduksx/core `dev-main as 0.9.0`, seit dem Release v0.9.0 auf `^0.9` umgestellt.
+- Lokal ansehen: `docker compose up -d --build --wait` (README «Lokal in Docker»), ohne Entwicklungswerkzeuge und Tests.
 - Lokal testen: `composer install` scheitert an phpstan (nur dist); Abhängigkeiten ohne larastan in einem Hilfsordner
   installieren (`COMPOSER_PREFER_SOURCE=1 composer remove --dev larastan/larastan`), `vendor/` herüberholen, Tests mit
   Docker `php:8.5-cli`. PHPStan nur in der CI.

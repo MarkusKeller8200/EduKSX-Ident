@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  *
  *     php artisan ident:module add glossary --url=https://glossary.eduksx.ch [--webhook=…]
  *     php artisan ident:module list | show glossary | refresh [glossary]
+ *     php artisan ident:module issue-key glossary   (erster Schlüssel eines im Portal erfassten Moduls, #188)
  *     php artisan ident:module rotate-key glossary | finish-rotation glossary
  *     php artisan ident:module approve-access glossary --fingerprint=<Fassung> [--by=<Konto> --order=<Referenz>]
  *     php artisan ident:module confirm-access glossary --fingerprint=<Fassung> --by=<anderes Konto> --order=<Referenz>   (#173)
@@ -30,7 +31,7 @@ final class ManageModule extends Command
 {
     use RequiresOperator;
 
-    protected $signature = 'ident:module {action : add, list, show, refresh, rotate-key, finish-rotation, deactivate, activate, approve-access, confirm-access, reject-access, set-client}
+    protected $signature = 'ident:module {action : add, list, show, refresh, issue-key, rotate-key, finish-rotation, deactivate, activate, approve-access, confirm-access, reject-access, set-client}
         {module? : Modulschlüssel aus dem Modulregister} {--url= : Basisadresse (add)} {--webhook= : Webhook-Ziel (add, sonst Basisadresse + Empfangspfad)}
         {--fingerprint= : Fassung des Berechtigungsmanifests (approve-access, confirm-access, reject-access)} {--by= : Handelndes Konto, wenn eine Plattformrolle geschützte Rechte gewinnt} {--order= : Referenz des Auftrags dazu} {--client-id= : Client-ID der Anwendung in Zitadel (set-client)}
         {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR; nicht für list, show, refresh)}';
@@ -49,6 +50,7 @@ final class ManageModule extends Command
                 'list' => $this->list(),
                 'refresh' => $this->refresh($directory),
                 'show' => $this->show($this->module()),
+                'issue-key' => $this->issue($directory),
                 'rotate-key' => $this->rotate($directory),
                 'finish-rotation' => $this->done($directory->finishRotation($this->module()), 'rotation_finished', 'Schlüsselwechsel abgeschlossen; nur noch der neue Schlüssel gilt.'),
                 'deactivate' => $this->done($directory->setActive($this->module(), false), 'deactivated', 'Deaktiviert: keine Ereignisse mehr an dieses Modul.'),
@@ -71,8 +73,27 @@ final class ManageModule extends Command
         }
         $webhook = $this->option('webhook');
         [$module, $secret] = $directory->register($this->key(), $url, is_string($webhook) && $webhook !== '' ? $webhook : null);
-        $this->audit('module.added', null, ['module' => $module->module_key]);
+        $this->audit('module.added', null, ['module' => $module->module_key, 'url' => $module->base_url]);
         $this->show($module);
+
+        return $this->printSecret('Signaturschlüssel (im Modul als EDUKSX_EVENTS_KEYS eintragen):', $secret);
+    }
+
+    private function issue(ModuleDirectory $directory): int
+    {
+        $module = $this->module();
+        $this->line("Basisadresse: {$module->base_url}");
+        $this->line('Webhook:      '.$module->webhook_url);
+        if ($module->key_pending) {
+            // Kontrolle ausserhalb des Portals: Dorthin gehen die Ereignisse mit Personendaten
+            if (! $this->confirm('Gehört diese Adresse zum Modul?')) {
+                return $this->reject('Kein Schlüssel ausgestellt. Die Adresse lässt sich im Portal berichtigen: Modul nochmals erfassen.');
+            }
+            $directory->refresh($module);
+        }
+        $secret = $directory->issueKey($module);
+        $this->audit('module.key_issued', null, ['module' => $module->module_key, 'url' => $module->base_url]);
+        $this->line('Danach einschalten: ident:module activate '.$module->module_key.' oder im Portal.');
 
         return $this->printSecret('Signaturschlüssel (im Modul als EDUKSX_EVENTS_KEYS eintragen):', $secret);
     }
@@ -246,7 +267,7 @@ final class ManageModule extends Command
         $this->line('Webhook:      '.($m->webhook_url ?? '–'));
         $this->line('Rollen:       '.(implode(', ', $m->roles()) ?: '–'));
         $this->line('Abonniert:    '.(implode(', ', $m->eventsConsumed()) ?: '–'));
-        $this->line('Schlüssel:    '.($m->signing_key_previous !== null ? 'Wechsel läuft (zwei gültig)' : 'einer gültig'));
+        $this->line('Schlüssel:    '.($m->key_pending ? 'noch nicht ausgestellt (issue-key)' : ($m->signing_key_previous !== null ? 'Wechsel läuft (zwei gültig)' : 'einer gültig')));
         $this->line('Client-ID:    '.($m->oidc_client_id ?? '–'));
         $register = app(AccessRegister::class);
         $this->line('Rechte:       '.($register->current($m)->fingerprint ?? 'kein freigegebenes Manifest (Claim Version 1)')

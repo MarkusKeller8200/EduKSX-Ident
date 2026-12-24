@@ -16,7 +16,7 @@ welche Rollen sie in den Modulen hat:
 | Antwort `RetrieveIdentityProviderIntent` (Login V2) | `POST /api/v1/zitadel/edulog-intent` | Edulog-Attribute abbilden, Lernende und unbekannte Rolle abweisen, Vorschläge anlegen |
 | Ereignisse `user.removed`, `user.deactivated`, `user.locked`, `user.human.profile.changed` u. a. (`ident.events.zitadel`) | `POST /api/v1/zitadel/events` | Konto löschen bzw. Ereignisse `ident.user.*` an die Module |
 
-Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin (bzw. bis zum Portal die Plattform mit
+Aus Edulog entsteht nur ein **Vorschlag**; erst ein Organisations-Admin im Portal (bzw. die Plattform mit
 `php artisan ident:confirm <id> --role=glossary:reader`) bestätigt. Wer wann bestätigt, abgelehnt oder Rollen
 geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürzeln:
 `php artisan ident:organization "Sekundarschule Musterhausen" --alias=SMH --canton=ZH`. Entziehen und Rollen ändern:
@@ -48,6 +48,10 @@ gescheiterte Lösch- und Entzugsereignisse meldet `ident:events report` täglich
 Ändernde Befehle verlangen das Kürzel der Betreiberperson (`--operator=mk` oder `IDENT_OPERATOR`) und stehen im
 Sicherheitsprotokoll (#77).
 
+**Portal (#150):** Schulen verwalten unter `/portal` Personen, Rollen, Einladungen und die Zuordnung je Modul, der Betrieb
+seine Schulen und Module. Laravel mit Inertia, React und `@eduksx/ui`. Ab Werk aus (`IDENT_PORTAL_ENABLED`); Einrichten
+und Freischalten je Schule: [docs/BETRIEB.md](docs/BETRIEB.md) §16.
+
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
 Die Brücke läuft in zwei Instanzen an derselben Datenbank; der Proxy prüft jede über `GET /health` (nicht `/up`).
@@ -55,8 +59,42 @@ Einzelheiten, Migrationsregel und Verhalten bei Totalausfall: [docs/BETRIEB.md](
 
 ## Entwicklung
 
-PHP 8.5, Composer. `composer install`, `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
+PHP 8.5, Composer, Node 26. `composer install`, `npm ci`, `npm run build` (prüft auch die Typen), `.env` aus `.env.example`, `php artisan key:generate`, `php artisan migrate --seed`.
 Prüfen: `composer ci:check`; PostgreSQL: `DB_CONNECTION=pgsql DB_DATABASE=… composer test`.
+
+### Lokal in Docker
+
+Braucht nur Docker Desktop, weder PHP noch Node noch eine `.env`. Im Ordner des Repositorys bauen und starten, auch nach
+jeder Änderung am Code:
+
+```powershell
+docker compose up -d --build --wait
+```
+
+Den neusten Stand von GitHub holen, das Image neu bauen und den Container ersetzen, in einem Schritt:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File docker\aktualisieren.ps1
+```
+
+Das Skript bleibt auf dem ausgecheckten Branch, `-Branch main` wechselt. Mit `-Ordner C:\Pfad` klont es in einen neuen
+Ordner. Die Datenbank und eigene Änderungen im Ordner bleiben erhalten.
+
+Danach läuft Ident im Container `eduksx-ident` auf <http://localhost:8081> (nur auf diesem Rechner), das Portal unter <http://localhost:8081/portal>.
+Die Datenbank wird beim Start angelegt und nachgeführt; Schlüssel und Datenbankpasswort entstehen beim ersten Start in
+einem Docker-Volume.
+
+| Zweck | Befehl |
+| --- | --- |
+| Erfundene Schulen anlegen | `docker compose exec app php artisan db:seed` |
+| Protokoll ansehen | `docker compose logs -f app` |
+| Anhalten, Daten behalten | `docker compose down` |
+| Alles löschen, auch die Datenbank | `docker compose down -v` |
+| Anderer Port | `IDENT_PORT=8085` in `.env` |
+
+Ohne Zitadel sind Startseite, Anmeldeseite und Informationsseiten sichtbar, die Verwaltung dahinter nicht. Für die Anmeldung
+die Werte aus [docs/BETRIEB.md](docs/BETRIEB.md) §16a in `.env` setzen (`IDENT_ISSUER` mit https). Warteschlange und Planer
+laufen lokal nicht mit; bei Bedarf `docker compose exec app php artisan queue:work` bzw. `schedule:work`.
 
 ## Mitmachen
 

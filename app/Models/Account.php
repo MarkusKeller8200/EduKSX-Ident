@@ -6,6 +6,7 @@ use EduKSX\Core\Eloquent\OptimisticLocking;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Konto einer Person: eindeutig über `issuer` + `subject` (DB-Standard B4); bei Edulog zusätzlich über die
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?string $edulog_tech_id
  * @property ?string $display_name
  * @property ?string $email
+ * @property ?Carbon $unassigned_since abgelehnter Vorschlag, keine Zugehörigkeit (#150)
  */
 class Account extends Model
 {

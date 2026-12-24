@@ -503,12 +503,15 @@ final class RoleAssignmentsTest extends TestCase
         DB::table('role_assignments')->delete();
         $migration = require database_path('migrations/2026_12_18_170000_role_assignments.php');
         $notices = require database_path('migrations/2026_12_18_220000_access_notices.php');   // verweist auf role_assignments
+        $second = require database_path('migrations/2026_12_24_010000_second_admin.php');
         DB::table('account_locks')->delete();
         Schema::dropIfExists('assignment_token_ids');   // spätere Tabelle mit Verweis auf role_assignments (#183)
+        $second->down();
         $notices->down();
         $migration->down();
         $migration->up();
         $notices->up();
+        $second->up();
 
         $assignment = RoleAssignment::query()->sole();
         $this->assertSame(['org_admin', RoleAssignment::ACTIVE, ['organization' => strtolower((string) $this->schuleA->id)]],
