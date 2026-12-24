@@ -34,3 +34,4 @@ if (-not (Test-Path compose.yaml)) { Write-Host 'Abgebrochen: Dieser Branch enth
 Aufruf docker @('compose', 'up', '-d', '--build', '--wait') 'Bauen oder Starten fehlgeschlagen. Protokoll: docker compose logs app'
 
 Write-Host "`nLäuft: http://$((docker compose port app 80) -replace '127.0.0.1', 'localhost')/portal (Stand $(git log -1 --format='%h, %cd' --date=format:'%d.%m.%Y %H:%M'))" -ForegroundColor Green
+Write-Host "Anmelden: $(Join-Path (Get-Location) 'docker\lokal\ausgabe\anmeldung.txt')"

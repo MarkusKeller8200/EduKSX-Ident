@@ -86,15 +86,23 @@ einem Docker-Volume.
 
 | Zweck | Befehl |
 | --- | --- |
-| Erfundene Schulen anlegen | `docker compose exec app php artisan db:seed` |
 | Protokoll ansehen | `docker compose logs -f app` |
 | Anhalten, Daten behalten | `docker compose down` |
-| Alles löschen, auch die Datenbank | `docker compose down -v` |
-| Anderer Port | `IDENT_PORT=8085` in `.env` |
+| Alles löschen und neu einrichten (neue Einmalpasswörter) | `docker compose down -v`, dann wieder starten |
+| Anderer Port für Ident | vor dem ersten Start `IDENT_PORT=8085` in `.env` |
 
-Ohne Zitadel sind Startseite, Anmeldeseite und Informationsseiten sichtbar, die Verwaltung dahinter nicht. Für die Anmeldung
-die Werte aus [docs/BETRIEB.md](docs/BETRIEB.md) §16a in `.env` setzen (`IDENT_ISSUER` mit https). Warteschlange und Planer
-laufen lokal nicht mit; bei Bedarf `docker compose exec app php artisan queue:work` bzw. `schedule:work`.
+**Anmelden:** Zitadel läuft mit, in derselben Version wie auf test. Beim ersten Start entstehen eine freigeschaltete Schule mit
+erfundenen Personen und zwei Konten, die Schule und Betrieb verwalten. Einmalpasswörter, Passkey-Links und die Schritte
+stehen in `docker/lokal/ausgabe/anmeldung.txt` (git ignoriert die Datei). Die Verwaltung verlangt einen Passkey, z. B. mit
+Windows Hello. Der Browser warnt einmal vor dem selbst erstellten Zertifikat von `https://localhost:8443`.
+
+Bricht das Einrichten beim ersten Start ab, hilft nur ein Neuanfang mit `docker compose down -v`. Das löscht auch die lokale
+Datenbank.
+
+Belegt sind die Ports 8081 (Ident), 8443 (Zitadel) und 8083 (Anmeldeseite). Die lokale Umgebung ruft die Ziele von Ident für
+Claims und Ereignisse nicht aus Zitadel auf, und Warteschlange und Planer laufen nicht mit (bei Bedarf
+`docker compose exec app php artisan queue:work` bzw. `schedule:work`). Die Schritte für test und prod stehen in
+[docs/BETRIEB.md](docs/BETRIEB.md) §16a.
 
 ## Mitmachen
 
