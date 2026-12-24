@@ -7,6 +7,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Lokale Anmeldeseite im EduKSX-Aussehen:** Logo, Farben und Texte wie auf test, ohne den Namen des Anmeldedienstes und ohne
+  Selbstregistrierung (`docker/lokal/gestaltung.php`).
 - **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.
   Einmalpasswörter in `docker/lokal/ausgabe/anmeldung.txt`, nur auf dem eigenen Rechner (README «Lokal in Docker»).
 - **Portal: Kopf- und Fusszeile nach EduKSX-UI (#201):** Modulwechsel in der Kopfzeile mit den Modulen, in denen die Person an der

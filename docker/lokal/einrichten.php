@@ -17,10 +17,6 @@ use Illuminate\Support\Facades\Http;
 const ABLAGE = '/schluessel/';
 const AUSGABE = '/ausgabe/anmeldung.txt';
 
-if (is_file(ABLAGE.'portal_operators')) {
-    exit(0);
-}
-
 require '/var/www/html/vendor/autoload.php';
 (require '/var/www/html/bootstrap/app.php')->make(Kernel::class)->bootstrap();
 
@@ -28,6 +24,12 @@ $portal = (string) config('app.url').'/portal/anmelden';
 $zitadel = fn (): PendingRequest => Http::baseUrl('http://zitadel:8080')->withToken(trim((string) file_get_contents(ABLAGE.'zitadel/admin.pat')))
     ->withHeaders(['Host' => parse_url((string) config('ident.issuer'), PHP_URL_HOST).':'.parse_url((string) config('ident.issuer'), PHP_URL_PORT), 'X-Forwarded-Proto' => 'https'])
     ->acceptJson()->throw();
+
+require __DIR__.'/gestaltung.php';
+
+if (is_file(ABLAGE.'portal_operators')) {
+    exit(0);
+}
 
 // Passkey als eindeutiger Beleg: kein U2F als zweiter Faktor (BETRIEB §16a Nr. 1)
 $policy = $zitadel()->get('/admin/v1/policies/login')->json('policy');
@@ -94,7 +96,7 @@ foreach ($people as $person) {
     array_push($lines, $person['name'].' (Schule und Betrieb)', '  Anmeldename:    '.$person['email'], '  Einmalpasswort: '.$person['password'],
         '  Passkey-Link:   http://localhost:8083/ui/v2/login/passkey/set?loginName='.rawurlencode($person['email']), '');
 }
-array_push($lines, 'Zitadel verwalten: '.config('ident.issuer').'/ui/console', '  Anmeldename:    zitadel-admin', '  Einmalpasswort: '.trim((string) file_get_contents(ABLAGE.'zitadel_admin')), '');
+array_push($lines, 'Anmeldedienst verwalten: '.config('ident.issuer').'/ui/console', '  Anmeldename:    betrieb-admin', '  Einmalpasswort: '.trim((string) file_get_contents(ABLAGE.'zitadel_admin')), '');
 file_put_contents(AUSGABE, implode("\r\n", $lines));
 
 file_put_contents(ABLAGE.'portal_client_id', $app['clientId']);
