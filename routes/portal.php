@@ -26,7 +26,7 @@ $module = '[a-z][a-z0-9_-]{0,59}';
 $right = fn (string ...$rights): string => 'portal:school'.($rights === [] ? '' : ','.implode(',', $rights));
 
 // Ohne Anmeldung
-Route::get('seiten', [InfoController::class, 'sitemap'])->name('sitemap');
+Route::get('sitemap', [InfoController::class, 'sitemap'])->name('sitemap');
 Route::get('info/{seite}', [InfoController::class, 'show'])->whereIn('seite', array_keys(InfoPages::PAGES))->name('info');
 
 Route::get('anmelden', [LoginController::class, 'show'])->name('login');

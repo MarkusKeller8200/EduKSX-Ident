@@ -74,7 +74,7 @@
 
 - Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
   Ereignisse aus `ident.events.zitadel` abonnieren
-- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Fusszeile, Modulwechsel und Sitemap nach EduKSX-UI (#201), Konten beim Anmeldedienst löschen (#194)
+- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Baustein `Sitemap` aus EduKSX-UI übernehmen (#201), Abfrage der eigenen Module (#203), Konten beim Anmeldedienst löschen (#194)
 
 ## Technik
 

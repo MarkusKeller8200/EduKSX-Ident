@@ -488,18 +488,20 @@ class PortalOperatorTest extends TestCase
         foreach (array_keys(InfoPages::PAGES) as $page) {
             $this->page("/portal/info/{$page}", 'info', fn (AssertableInertia $p) => $p->has('page.title')->has('page.sections.0.title')->has('footer.groups', 3));
         }
+        $version = trim((string) file_get_contents(base_path('VERSION')));
+        $this->page('/portal/info/hilfe', 'info', fn (AssertableInertia $p) => $p->where('footer.source', InfoPages::REPOSITORY."/tree/v{$version}")->where('modules', []));
         $this->get('/portal/info/gibt-es-nicht')->assertNotFound();
     }
 
     public function test_every_page_is_in_the_sitemap(): void
     {
         $this->assertSame([], PortalSitemap::missing());
-        $areas = fn (): array => array_column($this->page('/portal/seiten', 'sitemap')->inertiaProps('groups'), 'area');
+        $areas = fn (): array => array_column($this->page('/portal/sitemap', 'sitemap')->inertiaProps('groups'), 'area');
         $this->assertSame(['public'], $areas());
         $this->operators("op-a:{$this->anna->id}");
         $this->signIn($this->anna);
         $this->assertSame(['person', 'school', 'operator', 'public'], $areas());
-        foreach ($this->get('/portal/seiten')->inertiaProps('groups') as $group) {
+        foreach ($this->get('/portal/sitemap')->inertiaProps('groups') as $group) {
             foreach ($group['pages'] as $page) {
                 $this->get($page['href'])->assertOk();
             }

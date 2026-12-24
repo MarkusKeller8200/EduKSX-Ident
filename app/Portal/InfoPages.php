@@ -26,7 +26,7 @@ final class InfoPages
         'schnittstelle' => ['Schnittstelle', 'Beschreibung der API von Ident.'],
         'entwicklung' => ['Hinweise für die Entwicklung', 'Mitarbeiten und Module anschliessen.'],
         'ki' => ['Einsatz von KI', 'Wo KI im Spiel ist und wo nicht.'],
-        'lizenzen' => ['Quellcode und Lizenzen', 'Freie Software und Daten.'],
+        'lizenzen' => ['Lizenzen', 'Freie Software und Daten.'],
     ];
 
     public function __construct(private readonly Settings $settings) {}
@@ -38,6 +38,14 @@ final class InfoPages
         return is_file($file) ? trim((string) file_get_contents($file)) : '';
     }
 
+    /** Quellcode der laufenden Version (AGPL-3.0 §13): der Tag, den das Release anlegt. */
+    public static function source(): string
+    {
+        $version = self::version();
+
+        return $version === '' ? self::REPOSITORY : self::REPOSITORY."/tree/v{$version}";
+    }
+
     /** @return list<array{title: string, links: list<array{label: string, href: string, text: string}>}> */
     public static function footer(): array
     {
@@ -45,7 +53,7 @@ final class InfoPages
         $away = fn (string $label, string $href): array => ['label' => $label, 'href' => $href, 'text' => ''];
 
         return [
-            ['title' => 'Hilfe', 'links' => [$link('hilfe'), $link('neu'), ['label' => 'Alle Seiten', 'href' => route('portal.sitemap', [], false), 'text' => ''],
+            ['title' => 'Hilfe', 'links' => [$link('hilfe'), $link('neu'), ['label' => 'Sitemap', 'href' => route('portal.sitemap', [], false), 'text' => ''],
                 $away('Fehler melden', self::REPOSITORY.'/issues')]],
             ['title' => 'Rechtliches', 'links' => [$link('datenschutz'), $link('rechtliches'), $link('impressum'), $link('ki')]],
             ['title' => 'Technik', 'links' => [$link('schnittstelle'), $link('entwicklung'), $link('lizenzen'), $away('Projekt unterstützen', self::SUPPORT)]],
@@ -174,7 +182,7 @@ final class InfoPages
     private function licences(): array
     {
         return [
-            ['title' => 'Quellcode', 'text' => ['EduKSX-Ident steht unter der GNU Affero General Public License, Version 3 (AGPL-3.0). Sie dürfen den Quellcode lesen, nutzen und ändern.'], 'links' => [['label' => 'Quellcode', 'href' => self::REPOSITORY], ['label' => 'Lizenztext', 'href' => self::REPOSITORY.'/blob/main/LICENSE']]],
+            ['title' => 'Quellcode', 'text' => ['EduKSX-Ident steht unter der GNU Affero General Public License, Version 3 (AGPL-3.0). Sie dürfen den Quellcode lesen, nutzen und ändern.'], 'links' => [['label' => 'Quellcode dieser Version', 'href' => self::source()], ['label' => 'Lizenztext', 'href' => self::REPOSITORY.'/blob/main/LICENSE']]],
             ['title' => 'Verwendete Software', 'text' => ['Das Portal baut auf freier Software anderer auf. Die Liste nennt alle Bausteine mit ihrer Lizenz.'], 'links' => [['label' => 'Verwendete Bausteine', 'href' => self::REPOSITORY.'/blob/main/docs/LIZENZEN.md']]],
             ['title' => 'Daten', 'text' => ['Angaben zu Personen und Schulen im Portal sind nicht frei: Sie gehören den Schulen und stehen unter keiner offenen Lizenz.']],
         ];
