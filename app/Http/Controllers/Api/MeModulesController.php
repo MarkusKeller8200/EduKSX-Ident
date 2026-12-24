@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Access\MemberModules;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
-use App\Models\ModuleRole;
 use App\Zitadel\AccessToken;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  */
 final class MeModulesController
 {
-    public function __invoke(Request $request, AccessToken $tokens): JsonResponse
+    public function __invoke(Request $request, AccessToken $tokens, MemberModules $modules): JsonResponse
     {
         $token = (string) $request->bearerToken();
         if ($token === '') {
@@ -36,25 +36,21 @@ final class MeModulesController
         $account = Account::query()->where('issuer', config('ident.issuer'))->where('subject', (string) $claims['sub'])->first();
         $membership = $account === null ? null : Membership::query()->where('account_id', $account->id)
             ->where('organization_id', $organization)->where('status', Membership::CONFIRMED)->first();
-        if ($membership === null) {
+        if ($account === null || $membership === null) {
             // gleiche Antwort für unbekanntes Konto und fremde Organisation: nichts über andere preisgeben
             throw new ProblemException(403, 'not_a_member', 'Keine bestätigte Zugehörigkeit zu dieser Organisation.');
         }
 
-        $keys = ModuleRole::query()->where('membership_id', $membership->id)->distinct()->pluck('module')->all();
-        $modules = ConnectedModule::query()->active()->whereIn('module_key', $keys)->get()
-            ->map(fn (ConnectedModule $m) => self::entry($m))
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+        $entries = array_map(fn (array $m): array => self::entry($m['module'], $m['name']), $modules->of($account, $membership));
 
-        return response()->json(['organization' => $organization, 'modules' => $modules])
+        return response()->json(['organization' => $organization, 'modules' => $entries])
             ->header('Cache-Control', 'no-store');
     }
 
     /** @return array{module: string, name: string, url: string, icon?: string} */
-    private static function entry(ConnectedModule $module): array
+    private static function entry(ConnectedModule $module, string $name): array
     {
         $manifest = $module->manifest ?? [];
-        $name = is_string($manifest['name'] ?? null) && $manifest['name'] !== '' ? mb_substr($manifest['name'], 0, 100) : $module->module_key;
         $base = rtrim($module->base_url, '/');
         $entry = ['module' => $module->module_key, 'name' => $name, 'url' => $base];
         $icon = $manifest['icon'] ?? null;

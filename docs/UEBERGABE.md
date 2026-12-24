@@ -48,7 +48,7 @@ Stand: **24.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Me
 | #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
 | #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
 | #201 | 0.8.0 | Im Test | Quellcode der laufenden Version in der Fusszeile, Modulwechsel, Sitemap unter `/portal/sitemap`; offen nur der Baustein `Sitemap`, er fehlt in `@eduksx/ui` 0.13.0 |
-| #203 | 0.5.0 | `triage` | `GET /api/v1/me/modules` übersieht Module aus Zuweisungen; im Portal schon richtig (`PortalModules`) |
+| #203 | 0.4.0 | Im Test | `GET /api/v1/me/modules` nennt auch Module aus Zuweisungen; gemeinsame Regel mit dem Portal in `App\Access\MemberModules` |
 | #155 | – | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
 | #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
 | #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
