@@ -65,7 +65,7 @@ services:
             ZITADEL_EXTERNALSECURE: 'true'
             ZITADEL_TLS_ENABLED: 'false'
             ZITADEL_FIRSTINSTANCE_ORG_NAME: EduKSX lokal
-            ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
+            ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: betrieb-admin
             ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: 'true'
             ZITADEL_FIRSTINSTANCE_PATPATH: /schluessel/zitadel/admin.pat
             ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: einrichtung
@@ -79,6 +79,8 @@ services:
             ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:8083/ui/v2/login/
             ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:8083/ui/v2/login/login?authRequest=
             ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:8083/ui/v2/login/logout?post_logout_redirect=
+            ZITADEL_WEBAUTHNNAME: EduKSX   # Name, den der Browser beim Passkey zeigt
+            ZITADEL_SYSTEMDEFAULTS_MULTIFACTORS_OTP_ISSUER: EduKSX
             ZITADEL_TELEMETRY_ENABLED: 'false'
         volumes:
             - schluessel:/schluessel
@@ -93,18 +95,19 @@ services:
         entrypoint: ['sh', '-c', 'export ZITADEL_SESSION_COOKIE_SECRET="$$(cat /schluessel/zitadel_cookie)"; exec /app/entrypoint.sh node apps/login/server.js']
         user: '0'   # liest das Token, das Zitadel nur für sich lesbar ablegt
         depends_on:
-            zitadel:
-                condition: service_healthy
+            einrichtung:   # liest die Gestaltung beim Start
+                condition: service_completed_successfully
         environment:
             ZITADEL_API_URL: http://zitadel:8080
             NEXT_PUBLIC_BASE_PATH: /ui/v2/login
             ZITADEL_SERVICE_USER_TOKEN_FILE: /schluessel/zitadel/login-client.pat
             CUSTOM_REQUEST_HEADERS: Host:localhost:8443,X-Forwarded-Proto:https
+            NEXT_PUBLIC_APPLICATION_NAME: EduKSX
             NEXT_TELEMETRY_DISABLED: '1'
         volumes:
             - schluessel:/schluessel:ro
 
-    # Einmal: Datenbank anlegen, Anwendung «Portal», Testkonten und erfundene Schule
+    # Aussehen der Anmeldeseite. Einmal: Datenbank anlegen, Anwendung «Portal», Testkonten und erfundene Schule
     einrichtung:
         <<: *ident
         command: ['php', '/lokal/einrichten.php']
@@ -125,7 +128,7 @@ services:
             - sh
             - -ec
             - |
-                a2enmod -q ssl proxy proxy_http
+                a2enmod -q ssl proxy proxy_http substitute
                 cp /schluessel/tls.crt /usr/local/share/ca-certificates/lokal.crt && update-ca-certificates > /dev/null
                 exec apache2-foreground
         depends_on:
