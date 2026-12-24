@@ -1,10 +1,10 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Meilenstein 0.4.0 im Beta-Test.
+Stand: **24.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Meilensteine 0.4.0 und 0.7.0 (Portal) im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe 2026-12-22)
+## Start nächster Chat (Übergabe 2026-12-24)
 
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
@@ -44,11 +44,17 @@ Stand: **23.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Me
 | #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
 | #198 | 0.4.0 | Im Test | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test nach dem Update prüfen und alte Protokolle löschen |
 | #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
-| #192, #193, #194 | 0.8.0 | `triage` | Einladungen per Mail und Sammelversand; gemeinsamer Baustein aus Core und UI; Konten beim Anmeldedienst löschen |
-| #103 | – | `triage` | Zwei Wege zum Organisations-Admin gleich halten; Entscheid offen |
+| #192 | 0.8.0 | In Arbeit | Mails gebaut, ab Werk aus; offen sind Vertrag, Absender und Sammelversand über 50 mit zweiter Person |
+| #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
+| #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
+| #201 | 0.8.0 | `triage` | Fusszeile (Quellcode der laufenden Version), Modulwechsel und Sitemap an EduKSX-UI angleichen |
+| #155 | – | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
+| #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
+| #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig |
-| #110, #112 | – | Im Test | Startseite auf test prüfen |
-| #68 | – | In Arbeit | Folgenabschätzung: Prüfung durch Fachperson und Einreichen offen |
+| #112 | 0.4.0 | Im Test | Startseite auf test prüfen |
+| #110 | – | `triage` | Durch #112 abgelöst (Startseite statt 404); Vorschlag: als «Nicht geplant» schliessen |
+| #68 | – | geschlossen, ZU PRÜFEN | Testliste abgehakt, die Folgenabschätzung nennt die Prüfung durch die Fachperson aber weiterhin OFFEN: eines von beiden stimmt nicht |
 
 Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/PRUEFUNG-0-4-0-testlisten-2026-12.md).
 
@@ -71,6 +77,16 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 24.12.2026 – Prüfung der Verwaltung
+
+| Punkt | Status |
+|---|---|
+| Portal gegen EduKSX-UI geprüft (24 Seiten, ohne Einzelseiten zu Schule, Modul und Einladung; hell am Desktop und dunkel auf dem Handy, axe-core WCAG 2.1 AA): nur der Kontrast der Wortmarke aus `@eduksx/ui` (EduKSX-UI #266) | Erledigt 🟢 |
+| Abweichungen bei Fusszeile, Modulwechsel und Sitemap als #201 | Offen |
+| Projektstand, Übergabe, Issues #38, #92, #110, #112, #150–#152, #155, #190, #192, #193 und Meilensteine 0.6.0, 0.7.0 nachgeführt | Erledigt 🟢 |
+| Meilenstein 0.3.0: alle Issues geschlossen, nie einzeln veröffentlicht; schliessen oder veröffentlichen | Offen |
+| Konzept im Architektur-Repository: 15 Abweichungen des Portals (EduKSX-Architektur #412) | Offen |
 
 ### Sitzung 23.12.2026 (abends) – Portal (#150–#152, #186–#190)
 
