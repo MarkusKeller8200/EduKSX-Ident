@@ -1,3 +1,5 @@
+import type { ModuleLink } from '@eduksx/ui';
+
 /** Angaben, die der Server jeder Seite mitgibt (HandlePortalRequests). */
 export type Auth = { name: string; passkey: boolean; freshUntil: number | null; /** Uhr des Servers, damit eine falsch gehende Uhr des Geräts nicht stört */ now: number; operator: boolean };
 export type School = { name: string; rights: string[] };
@@ -10,7 +12,9 @@ export type Shared = {
     school: School | null;
     flash: { success: string | null; error: string | null };
     nav: NavArea[];
-    footer: { version: string; groups: FooterGroup[] };
+    /** Module der Person an der gewählten Schule, für den Modulwechsel */
+    modules: ModuleLink[];
+    footer: { version: string; source: string; groups: FooterGroup[] };
     errors: Record<string, string>;
     [key: string]: unknown;
 };

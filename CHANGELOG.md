@@ -7,6 +7,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Portal: Kopf- und Fusszeile nach EduKSX-UI (#201):** Modulwechsel in der Kopfzeile mit den Modulen, in denen die Person an der
+  gewählten Schule eine Rolle hat; «Quellcode (AGPL-3.0)» in der Fusszeile führt zum Quellcode der laufenden Version; die
+  Übersicht aller Seiten heisst «Sitemap» und liegt unter `/portal/sitemap` (vorher `/portal/seiten`).
 - **Lokal in Docker:** `docker compose up -d --build --wait` baut Ident aus dem Quellcode und startet es mit PostgreSQL auf
   `http://localhost:8081`, mit sichtbarem Portal; `docker\aktualisieren.ps1` holt vorher den neusten Stand von GitHub. Nur für
   den eigenen Rechner (README «Lokal in Docker»).

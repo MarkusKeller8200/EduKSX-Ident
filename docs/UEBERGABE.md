@@ -47,7 +47,8 @@ Stand: **24.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Me
 | #192 | 0.8.0 | In Arbeit | Mails gebaut, ab Werk aus; offen sind Vertrag, Absender und Sammelversand über 50 mit zweiter Person |
 | #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
 | #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
-| #201 | 0.8.0 | `triage` | Fusszeile (Quellcode der laufenden Version), Modulwechsel und Sitemap an EduKSX-UI angleichen |
+| #201 | 0.8.0 | Im Test | Quellcode der laufenden Version in der Fusszeile, Modulwechsel, Sitemap unter `/portal/sitemap`; offen nur der Baustein `Sitemap`, er fehlt in `@eduksx/ui` 0.13.0 |
+| #203 | 0.5.0 | `triage` | `GET /api/v1/me/modules` übersieht Module aus Zuweisungen; im Portal schon richtig (`PortalModules`) |
 | #155 | – | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
 | #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
 | #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
@@ -83,7 +84,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Punkt | Status |
 |---|---|
 | Portal gegen EduKSX-UI geprüft (24 Seiten, ohne Einzelseiten zu Schule, Modul und Einladung; hell am Desktop und dunkel auf dem Handy, axe-core WCAG 2.1 AA): nur der Kontrast der Wortmarke aus `@eduksx/ui` (EduKSX-UI #266) | Erledigt 🟢 |
-| Abweichungen bei Fusszeile, Modulwechsel und Sitemap als #201 | Offen |
+| Abweichungen bei Fusszeile, Modulwechsel und Sitemap (#201) umgesetzt | Im Test |
 | Projektstand, Übergabe, Issues #38, #92, #110, #112, #150–#152, #155, #190, #192, #193 und Meilensteine 0.6.0, 0.7.0 nachgeführt | Erledigt 🟢 |
 | Meilenstein 0.3.0: alle Issues geschlossen, nie einzeln veröffentlicht; schliessen oder veröffentlichen | Offen |
 | Konzept im Architektur-Repository: 15 Abweichungen des Portals (EduKSX-Architektur #412) | Offen |

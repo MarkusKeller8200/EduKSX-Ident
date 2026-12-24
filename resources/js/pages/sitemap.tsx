@@ -7,8 +7,8 @@ import type { NavArea } from '@/types';
 
 export default function Sitemap({ groups }: { groups: NavArea[] }) {
     return (
-        <Layout title="Alle Seiten">
-            <PageBand title="Alle Seiten">Alle Seiten, die Sie öffnen können.</PageBand>
+        <Layout title="Sitemap">
+            <PageBand title="Sitemap">Alle Seiten, die Sie öffnen können.</PageBand>
             {groups.map((group) => (
                 <section key={group.area} aria-labelledby={`bereich-${group.area}`} className="flex flex-col gap-3">
                     <h2 id={`bereich-${group.area}`} className="text-lg font-semibold">
