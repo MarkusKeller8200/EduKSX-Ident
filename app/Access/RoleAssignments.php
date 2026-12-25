@@ -21,6 +21,7 @@ use EduKSX\Core\Access\RoleCatalog;
 use EduKSX\Core\Access\ScopeTypes;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -36,7 +37,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Regeln hier zusätzlich zum Core:
  *
- * - Konto und handelnde Konten haben eine bestätigte Zugehörigkeit zur Zielorganisation (I14).
+ * - Konto und handelnde Konten haben eine bestätigte Zugehörigkeit zur Zielorganisation (I14). Ausnahme: Das Konto einer
+ *   Rolle im Übertritt braucht keine ({@see TransitionGuests}, UT12).
  * - Geltungsbereiche `pupil` und `relation` bleiben gesperrt (Auflage A1): Sie stehen nie im Token (E45), und wie ein
  *   Eintrag auf sie verweist, legt `spec/v2/oidc-claims` noch nicht fest. Der organisationsweite Bereich nennt genau die Zielorganisation.
  * - Sensibel (E37, E43) ist eine Zuweisung, wenn sie in irgendeinem Modul mit freigegebenem Manifest ein Recht mit
@@ -44,6 +46,7 @@ use Illuminate\Support\Facades\DB;
  *   `*.restrict_processing` (EA1); beide nie für `org_admin` und `ict.system_admin` (Auflage A7).
  * - Ohne Genehmigung wird eine Zuweisung nie wirksam und steht nie im Token (E67).
  * - Der letzte wirksame `org_admin` ist sperrbar, aber nicht entziehbar (E37, E69).
+ * - Eine Rolle im Übertritt gibt es nur zu einem gemeldeten, offenen Übertritt ({@see Transitions}, #37).
  * - Sperren und Entzüge gehen sofort an den Sperrstand der betroffenen Module (E52, {@see AccessChanges}).
  */
 final class RoleAssignments
@@ -66,18 +69,18 @@ final class RoleAssignments
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
     public function __construct(private readonly OrganizationAccess $access, private readonly AccessChanges $changes, private readonly Staffing $staffing,
-        private readonly AccessNotices $notices) {}
+        private readonly AccessNotices $notices, private readonly Transitions $transitions) {}
 
     /**
      * Zuweisung beantragen. Ohne Bedarf an einer zweiten Person ist sie sofort wirksam, sonst bleibt sie ein Antrag.
      *
      * @param  array<string, string>  $scopes  Typ → ID
+     * @param  ?SendingSchool  $sending  abgebende Schule, nur im Übertritt; Pflicht, wenn das Konto der Organisation nicht angehört (UT12)
      * @param  bool  $secondPerson  immer als Antrag, auch wenn die Regeln keine zweite Person verlangen (Portal, #151, VS8)
      */
     public function request(Organization $organization, Account $account, string $role, array $scopes,
-        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator, bool $secondPerson = false): RoleAssignment
+        DateTimeImmutable $from, ?DateTimeImmutable $until, ?string $basis, Account $requestedBy, string $order, string $operator, bool $secondPerson = false, ?SendingSchool $sending = null): RoleAssignment
     {
-        $this->assertMember($organization, $account, 'Das Konto');
         $this->assertMember($organization, $requestedBy, 'Das antragstellende Konto');
         if ($basis !== null && preg_match(self::REFERENCE, $basis) !== 1) {
             $this->refuse('Die Grundlage ist nur eine Referenz (1–100 Zeichen: Buchstaben, Ziffern, . _ / -), keine Namen oder Gründe (E49, A3).');
@@ -86,11 +89,16 @@ final class RoleAssignments
         $draft = new RoleAssignment([
             'organization_id' => $organization->id, 'account_id' => $account->id, 'function_role' => $role,
             'scopes' => $scopes, 'valid_from' => $from, 'valid_until' => $until, 'basis' => $basis,
+            'sending_organization_id' => $sending?->organization?->id,
         ]);
 
-        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator, $secondPerson) {
+        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator, $secondPerson, $sending) {
             // erst sperren, dann bewerten: eine gleichzeitige Veröffentlichung der Zuordnung ändert, was sensibel ist
             $this->holdConfiguration();
+            // ein gleichzeitiger Austritt wartet und beendet die neue Zuweisung, oder er wird hier gesehen
+            Membership::query()->whereIn('organization_id', array_filter([$organization->id, $sending?->organization?->id]))
+                ->where('account_id', $account->id)->orderBy('id')->lockForUpdate()->get();
+            $this->assertHolder($organization, $account, $role, $sending);
             $this->assertRole($organization, $role);
             $this->fail($this->ruleProblems($draft, $account, $organization));
             $special = $this->special($role, (string) $organization->id);
@@ -131,11 +139,12 @@ final class RoleAssignments
         return DB::transaction(function () use ($assignment, $approver, $order, $operator) {
             $this->holdConfiguration();
             // unter Sperre der Zugehörigkeiten prüfen: ein gleichzeitiger Entzug wartet bzw. wird gesehen
-            Membership::query()->where('organization_id', $assignment->organization_id)
+            Membership::query()->whereIn('organization_id', array_filter([$assignment->organization_id, $assignment->sending_organization_id]))
                 ->whereIn('account_id', [$assignment->account_id, $approver->id])->orderBy('id')->lockForUpdate()->get();
             $organization = $assignment->organization;
             // seit dem Antrag kann das Konto die Organisation verlassen oder das Manifest sich geändert haben
-            $this->assertMember($organization, $assignment->account, 'Das Konto');
+            $this->assertHolder($organization, $assignment->account, $assignment->function_role,
+                $assignment->sendingOrganization === null ? SendingSchool::notInIdent() : SendingSchool::in($assignment->sendingOrganization));
             $this->assertMember($organization, $approver, 'Das genehmigende Konto');
             $this->assertRole($organization, $assignment->function_role);
             if (OrganizationAccess::neverSpecial($assignment->function_role, $this->access->roles((string) $organization->id))
@@ -336,23 +345,38 @@ final class RoleAssignments
      * Zugehörigkeit endet (entzogen oder abgelehnt; Auflage B4): alle Zuweisungen des Kontos in der Organisation enden
      * mit, Anträge werden abgelehnt. Gilt auch für den letzten Organisations-Admin, denn ohne Zugehörigkeit trägt die
      * Zuweisung nichts mehr (I14). Innerhalb der Transaktion des Aufrufers.
+     *
+     * Im Übertritt (#37, UT12) enden auch die Zuweisungen an anderen Schulen, für die diese Schule die abgebende ist. War die
+     * Zugehörigkeit nie bestätigt (`$confirmed` = false), bleibt eine Rolle im Übertritt an dieser Schule bestehen: Sie hing nicht daran.
      */
-    public function endMembership(string $accountId, string $organizationId, string $operator): int
+    public function endMembership(string $accountId, string $organizationId, string $operator, bool $confirmed = true): int
     {
         $ended = 0;
-        $open = RoleAssignment::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
+        $parents = $this->access->roles($organizationId);
+        $open = RoleAssignment::query()->where('account_id', $accountId)
+            ->where(fn (Builder $q) => $q->where('organization_id', $organizationId)->orWhere('sending_organization_id', $organizationId))
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($open as $assignment) {
-            if ($assignment->state === RoleAssignment::REQUESTED) {
-                $this->reject($assignment, 'membership-end', $operator);
-            } else {
-                $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', 'membership-end', $operator);
+            if (! $confirmed && $assignment->organization_id === $organizationId
+                && Transitions::isRole(CustomRole::base($assignment->function_role, $parents) ?? $assignment->function_role)) {
+                continue;
             }
+            $this->endOne($assignment, 'membership-end', $operator);
             $ended++;
         }
 
         return $ended;
+    }
+
+    /** Zuweisung beenden, weil ihre Voraussetzung wegfällt: ein Antrag wird abgelehnt, alles andere entzogen. */
+    public function endOne(RoleAssignment $assignment, string $order, string $operator): void
+    {
+        if ($assignment->state === RoleAssignment::REQUESTED) {
+            $this->reject($assignment, $order, $operator);
+        } else {
+            $this->transition($assignment, RoleAssignment::REVOKED, 'revoked', $order, $operator);
+        }
     }
 
     /**
@@ -396,12 +420,13 @@ final class RoleAssignments
      *
      * @param  array<string, mixed>  $access  freigegebenes Manifest des Moduls
      * @param  ?DateTimeImmutable  $mappedSince  mit Tag des Beginns (#168), frühestens ab {@see OrganizationAccess::mappedSince()}; null = ohne
+     * @param  list<RoleAssignment>|null  $only  nur diese wirksamen Zuweisungen ({@see TransitionGuests::of()}); null = alle
      * @return list<array<string, mixed>>
      */
-    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now, ?DateTimeImmutable $mappedSince = null): array
+    public function entries(Account $account, string $organizationId, array $access, DateTimeImmutable $now, ?DateTimeImmutable $mappedSince = null, ?array $only = null): array
     {
         $entries = [];
-        foreach ($this->effective($account, $organizationId, $now) as $assignment) {
+        foreach ($only ?? $this->effective($account, $organizationId, $now) as $assignment) {
             $start = $mappedSince === null ? [] : [AssignmentStart::KEY => AssignmentStart::day($assignment, $now, $mappedSince)];
             $entries = [...$entries, ...array_map(fn (array $entry): array => [...$entry, ...$start], $this->entriesOf($assignment, $access))];
         }
@@ -485,8 +510,23 @@ final class RoleAssignments
     /** Führt Ident das Konto an irgendeiner Schule als Lernende oder Erziehungsberechtigte (OA4 c)? */
     public function isPupilOrGuardian(Account $account): bool
     {
-        return RoleAssignment::query()->where('account_id', $account->id)->distinct()->pluck('organization_id')
-            ->contains(fn (mixed $organizationId): bool => $this->pupilsOrGuardians((string) $organizationId, [(string) $account->id]) !== []);
+        return $this->pupilsOrGuardiansAnywhere([(string) $account->id]) !== [];
+    }
+
+    /**
+     * Wie {@see pupilsOrGuardians()}, über alle Schulen; die Anzahl Abfragen hängt nur von der Anzahl Schulen ab.
+     *
+     * @param  list<string>  $accountIds
+     * @return array<string, true>
+     */
+    public function pupilsOrGuardiansAnywhere(array $accountIds): array
+    {
+        $out = [];
+        foreach (RoleAssignment::query()->whereIn('account_id', $accountIds)->distinct()->pluck('organization_id') as $organizationId) {
+            $out += $this->pupilsOrGuardians((string) $organizationId, $accountIds);
+        }
+
+        return $out;
     }
 
     /**
@@ -506,6 +546,17 @@ final class RoleAssignments
                 OperatorLog::record('planer', 'assignment.expired', (string) $organizationId, ['count' => count($chunk), 'assignment_ids' => $chunk]);
             }
         }
+        // Austritt an der abgebenden Schule, den eine ältere Version nicht weitergegeben hat (#37, UT12): sonst lebte die Zuweisung wieder auf
+        $orphaned = RoleAssignment::query()->whereNotNull('sending_organization_id')->whereNotExists(self::sendingMembership())
+            ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED]);
+        foreach ($orphaned->clone()->pluck('id') as $id) {
+            DB::transaction(function () use ($orphaned, $id): void {
+                $assignment = $orphaned->clone()->whereKey($id)->lockForUpdate()->first();
+                if ($assignment !== null) {
+                    $this->endOne($assignment, 'membership-end', 'planer');
+                }
+            });
+        }
         // letzte Entsperrung: nur so lange, wie sie im Token zählt (#168)
         RoleAssignment::query()->where('resumed_at', '<', $at->copy()->subDays(AssignmentStart::MAX_DAYS + 1))->toBase()->update(['resumed_at' => null]);
         $limit = $at->copy()->subYears(max(1, (int) config('ident.assignments.retention_years', 5)));
@@ -523,13 +574,24 @@ final class RoleAssignments
         return $this->current(RoleAssignment::query()->where('organization_id', strtolower($organizationId))->where('state', RoleAssignment::ACTIVE), $now);
     }
 
+    /** Bestätigte Zugehörigkeit der Person zur abgebenden Schule der Zuweisung (#37, UT12). */
+    private static function sendingMembership(): QueryBuilder
+    {
+        return Membership::query()->whereColumn('memberships.account_id', 'role_assignments.account_id')
+            ->whereColumn('memberships.organization_id', 'role_assignments.sending_organization_id')->where('memberships.status', Membership::CONFIRMED)->toBase();
+    }
+
     /**
+     * Jetzt gültig, und im Übertritt gehört die Person noch zur abgebenden Schule: geprüft bei jeder Ausstellung (UT12), auch
+     * wenn {@see endMembership()} die Zuweisung nicht beendet hat.
+     *
      * @param  Builder<RoleAssignment>  $query
      * @return Builder<RoleAssignment>
      */
-    private function current(Builder $query, Carbon $now): Builder
+    public function current(Builder $query, Carbon $now): Builder
     {
-        return $query->where('valid_from', '<=', $now)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now));
+        return $query->where('valid_from', '<=', $now)->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now))
+            ->where(fn (Builder $q) => $q->whereNull('sending_organization_id')->orWhereExists(self::sendingMembership()));
     }
 
     private function transition(RoleAssignment $assignment, string $state, string $effect, string $order, string $operator): RoleAssignment
@@ -710,7 +772,8 @@ final class RoleAssignments
         $asBase = $assignment->toCore($base($assignment->function_role));
 
         return [...AssignmentRules::problems($assignment->toCore()), ...AssignmentRules::combinationProblems($assignment->toCore(), $held),
-            ...AssignmentRules::problems($asBase), ...AssignmentRules::combinationProblems($asBase, array_values(array_unique(array_map($base, $held))))];
+            ...AssignmentRules::problems($asBase), ...AssignmentRules::combinationProblems($asBase, array_values(array_unique(array_map($base, $held)))),
+            ...$this->transitions->problems((string) $organization->id, $base($assignment->function_role), $assignment->scopes, $assignment->valid_until?->toDateTimeImmutable())];
     }
 
     /** Eine eigene Rolle muss die Organisation führen (R4); gesperrt gegen ein gleichzeitiges Archivieren (R24). */
@@ -722,6 +785,33 @@ final class RoleAssignments
         Organization::query()->whereKey($organization->id)->lockForUpdate()->first();
         if (! array_key_exists($role, $this->access->roles((string) $organization->id))) {
             $this->refuse("Die eigene Rolle «{$role}» gibt es in dieser Organisation nicht (R4).");
+        }
+    }
+
+    /** Wer eine Zuweisung erhält, gehört dazu (I14); im Übertritt genügt ein Konto von Mitarbeitenden einer abgebenden Schule (UT12). */
+    private function assertHolder(Organization $organization, Account $account, string $role, ?SendingSchool $sending): void
+    {
+        $transition = Transitions::isRole(CustomRole::base($role, $this->access->roles((string) $organization->id)) ?? $role);
+        $from = $sending?->organization;
+        if (! $transition) {
+            if ($from !== null) {
+                $this->refuse('Eine abgebende Schule gibt es nur für Rollen im Übertritt (UT12).');
+            }
+            $this->assertMember($organization, $account, 'Das Konto');
+
+            return;
+        }
+        $member = Membership::query()->where('account_id', $account->id)->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->exists();
+        if (! $member && $this->isPupilOrGuardian($account)) {
+            $this->refuse('Rollen im Übertritt gibt es ohne Zugehörigkeit nur für Konten von Mitarbeitenden, nie für Lernende oder Eltern (UT12).');
+        }
+        if ($from !== null) {
+            if (strtolower((string) $from->id) === strtolower((string) $organization->id)) {
+                $this->refuse('Die abgebende und die aufnehmende Schule sind nicht dieselbe (UT12).');
+            }
+            $this->assertMember($from, $account, 'An der abgebenden Schule: Das Konto');
+        } elseif ($sending === null) {
+            $this->assertMember($organization, $account, 'Ohne Angabe zur abgebenden Schule (UT12): Das Konto');
         }
     }
 

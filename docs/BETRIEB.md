@@ -414,6 +414,21 @@ Stelle; betreibt ein Dritter den Dienst, zuerst der Vertrag zur Auftragsbearbeit
 | Back-Channel-Abmeldung je Modul (Core #415) | In Zitadel an der OIDC-Anwendung des Moduls als Back-Channel-Logout-Adresse `https://<Modul>/anmelden/extern/ident/abmeldung` eintragen; im Modul `backchannel_logout` einschalten. Danach auf test prüfen: Abmelden beim Anmeldedienst beendet die Sitzung im Modul | Offen |
 | Auf test prüfen | Ein Dienst ruft die API eines Moduls mit Token auf; ein Token ohne Eintrag, nach `suspend` und mit fremdem Scope wird abgewiesen | Offen |
 
+## 14b. Übertritt (#37)
+
+Die Registry der aufnehmenden Schule meldet ihre Übertritte an Ident (EduKSX-Architektur KONZEPT-IDENT §3d, IA11).
+
+| Punkt | Vorgehen | Status |
+| --- | --- | --- |
+| Einschalten | `IDENT_TRANSITIONS_ENABLED=true`, vorerst nur auf test und mit erfundenen Daten. Vor dem ersten echten Übertritt beurteilt die Fachperson Datenschutz das Vorhaben (UT13) | Offen |
+| Zugang | Instanz der Registry mit `--scope=ident:transitions.report` eintragen (§9); Instanzen anderer Module erhalten 403 | Im Test |
+| Begrenzung | `IDENT_TRANSITIONS_PER_MINUTE` je Instanz, Vorgabe 60 | Im Test |
+| Rollen vergeben | `ident:assign` mit einer Rolle `transition.*` verlangt den gemeldeten Übertritt als Geltungsbereich `transition`, eine Grundlage und ein Ende spätestens am 31. Juli vor der Aufnahme. Gehört die Person nicht zur Schule, zusätzlich `--sending-org=<ID>` mit der abgebenden Schule, oder `--sending-org=none`, wenn Ident sie nicht führt | Im Test |
+| Anmeldung ohne Zugehörigkeit | Nur an der Registry und nur, wenn deren Anwendung fest der Schule zugeordnet ist (§9a). Die Person steht nie unter den Personen der Schule, sondern im Portal unter «Überprüfung» in einer eigenen Liste | Im Test |
+| Austritt an der abgebenden Schule | Führt Ident die Schule, endet die Rolle mit der Zugehörigkeit dort. Mit `none` erfährt Ident den Austritt nicht: Die aufnehmende Schule entzieht die Rolle selbst (Ablauf ZU PRÜFEN, Architektur #22) | Offen |
+| 409 nach dem Zurückspielen einer Sicherung | Ident oder die Registry führt eine ältere Nummer. Die Antwort nennt den Stand von Ident; die Registry meldet mit einer höheren Nummer neu | Im Test |
+| Aufräumen | `ident:assign prune` löscht den Stand 12 Monate nach dem Abschluss, ohne Zuweisungen schon ab dem 31. Juli | Im Test |
+
 ## 15. Image und Container (#108)
 
 Das Image `ghcr.io/markuskeller8200/eduksx-ident` entsteht mit dem Workflow `image` nach bestandenen Tests auf `main`

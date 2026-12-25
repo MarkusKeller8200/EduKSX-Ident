@@ -94,10 +94,13 @@ class AppServiceProvider extends ServiceProvider
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
             // Zuweisungen (#36): Bezug zur Person nur über die Konto-ID wie bei den Zugehörigkeiten; Grundlage und Auftrag
             // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
-            'role_assignments' => ['id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
+            'role_assignments' => ['id' => $i, 'sending_organization_id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
                 'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
                 'approved_by' => $i, 'decided_at' => $i, 'resumed_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,
+            // Übertritt (#37, UT2): nur Kennungen aus der Registry; Einzelfälle sind Pseudonyme von Kindern (UT7)
+            'transitions' => ['id' => $i, 'organization_id' => $i, 'school_year' => $i, 'state' => $i, 'sequence' => $i, 'sending_organizations' => $i,
+                'classes' => $i, 'single_cases' => DataClass::Personal, 'closed_at' => $i] + $timestamps,
             // Anpassung durch die Schule (#36 T6): Zuordnung je Modul und eigene Rollen; Personenbezug nur über handelnde Konten
             'access_configurations' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'version' => $i, 'base_version' => $i,
                 'state' => $i, 'content' => $i, 'released' => $i, 'access_release' => $i, 'accepts_update' => $i, 'needs_approval' => $i, 'binding' => $i,

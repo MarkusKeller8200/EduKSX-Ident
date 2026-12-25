@@ -40,6 +40,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 | #169 | 0.4.0 | Erledigt 🟢 | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488. Issue geschlossen am 25.12.2026 |
 | #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
 | #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
+| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) im Entwurfs-PR 210, Merge nach der fertigen 0.4.0; Teile 3 und 4 warten auf Architektur und Core, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
@@ -50,6 +51,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 | #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
 | #198 | 0.4.0 | Erledigt 🟢 | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test belegt am 25.12.2026. Alte Zeilen laufen nach der Frist von 30 Tagen ab, letzte am 24.01.2027. Issue geschlossen am 25.12.2026 |
 | #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
+| #221 | 0.8.0 | `triage` | Lokale Umgebung: Anmeldung am Portal mit echtem Windows Hello prüfen |
 | #192 | 0.8.0 | In Arbeit | Mails gebaut, ab Werk aus; offen sind Vertrag, Absender und Sammelversand über 50 mit zweiter Person |
 | #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
 | #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
@@ -85,6 +87,16 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 24.12.2026 (abends) – Übertritt, Teile 1 und 2 (#37)
+
+| Punkt | Status |
+|---|---|
+| Meldung der Registry annehmen, Zuweisungen beenden und begrenzen, Löschfrist (UT2, UT3, UT7, UT8, UT11, IA11); ab Werk aus | Im Test |
+| Anmeldung ohne Zugehörigkeit und Bestandsabgleich (UT12) | Im Test |
+| Im Architektur-Repository klären: KONZEPT-BESTANDSABGLEICH nachführen, Passkey-Pflicht für Personen ohne Zugehörigkeit, Obergrenze für das Schuljahr | Offen |
+| Schnittstelle zum Bestätigen aus der Registry (UT5, UT6) fehlt im Konzept: im Architektur-Repository klären | Offen |
+| Zuweisung für ein einzelnes Kind (UT7): wartet auf `transition_case` im Core (EduKSX-Core #527) | Offen |
 
 ### Sitzung 24.12.2026 – Prüfung der Verwaltung
 

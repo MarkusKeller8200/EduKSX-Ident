@@ -7,6 +7,16 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Übertritt, erster Teil (#37, Architektur KONZEPT-IDENT §3d):** Die Registry meldet Eröffnen, geänderten Stand und Abschluss
+  über `PUT /api/v1/transitions/{id}`. Der Abschluss beendet sofort alle Zuweisungen des Übertritts, eine weggefallene Klasse
+  oder Schulgemeinde die ihren. Rollen im Übertritt gibt es nur noch zu einem gemeldeten, offenen Übertritt und längstens bis
+  zum 31. Juli vor der Aufnahme. Ab Werk aus (`IDENT_TRANSITIONS_ENABLED`, BETRIEB §14b). Migration `2026_12_25_000000`: neue
+  Tabelle `transitions`.
+- **Übertritt, zweiter Teil (#37, KONZEPT-IDENT UT12):** Eine befristete Rolle im Übertritt genügt für die Anmeldung an der
+  Registry der aufnehmenden Schule, ohne Zugehörigkeit. Das Token trägt nur diese Rollen und nur diese Schule; in anderen Modulen
+  gelten Rollen im Übertritt nie. Verlässt die Person die abgebende Schule in Ident, endet die Rolle sofort. Im Bestandsabgleich
+  ist das Konto bis dahin `active`. Portal: eigene Liste in der Überprüfung und Abschnitt «Übertritt» im eigenen Bereich.
+  `ident:assign request` mit `--sending-org=<ID>|none`. Migration `2026_12_25_010000`: neue leere Spalte an `role_assignments`.
 - **Lokale Anmeldeseite im EduKSX-Aussehen:** Logo, Farben und Texte wie auf test, ohne den Namen des Anmeldedienstes und ohne
   Selbstregistrierung (`docker/lokal/gestaltung.php`).
 - **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.

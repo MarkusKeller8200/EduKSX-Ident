@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import { EmptyState, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@eduksx/ui';
 import { ClipboardCheck } from '@eduksx/ui/lucide';
 import Layout from '@/components/layout';
-import { PageBand, TablePanel } from '@/components/page-layout';
+import { PageBand, PageSection, TablePanel } from '@/components/page-layout';
 import { AssignmentState, period } from '@/components/roles';
 import StepButton from '@/components/step-button';
 import { FOCUS_RING } from '@/lib/focus';
@@ -12,7 +12,9 @@ import type { Assignment } from '@/types';
 
 type Due = Assignment & { person: string; membership: string | null; self: boolean };
 
-export default function Reviews({ due, deadline }: { due: Due[]; deadline: string | null }) {
+type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean };
+
+export default function Reviews({ due, guests, deadline }: { due: Due[]; guests: Guest[]; deadline: string | null }) {
     const { may } = useRights();
 
     return (
@@ -86,6 +88,61 @@ export default function Reviews({ due, deadline }: { due: Due[]; deadline: strin
                     </TablePanel>
                 </>
             )}
+            {guests.length > 0 ? (
+                <PageSection
+                    title="Übertritt: Personen anderer Schulen"
+                    panel={false}
+                    columns={1}
+                    description="Diese Personen gehören nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet spätestens am angegebenen Tag. Bestätigen müssen Sie hier nichts."
+                >
+                    <TablePanel>
+                        <Table scrollLabel="Tabelle der Rollen im Übertritt">
+                            <TableCaption className="sr-only">Rollen im Übertritt ohne Zugehörigkeit zur Schule</TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Person</TableHead>
+                                    <TableHead>Abgebende Schule</TableHead>
+                                    <TableHead>Rolle</TableHead>
+                                    <TableHead>Zustand</TableHead>
+                                    {may(RIGHTS.revoke) ? <TableHead>Schritt</TableHead> : null}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {guests.map((item) => (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="min-w-40 font-medium">{item.person}</TableCell>
+                                        <TableCell className="min-w-40">{item.sending ?? 'Nicht in Ident geführt'}</TableCell>
+                                        <TableCell className="min-w-52">
+                                            {item.label}
+                                            <span className="block text-sm break-words text-muted-foreground">
+                                                {item.scope}, {period(item)}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <AssignmentState item={item} />
+                                        </TableCell>
+                                        {may(RIGHTS.revoke) ? (
+                                            <TableCell>
+                                                {item.self || item.state === 'requested' ? null : (
+                                                    <StepButton
+                                                        size="sm"
+                                                        variant="outline"
+                                                        url={`/portal/schule/zuweisungen/${item.id}/revoke`}
+                                                        about={`${item.label}, ${item.person}`}
+                                                        confirm={{ title: `«${item.label}» entziehen?`, text: `${item.person} verliert den Zugang zum Übertritt sofort.`, label: 'Entziehen', destructive: true }}
+                                                    >
+                                                        Entziehen
+                                                    </StepButton>
+                                                )}
+                                            </TableCell>
+                                        ) : null}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TablePanel>
+                </PageSection>
+            ) : null}
         </Layout>
     );
 }

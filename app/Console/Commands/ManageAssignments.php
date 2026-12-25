@@ -5,7 +5,9 @@ namespace App\Console\Commands;
 use App\Access\AccessChanges;
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
+use App\Access\SendingSchool;
 use App\Access\Staffing;
+use App\Access\Transitions;
 use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Organization;
@@ -25,6 +27,7 @@ use Illuminate\Support\Str;
  *
  *     php artisan ident:assign request --org=<ID> --account=<Konto-ID> --role=pedagogy.teacher \
  *         --scope=organization:<ID> --until=2027-08-01T00:00:00Z --requested-by=<Konto-ID> --order=SCH-2026-17
+ *         [--sending-org=<ID>|none]   (nur Rollen im Übertritt: abgebende Schule bzw. «none», wenn Ident sie nicht führt; #37, UT12)
  *     php artisan ident:assign approve <Zuweisung> --approved-by=<Konto-ID> --order=SCH-2026-17
  *         [--confirmation=SCH-2026-18]   (Pflicht bei Halt-, Einschränkungsrecht und Schulpräsidium, #95, C6)
  *     php artisan ident:assign reject|suspend|resume|revoke <Zuweisung> --order=…
@@ -44,6 +47,7 @@ final class ManageAssignments extends Command
         {--org= : Organisation} {--account= : Konto, das die Rolle erhält} {--role= : Funktionsrolle}
         {--scope=* : Geltungsbereich typ:id (je Typ einer)} {--from= : Beginn (UTC, ISO 8601; sonst jetzt)}
         {--until= : Ende, exklusiv (UTC, ISO 8601)} {--basis= : Grundlage als Referenz (E49)}
+        {--sending-org= : abgebende Schule im Übertritt, oder «none», wenn Ident sie nicht führt}
         {--requested-by= : antragstellendes Konto} {--approved-by= : genehmigendes Konto} {--reviewed-by= : bestätigendes Konto (review)}
         {--confirmation= : Referenz der schriftlichen Bestätigung der Schule «andere Person» (approve, #95)}
         {--order= : Referenz des schriftlichen Auftrags der Schule} {--operator= : Kürzel der Betreiberperson (sonst IDENT_OPERATOR)}';
@@ -64,7 +68,7 @@ final class ManageAssignments extends Command
         }
         if ($action === 'prune') {
             $this->info('Sperrstand: '.$changes->prune().' Einträge bereinigt; Zuweisungen: '.$assignments->purge().' gelöscht; Entzüge: '
-                .app(Staffing::class)->prune().' bereinigt; Admin-Rollen: '.app(Memberships::class)->reconcileOrgRoles().' nachgeführt.');
+                .app(Staffing::class)->prune().' bereinigt; Übertritte: '.app(Transitions::class)->purge().' gelöscht; Admin-Rollen: '.app(Memberships::class)->reconcileOrgRoles().' nachgeführt.');
 
             return self::SUCCESS;
         }
@@ -109,6 +113,7 @@ final class ManageAssignments extends Command
         $this->audit("assignment.{$action}", (string) $result->organization_id, [
             'assignment_id' => $result->id, 'account_id' => $result->account_id, 'function_role' => $result->function_role,
             'state' => $result->state, 'requested_by' => $result->requested_by, 'approved_by' => $result->approved_by,
+            ...($result->sending_organization_id === null ? [] : ['sending_organization_id' => $result->sending_organization_id]),
             'order' => $order, ...($action === 'review' ? ['reviewed_by' => $result->reviewed_by] : []),
             ...($action === 'approve' && $assignments->notifiable((string) $result->function_role, (string) $result->organization_id)
                 ? ['confirmation' => $this->option('confirmation'), 'holders_shown' => $holders] : []),   // nur Referenz und Anzahl (C6)
@@ -177,7 +182,18 @@ final class ManageAssignments extends Command
         return $assignments->request($organization, $this->account('account'), (string) $this->option('role'), $scopes,
             $this->time('from') ?? new DateTimeImmutable('now', new DateTimeZone('UTC')), $this->time('until'),
             is_string($this->option('basis')) && $this->option('basis') !== '' ? (string) $this->option('basis') : null,
-            $this->account('requested-by'), $order, (string) $this->operatorId);
+            $this->account('requested-by'), $order, (string) $this->operatorId, sending: $this->sendingSchool());
+    }
+
+    private function sendingSchool(): ?SendingSchool
+    {
+        $value = $this->option('sending-org');
+
+        return match (true) {
+            ! is_string($value) || $value === '' => null,
+            $value === 'none' => SendingSchool::notInIdent(),
+            default => SendingSchool::in(Organization::query()->findOrFail($this->uuid($value))),
+        };
     }
 
     private function list(bool $due): int

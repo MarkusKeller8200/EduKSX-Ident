@@ -879,6 +879,236 @@
           }
         }
       }
+    },
+    "/api/v1/transitions/{transition}": {
+      "parameters": [
+        {
+          "name": "transition",
+          "in": "path",
+          "required": true,
+          "description": "Zufällige Kennung des Übertritts aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-000000000001",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "reportTransition",
+        "tags": [
+          "access"
+        ],
+        "summary": "Stand eines Übertritts melden",
+        "description": "#37 (EduKSX-Architektur KONZEPT-IDENT §3d, IA11, Schemas `spec/v2/transition-report` und `spec/v2/transition-state`): Die Registry meldet den ganzen Stand mit fortlaufender Nummer. Ident übernimmt nur eine höhere Nummer; `closed` ist endgültig und beendet alle Zuweisungen des Übertritts. Antwort mit `Cache-Control: no-store`.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionReport"
+              },
+              "example": {
+                "transition_id": "7b0c1f2e-0000-4000-8000-000000000001",
+                "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                "school_year": 2027,
+                "state": "open",
+                "sequence": 1,
+                "sending_organizations": [
+                  "7b0c1f2e-0000-4000-8000-0000000000a1"
+                ],
+                "classes": [
+                  "7b0c1f2e-0000-4000-8000-0000000000c1"
+                ],
+                "single_cases": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Übernommener Stand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionState"
+                },
+                "example": {
+                  "transition_id": "7b0c1f2e-0000-4000-8000-000000000001",
+                  "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                  "state": "open",
+                  "sequence": 1,
+                  "generated_at": "2026-12-24T12:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.report` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Übertritt oder Organisation unbekannt oder der Instanz nicht zugeordnet, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ältere Nummer, gleiche Nummer mit anderem Inhalt oder schon abgeschlossen; der übernommene Stand bleibt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionState"
+                },
+                "example": {
+                  "transition_id": "7b0c1f2e-0000-4000-8000-000000000001",
+                  "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                  "state": "open",
+                  "sequence": 1,
+                  "generated_at": "2026-12-24T12:00:00Z"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Meldung passt nicht zum Schema, oder das Schuljahr ist geändert (`invalid_request`); ohne gesendete Werte.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt sind nicht eingeschaltet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "transitionState",
+        "tags": [
+          "access"
+        ],
+        "summary": "Übernommenen Stand eines Übertritts lesen",
+        "description": "#37 (IA11): täglicher Abgleich durch die Registry. Nur Nummer und Zustand, keine Zuweisungen, keine Anzahl.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Übernommener Stand.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionState"
+                },
+                "example": {
+                  "transition_id": "7b0c1f2e-0000-4000-8000-000000000001",
+                  "organization_id": "0193a1b2-0000-7000-8000-00000000a001",
+                  "state": "open",
+                  "sequence": 1,
+                  "generated_at": "2026-12-24T12:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.report` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Übertritt oder Organisation unbekannt oder der Instanz nicht zugeordnet, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt sind nicht eingeschaltet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1232,6 +1462,129 @@
           "generated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TransitionReport": {
+        "description": "Inhalt von `PUT /api/v1/transitions/{transition_id}` in Ident (KONZEPT-IDENT §3d, UT2, UT3, UT7, UT8). Die Registry der aufnehmenden Organisation meldet mit ihrem Dienst-Token (Scope `ident:transitions.report`, KONZEPT-ROLLEN §8i) Eröffnen, geänderten Stand und Abschluss eines Übertritts. Modul und Instanz leitet Ident aus dem Token ab. Jede Meldung trägt den ganzen Stand und eine fortlaufende Nummer; Ident übernimmt nie einen älteren Stand, eine wiederholte Meldung ändert nichts. Die Meldung enthält nur zufällige Kennungen: keine Bezeichnung, keinen Namen, keinen Termin, kein Subjekt und keinen Freitext (UT2). `transition_id` im Pfad und im Inhalt müssen gleich sein.",
+        "type": "object",
+        "required": [
+          "transition_id",
+          "organization_id",
+          "school_year",
+          "state",
+          "sequence",
+          "sending_organizations",
+          "classes",
+          "single_cases"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transition_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Zufällige Kennung des Übertritts aus der Registry; entspricht dem Geltungsbereich `transition`."
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation, für die die Instanz der Registry eingetragen ist (KONZEPT-ANMELDUNG OA10); sonst 404."
+          },
+          "school_year": {
+            "type": "integer",
+            "minimum": 2020,
+            "maximum": 2100,
+            "description": "Schuljahr der Aufnahme als Jahr, in dem es beginnt (2027 = Schuljahr 2027/28, in das die Kinder übertreten). Daraus leitet Ident die Obergrenze für das Enddatum jeder Zuweisung ab: der 31. Juli dieses Jahres, also das Ende des Schuljahres, in dem der Übertritt läuft, vor Beginn des Schuljahres der Aufnahme (UT8). Ein eigenes Enddatum trägt die Meldung nicht. Nach dem Eröffnen unveränderlich."
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "open = eröffnet, closed = abgeschlossen. `closed` ist endgültig: Ident beendet sofort alle Zuweisungen dieses Übertritts und nimmt danach nur noch dieselbe Meldung an (UT3, UT8)."
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Fortlaufende Nummer der Registry je Übertritt. Ident übernimmt nur eine höhere Nummer; bei gleicher Nummer und gleichem Inhalt antwortet es mit dem übernommenen Stand, bei gleicher Nummer mit anderem Inhalt oder einer tieferen Nummer mit 409; die Antwort 409 trägt den übernommenen Stand (`transition-state`), damit die Registry nach dem Zurückspielen einer Sicherung aufholen kann."
+          },
+          "sending_organizations": {
+            "type": "array",
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Eigene zufällige Kennungen der abgebenden Schulgemeinden je Übertritt (Geltungsbereich `sending_organization`), nie die Kennung der Gemeinde auf der Plattform: Ident erfährt nicht, welche Gemeinden beteiligt sind. Fällt eine weg, enden ihre Zuweisungen sofort (UT3)."
+          },
+          "classes": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Eigene Kennungen der Klassen im Übertritt (Geltungsbereich `transition_class`), nie jene der regulären Klasse (UT2). Fällt eine weg, enden ihre Zuweisungen sofort."
+          },
+          "single_cases": {
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "Fall C: zufällige Kennung je Schulwechsel eines einzelnen Kindes (Geltungsbereich `transition_case`, UT7). Pseudonym, gilt als Personendatum: nie in Fehlermeldungen und nie im Protokoll ausserhalb der Zuweisung. Nie wiederverwendet."
+          }
+        }
+      },
+      "TransitionState": {
+        "description": "Antwort von Ident auf `PUT /api/v1/transitions/{transition_id}` und auf `GET /api/v1/transitions/{transition_id}` für den täglichen Abgleich (KONZEPT-IDENT §3d, UT3, UT8). Dieselbe Form trägt die Antwort 409 bei einer älteren Nummer. Ident bestätigt nur den übernommenen Stand: Nummer und Zustand. Die Antwort nennt keine Zuweisungen, keine Personen und keine Anzahl. Stimmt `sequence` nicht mit der gesendeten Nummer überein, wiederholt die Registry die Meldung und zeigt der Schulverwaltung, dass der Stand in Ident aussteht. Ident sendet `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "transition_id",
+          "organization_id",
+          "state",
+          "sequence",
+          "generated_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transition_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "Zustand, den Ident übernommen hat."
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Nummer des Standes, den Ident übernommen hat."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
           }
         }
       }

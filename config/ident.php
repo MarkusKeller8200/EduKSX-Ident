@@ -200,6 +200,15 @@ return [
     ],
 
     /*
+    | Meldung zum Übertritt `PUT /api/v1/transitions/{id}` (#37, IA11), höchstens so viele Anfragen je Instanz und Minute. Vorgabe
+    | aus: Vor dem ersten echten Übertritt beurteilt die Fachperson Datenschutz das Vorhaben (UT13); bis dahin nur erfundene Daten.
+    */
+    'transitions' => [
+        'enabled' => (bool) env('IDENT_TRANSITIONS_ENABLED', false),
+        'per_minute' => (int) env('IDENT_TRANSITIONS_PER_MINUTE', 60),
+    ],
+
+    /*
     | Passkey-Pflicht (#118, #130; KONZEPT-ANMELDUNG §3d). `trial_passed`: erst auf true, wenn T1, T2 und T8 der
     | Prüfung 118 auf test bestanden sind; vorher lässt sich keine Pflicht einschalten (PM7). `per_client`: Merkmal nur an
     | Instanzen, die es verlangen (PD6); erst auf true, wenn auf test belegt ist, dass der Anmeldedienst den Client nennt.

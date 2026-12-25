@@ -6,11 +6,14 @@ use App\Access\AccessRegister;
 use App\Access\OrganizationAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
+use App\Access\TransitionGuests;
+use App\Access\Transitions;
 use App\Models\Account;
 use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleAccessManifest;
+use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use EduKSX\Core\Access\InvalidRoleClaim;
 use EduKSX\Core\Access\PlatformClaim;
@@ -38,7 +41,7 @@ use Illuminate\Support\Facades\Log;
 final class RoleClaimBuilder
 {
     public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments,
-        private readonly PlatformAssignments $platform) {}
+        private readonly PlatformAssignments $platform, private readonly TransitionGuests $guests) {}
 
     /** Gilt für das Modul der Claim Version 2? */
     public function manifestFor(ConnectedModule $module): ?ModuleAccessManifest
@@ -102,6 +105,9 @@ final class RoleClaimBuilder
      * Fest zugeordnete Anwendung (#162, OA2): nur diese Organisation, auch in `eduksx_orgs`, und nur mit mindestens einem
      * Eintrag für das Modul. Jede andere Lage endet ohne Token.
      *
+     * An der Registry genügt eine Zuweisung im Übertritt ohne Zugehörigkeit (#37, KONZEPT-IDENT UT12): Das Token trägt dann nur diese
+     * Rollen. {@see build()} kennt den Fall nicht, eine solche Schule steht nie zur Wahl.
+     *
      * @param  list<string>  $requested
      * @return array{eduksx_orgs: list<array{id: string, name: string}>, eduksx_roles: array<string, mixed>}
      */
@@ -122,7 +128,12 @@ final class RoleClaimBuilder
             $this->assertUnlocked($account);
         }
         $organization = $account === null ? null : $this->organizations($account, $module)[$id] ?? null;
-        $roles = $account === null || $organization === null ? null : $this->roles($account, $module, $id, $now);
+        $guest = null;
+        if ($account !== null && $organization === null && $module->module_key === Transitions::MODULE) {
+            $guest = $this->guests->of($id, [(string) $account->id]);
+            $organization = $guest === [] ? null : $this->organizations(null, $module)[$id] ?? null;
+        }
+        $roles = $account === null || $organization === null ? null : $this->roles($account, $module, $id, $now, $guest);
         if ($account === null || $organization === null || $roles === null || $roles['modules'][$module->module_key] === []) {
             throw new TokenRefused('no_assignment');
         }
@@ -141,8 +152,11 @@ final class RoleClaimBuilder
         }
     }
 
-    /** @return ?array{organization_id: string, version: string, actor: string, modules: array<string, list<array<string, mixed>>>} */
-    private function roles(Account $account, ConnectedModule $module, string $organizationId, DateTimeImmutable $now): ?array
+    /**
+     * @param  list<RoleAssignment>|null  $only  nur diese Zuweisungen
+     * @return ?array{organization_id: string, version: string, actor: string, modules: array<string, list<array<string, mixed>>>}
+     */
+    private function roles(Account $account, ConnectedModule $module, string $organizationId, DateTimeImmutable $now, ?array $only = null): ?array
     {
         $current = $this->access->snapshot($module, $organizationId);
 
@@ -151,7 +165,7 @@ final class RoleClaimBuilder
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
             'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now,
-                AssignmentStart::enabledFor($module) ? $this->access->mappedSince($module, $organizationId, $now) : null)],
+                AssignmentStart::enabledFor($module) ? $this->access->mappedSince($module, $organizationId, $now) : null, $only)],
         ];
     }
 
@@ -181,17 +195,17 @@ final class RoleClaimBuilder
     }
 
     /**
-     * Bestätigte Organisationen der Person, in denen das Modul eingetragen ist: ID → Auswahl.
+     * Bestätigte Organisationen der Person, in denen das Modul eingetragen ist: ID → Auswahl. Ohne Konto alle Organisationen des Moduls.
      *
      * @return array<string, array{id: string, name: string}>
      */
-    private function organizations(Account $account, ConnectedModule $module): array
+    private function organizations(?Account $account, ConnectedModule $module): array
     {
-        $rows = DB::table('memberships')
-            ->join('organizations', 'organizations.id', '=', 'memberships.organization_id')
+        $rows = DB::table('organizations')
             ->join('module_instance_organizations', 'module_instance_organizations.organization_id', '=', 'organizations.id')
             ->join('module_instances', 'module_instances.id', '=', 'module_instance_organizations.instance_id')
-            ->where('memberships.account_id', $account->id)->where('memberships.status', Membership::CONFIRMED)
+            ->when($account !== null, fn ($q) => $q->whereIn('organizations.id', Membership::query()->where('account_id', $account?->id)
+                ->where('status', Membership::CONFIRMED)->select('organization_id')))
             ->where('module_instances.module_id', $module->id)
             ->distinct()->orderBy('organizations.id')->get(['organizations.id', 'organizations.name']);
         $out = [];
