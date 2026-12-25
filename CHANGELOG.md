@@ -101,9 +101,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   ist nur für Funktionen der Governance zulässig, sonst weist Ident das Manifest ab. Eine schon genehmigte Fassung ohne
   Kennzeichnung gilt weiter, aber ohne Zugangsrolle; die Freigabe der Schule wirkt wieder, sobald eine Fassung mit
   Kennzeichnung derselben Rolle genehmigt ist. **Reihenfolge:** zuerst Ident, dann das Modul (BETRIEB §13).
-- **eduksx/core auf `^0.12.0-beta.12`** (Vorabversion): Migration `2026_12_23_110000` (ein Index). Neu stehen
+- **eduksx/core auf `^0.12.0`** (v0.12.0, #211): Migration `2026_12_23_110000` (ein Index). Neu stehen
   zugelassene Abrufe der Module im Protokoll der Servicekonten, als technische Zugriffe höchstens einmal je Instanz und Stunde
-  (`technical_scopes`, Core #446). Vor der fertigen 0.4.0 auf die fertige 0.12.0 heben.
+  (`technical_scopes`, Core #446). Nach dem Zurückspielen einer Sicherung enden alle Sitzungen, bevor Löschregister und weitere
+  Schritte laufen (Core #524).
 - **Fachliche Plattformrollen (#177, Architektur KONZEPT-ROLLEN §8k FS9 b):** Kennzeichnet eine neue Fassung des Manifests eine
   Plattformrolle neu als fachlich oder bringt sie eine neue fachliche Plattformrolle mit geschützten Rechten, bestätigt eine
   zweite Person ohne diese Rolle. Das gilt auch für die erste Freigabe eines Moduls.
