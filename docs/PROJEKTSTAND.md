@@ -2,8 +2,9 @@
 
 > **Stand 25.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.12 mit der fertigen eduksx/core 0.12.0 (#211)
 > und `@eduksx/ui` 0.13.0.
-> 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. 0.4.0 und das Portal (0.7.0) sind
-> im Test, die Erprobung des Portals mit Zitadel steht aus (#191). Die Nachträge darunter zeigen den Verlauf.
+> 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. 0.4.0 ist bis auf #174
+> abgeschlossen; die fertige 0.4.0 erscheint nach der Erprobung des Notzugangs im Januar 2027. Das Portal (0.7.0)
+> ist im Test, seine Erprobung mit Zitadel steht aus (#191). Die Nachträge darunter zeigen den Verlauf.
 
 > Stand 13.11.2026 (23:30): Brücke 0.1 im Pull Request (#2–#6); gegen das PoC-Zitadel (v4.20.3, Login V2, Edulog-Ersatz)
 > von Anfang bis Ende geprüft. Als Nächstes: S4-Ereignisse an die Module, Portal für Organisations-Admins.
@@ -39,6 +40,9 @@
 > und 0.4.0-beta.10 mit der Kennzeichnung der Zugangsrolle im Manifest und eduksx/core 0.12.0-beta.8 (#180);
 > 0.4.0-beta.11 mit eduksx/core 0.12.0-beta.12 und dem Portal, ab Werk aus (#150–#152, #186–#190);
 > 0.4.0-beta.12 (25.12.2026) mit der fertigen eduksx/core 0.12.0 (#211).
+
+> Nachtrag 25.12.2026: Testlisten von 0.4.0 bereinigt. 15 Issues geschlossen, offene Belege auf test in #218 (0.5.0); #118 und #63
+> neu in 0.5.0, ebenso der Umstieg auf eduksx/core 0.13.0 (#216).
 
 > Nachtrag 23.12.2026 (abends): Portal für Schulen und Betrieb in `main` (#150, #151, #152, #186–#190), ab Werk aus.
 > Offen: Erprobung mit Zitadel auf test (#191), Mailversand (#192). Die Fragenliste ist entschieden ([Plan](plan/PLAN-150-portal-2026-12.md) «Entscheide»).

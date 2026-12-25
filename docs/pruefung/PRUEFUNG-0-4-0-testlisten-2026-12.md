@@ -5,6 +5,22 @@ belegt und was auf test noch fehlt. Er hakt nichts ab: Das bleibt ein Entscheid 
 
 Status: **Erledigt 🟢** = durch Tests belegt, **Im Test** = nur teilweise belegt oder Probe auf test nötig, **Offen** = nicht belegt.
 
+## Stand 25.12.2026 (0.4.0-beta.12, Core 0.12.0)
+
+Die projektverantwortliche Person hat am 25.12.2026 über die Issues entschieden. Die Abschnitte darunter zeigen die Belege je Punkt
+mit Stand 23.12.2026.
+
+| Issue | Beleg oder offener Punkt | Status |
+|---|---|---|
+| #130, #166, #169, #173, #177 | `PasskeyDutyTest`, `ReleasedStateTest`, `AccountFormTest`, `PlatformGainsTest`, `ClientPermitsTest`; geschlossen | Erledigt 🟢 |
+| #161, #162, #180 | `AccessRoleTest`, `ClientBindingsTest` und Anmeldung aus dem Glossary auf test (23.12.2026); geschlossen. Zusatzprobe zu #162 (BETRIEB §9a) in #218 | Erledigt 🟢 |
+| #198 | Auf test seit 0.4.0-beta.12 keine Zeile mit IP-Adresse und Pfad; geschlossen | Erledigt 🟢 |
+| #36, #132, #168, #203 | Geschlossen; was nur auf test prüfbar ist, steht in #218 (0.5.0), nicht gebaute Teile von #36 in #159 und #160 | Offen |
+| #170 | Geschlossen; der Vermerk «Wahl entfallen» kommt mit #146 (0.5.0) | Offen |
+| #118, #63 | Nach 0.5.0 verschoben; die Passkey-Pflicht bleibt ausgeschaltet, bis die Proben bestanden sind | Offen |
+| #112 | Startseite auf test von der projektverantwortlichen Person geprüft; geschlossen | Erledigt 🟢 |
+| #174 | Erprobung des Notzugangs (KONZEPT-ANMELDUNG PP16) im Januar 2027, danach die fertige 0.4.0 | Im Test |
+
 ## #29 Rollen-Ausnahme
 
 | Punkt | Beleg | Status |
