@@ -25,7 +25,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 | #29 | 0.4.0 | Erledigt 🟢 | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
 | #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
 | #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
-| #211 | 0.4.0 | Im Test | Fertige Core 0.12.0 übernommen, in 0.4.0-beta.12; nach dem Ausrollen auf test `/health` und die Anmeldung aus dem Glossary prüfen |
+| #211 | 0.4.0 | Erledigt 🟢 | Fertige Core 0.12.0 übernommen, in 0.4.0-beta.12. Beleg: auf test seit 25.12.2026, `/health` beider Instanzen und die Anmeldung aus dem Glossary gut, Issue geschlossen |
 | #149 | 0.4.0 | Erledigt 🟢 | Core 0.11: Aufräumen nach Frist im Zeitplan. Beleg: Nachtläufe auf test vom 24.12.2026 ohne Fehler, Issue geschlossen |
 | #180 | 0.4.0 | Im Test | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test seit 23.12.2026 mit dem Glossary |
 | #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test seit 23.12.2026 mit dem Glossary belegt, Testliste noch abzuhaken. Ansicht im Portal: #150 |
