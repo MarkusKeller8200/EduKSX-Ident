@@ -12,7 +12,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
   Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
-- Vor der fertigen 0.4.0 sind nur noch #112 und #174 offen. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt,
+- Vor der fertigen 0.4.0 ist nur noch #174 offen. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt,
   erst danach erscheint die fertige 0.4.0 (Entscheid 25.12.2026). Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0) plus `'ident.hold_' => 'holds'`
@@ -60,7 +60,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 | #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
 | #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig |
-| #112 | 0.4.0 | Im Test | Startseite auf test prüfen |
+| #112 | 0.4.0 | Erledigt 🟢 | Startseite der Brücke, auf test geprüft von der projektverantwortlichen Person. Issue geschlossen am 25.12.2026 |
 | #110 | – | `triage` | Durch #112 abgelöst (Startseite statt 404); Vorschlag: als «Nicht geplant» schliessen |
 | #68 | – | geschlossen, ZU PRÜFEN | Testliste abgehakt, die Folgenabschätzung nennt die Prüfung durch die Fachperson aber weiterhin OFFEN: eines von beiden stimmt nicht |
 

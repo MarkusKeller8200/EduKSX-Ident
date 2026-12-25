@@ -18,7 +18,7 @@ mit Stand 23.12.2026.
 | #36, #132, #168, #203 | Geschlossen; was nur auf test prüfbar ist, steht in #218 (0.5.0), nicht gebaute Teile von #36 in #159 und #160 | Offen |
 | #170 | Geschlossen; der Vermerk «Wahl entfallen» kommt mit #146 (0.5.0) | Offen |
 | #118, #63 | Nach 0.5.0 verschoben; die Passkey-Pflicht bleibt ausgeschaltet, bis die Proben bestanden sind | Offen |
-| #112 | Startseite auf test ansehen | Im Test |
+| #112 | Startseite auf test von der projektverantwortlichen Person geprüft; geschlossen | Erledigt 🟢 |
 | #174 | Erprobung des Notzugangs (KONZEPT-ANMELDUNG PP16) im Januar 2027, danach die fertige 0.4.0 | Im Test |
 
 ## #29 Rollen-Ausnahme
