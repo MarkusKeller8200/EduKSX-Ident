@@ -46,7 +46,7 @@ final class AccessRegister
         if (! is_array($access)) {
             return [];
         }
-        $problems = AccessManifest::problems($access);
+        $problems = AssignableRoles::problems($access);
         if ($problems !== []) {
             return $problems;
         }
@@ -241,7 +241,7 @@ final class AccessRegister
     /** Auch eine früher erfasste Fassung muss den heutigen Regeln genügen, z. B. der Kennzeichnung der Zugangsrolle (#180). */
     private function assertAllowed(ModuleAccessManifest $release): void
     {
-        $problems = AccessManifest::problems($release->access);
+        $problems = AssignableRoles::problems($release->access);
         if ($problems !== []) {
             $this->refuse('Diese Fassung ist nicht mehr gültig: '.implode(' ', $problems));
         }

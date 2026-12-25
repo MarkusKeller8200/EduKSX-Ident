@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:access.module_roles'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Rollen im Modul (#183)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -36,11 +36,14 @@ return [
             'ident:access.state' => 'Sperr- und Sicherheitsversionsstand (GET /api/v1/access/state, #36)',
             'ident:access.assignments' => 'Herkunft einer Zuweisung (GET /api/v1/access/assignments/{id}, #36)',
             'ident:access.staffing' => 'Besetzung als Stufe (POST /api/v1/access/staffing, #102)',
+            'ident:access.module_roles' => 'Rollen im Modul vergeben (/api/v1/access/module-roles/…, #183)',
         ],
-        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate']],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate'],
+            'ident:access.module_roles' => ['ident.operate']],
         // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
         // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
-        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing'],
+        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing',
+            'ident:access.module_roles'],   // ändert selbst nie eine Zuweisung: Das verlangt den Passkey der Person; nur das Abholen eines Ausgangs steht nicht eigens im Protokoll, der Schritt selbst schon (#183)
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],
@@ -137,6 +140,7 @@ return [
         ],
         'categories' => [
             'ident.hold_' => 'holds',
+            'ident.module_role.' => 'sensitive',   // Entscheide 5 Jahre ab dem Eintrag (`roles` rechnete ab dem Ende des Kontos, also bis 10 Jahre); abgewiesene (`ident.module_role_refused`) 1 Jahr (#183, VM14)
             // Entscheide im Portal (#150–#152, #187) wie Rollenentscheide 5 Jahre; Anmeldung und Ansichten 1 Jahr
             'ident.portal.member' => 'roles',
             'ident.portal.assignment' => 'roles',

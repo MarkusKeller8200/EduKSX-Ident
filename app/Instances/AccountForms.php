@@ -3,6 +3,7 @@
 namespace App\Instances;
 
 use App\Audit\OperatorLog;
+use App\Models\AccessConfiguration;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
@@ -60,6 +61,14 @@ final class AccountForms
             self::assertOneForm($i, $form, $i->organizationIds());
             $i->forceFill(['account_form' => $form, ...self::closed()])->save();
             ConnectedModule::query()->whereKey($i->module_id)->update(['account_form' => $form]);
+            if ($form === ModuleInstance::FORM_ACCOUNT) {
+                // ohne Schule beim Konto keine Vergabe im Modul (#183, VM8); zurück braucht es eine neue Freigabe der Schule
+                foreach (AccessConfiguration::query()->where('module_id', $i->module_id)->whereNotNull('assignable_release')->orderBy('id')->lockForUpdate()->get() as $configuration) {
+                    $roles = $configuration->assignable_release['roles'] ?? [];
+                    $configuration->forceFill(['assignable_release' => null])->save();
+                    OperatorLog::record($operator, 'access_config.assignable_withdrawn', $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version, 'roles' => $roles]);
+                }
+            }
         });
     }
 
@@ -148,5 +157,15 @@ final class AccountForms
     private function refuse(string $message): never
     {
         throw new ProblemException(422, 'invalid_account_form', $message);
+    }
+
+    /**
+     * Führt das Modul die Schule beim Konto? Mit der Form «je Konto» einer Instanz nicht (BA17); dann ist auch die Vergabe von
+     * Rollen im Modul ausgeschlossen, weil das Modul daraus die Schule je Konto ableiten könnte (#183, KONZEPT-ROLLEN §8m VM8).
+     */
+    public static function knowsSchool(ConnectedModule $module): bool
+    {
+        return $module->account_form !== ModuleInstance::FORM_ACCOUNT
+            && ModuleInstance::query()->where('module_id', $module->id)->where('account_form', ModuleInstance::FORM_ACCOUNT)->doesntExist();
     }
 }

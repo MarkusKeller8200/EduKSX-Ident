@@ -38,7 +38,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Me
 | #168 | 0.4.0 | Im Test | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen |
 | #166 | 0.4.0 | Im Test | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11) |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
-| #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
+| #183 | 0.5.0 | In Arbeit | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): auf eigenem Branch vorgebaut, Entwurf eines Pull Requests, **Merge erst nach der fertigen 0.4.0**; ab Werk aus. Wahl W1–W19 und Nachweis der Sitzung vorläufig in KONZEPT-ROLLEN VM22, Bestätigung offen; Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #150, #151, #152 | 0.7.0 | Im Test | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |

@@ -220,5 +220,21 @@ return [
     | und gilt allein in den Vorabversionen vor 0.4.0, für test; ab der fertigen 0.4.0 weist Ident immer ab.
     */
     'unlisted_clients' => env('IDENT_UNLISTED_CLIENTS', 'report'),
+
+    /*
+    | Rollen eines Moduls im Modul vergeben (#183; KONZEPT-ROLLEN §8m): Schalter für die ganze Installation, Vorgabe aus. Dazu
+    | braucht es den Schlüssel `assignable_roles` im Manifest und die Freigabe der Schule. Aussetzungen je handelnde Person,
+    | Modul, Schule und Tag; Abfragen je Instanz und Minute; verschiedene Personen je Instanz und Tag.
+    */
+    'module_roles' => [
+        'enabled' => (bool) env('IDENT_MODULE_ROLES', false),
+        // Aussetzen erst, wenn das Restrisiko über Userinfo bestätigt und auf test belegt ist (VM22 l, BETRIEB §9d)
+        'suspending' => (bool) env('IDENT_MODULE_ROLES_SUSPENDING', false),
+        'suspensions_per_day' => (int) env('IDENT_MODULE_ROLES_SUSPENSIONS_PER_DAY', 5),
+        'per_minute' => (int) env('IDENT_MODULE_ROLES_PER_MINUTE', 60),
+        'people_per_day' => (int) env('IDENT_MODULE_ROLES_PEOPLE_PER_DAY', 1000),
+        // Anwendung der Bestätigungsseite im Anmeldedienst (PKCE, ohne Geheimnis); ohne sie gibt es keine Bestätigung
+        'client_id' => env('IDENT_MODULE_ROLES_CLIENT_ID') ?: null,
+    ],
     'version' => trim((string) @file_get_contents(dirname(__DIR__).'/VERSION')),
 ];

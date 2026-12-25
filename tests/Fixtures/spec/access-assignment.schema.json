@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.eduksx.ch/spec/v2/access-assignment.schema.json",
+  "title": "EduKSX – Herkunft und Verweise einer Zuweisung (Version 2)",
+  "description": "Antwort von Ident auf `GET /api/v1/access/assignments/{id}?organization_id=…` (Rollenkonzept im Core, docs/KONZEPT-ROLLEN.md, Abschnitt «Abgrenzung Ident und Core», E53, R19, R27). Liefert die vollständige Herkunft der Modulrollen einer Zuweisung und löst die Geltungsbereiche auf, die nie im Token stehen (`pupil`, `relation`, E45). Abrufen darf nur das Modul selbst mit seinem Dienst-Token (S2), nur für Zuweisungen, die es in der angefragten Organisation betreffen; jeder Abruf wird protokolliert. Keine Namen oder Adressen. Der lokale Baustein ohne Ident liefert dieselbe Struktur.",
+  "type": "object",
+  "required": [
+    "organization_id",
+    "module",
+    "assignment",
+    "actor",
+    "scopes",
+    "valid_from",
+    "state",
+    "configuration_version",
+    "security_version",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Zielorganisation der Zuweisung."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}$",
+      "description": "Anfragendes Modul; `entries` nennt nur dessen Modulrollen."
+    },
+    "assignment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "ID der Zuweisung wie im Claim."
+    },
+    "actor": {
+      "type": "object",
+      "required": [
+        "type",
+        "subject"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "person",
+            "guest",
+            "service"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[^@\\s]+$",
+          "description": "`sub` der Person, ID der Gastsitzung oder des Servicekontos; nie eine Adresse."
+        }
+      }
+    },
+    "origin": {
+      "enum": [
+        "function",
+        "module"
+      ],
+      "description": "Herkunft der Zuweisung (KONZEPT-ROLLEN §8m VM20, VM23): `function` (Vorgabe, wenn das Feld fehlt) für eine Zuweisung aus einer Funktionsrolle, `module` für eine im Modul vergebene Modulzuweisung. Ident liefert `module` nur an Module, deren freigegebenes Manifest `access.assignable_roles` führt."
+    },
+    "function_role": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}$",
+      "description": "Zugewiesene Funktionsrolle, z. B. pedagogy.class_teacher; bei einem Servicekonto die direkt zugewiesene Modulrolle. Fehlt bei `origin` = `module`."
+    },
+    "scopes": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Kombinierte Geltungsbereiche der Zuweisung, vollständig aufgelöst; je Typ genau ein Wert.",
+      "propertyNames": {
+        "enum": [
+          "organization",
+          "site",
+          "unit",
+          "level",
+          "class",
+          "group",
+          "subject",
+          "course",
+          "module",
+          "pupil",
+          "relation",
+          "self",
+          "transition",
+          "sending_organization",
+          "transition_class"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "Ablauf in UTC, exklusiv; fehlt bei unbefristeten Zuweisungen."
+    },
+    "state": {
+      "enum": [
+        "active",
+        "locked",
+        "expired",
+        "revoked"
+      ],
+      "description": "Zustand zum Zeitpunkt der Antwort; nur active gewährt Rechte."
+    },
+    "configuration_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Freigegebene Version der Berechtigungskonfiguration, mit der aufgelöst wurde (R30)."
+    },
+    "security_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sicherheitsversion zum Zeitpunkt der Antwort."
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "reference",
+        "approved_at"
+      ],
+      "additionalProperties": false,
+      "description": "Freigabe bei einer sensiblen Zuweisung (Vier-Augen).",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "ID des Antrags."
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      }
+    },
+    "delegated": {
+      "type": "boolean"
+    },
+    "delegated_from": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "ID der Quellzuweisung der Delegation."
+    },
+    "entries": {
+      "type": "array",
+      "description": "Modulrollen des anfragenden Moduls aus dieser Zuweisung.",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "role",
+        "inherited"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Modulrolle aus dem Manifest."
+        },
+        "inherited": {
+          "type": "boolean",
+          "description": "true, wenn die Modulrolle über eine Elternrolle kommt (R27)."
+        },
+        "source_role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}$",
+          "description": "Funktionsrolle, aus deren Zuordnung die Modulrolle stammt; bei inherited = true eine Rolle der Elternkette. Fehlt bei einer Modulzuweisung (`origin` = `module`)."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "delegated": {
+            "const": true
+          }
+        },
+        "required": [
+          "delegated"
+        ]
+      },
+      "then": {
+        "required": [
+          "delegated_from"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "delegated_from"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "module"
+          }
+        },
+        "required": [
+          "origin"
+        ]
+      },
+      "then": {
+        "required": [
+          "valid_until"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "function_role"
+              ]
+            },
+            {
+              "required": [
+                "delegated_from"
+              ]
+            },
+            {
+              "required": [
+                "approval"
+              ]
+            }
+          ]
+        },
+        "properties": {
+          "actor": {
+            "properties": {
+              "type": {
+                "const": "person"
+              }
+            }
+          },
+          "delegated": {
+            "const": false
+          },
+          "scopes": {
+            "propertyNames": {
+              "const": "organization"
+            }
+          },
+          "entries": {
+            "maxItems": 1,
+            "items": {
+              "properties": {
+                "inherited": {
+                  "const": false
+                }
+              },
+              "not": {
+                "required": [
+                  "source_role"
+                ]
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "function_role"
+        ],
+        "properties": {
+          "entries": {
+            "items": {
+              "required": [
+                "source_role"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

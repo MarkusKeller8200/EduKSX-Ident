@@ -39,6 +39,9 @@ Schedule::command('ident:assign', ['review-run', '--operator=planer'])->timezone
 // Zuordnung je Schule (#36, T6): Ausgangsstand der Vorlage je Organisation festhalten, Entwürfe und alte Versionen nach Frist
 Schedule::command('ident:access-config', ['maintain', '--operator=planer'])->dailyAt('03:35')->when($applied)->name('ident-access-config')->withoutOverlapping()->onOneServer();
 
+// Im Modul vergebene Rollen (#183): Abläufe, Ende und Ruhen nachführen, Fristen
+Schedule::command('ident:module-role', ['maintain', '--operator=planer'])->everyFiveMinutes()->when($applied)->name('ident-module-role')->withoutOverlapping()->onOneServer();
+
 // Plattformrollen (#36, E41, E88): Anträge verfallen lassen, versäumte Überprüfungen sperren, offene Schritte melden
 Schedule::command('ident:platform', ['maintain', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:20')->when($applied)->name('ident-platform')->withoutOverlapping()->onOneServer();
 

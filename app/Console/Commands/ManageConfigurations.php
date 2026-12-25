@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Access\AccessConfigurations;
 use App\Access\AccessRegister;
 use App\Access\AccessRole;
+use App\Access\AssignableRoles;
 use App\Access\OrganizationAccess;
 use App\Access\OrganizationRoles;
 use App\Access\RoleAssignments;
@@ -27,6 +28,8 @@ use Illuminate\Support\Str;
  *         --map=pedagogy.intern= [--template=pedagogy.teacher] [--accept-update] --requested-by=<Konto-ID> --order=…
  *     php artisan ident:access-config draft --org=<ID> --module=glossary --access=pedagogy.teacher --access-task="…" --access-confirmed \
  *         --requested-by=<Konto-ID> --order=…      (Zugangsrolle, #161; --no-access wählt sie ab)
+ *     php artisan ident:access-config draft --org=<ID> --module=registry --assignable=editor --granter=administration.clerk \
+ *         --assignable-task="…" --assignable-confirmed --requested-by=<Konto-ID> --order=…   (Vergabe im Modul, #183; --no-assignable nimmt sie zurück)
  *     php artisan ident:access-config validate|submit|reject|publish <Version-ID> --order=…
  *     php artisan ident:access-config approve <Version-ID> --approved-by=<anderes Konto> --order=…
  *     php artisan ident:access-config role-create --org=<ID> --role=org.pedagogy.cycle3_head --parent=pedagogy.teacher \
@@ -44,6 +47,10 @@ final class ManageConfigurations extends Command
         {--access=* : Funktionsrolle, die die Zugangsrolle des Moduls erhält; ersetzt die bisherige Auswahl (GR3)}
         {--no-access : Zugangsrolle für alle Funktionsrollen abwählen} {--access-task= : Aufgabe der Schule, der das Modul dient (keine Namen)}
         {--access-confirmed : Schule bestätigt: Datenschutzhinweis nennt das Modul, Mitarbeitende informiert, keine der Rollen geht an Lernende}
+        {--assignable=* : Rolle des Moduls, die im Modul vergeben werden darf; ersetzt die bisherige Auswahl (VM3)}
+        {--granter=* : Funktionsrolle, die im Modul vergeben darf (VM4)} {--no-assignable : Vergabe im Modul zurücknehmen}
+        {--assignable-task= : Aufgabe der Schule, der die Vergabe dient (keine Namen)}
+        {--assignable-confirmed : Schule bestätigt: Folgenabschätzung, Verzeichnis und Datenschutzhinweis nachgeführt, Mitarbeitende informiert, Vertrag geprüft}
         {--accept-update : wartende Änderungen eines Updates übernehmen (E74)}
         {--role= : eigene Rolle org.<bereich>.<rolle>} {--parent= : Elternrolle} {--name= : Anzeigename der Rolle}
         {--requested-by= : beantragendes Konto} {--approved-by= : genehmigendes Konto}
@@ -103,8 +110,14 @@ final class ManageConfigurations extends Command
             }
             $release = $for === [] && ! $this->option('no-access') ? null
                 : ['for' => $for, 'task' => (string) $this->option('access-task'), 'confirmed' => (bool) $this->option('access-confirmed')];
+            [$roles, $granters] = [array_values(array_map(strval(...), (array) $this->option('assignable'))), array_values(array_map(strval(...), (array) $this->option('granter')))];
+            if (($roles !== [] || $granters !== []) && $this->option('no-assignable')) {
+                return $this->reject('Entweder --assignable mit --granter oder --no-assignable angeben.');
+            }
+            $assignable = $roles === [] && $granters === [] && ! $this->option('no-assignable') ? null
+                : ['roles' => $roles, 'granters' => $granters, 'task' => (string) $this->option('assignable-task'), 'confirmed' => (bool) $this->option('assignable-confirmed')];
             $configuration = $configurations->draft($this->organization(), $this->module(), $changes, (bool) $this->option('accept-update'),
-                $this->account('requested-by'), $order, $operator, $release);
+                $this->account('requested-by'), $order, $operator, $release, $assignable);
         } else {
             $configuration = AccessConfiguration::query()->findOrFail($this->uuid((string) $this->argument('configuration')));
             $impact = match ($action) {
@@ -120,17 +133,28 @@ final class ManageConfigurations extends Command
             if ($release !== null && in_array($action, ['submit', 'approve', 'publish'], true)) {
                 $this->line("Zugangsrolle «{$release['role']}» für: ".implode(', ', $release['for']).". Aufgabe der Schule: {$release['task']}");
             }
+            $assignable = $configuration->assignable_release;
+            if ($assignable !== null && in_array($action, ['submit', 'approve', 'publish'], true)) {
+                $this->line('Im Modul vergebbar: '.implode(', ', $assignable['roles']).'; vergeben dürfen: '.implode(', ', $assignable['granters']).". Aufgabe der Schule: {$assignable['task']}");
+            }
             if (is_array($impact)) {
                 $this->table(['Rolle', 'gewinnt', 'verliert'], array_map(fn (string $role, array $change) => [$role, implode(', ', $change['gained']) ?: '–',
                     implode(', ', $change['lost']) ?: '–'], array_keys($impact['roles']), $impact['roles']));
                 $this->updates($impact['updates']);
                 $this->accessImpact($impact['access'], $configuration);
+                foreach (['gained' => 'Neu im Modul vergebbar', 'lost' => 'Nicht mehr im Modul vergebbar (bestehende Vergaben enden)', 'granters_gained' => 'Dürfen neu im Modul vergeben',
+                    'granters_lost' => 'Dürfen nicht mehr im Modul vergeben'] as $part => $label) {
+                    if ($impact['assignable'][$part] !== []) {
+                        $this->warn("{$label}: ".implode(', ', $impact['assignable'][$part]));
+                    }
+                }
                 $this->line($impact['approval'] ? 'Braucht eine zweite Person: submit, dann approve --approved-by=…' : 'Ohne zweite Person veröffentlichbar.');
             }
         }
         $this->audit("access_config.{$action}", $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version,
             'state' => $configuration->state, 'requested_by' => $configuration->requested_by, 'approved_by' => $configuration->approved_by,
-            'access_role_for' => $configuration->access_release['for'] ?? [], 'order' => $order]);
+            'access_role_for' => $configuration->access_release['for'] ?? [], 'assignable_roles' => $configuration->assignable_release['roles'] ?? [],
+            'granters' => $configuration->assignable_release['granters'] ?? [], 'order' => $order]);
         $this->info("Version {$configuration->version} ({$configuration->id}): {$configuration->state}.");
 
         return self::SUCCESS;
@@ -177,6 +201,11 @@ final class ManageConfigurations extends Command
             $released = AccessRole::released($manifest, $access->published($module, $organization->id), $access->roles($organization->id));
             $this->line("Zugangsrolle «{$name}» (Konto im Modul, keine Rechte): vorgeschlagen für ".(implode(', ', AccessRole::proposed($manifest)) ?: '–')
                 .'; von der Schule freigegeben für '.(implode(', ', $released) ?: '– (niemand)'));
+        }
+        if (($marked = AssignableRoles::marked($manifest)) !== null) {
+            $published = $access->published($module, $organization->id);
+            $this->line('Im Modul vergebbar (assignable_roles): '.(implode(', ', $marked) ?: '–').'; von der Schule freigegeben: '.(implode(', ', AssignableRoles::released($manifest, $published)) ?: '– (keine)')
+                .'; vergeben dürfen: '.(implode(', ', AssignableRoles::granters($manifest, $published)) ?: '– (niemand)').(AssignableRoles::enabled() ? '' : '. Diese Installation hat die Vergabe im Modul abgeschaltet (IDENT_MODULE_ROLES).'));
         }
         $stored = $access->published($module, $organization->id)?->access_release;
         if ($name === null && $stored !== null) {

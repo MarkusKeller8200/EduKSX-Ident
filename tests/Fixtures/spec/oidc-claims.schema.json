@@ -1,0 +1,784 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.eduksx.ch/spec/v2/oidc-claims.schema.json",
+  "title": "EduKSX S1 – Claims im ID-Token und im Zugriffstoken eines Dienstes (Version 2)",
+  "description": "Claims, die EduKSX-Ident im ID-Token (und Userinfo) an Module liefert (Plattform S1). Version 2 ersetzt die Rollenliste je Modul durch Einträge je Zuweisung nach dem Rollenkonzept im Core (docs/KONZEPT-ROLLEN.md, Abschnitt «Claim und Entzug», E22, E23, E38). Ein Token gilt für genau eine Organisation und ein Modul. Der lokale Baustein ohne Ident liefert dieselbe Struktur. Unbekannte zusätzliche Claims sind erlaubt und werden von Modulen ignoriert. Ein Token trägt eduksx_roles oder eduksx_platform oder beide; eduksx_orgs ist nur mit eduksx_roles Pflicht (Rollenkonzept im Core, E63). Das Zugriffstoken eines Dienstes (actor = service) trägt keine Rollen: modules ist leer, die Rechte stehen im Claim scope (KONZEPT-ROLLEN §8i, DT1 bis DT3). Tokens von Personen und Gästen tragen nie scope.",
+  "type": "object",
+  "required": [
+    "iss",
+    "sub",
+    "aud",
+    "exp",
+    "iat"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "eduksx_roles"
+      ]
+    },
+    {
+      "required": [
+        "eduksx_platform"
+      ]
+    },
+    {
+      "description": "Token «nur Anmeldung» (KONZEPT-ANMELDUNG OA4 c): keine Rollen, keine Organisation, nur für Personen.",
+      "required": [
+        "eduksx_orgs"
+      ],
+      "properties": {
+        "eduksx_orgs": {
+          "maxItems": 0
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "eduksx_roles"
+            ]
+          },
+          {
+            "required": [
+              "eduksx_platform"
+            ]
+          },
+          {
+            "required": [
+              "scope"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "dependentRequired": {
+    "eduksx_roles": [
+      "eduksx_orgs"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "eduksx_roles",
+          "eduksx_platform"
+        ],
+        "properties": {
+          "eduksx_platform": {
+            "properties": {
+              "actor": {
+                "const": "person"
+              }
+            },
+            "required": [
+              "actor"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "eduksx_roles": {
+            "properties": {
+              "actor": {
+                "const": "person"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "eduksx_roles",
+          "eduksx_platform"
+        ],
+        "properties": {
+          "eduksx_platform": {
+            "properties": {
+              "actor": {
+                "const": "service"
+              }
+            },
+            "required": [
+              "actor"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "eduksx_roles": {
+            "properties": {
+              "actor": {
+                "const": "service"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "eduksx_roles"
+            ],
+            "properties": {
+              "eduksx_roles": {
+                "properties": {
+                  "actor": {
+                    "const": "service"
+                  }
+                },
+                "required": [
+                  "actor"
+                ]
+              }
+            }
+          },
+          {
+            "required": [
+              "eduksx_platform"
+            ],
+            "properties": {
+              "eduksx_platform": {
+                "properties": {
+                  "actor": {
+                    "const": "service"
+                  }
+                },
+                "required": [
+                  "actor"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "scope"
+        ],
+        "not": {
+          "required": [
+            "eduksx_roles",
+            "eduksx_platform"
+          ]
+        },
+        "properties": {
+          "email": false,
+          "email_verified": false,
+          "given_name": false,
+          "family_name": false,
+          "name": false,
+          "locale": false,
+          "amr": false,
+          "eduksx_passkey_required": false,
+          "nonce": false,
+          "auth_time": false,
+          "eduksx_orgs": {
+            "maxItems": 1
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "scope"
+          ]
+        }
+      }
+    }
+  ],
+  "properties": {
+    "iss": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "Aussteller (Ident), immer https."
+    },
+    "sub": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^@\\s]+$",
+      "description": "Stabile, pseudonyme Kennung; nie die E-Mail-Adresse (kein @)."
+    },
+    "aud": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "exp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "iat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "auth_time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Zeitpunkt der Anmeldung; für den frischen zweiten Faktor (API C1, höchstens 15 Minuten)."
+    },
+    "nonce": {
+      "type": "string"
+    },
+    "sid": {
+      "type": "string",
+      "description": "Sitzungs-ID für Back-Channel-Logout."
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "email_verified": {
+      "type": "boolean"
+    },
+    "given_name": {
+      "type": "string"
+    },
+    "family_name": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+      "examples": [
+        "de-CH",
+        "fr-CH"
+      ]
+    },
+    "acr": {
+      "type": "string",
+      "description": "Vom Anmeldedienst (Zitadel) nicht geliefert; Module werten `acr` nicht aus. Der Beleg für den Faktor steht in `amr` (KONZEPT-ANMELDUNG §4, Tabelle «Belege je Anbieterart»)."
+    },
+    "amr": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Mittel der Anmeldung nach RFC 8176. Beleg für den zweiten Faktor (`mfa`) und für die Passkey-Pflicht; die Werte je Anbieterart stehen in KONZEPT-ANMELDUNG §4. Steht nur im ID-Token. Module behalten davon nur das Ergebnis (FA3)."
+    },
+    "eduksx_passkey_required": {
+      "type": "boolean",
+      "description": "Merkmal «unter der Passkey-Pflicht» (KONZEPT-ANMELDUNG §3d, PM1 bis PM8): true, wenn das Modul für dieses Konto den Passkey-Beleg aus `amr` verlangt; sonst false. Ident setzt den Wert in jedem ID-Token für das Konto einer Person ausdrücklich; Servicekonten und Gäste erhalten das Merkmal nicht. Nur im ID-Token. Nennt keinen Grund. Module werten es nur bei der Anmeldung und bei der erneuten Bestätigung aus und speichern, protokollieren oder zeigen es nie. Fehlt es oder ist es kein Wahrheitswert und setzt das Modul die Pflicht durch, gilt das Konto als unter der Pflicht (PM3)."
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "^[a-z][a-z0-9]{1,15}:[a-z0-9_.]+( [a-z][a-z0-9]{1,15}:[a-z0-9_.]+)*$",
+      "description": "Nur im Zugriffstoken eines Dienstes (actor = service): die zugewiesenen Scopes in der Form <modul>:<ressource>.<aktion> (API C2), durch je ein Leerzeichen getrennt. Zulässig sind nur Scopes, die das Zielmodul im Steckbrief anbietet und deren Rechte im Manifest Dienste zulassen. Ein Token einer Person oder eines Gastes trägt den Claim nie (KONZEPT-ROLLEN §8i, DT1 bis DT3). Ein Dienst-Token trägt genau einen Kontext, höchstens eine Organisation und keine Angaben zu einer Person (Name, E-Mail-Adresse, Sprache, amr)."
+    },
+    "eduksx_orgs": {
+      "type": "array",
+      "description": "Organisation des Tokens, reine Anzeige; gewährt keine Rechte. Höchstens ein Eintrag (KONZEPT-ANMELDUNG OA7, entschieden 23.12.2026): nie die Liste aller Organisationen der Person; leer, wo das Token keine Organisation trägt.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plattform-ID der Organisation (DB E3)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "description": "Reine Anzeige; gewährt keine Rechte. Rechte folgen allein aus eduksx_roles."
+          }
+        }
+      },
+      "maxItems": 1
+    },
+    "eduksx_roles": {
+      "type": "object",
+      "description": "Wirksame Modulrollen der Person in der Zielorganisation, je Zuweisung mit kurzer Herkunft. Ersetzt nicht die Prüfung des aktuellen Berechtigungs- und Sperrstands und enthält keine Fachdaten. Bei actor = service ist modules leer: Ein Dienst trägt keine Rollen, seine Rechte stehen im Claim scope (KONZEPT-ROLLEN §8i).",
+      "required": [
+        "organization_id",
+        "version",
+        "actor",
+        "modules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "organization_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Zielorganisation des Tokens (Plattform-ID, DB E3). Der Claim wird nie für eine andere Organisation verwendet."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Freigegebene Version der Berechtigungskonfiguration der Organisation (R30)."
+        },
+        "actor": {
+          "enum": [
+            "person",
+            "guest",
+            "service"
+          ],
+          "description": "Art des Akteurs: person = Konto einer Person, guest = Zugang ohne Konto (Gastsitzung), service = Servicekonto. Der Core liest die Art nur hier, nie aus einer Angabe des Moduls (Rollenkonzept im Core, E60)."
+        },
+        "modules": {
+          "type": "object",
+          "description": "Einträge des empfangenden Moduls; Schlüssel = Modulschlüssel aus dem Modulregister. Ident gibt nur das Modul aus, das das Token anfordert (E22).",
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]{1,15}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/entry"
+            }
+          }
+        },
+        "suspended": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Im Modul ausgesetzte Rollen der eigenen Person, nur für die Anzeige in der Rechteübersicht (KONZEPT-ROLLEN §8m VM12, VM21). Kein Eintrag hier ist eine Rolle: Der Core liest daraus nie ein Recht (MX2). Ohne Grund und ohne handelnde Person. Nur bei actor = person.",
+          "items": {
+            "type": "object",
+            "required": [
+              "role",
+              "since",
+              "until"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "description": "Ausgesetzte Modulrolle des empfangenden Moduls.",
+                "maxLength": 64
+              },
+              "since": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "description": "Beginn der Aussetzung, als Tag."
+              },
+              "until": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "description": "Ende der Aussetzung, als Tag; danach wirkt die Rolle von selbst wieder."
+              }
+            }
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "actor": {
+                "const": "service"
+              }
+            },
+            "required": [
+              "actor"
+            ]
+          },
+          "then": {
+            "properties": {
+              "modules": {
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actor": {
+                "enum": [
+                  "service",
+                  "guest"
+                ]
+              }
+            },
+            "required": [
+              "actor"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "suspended"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actor": {
+                "const": "guest"
+              }
+            },
+            "required": [
+              "actor"
+            ]
+          },
+          "then": {
+            "properties": {
+              "modules": {
+                "additionalProperties": {
+                  "items": {
+                    "not": {
+                      "properties": {
+                        "origin": {
+                          "const": "module"
+                        }
+                      },
+                      "required": [
+                        "origin"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "eduksx_platform": {
+      "type": "object",
+      "description": "Wirksame Plattformrollen des Kontos für das empfangende Modul (Rollenkonzept im Core, E41, E61, R45). Eigener Kontext: keine Organisation, keine Geltungsbereiche; gilt nie für Rechte einer Organisation. Ersetzt nicht die Prüfung des Sperrstands der Plattform (E62).",
+      "required": [
+        "version",
+        "actor",
+        "modules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Freigegebene Version der Berechtigungskonfiguration der Plattform (R30)."
+        },
+        "actor": {
+          "enum": [
+            "person",
+            "service"
+          ],
+          "description": "Art des Akteurs: person = Konto einer Person, service = Servicekonto. Gäste erhalten keine Rechte im Plattformkontext (Rollenkonzept im Core, E64). Trägt das Token auch eduksx_roles, nennen beide Claims dieselbe Art (E60)."
+        },
+        "modules": {
+          "type": "object",
+          "description": "Einträge des empfangenden Moduls; Schlüssel = Modulschlüssel aus dem Modulregister.",
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]{1,15}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/platform_entry"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "actor": {
+            "const": "service"
+          }
+        },
+        "required": [
+          "actor"
+        ]
+      },
+      "then": {
+        "properties": {
+          "modules": {
+            "maxProperties": 0
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "description": "Eine Modulrolle aus genau einer Zuweisung. Dieselbe Modulrolle über mehrere Wege ergibt mehrere Einträge.",
+      "required": [
+        "role",
+        "scopes",
+        "inherited",
+        "assignment"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Modulrolle aus dem Manifest des Moduls."
+        },
+        "scopes": {
+          "type": "object",
+          "description": "Kombinierte Geltungsbereiche der Zuweisung; je Typ genau ein Wert. Ein organisationsweiter Bereich steht ausdrücklich als organization; eine leere Liste gibt es nicht. Die Typen pupil und relation stehen nie im Token: Sie werden nur über den Verweis auf die Zuweisung serverseitig aufgelöst (Rollenkonzept im Core, E45, E53; spec/v2/access-assignment).",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "organization": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "site": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "level": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "class": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "course": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "module": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "self": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "transition": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "sending_organization": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            },
+            "transition_class": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Stabile ID im Zielmandanten, kein Anzeigename."
+            }
+          }
+        },
+        "inherited": {
+          "type": "boolean",
+          "description": "true, wenn die Modulrolle über eine Elternrolle kommt; der Core filtert dann nicht vererbbare Rechte am einzelnen Recht (R27)."
+        },
+        "assignment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "ID der Zuweisung."
+        },
+        "source_role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}$",
+          "description": "Funktionsrolle, aus deren Zuordnung die Modulrolle stammt, z. B. pedagogy.teacher oder org.pedagogy.cycle3_head. Ein Dienst (actor = service) trägt keine Einträge: Seine Rechte stehen im Claim scope (KONZEPT-ROLLEN §8i). Fehlt nur bei origin = module."
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Tag, seit dem die Zuweisung ununterbrochen gilt (nur Datum, UTC), höchstens 30 Tage zurück. Eine Sperre des Kontos und die spätere Zuordnung einer weiteren Modulrolle ändern ihn nicht. Dient allein der Wartefrist der zweiten Person (KONZEPT-ROLLEN §8h MX22); das Modul speichert und protokolliert ihn nicht. Fehlt er oder liegt er in der Zukunft, gilt die Frist als nicht erfüllt (Übergang auf test: MX22)."
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "Ablauf der Zuweisung in UTC, exklusiv; fehlt bei unbefristeten Zuweisungen."
+        },
+        "delegated": {
+          "type": "boolean",
+          "description": "true bei einem Eintrag aus einer Delegation; der Core filtert dann nicht delegierbare Rechte am einzelnen Recht (E38)."
+        },
+        "delegated_from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "ID der Quellzuweisung der Delegation."
+        },
+        "origin": {
+          "enum": [
+            "function",
+            "module"
+          ],
+          "description": "Herkunft der Zuweisung: function = aus einer Funktionsrolle über die Zuordnung (Vorgabe, wenn das Feld fehlt); module = Modulzuweisung, im Modul vergeben und in Ident gespeichert (KONZEPT-ROLLEN §8m VM2, VM20). Eine Modulzuweisung trägt keine Funktionsrolle, ist nie geerbt und nie delegiert und immer befristet."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "delegated": {
+                "const": true
+              }
+            },
+            "required": [
+              "delegated"
+            ]
+          },
+          "then": {
+            "required": [
+              "delegated_from"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "delegated_from"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "module"
+              }
+            },
+            "required": [
+              "origin"
+            ]
+          },
+          "then": {
+            "required": [
+              "valid_until"
+            ],
+            "not": {
+              "required": [
+                "source_role"
+              ]
+            },
+            "properties": {
+              "inherited": {
+                "const": false
+              },
+              "delegated": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "required": [
+              "source_role"
+            ]
+          }
+        }
+      ]
+    },
+    "platform_entry": {
+      "type": "object",
+      "description": "Eine Modulrolle im Plattformkontext aus genau einer Zuweisung des Plattformbetriebs.",
+      "required": [
+        "role",
+        "assignment",
+        "valid_until"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Modulrolle aus dem Manifest des Moduls."
+        },
+        "assignment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "ID der Zuweisung."
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Tag, seit dem die Zuweisung ununterbrochen gilt (nur Datum, UTC), höchstens 30 Tage zurück. Eine Sperre des Kontos und die spätere Zuordnung einer weiteren Modulrolle ändern ihn nicht. Dient allein der Wartefrist der zweiten Person (KONZEPT-ROLLEN §8h MX22); das Modul speichert und protokolliert ihn nicht. Fehlt er oder liegt er in der Zukunft, gilt die Frist als nicht erfüllt (Übergang auf test: MX22)."
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "Ablauf der Zuweisung in UTC, exklusiv; Plattformrollen sind immer befristet (E41, höchstens 12 Monate)."
+        }
+      }
+    }
+  }
+}

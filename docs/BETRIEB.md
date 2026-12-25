@@ -223,6 +223,28 @@ Anwendung, nicht das Konto; ins Sicherheitsprotokoll gelangt dazu nichts. Voraus
 | Beleg vor dem Abweisen | Auf test zeigen und festhalten: (a) beide Konten der Verwaltung melden sich bei gefüllter Liste an; (b) die Liste lässt sich ohne Anmeldung berichtigen, auch wenn sie leer oder fehlerhaft ist; (c) beide Stufen des Rückwegs nach PP16 bei stehendem Ident; (d) Zitadel gibt bei jedem eingetragenen Modul die Kennung der Anwendung mit (Anmeldung, Userinfo, Erneuerung): «(ohne Kennung)» darf nie erscheinen, sonst würden auch Module abgewiesen. **Vor der fertigen 0.4.0 nötig**, weil sie immer abweist. In diesem Repository stehen davon nur Ergebnis und Datum. Stand 23.12.2026: (a) für ein Konto belegt, (b) bis (d) offen | In Arbeit |
 | Überprüfung | `ident:login-client list` gehört zur Überprüfung der Verwaltung alle drei Monate (KONZEPT-ANMELDUNG PP15) und nach jeder Rücksicherung zum Abgleich mit den Aufträgen | Offen |
 
+### 9d. Rollen im Modul vergeben (#183, KONZEPT-ROLLEN §8m)
+
+Ab Werk aus. Einschalten erst, wenn alle Voraussetzungen im
+[Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md) erfüllt sind, darunter Aufgabe und Rechtsgrundlage der Schule,
+Folgenabschätzung und die Mitteilung an die betroffene Person.
+
+| Schritt | Vorgehen | Status |
+| --- | --- | --- |
+| Anwendung im Anmeldedienst | In Zitadel eine Webanwendung «Ident-Bestätigung» mit PKCE und ohne Geheimnis anlegen, Rückkehradresse `<APP_URL>/rollen/anmeldung`. Danach als Anwendung des Anmeldedienstes aufnehmen (`ident:login-client`, §9c, zwei Personen) und die Kennung als `IDENT_MODULE_ROLES_CLIENT_ID` setzen. `APP_URL` muss denselben Host und Port haben wie die Adresse von Ident, die im Modul eingetragen ist (`ident_url`): Der Core leitet nur dorthin weiter. Ohne Eintrag bleibt die Seite geschlossen | Offen |
+| Anwendung des Moduls | In Zitadel den Typ des Zugriffstokens auf **JWT** stellen. Nur dann erfährt Ident vom Ausstellen; sonst fehlt der Nachweis der Sitzung und die Abfrage antwortet immer mit 403 (VM22 k) | Offen |
+| Einschalten | `IDENT_MODULE_ROLES=true`, erst wenn beide Instanzen von Ident auf diesem Stand laufen. Grenzen: `IDENT_MODULE_ROLES_SUSPENSIONS_PER_DAY` (5), `IDENT_MODULE_ROLES_PER_MINUTE` (60), `IDENT_MODULE_ROLES_PEOPLE_PER_DAY` (1000 je Instanz und Schule) | Offen |
+| Aussetzen einschalten | Eigener Schalter `IDENT_MODULE_ROLES_SUSPENDING=true`, erst wenn die projektverantwortliche Person das Restrisiko bestätigt hat (wer das Zugriffstoken eines Moduls erlangt, liest über Userinfo Rolle, Beginn und Ende der ausgesetzten Rollen) und auf test belegt ist: (a) ausgesetzte Rollen fehlen im Zugriffstoken (JWT) und nach einem Token-Austausch, und das Zugriffstoken ist kurzlebig (Dauer festhalten); (b) nach dem Aussetzen ruht oder sperrt das Modul das Konto nicht, und die übrigen Rollen sind nach spätestens 5 Minuten wieder da (KONZEPT-ROLLEN VM22 h, l). Abschalten verhindert nur neue Aussetzungen | Offen |
+| Modul | Manifest mit `access.assignable_roles` genehmigen; den Schlüssel führt ein Modul erst, wenn sein Core die neuen Felder liest. Dienst-Token der Instanz um den Scope `ident:access.module_roles` ergänzen | Offen |
+| Freigabe der Schule | `ident:access-config draft … --assignable=<Rolle> --granter=<Funktionsrolle> --assignable-task=<Aufgabe> --assignable-confirmed`, dann wie jede Konfiguration mit zweiter Person. Zurücknehmen mit `--no-assignable`: Die Vergaben enden, laufende Aussetzungen nicht | Im Test |
+| Anträge und Aussetzungen | **Nur zur Erprobung mit erfundenen Daten** (VM22 j), bis zum Schulportal (#150). Auf schriftlichen Auftrag der Schule: `ident:module-role list --org=… --module=… --order=…`, danach `approve`, `reject`, `revoke` oder `resume <ID> --by=<Konto> --order=…`. `--by` ist die Person, die in der Schule entschieden hat; wer einen Antrag bestätigt, darf in diesem Modul nicht selbst vergeben | Im Test |
+| Sichtung innert 30 Tagen | Als Befehl ebenso nur zur Erprobung. Meldeauftrag der Art `module_roles` (`ident:notice list`): Schule benachrichtigen, nur die Anzahl nennen. `ident:module-role acts …` zeigt die Schritte, `sight … --by=<Konto>` hält die Sichtung fest. Ohne Sichtung gehen nur noch Entziehen und Aufheben | Im Test |
+| Auskunft an die Person | `ident:module-role person --org=… --account=… --order=…`: nur Angaben dieser Schule, ohne handelnde Personen, samt Spur für die Fristen | Im Test |
+| Seite der Vergabe antwortet mit 403 | Im Protokoll `no_right`: Die Person hat das Recht nicht mehr. `no_session`: Sie hat es nie gehabt, oder ihr letztes Token ist über 15 Minuten alt; dann genügt es, die Anmeldung zu erneuern. Kommt es immer, stellt die Anwendung keine JWT aus | Im Test |
+| Laufende Pflege | `ident:module-role maintain` alle 5 Minuten: Abläufe, Enden, Löschfristen | Im Test |
+| Wechsel von `APP_KEY` | Danach erkennt Ident die Schritte der letzten 12 Monate nicht mehr (zweite Aussetzung, Unabhängigkeit der zweiten Person), und die Auskunft ordnet die Spur keiner Schule mehr zu: In den 12 Monaten danach in der Auskunft darauf hinweisen. Nur wechseln, wenn nötig, und die Schulen informieren | Offen |
+| Abschalten | `IDENT_MODULE_ROLES=false`: Vergebene Rollen fallen mit dem nächsten Token weg (höchstens 5 Minuten), ausgesetzte bleiben ausgesetzt | Im Test |
+
 ## 10. Löschregister: Schlüssel, Sicherung, Zurückspielen (#84, DB-Standard B3 Nr. 2–4)
 
 Das Löschregister `IDENT_DELETION_REGISTER` hält jede endgültige Löschung eines Kontos fest. Jede Zeile ist mit einem

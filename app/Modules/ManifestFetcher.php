@@ -2,7 +2,7 @@
 
 namespace App\Modules;
 
-use EduKSX\Core\Access\AccessManifest;
+use App\Access\AssignableRoles;
 use EduKSX\Core\Logging\TraceContext;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Http\Client\ConnectionException;
@@ -55,7 +55,7 @@ final class ManifestFetcher
         $errors = [...Schemas::errors('module-manifest', $manifest), ...($authValid ? [] : ['auth: nur passkey_enforcement mit off, ready oder on.'])];
         if ($access !== null) {
             $errors = [...$errors, ...array_map(fn (string $p) => "access: {$p}", is_array($access) && ! array_is_list($access)
-                ? AccessManifest::problems($access) : ['Objekt erwartet.'])];
+                ? AssignableRoles::problems($access) : ['Objekt erwartet.'])];
         }
         if ($errors !== []) {
             throw new ModuleRejected("Steckbrief ungültig:\n- ".implode("\n- ", $errors));

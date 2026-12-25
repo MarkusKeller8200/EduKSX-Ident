@@ -339,6 +339,7 @@ final class RoleAssignments
      */
     public function endMembership(string $accountId, string $organizationId, string $operator): int
     {
+        app(ModuleRoleUpkeep::class)->holdSchool($organizationId);
         $ended = 0;
         $open = RoleAssignment::query()->where('account_id', $accountId)->where('organization_id', $organizationId)
             ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
@@ -351,6 +352,7 @@ final class RoleAssignments
             }
             $ended++;
         }
+        app(ModuleRoleUpkeep::class)->endMembership($accountId, $organizationId);   // auch Rollen, die im Modul vergeben sind (#183, VM6)
 
         return $ended;
     }
@@ -544,8 +546,9 @@ final class RoleAssignments
                 $this->notices->forAssignment($assignment, $state === RoleAssignment::ACTIVE ? 'granted' : 'withdrawn');   // #95, HI12
             }
             $modules = $this->modulesOf($assignment);
-            if ($modules !== []) {
-                $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, strtolower((string) $assignment->id), $modules);
+            foreach ($modules as $module) {
+                // je Modul die Kennung, die dort im Token steht (#183)
+                $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, AssignmentTokenIds::of($assignment->id, $module), [$module]);
             }
 
             return $assignment;

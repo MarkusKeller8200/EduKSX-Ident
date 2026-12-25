@@ -41,6 +41,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Bestätigung des ersten Organisations-Admins (#36, E54): je Adresse, zusätzlich zur Sperre nach Fehlversuchen im Core
         RateLimiter::for('first-admin', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
+        // Bestätigungsseite für Rollen im Modul (#183): je Adresse; jeder Vorgang gilt ohnehin nur 10 Minuten
+        RateLimiter::for('module-role', fn (Request $request) => Limit::perMinute(60)->by((string) $request->ip()));
 
         self::defineDataClasses();
         // Löschregister angewendet und lesbar (#84, L5): sonst «fail» und 503 auf /health; Meldungen nur feste Texte
@@ -100,11 +102,25 @@ class AppServiceProvider extends ServiceProvider
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,
             // Anpassung durch die Schule (#36 T6): Zuordnung je Modul und eigene Rollen; Personenbezug nur über handelnde Konten
             'access_configurations' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'version' => $i, 'base_version' => $i,
-                'state' => $i, 'content' => $i, 'released' => $i, 'access_release' => $i, 'accepts_update' => $i, 'needs_approval' => $i, 'binding' => $i,
+                'state' => $i, 'content' => $i, 'released' => $i, 'access_release' => $i, 'assignable_release' => $i, 'accepts_update' => $i, 'needs_approval' => $i, 'binding' => $i,
                 'requested_by' => $i, 'approved_by' => $i, 'approved_at' => $i, 'published_at' => $i, 'ended_at' => $i,
                 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
             'custom_roles' => ['id' => $i, 'organization_id' => $i, 'role_key' => $i, 'parent' => $i, 'name' => $i, 'requested_by' => $i,
                 'archived_at' => $i, 'order_reference' => $i, 'operator' => $i, 'lock_version' => $i] + $timestamps,
+            // Im Modul vergebene Rollen und Aussetzungen (#183): Bezug zur Person nur über Konten; Grund nur aus der festen Liste
+            'module_assignments' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'state' => $i, 'token_id' => $i,
+                'second_person' => $i, 'valid_from' => $i, 'valid_until' => $i, 'granted_by' => $i, 'approved_by' => $i, 'decided_at' => $i, 'ended_at' => $i,
+                'end_reason' => $i, 'lock_version' => $i] + $timestamps,
+            'role_suspensions' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'reason' => DataClass::Personal, 'state' => $i,
+                'since' => $i, 'until' => $i, 'suspended_by' => $i, 'approved_by' => $i, 'ended_at' => $i, 'end_reason' => $i, 'lock_version' => $i] + $timestamps,
+            'module_role_acts' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'account_id' => $i, 'actor_id' => $i, 'role' => $i, 'kind' => $i,
+                'created_at' => $i, 'sighted_at' => $i, 'sighted_by' => $i],
+            'module_role_steps' => ['id' => $i, 'instance_id' => $i, 'organization_id' => $i, 'actor_id' => $i, 'account_id' => $i, 'role' => $i, 'action' => $i, 'until' => $i,
+                'reason' => DataClass::Personal, 'return_path' => $i, 'outcome' => $i, 'state_hash' => $i, 'browser_hash' => $i, 'login_started_at' => $i,
+                'authenticated_at' => $i, 'expires_at' => $i, 'created_at' => $i],
+            'module_role_traces' => ['id' => $i, 'account_id' => $i, 'kind' => $i, 'school' => $i, 'fingerprint' => $i, 'noted_on' => $i],
+            'module_role_sessions' => ['account_id' => $i, 'module_id' => $i, 'organization_id' => $i, 'delivered_at' => $i],
+            'assignment_token_ids' => ['assignment_id' => $i, 'module' => $i, 'token_id' => $i, 'created_at' => $i],
             // Sperrstand (#36, E52): Versionen und Verlauf; `ref` ist bei Konten das `sub` (pseudonyme Kennung)
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,
             'access_changes' => ['id' => $i, 'organization_id' => $i, 'module' => $i, 'security_version' => $i, 'kind' => $i,

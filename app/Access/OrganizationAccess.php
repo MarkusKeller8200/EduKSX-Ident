@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Instances\AccountForms;
 use App\Models\AccessConfiguration;
 use App\Models\ConnectedModule;
 use App\Models\OrganizationRole;
@@ -44,7 +45,9 @@ final class OrganizationAccess
      *
      * `released` ist der freigegebene Stand der Rechte zu genau dieser Version (#166, FS2).
      *
-     * @return array{access: array<string, mixed>, version: string, released: array<string, array<string, string>>}|null
+     * `assignable` sind die Rollen, die die Schule für die Vergabe im Modul freigegeben hat (#183, VM19).
+     *
+     * @return array{access: array<string, mixed>, version: string, released: array<string, array<string, string>>, assignable: list<string>}|null
      */
     public function snapshot(ConnectedModule $module, string $organizationId): ?array
     {
@@ -52,11 +55,11 @@ final class OrganizationAccess
         if ($manifest === null) {
             return null;
         }
-        $published = $this->published($module, $organizationId);
+        $published = self::usable($module, $this->published($module, $organizationId));
 
         return ['access' => self::apply($manifest->access, $published, $this->roles($organizationId)),
             'version' => $published === null ? $manifest->fingerprint : self::versionOf($manifest->access, $manifest->fingerprint, $published),
-            'released' => self::released($manifest->access, $published)];
+            'released' => self::released($manifest->access, $published), 'assignable' => AssignableRoles::released($manifest->access, $published)];
     }
 
     /**
@@ -92,8 +95,8 @@ final class OrganizationAccess
     public static function versionOf(array $manifest, string $fingerprint, AccessConfiguration $published): string
     {
         $access = self::apply($manifest, $published, []);
-        if (($published->access_release['for'] ?? []) !== []) {
-            return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle freigegeben ist (#161)
+        if (($published->access_release['for'] ?? []) !== [] || ($published->assignable_release['roles'] ?? []) !== []) {
+            return hash('sha256', $fingerprint.'|'.$published->id);   // auch, wenn nur eine eigene Rolle (#161) oder die Vergabe im Modul (#183, VM19) freigegeben ist
         }
         $same = RoleMapping::fingerprint($access['function_roles']) === RoleMapping::fingerprint(self::apply($manifest, null, [])['function_roles'])
             && CustomRole::cut($access) === []
@@ -164,6 +167,19 @@ final class OrganizationAccess
     {
         return AccessConfiguration::query()->where('organization_id', strtolower($organizationId))->where('module_id', $module->id)
             ->where('state', AccessConfiguration::PUBLISHED)->first();
+    }
+
+    /**
+     * Freigegebene Version, wie sie für die Vergabe im Modul zählt: Führt das Modul die Schule nicht beim Konto, gilt keine
+     * Freigabe der Vergabe (#183, VM8), auch wenn die gespeicherte Version noch eine nennt.
+     */
+    public static function usable(ConnectedModule $module, ?AccessConfiguration $published): ?AccessConfiguration
+    {
+        if ($published === null || $published->assignable_release === null || AccountForms::knowsSchool($module)) {
+            return $published;
+        }
+
+        return (clone $published)->forceFill(['assignable_release' => null]);
     }
 
     /**
