@@ -1,60 +1,68 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **24.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.11; Meilensteine 0.4.0 und 0.7.0 (Portal) im Beta-Test.
+Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Meilensteine 0.4.0 und 0.7.0 (Portal) im Beta-Test.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
-## Start nächster Chat (Übergabe 2026-12-24)
+## Start nächster Chat (Übergabe 2026-12-25)
 
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.11** für test (Freigabe 23.12.2026), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
+  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
+- Vor der fertigen 0.4.0 ist nur noch #174 offen. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt,
+  erst danach erscheint die fertige 0.4.0 (Entscheid 25.12.2026). Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0-beta.12) plus `'ident.hold_' => 'holds'`
-  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0-beta.12 (23.12.2026, ohne Abweichung); erneut mit der fertigen Core 0.12.0.
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0) plus `'ident.hold_' => 'holds'`
+  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0 (25.12.2026, ohne Abweichung).
 
 **Offene Issues und ihr Status**
 
 | Issue | Meilenstein | Status | Inhalt / Testliste |
 |---|---|---|---|
-| #36 | 0.4.0 | Im Test | Testliste auf test mit einem angebundenen Modul; [Plan](plan/PLAN-36-zuweisungen-2026-12.md) |
-| #118, #130 | 0.4.0 | Im Test | Pflicht ist ab Werk nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md) |
+| #36 | 0.4.0 | Erledigt 🟢 | Zuweisungen von Funktionsrollen; [Plan](plan/PLAN-36-zuweisungen-2026-12.md). Issue geschlossen am 25.12.2026; offene Belege in #218, nicht gebaute Teile in #159 und #160 |
+| #118 | 0.5.0 | Offen | Passkey-Pflicht: ab Werk aus und nicht einschaltbar; zuerst Erprobung T1–T3 und T8 mit Zitadel auf test, dann `IDENT_PASSKEY_TRIAL_PASSED`; [Plan](plan/PLAN-118-130-passkey-pflicht-2026-12.md). Seit 25.12.2026 in 0.5.0 |
+| #130 | 0.4.0 | Erledigt 🟢 | Stand der Passkey-Durchsetzung je Modul, mit automatischen Tests belegt. Issue geschlossen am 25.12.2026 |
 | #29 | 0.4.0 | Erledigt 🟢 | Ausnahme im Konformitätstest begründet: Ident hat keine eigenen Rollen |
-| #63 | 0.4.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
-| #132 | 0.4.0 | Im Test | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a |
-| #149 | 0.4.0 | Im Test | Core 0.11: Aufräumen nach Frist im Zeitplan; auf test die nächtlichen Läufe (02:10 bis 02:30 UTC) prüfen |
-| #180 | 0.4.0 | Im Test | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test seit 23.12.2026 mit dem Glossary. Die fertige 0.4.0 braucht die fertige Core 0.12.0 |
-| #161 | 0.4.0 | Im Test | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test seit 23.12.2026 mit dem Glossary belegt, Testliste noch abzuhaken. Ansicht im Portal: #150 |
-| #162 | 0.4.0 | Im Test | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; auf test `interruptOnError` belegen |
-| #174 | 0.4.0 | Im Test | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen: Anmeldung beider Konten der Verwaltung bei gefüllter Liste und der Rückweg nach KONZEPT-ANMELDUNG PP16 (BETRIEB §9c) |
-| #173 | 0.4.0 | Im Test | Neue geschützte Rechte einer Plattformrolle nur mit zweiter Person (FS9). |
-| #177 | 0.4.0 | Im Test | Zweite Person auch bei neuen oder neu gekennzeichneten fachlichen Plattformrollen (FS9 b); Protokoll zum Vermerk `link_email` mit beiden Personen und Grund (FA8). Eine fachliche Rolle nur mit normalen Rechten gibt es nicht: Der Core verlangt für Plattformrechte mindestens `privileged` (E65) |
-| #170 | 0.4.0 | Im Test | Ohne Rolle kein Token, ausser «nur Anmeldung» (`ident:client`, BETRIEB §9b). Der Vermerk «Wahl entfallen» kommt mit der Wahl der Schule (#146). `link_email` mit zweiter Person (FA8) |
-| #169 | 0.4.0 | Im Test | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488 |
-| #168 | 0.4.0 | Im Test | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen |
-| #166 | 0.4.0 | Im Test | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11) |
+| #63 | 0.5.0 | Offen | Erprobung mit Entra ID, Google und Passkeys braucht test und Projektverantwortliche:n |
+| #132 | 0.4.0 | Erledigt 🟢 | Zugriffstoken für Dienste mit Art und Rechten; Testliste braucht ein Zielmodul mit Core 0.11, `scopes_offered` und Rechten für Dienste; [Plan](plan/PLAN-132-dienste-zugriffstoken-2026-12.md), BETRIEB §14a. Issue geschlossen am 25.12.2026; offene Belege auf test in #218 |
+| #211 | 0.4.0 | Erledigt 🟢 | Fertige Core 0.12.0 übernommen, in 0.4.0-beta.12. Beleg: auf test seit 25.12.2026, `/health` beider Instanzen und die Anmeldung aus dem Glossary gut, Issue geschlossen |
+| #149 | 0.4.0 | Erledigt 🟢 | Core 0.11: Aufräumen nach Frist im Zeitplan. Beleg: Nachtläufe auf test vom 24.12.2026 ohne Fehler, Issue geschlossen |
+| #180 | 0.4.0 | Erledigt 🟢 | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test seit 23.12.2026 mit dem Glossary. Issue geschlossen am 25.12.2026 |
+| #161 | 0.4.0 | Erledigt 🟢 | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test seit 23.12.2026 mit dem Glossary belegt. Ansicht im Portal: #150. Issue geschlossen am 25.12.2026 |
+| #162 | 0.4.0 | Erledigt 🟢 | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; die Anmeldung endet bei einer Ablehnung (test, 23.12.2026). Zusatzprobe aus BETRIEB §9a in #218. Issue geschlossen am 25.12.2026 |
+| #174 | 0.4.0 | Im Test | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen: Anmeldung beider Konten der Verwaltung bei gefüllter Liste und der Rückweg nach KONZEPT-ANMELDUNG PP16 (BETRIEB §9c). Der Notzugang wird im Januar 2027 erprobt, erst danach erscheint die fertige 0.4.0 |
+| #173 | 0.4.0 | Erledigt 🟢 | Neue geschützte Rechte einer Plattformrolle nur mit zweiter Person (FS9). Issue geschlossen am 25.12.2026 |
+| #177 | 0.4.0 | Erledigt 🟢 | Zweite Person auch bei neuen oder neu gekennzeichneten fachlichen Plattformrollen (FS9 b); Protokoll zum Vermerk `link_email` mit beiden Personen und Grund (FA8). Eine fachliche Rolle nur mit normalen Rechten gibt es nicht: Der Core verlangt für Plattformrechte mindestens `privileged` (E65). Issue geschlossen am 25.12.2026 |
+| #170 | 0.4.0 | Erledigt 🟢 | Ohne Rolle kein Token, ausser «nur Anmeldung» (`ident:client`, BETRIEB §9b). Der Vermerk «Wahl entfallen» kommt mit der Wahl der Schule (#146). `link_email` mit zweiter Person (FA8). Issue geschlossen am 25.12.2026; offen nur der Vermerk, siehe #146 |
+| #169 | 0.4.0 | Erledigt 🟢 | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488. Issue geschlossen am 25.12.2026 |
+| #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
+| #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
 | #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) im Entwurfs-PR 210, Merge nach der fertigen 0.4.0; Teile 3 und 4 warten auf Architektur und Core, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #146 | 0.5.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.5.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
+| #216 | 0.5.0 | Offen | Umstieg auf eduksx/core 0.13.0 (Manifest-Schlüssel `overview_roles`, `assignable_roles`); am 25.12.2026 freigegeben, Umsetzung erst nach der fertigen 0.4.0 |
+| #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
 | #150, #151, #152 | 0.7.0 | Im Test | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
 | #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
-| #198 | 0.4.0 | Im Test | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test nach dem Update prüfen und alte Protokolle löschen |
+| #198 | 0.4.0 | Erledigt 🟢 | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test belegt am 25.12.2026. Alte Zeilen laufen nach der Frist von 30 Tagen ab, letzte am 24.01.2027. Issue geschlossen am 25.12.2026 |
 | #191 | 0.8.0 | `triage` | Portal auf test erproben; braucht die Anwendung «Portal» in Zitadel und zwei Konten mit Passkey |
+| #221 | 0.8.0 | `triage` | Lokale Umgebung: Anmeldung am Portal mit echtem Windows Hello prüfen |
 | #192 | 0.8.0 | In Arbeit | Mails gebaut, ab Werk aus; offen sind Vertrag, Absender und Sammelversand über 50 mit zweiter Person |
 | #193 | 0.8.0 | `triage` | Gemeinsamer Baustein der Rechteverwaltung; wartet auf EduKSX-Core #516 und EduKSX-UI #255 |
 | #194 | 0.8.0 | `triage` | Konten beim Anmeldedienst löschen |
+| #217 | 0.8.0 | `triage` | Portal: nach unvollständiger Abmeldung eine neue Anmeldung verlangen; vor dem Einschalten des Portals (#191) |
 | #201 | 0.8.0 | Im Test | Quellcode der laufenden Version in der Fusszeile, Modulwechsel, Sitemap unter `/portal/sitemap`; offen nur der Baustein `Sitemap`, er fehlt in `@eduksx/ui` 0.13.0 |
-| #203 | 0.4.0 | Im Test | `GET /api/v1/me/modules` nennt auch Module aus Zuweisungen; gemeinsame Regel mit dem Portal in `App\Access\MemberModules` |
+| #203 | 0.4.0 | Erledigt 🟢 | `GET /api/v1/me/modules` nennt auch Module aus Zuweisungen; gemeinsame Regel mit dem Portal in `App\Access\MemberModules`. Issue geschlossen am 25.12.2026; Blick auf den Modulwechsel auf test in #218 |
 | #155 | – | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
 | #38 | 0.6.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
 | #103 | – | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
 | #92 | Funktionen | Im Test | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig |
-| #112 | 0.4.0 | Im Test | Startseite auf test prüfen |
+| #112 | 0.4.0 | Erledigt 🟢 | Startseite der Brücke, auf test geprüft von der projektverantwortlichen Person. Issue geschlossen am 25.12.2026 |
 | #110 | – | `triage` | Durch #112 abgelöst (Startseite statt 404); Vorschlag: als «Nicht geplant» schliessen |
 | #68 | – | geschlossen, ZU PRÜFEN | Testliste abgehakt, die Folgenabschätzung nennt die Prüfung durch die Fachperson aber weiterhin OFFEN: eines von beiden stimmt nicht |
 
@@ -121,7 +129,7 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | 0.4.0-beta.1 (22.12.2026) und 0.4.0-beta.2 (23.12.2026) auf test ausgerollt, 0.4.0-beta.3 (23.12.2026) ebenso; Anmeldung aus dem Glossary prüft der Glossary-Thread mit der nächsten Beta | Im Test |
 | Tabelle `settings` für den Zeitplan des Core (#147), auf test belegt | Erledigt 🟢 |
 | Ausrollen auf test: nach `test-freigeben` den Ablauf `stacks-ausrollen` in MarKusSX-Operation mit `eduksx-test/ident` starten, Komodo übernimmt das Image nicht von selbst | Hinweis |
-| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Die geplanten Läufe des Core gelingen seit Core 0.11 (#149, 0.4.0-beta.3) | Im Test |
+| Planer (#144): Meldungen geplanter Befehle stehen im Protokoll des Containers. Die geplanten Läufe des Core gelingen seit Core 0.11 (#149, 0.4.0-beta.3), belegt mit den Nachtläufen auf test vom 24.12.2026 | Erledigt 🟢 |
 
 ### Sitzung 22.12.2026 (Nacht) – Zugriffstoken für Dienste (#132)
 
