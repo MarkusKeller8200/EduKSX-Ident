@@ -1,6 +1,7 @@
 # EduKSX-Ident – Projektstand
 
-> **Stand 24.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.11 mit eduksx/core 0.12.0-beta.12 und `@eduksx/ui` 0.13.0.
+> **Stand 25.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.11 (eduksx/core 0.12.0-beta.12, `@eduksx/ui` 0.13.0);
+> `main` läuft seither mit der fertigen eduksx/core 0.12.0 (#211).
 > 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. 0.4.0 und das Portal (0.7.0) sind
 > im Test, die Erprobung des Portals mit Zitadel steht aus (#191). Die Nachträge darunter zeigen den Verlauf.
 
