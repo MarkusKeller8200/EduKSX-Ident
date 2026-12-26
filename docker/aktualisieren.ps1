@@ -1,5 +1,6 @@
 ﻿<#
-Holt EduKSX-Ident von GitHub, baut das Image neu und ersetzt den Container im lokalen Docker.
+Holt EduKSX-Ident von GitHub und startet es im lokalen Docker. Bauen und starten übernimmt docker/lokal.sh aus dem
+geholten Stand (#222), in der Git Bash (kommt mit Git für Windows).
 
     powershell -ExecutionPolicy Bypass -File docker\aktualisieren.ps1 [-Branch main] [-Ordner C:\Pfad]
 
@@ -29,9 +30,10 @@ Set-Location $Ordner
 Aufruf git @('fetch', 'origin') 'GitHub ist nicht erreichbar.'
 if ($Branch) { Aufruf git @('switch', $Branch) "Wechsel auf «$Branch» nicht möglich, Meldung von git oben." }
 Aufruf git @('pull', '--ff-only') 'Neuster Stand nicht übernommen, Meldung von git oben. Gibt es den Branch nicht mehr: -Branch main.'
-if (-not (Test-Path compose.yaml)) { Write-Host 'Abgebrochen: Dieser Branch enthält keine compose.yaml.' -ForegroundColor Red; exit 1 }
+if (-not (Test-Path docker/lokal.sh)) { Write-Host 'Abgebrochen: Dieser Branch enthält docker/lokal.sh noch nicht. Zurück mit: -Branch main' -ForegroundColor Red; exit 1 }
 
-Aufruf docker @('compose', 'up', '-d', '--build', '--wait') 'Bauen oder Starten fehlgeschlagen. Protokoll: docker compose logs app'
+# Git Bash über den Ordner von Git suchen: «bash» allein wäre unter Windows oft WSL
+$bash = [IO.Path]::GetFullPath((Join-Path "$(& git --exec-path)".Trim() '../../../bin/bash.exe'))
+if (-not (Test-Path $bash)) { Write-Host 'Abgebrochen: Git Bash fehlt. Bitte Git für Windows installieren: https://git-scm.com/download/win' -ForegroundColor Red; exit 1 }
 
-Write-Host "`nLäuft: http://$((docker compose port app 80) -replace '127.0.0.1', 'localhost')/portal (Stand $(git log -1 --format='%h, %cd' --date=format:'%d.%m.%Y %H:%M'))" -ForegroundColor Green
-Write-Host "Anmelden: $(Join-Path (Get-Location) 'docker\lokal\ausgabe\anmeldung.txt')"
+Aufruf $bash @('docker/lokal.sh', '--ohne-pull') 'Bauen oder Starten fehlgeschlagen, Meldung oben.'

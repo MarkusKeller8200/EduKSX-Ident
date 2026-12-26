@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Http;
 
 const ABLAGE = '/schluessel/';
 const AUSGABE = '/ausgabe/anmeldung.txt';
+const ANMELDUNG = ABLAGE.'anmeldung.txt';   // bleibt im Volume, auch wenn der Start aus einem anderen Ordner kommt (#222)
 
 require '/var/www/html/vendor/autoload.php';
 (require '/var/www/html/bootstrap/app.php')->make(Kernel::class)->bootstrap();
@@ -28,6 +29,12 @@ $zitadel = fn (): PendingRequest => Http::baseUrl('http://zitadel:8080')->withTo
 require __DIR__.'/gestaltung.php';
 
 if (is_file(ABLAGE.'portal_operators')) {
+    if (! is_file(ANMELDUNG) && is_file(AUSGABE)) {   // vor #222 eingerichtet: stand nur im Ordner
+        copy(AUSGABE, ANMELDUNG);
+    }
+    if (is_file(ANMELDUNG)) {
+        copy(ANMELDUNG, AUSGABE);
+    }
     exit(0);
 }
 
@@ -97,7 +104,8 @@ foreach ($people as $person) {
         '  Passkey-Link:   http://localhost:8083/ui/v2/login/passkey/set?loginName='.rawurlencode($person['email']), '');
 }
 array_push($lines, 'Anmeldedienst verwalten: '.config('ident.issuer').'/ui/console', '  Anmeldename:    betrieb-admin', '  Einmalpasswort: '.trim((string) file_get_contents(ABLAGE.'zitadel_admin')), '');
-file_put_contents(AUSGABE, implode("\r\n", $lines));
+file_put_contents(ANMELDUNG, implode("\r\n", $lines));
+copy(ANMELDUNG, AUSGABE);
 
 file_put_contents(ABLAGE.'portal_client_id', $app['clientId']);
 file_put_contents(ABLAGE.'portal_secret', $app['clientSecret']);
