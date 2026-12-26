@@ -7,6 +7,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Einheitlicher Einstieg für lokales Docker (#222):** `docker/lokal.sh --ohne-pull` baut und startet Ident, `--nur-bauen` baut
+  nur das Image; `docker\aktualisieren.ps1` ruft ihn auf. Die Einmalpasswörter liegen neu auch im Docker-Volume und sind aus jedem
+  Ordner auffindbar. Daten und Port bleiben.
 - **Lokale Anmeldeseite im EduKSX-Aussehen:** Logo, Farben und Texte wie auf test, ohne den Namen des Anmeldedienstes und ohne
   Selbstregistrierung (`docker/lokal/gestaltung.php`).
 - **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.

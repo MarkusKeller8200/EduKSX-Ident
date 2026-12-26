@@ -2,6 +2,7 @@
 # Der Betrieb auf test und prod liegt in MarKusSX-Operation (docs/BETRIEB.md §15).
 #
 #   docker compose up -d --build --wait     danach http://localhost:8081/portal
+#   bash docker/lokal.sh --ohne-pull        dasselbe in einem Schritt, auch für Werkzeuge
 #   docker\aktualisieren.ps1                holt vorher den neusten Stand von GitHub
 #
 # Mit dabei: Zitadel mit zwei erfundenen Konten. Die Einmalpasswörter stehen in docker/lokal/ausgabe/anmeldung.txt.

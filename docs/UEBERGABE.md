@@ -46,6 +46,7 @@ Stand: **25.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; Me
 | #160 | 0.5.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #216 | 0.5.0 | Offen | Umstieg auf eduksx/core 0.13.0 (Manifest-Schlüssel `overview_roles`, `assignable_roles`); am 25.12.2026 freigegeben, Umsetzung erst nach der fertigen 0.4.0 |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
+| #222 | Verbesserungen | In Arbeit | Einheitlicher Einstieg `docker/lokal.sh` für lokales Docker (README «Lokal in Docker»); Testliste im Issue auf dem Entwicklungsrechner |
 | #150, #151, #152 | 0.7.0 | Im Test | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16 |
 | #186–#190 | 0.7.0 | Im Test | Rollenimport, eigene Rollen und Zuordnung, Betreiberbereich, Protokoll, Pflichtseiten: ebenso |
 | #198 | 0.4.0 | Erledigt 🟢 | Zugriffsprotokoll von Apache mit IP-Adressen ausgeschaltet; auf test belegt am 25.12.2026. Alte Zeilen laufen nach der Frist von 30 Tagen ab, letzte am 24.01.2027. Issue geschlossen am 25.12.2026 |
