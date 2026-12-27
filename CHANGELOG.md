@@ -6,6 +6,15 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 
 ## [Unveröffentlicht]
 
+## [0.4.0] – 2026-12-28
+
+### In Kürze
+Schulen können Rollen vergeben, die nur für einen Bereich und eine bestimmte Zeit gelten. Dafür gibt es neu ein Portal im Browser;
+es ist ausgeschaltet, bis es erprobt ist. Anwendungen, die Ident nicht kennt, können niemanden mehr anmelden.
+
+**Vor dem Ausrollen:** Alle Anwendungen und die Verwaltung des Anmeldedienstes eintragen und den Rückweg prüfen (BETRIEB §9c, #218).
+Diese Version enthält auch 0.3.0, die nie einzeln erschien.
+
 ### Neu
 - **Einheitlicher Einstieg für lokales Docker (#222):** `docker/lokal.sh --ohne-pull` baut und startet Ident, `--nur-bauen` baut
   nur das Image; `docker\aktualisieren.ps1` ruft ihn auf. Die Einmalpasswörter liegen neu auch im Docker-Volume und sind aus jedem

@@ -148,7 +148,7 @@ class PortalPeopleTest extends TestCase
         $this->page('/portal', 'home', fn (AssertableInertia $p) => $p->where('memberships.0.roles', fn ($roles) => collect($roles)->pluck('future')->all() === [false, false, true]));
 
         // nach dem Ablauf steht der letzte Tag da, nicht der Tag danach
-        $last = now()->addDays(20)->setTimezone('Europe/Zurich')->toDateString();
+        $last = $class['until'];
         $this->travel(22)->days();
         $this->signIn($this->anna);
         $this->page($url, 'school/person', fn (AssertableInertia $p) => $p->has('assignments', 1)->has('past', 2)->where('past.0.ended', $last));
