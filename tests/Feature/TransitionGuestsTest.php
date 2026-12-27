@@ -19,9 +19,11 @@ use App\Models\RoleAssignment;
 use App\Models\Transition;
 use DateTimeImmutable;
 use EduKSX\Core\Problem\ProblemException;
+use EduKSX\Core\Security\SecurityLog;
 use EduKSX\Core\Testing\FakeIdent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
 use Tests\TestCase;
@@ -228,9 +230,38 @@ final class TransitionGuestsTest extends TestCase
         app(RoleAssignments::class)->purge();
         $this->assertSame(RoleAssignment::REVOKED, $assignment->refresh()->state, 'lebt bei einer Wiederaufnahme nicht auf');
 
-        // Fall A: Wer der Schule angehört, darf anderswo auch Elternteil sein
+    }
+
+    public function test_staff_may_also_be_a_parent_but_parents_and_pupils_never_receive_it(): void
+    {
+        $refused = 'nie für Lernende oder Eltern';
+        $both = $this->staff('beide', 'Bo Beide', $this->schuleA, $this->schuleB);
+        foreach ([$this->schuleA, $this->schuleB] as $school) {
+            $parent = $this->install($both, 'parent.guardian', $school);
+            $this->refused(fn () => $this->sender($both, null), $refused);
+            $this->refused(fn () => $this->sender($both, SendingSchool::in($this->schuleB)), $refused);
+            $this->refused(fn () => $this->sender($both, SendingSchool::notInIdent()), $refused);
+            $parent->delete();
+        }
+
+        // Lehrperson der aufnehmenden Schule, zugleich Elternteil
         $this->install($both, 'parent.guardian', $this->schuleB);
+        $teacher = $this->install($both, 'pedagogy.teacher', $this->schuleA);
         $this->assertSame(RoleAssignment::ACTIVE, $this->sender($both, null)->state);
+        $teacher->forceFill(['state' => RoleAssignment::SUSPENDED])->save();
+        $this->refused(fn () => $this->sender($both, null), $refused);
+        $teacher->delete();
+
+        // Lehrperson der abgebenden Schule: zählt nur, wenn die Vergabe diese Schule nennt
+        $this->install($both, 'pedagogy.teacher', $this->schuleB);
+        $this->refused(fn () => $this->sender($both, null), $refused);
+        $this->assertSame(RoleAssignment::ACTIVE, $this->sender($both, SendingSchool::in($this->schuleB))->state);
+
+        // Lernende nie, auch nicht mit einer weiteren Rolle; geprüft auch bei der Genehmigung
+        $waiting = $this->sender($both, SendingSchool::in($this->schuleB), second: true);
+        $this->install($both, 'pupil.student', $this->schuleA);
+        $this->refused(fn () => $this->sender($both, SendingSchool::in($this->schuleB)), $refused);
+        $this->refused(fn () => app(RoleAssignments::class)->approve($waiting, $this->beat, 'SCH-2026-1', 'test-op'), $refused);
     }
 
     public function test_a_proposed_person_never_shows_the_role_in_the_list(): void
@@ -336,5 +367,8 @@ final class TransitionGuestsTest extends TestCase
         $this->artisan('ident:assign', [...$options, '--sending-org' => $this->schuleB->id])->assertSuccessful();
         $this->assertSame($this->schuleB->id, RoleAssignment::query()->where('account_id', $this->guest->id)->sole()->sending_organization_id);
         $this->artisan('ident:assign', [...$options, '--sending-org' => 'none'])->assertSuccessful();
+        $logged = DB::table(SecurityLog::table())->where('action', 'ident.assignment.request')->get();
+        $this->assertCount(2, $logged);
+        $this->assertStringNotContainsString((string) $this->schuleB->id, $logged->toJson(), 'die abgebende Schule steht nie im Protokoll (UT14)');
     }
 }

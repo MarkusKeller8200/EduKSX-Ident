@@ -113,7 +113,7 @@ final class ManageAssignments extends Command
         $this->audit("assignment.{$action}", (string) $result->organization_id, [
             'assignment_id' => $result->id, 'account_id' => $result->account_id, 'function_role' => $result->function_role,
             'state' => $result->state, 'requested_by' => $result->requested_by, 'approved_by' => $result->approved_by,
-            ...($result->sending_organization_id === null ? [] : ['sending_organization_id' => $result->sending_organization_id]),
+            // die abgebende Schule steht nur an der Zuweisung, nie im Protokoll (#37, UT14)
             'order' => $order, ...($action === 'review' ? ['reviewed_by' => $result->reviewed_by] : []),
             ...($action === 'approve' && $assignments->notifiable((string) $result->function_role, (string) $result->organization_id)
                 ? ['confirmation' => $this->option('confirmation'), 'holders_shown' => $holders] : []),   // nur Referenz und Anzahl (C6)

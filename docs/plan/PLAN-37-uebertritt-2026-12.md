@@ -46,7 +46,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | Bestehende Zuweisungen `transition.*` | Die erste Meldung ihres Übertritts beendet, was nicht zum Stand passt oder zu lange läuft. Nennen sie keinen Übertritt, bleiben sie bis zu ihrem Enddatum | Im Test |
 | Abgewiesene Meldung (ungültig oder fremd) | steht nur mit Instanz und Ergebnis im Protokoll, weil ihre Angaben ungeprüft sind | Im Test |
 | Vorschlag aus Edulog an der aufnehmenden Schule wird abgelehnt | Die Rolle im Übertritt bleibt, sie hing nicht an der Zugehörigkeit. Wird eine bestätigte Zugehörigkeit entzogen, endet sie mit | Im Test |
-| Konten von Lernenden oder Eltern | ausgeschlossen nur ohne Zugehörigkeit zur aufnehmenden Schule: Eine eigene Lehrperson darf anderswo Elternteil sein | Im Test |
+| Konten von Lernenden oder Eltern | Lernende immer. Eltern ausser, sie gehören zur aufnehmenden Schule und führen dort oder an der genannten abgebenden Schule eine wirksame Rolle von Mitarbeitenden: Eine Lehrperson darf auch Elternteil sein. Geprüft bei Vergabe und Genehmigung | Im Test |
 | «Nur Mitarbeitende» bei einer Schule ausserhalb von Ident | Ident kennt nur den Ausschluss von Lernenden und Eltern; alles andere bestätigt die Schule je Person (UT6) | Im Test |
 
 ## Prüfung der Umsetzung (24.12.2026)
@@ -60,7 +60,7 @@ Unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist kein
 | Verklemmung zwischen Meldung und Vergabe möglich (nicht nachgestellt) | Meldung wird bis zu dreimal versucht | Im Test |
 | Das Schema erlaubt ein Schuljahr bis 2100; ein Fehler der Registry hielte den Stand jahrzehntelang | beschlossen: höchstens zwei Jahre voraus, 31. Juli noch nicht vorbei (UT15); Umsetzung in #214 | Offen |
 
-Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist keine Freigabe. Die Korrekturen hat er nicht erneut geprüft.
+Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist keine Freigabe. Die Korrekturen hat am 28.12.2026 ein zweiter unabhängiger Agent nachgeprüft (unten).
 
 | Befund | Folge | Status |
 | --- | --- | --- |
@@ -72,6 +72,18 @@ Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das 
 | Wird die abgebende Schule in der Datenbank gelöscht, verschwindet die Zuweisung ohne Meldung am Sperrstand | Token und Bestandsabgleich enden trotzdem; Ident löscht heute keine Schulen | Offen |
 | Gilt eine ausgesetzte Zuweisung im Abgleich als `active`? Gebaut ist ja: BA18 verlangt «nicht entzogen» und nennt die Aussetzung nicht eigens. `active` gibt nie ein Recht | keine Änderung nötig | Im Test |
 | Auskunft über die eigenen Daten nennt den Übertritt nicht | Die Auskunft gibt es in Ident noch nicht (DATENSCHUTZ-VERZEICHNIS) | Offen |
+
+## Nachprüfung der Korrekturen zu Teil 2 (28.12.2026)
+
+Zweiter unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist keine Freigabe. Die vier Korrekturen halten:
+abgebende Schule bei Doppelzugehörigkeit, vorgeschlagene Person, Vergabe und Austritt, Lehrperson mit Elternrolle. Die
+Sperrfolge bei Vergabe und Austritt hat er als SQL auf PostgreSQL 18 nachgestellt, nicht mit dem Code der Anwendung. Die
+Behebung der zwei Befunde unten ist mit Tests belegt, aber nicht erneut unabhängig geprüft.
+
+| Befund | Folge | Status |
+| --- | --- | --- |
+| Lernende und Eltern mit Zugehörigkeit zur aufnehmenden Schule konnten eine Rolle im Übertritt erhalten (UT12) | behoben, siehe «Getroffene Wahl» | Im Test |
+| Die abgebende Schule stand im Sicherheitsprotokoll des Befehls `ident:assign` (UT14: nur an der Zuweisung) | aus dem Protokoll entfernt | Im Test |
 
 ## Abgleich mit dem Konzept (28.12.2026)
 

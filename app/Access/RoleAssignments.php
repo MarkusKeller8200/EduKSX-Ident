@@ -802,8 +802,10 @@ final class RoleAssignments
             return;
         }
         $member = Membership::query()->where('account_id', $account->id)->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->exists();
-        if (! $member && $this->isPupilOrGuardian($account)) {
-            $this->refuse('Rollen im Übertritt gibt es ohne Zugehörigkeit nur für Konten von Mitarbeitenden, nie für Lernende oder Eltern (UT12).');
+        $areas = $this->areasAnywhere($account);
+        // eine Lehrperson darf auch Elternteil sein: dann belegt eine wirksame Rolle an einer der beiden Schulen, dass sie dort arbeitet
+        if (isset($areas['pupil']) || (isset($areas['parent']) && ! ($member && $this->isStaff($account, array_filter([$organization, $from]))))) {
+            $this->refuse('Rollen im Übertritt gibt es nur für Konten von Mitarbeitenden, nie für Lernende oder Eltern (UT12).');
         }
         if ($from !== null) {
             if (strtolower((string) $from->id) === strtolower((string) $organization->id)) {
@@ -813,6 +815,51 @@ final class RoleAssignments
         } elseif ($sending === null) {
             $this->assertMember($organization, $account, 'Ohne Angabe zur abgebenden Schule (UT12): Das Konto');
         }
+    }
+
+    /**
+     * Bereiche aller offenen Rollen des Kontos an allen Schulen, wie bei {@see pupilsOrGuardians()}: im Zweifel zählt eine Rolle mit.
+     *
+     * @return array<string, true>
+     */
+    private function areasAnywhere(Account $account): array
+    {
+        $out = [];
+        $rows = RoleAssignment::query()->where('account_id', $account->id)
+            ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', Carbon::now()))->distinct()->get(['organization_id', 'function_role']);
+        foreach ($rows->groupBy('organization_id') as $organizationId => $assignments) {
+            // auch archivierte eigene Rollen
+            $own = OrganizationRole::query()->where('organization_id', $organizationId)->pluck('parent', 'role_key')->all();
+            foreach ($assignments as $assignment) {
+                $out[explode('.', CustomRole::base($assignment->function_role, $own) ?? $assignment->function_role)[0]] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Führt das Konto an einer dieser Schulen jetzt eine wirksame Rolle von Mitarbeitenden, mit bestätigter Zugehörigkeit?
+     *
+     * @param  array<Organization>  $organizations
+     */
+    private function isStaff(Account $account, array $organizations): bool
+    {
+        foreach ($organizations as $organization) {
+            $parents = $this->access->roles((string) $organization->id);
+            $roles = $this->current(RoleAssignment::query()->where('account_id', $account->id)->where('organization_id', $organization->id)
+                ->where('state', RoleAssignment::ACTIVE), Carbon::now())
+                ->whereExists(Membership::query()->where('account_id', $account->id)->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->toBase())
+                ->pluck('function_role');
+            foreach ($roles as $role) {
+                if ($role === 'org_admin' || AccessRole::eligible($role, $parents)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function assertMember(Organization $organization, Account $account, string $label): void
