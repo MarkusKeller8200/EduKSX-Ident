@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **28.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; alle Issues von 0.4.0 (mit Portal) geschlossen, Release noch nicht freigegeben.
+Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; auf test läuft bis zum Ausrollen 0.4.0-beta.12.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -10,10 +10,11 @@ Stand: **28.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; al
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Vorabversion **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
+  Rollen-Ausnahme (#29). Letzte Vorabversion **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
-- Im Meilenstein 0.4.0 ist kein Issue mehr offen. Die fehlenden Belege zu #174 (BETRIEB §9c) stehen in #218. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt,
-  erst danach erscheint die fertige 0.4.0 (Entscheid 25.12.2026). Status: Offen.
+- Im Meilenstein 0.4.0 ist kein Issue mehr offen. Die fehlenden Belege zu #174 (BETRIEB §9c) stehen in #218. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt.
+  Die fertige 0.4.0 erscheint ohne diese Belege (Entscheid 28.12.2026, ersetzt jenen vom 25.12.2026). **Vor dem Ausrollen von
+  0.4.0** zuerst die Belege: Sie weist Anwendungen ohne Eintrag immer ab. Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0 (25.12.2026, ohne Abweichung).
@@ -33,7 +34,7 @@ Stand: **28.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; al
 | #180 | 0.4.0 | Erledigt 🟢 | Zugangsrolle nur mit Kennzeichnung `access_role` im Manifest (GR1), Core 0.12.0-beta.8; auf test seit 23.12.2026 mit dem Glossary. Issue geschlossen am 25.12.2026 |
 | #161 | 0.4.0 | Erledigt 🟢 | Zugangsrolle (RO27): Freigabe je Schule über `ident:access-config`; auf test seit 23.12.2026 mit dem Glossary belegt. Ansicht im Portal: #150. Issue geschlossen am 25.12.2026 |
 | #162 | 0.4.0 | Erledigt 🟢 | Installation fest einer Organisation zugeordnet (Teil A aus #146), [Plan](plan/PLAN-162-organisation-je-anwendung-2026-12.md), BETRIEB §9a; die Anmeldung endet bei einer Ablehnung (test, 23.12.2026). Zusatzprobe aus BETRIEB §9a in #218. Issue geschlossen am 25.12.2026 |
-| #174 | 0.4.0 | Erledigt 🟢 | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen: Anmeldung beider Konten der Verwaltung bei gefüllter Liste und der Rückweg nach KONZEPT-ANMELDUNG PP16 (BETRIEB §9c). Der Notzugang wird im Januar 2027 erprobt, erst danach erscheint die fertige 0.4.0. Issue geschlossen am 28.12.2026; offene Belege in #218 |
+| #174 | 0.4.0 | Erledigt 🟢 | Anwendungen ohne Eintrag (OA10): vor 0.4.0 nur melden, ab der fertigen 0.4.0 immer abweisen. Davor auf test belegen: Anmeldung beider Konten der Verwaltung bei gefüllter Liste und der Rückweg nach KONZEPT-ANMELDUNG PP16 (BETRIEB §9c). Der Notzugang wird im Januar 2027 erprobt, nach dem Release und vor dem Ausrollen. Issue geschlossen am 28.12.2026; offene Belege in #218 |
 | #173 | 0.4.0 | Erledigt 🟢 | Neue geschützte Rechte einer Plattformrolle nur mit zweiter Person (FS9). Issue geschlossen am 25.12.2026 |
 | #177 | 0.4.0 | Erledigt 🟢 | Zweite Person auch bei neuen oder neu gekennzeichneten fachlichen Plattformrollen (FS9 b); Protokoll zum Vermerk `link_email` mit beiden Personen und Grund (FA8). Eine fachliche Rolle nur mit normalen Rechten gibt es nicht: Der Core verlangt für Plattformrechte mindestens `privileged` (E65). Issue geschlossen am 25.12.2026 |
 | #170 | 0.4.0 | Erledigt 🟢 | Ohne Rolle kein Token, ausser «nur Anmeldung» (`ident:client`, BETRIEB §9b). Der Vermerk «Wahl entfallen» kommt mit der Wahl der Schule (#146). `link_email` mit zweiter Person (FA8). Issue geschlossen am 25.12.2026; offen nur der Vermerk, siehe #146 |
@@ -62,7 +63,7 @@ Stand: **28.12.2026** – letztes Release v0.2.0, Vorabversion 0.4.0-beta.12; al
 | #103 | 0.6.0 | In Arbeit | Bei Schulen mit Portal führt allein die Zuweisung `org_admin` (Entscheid 23.12.2026); offen: alte Admin-Rollen je Schule bestätigen, Schulen ohne Portal bis zum Ende von Claim Version 1 |
 | #92 | 0.4.0 | Erledigt 🟢 | Testliste abgehakt; Schalter ab Werk aus. Auf test befristete Ausnahme (BETRIEB §11), vor prod Operation #214 nötig. Issue geschlossen am 28.12.2026 |
 | #112 | 0.4.0 | Erledigt 🟢 | Startseite der Brücke, auf test geprüft von der projektverantwortlichen Person. Issue geschlossen am 25.12.2026 |
-| #110 | – | `triage` | Durch #112 abgelöst (Startseite statt 404); Vorschlag: als «Nicht geplant» schliessen |
+| #110 | 0.6.0 | `triage` | Durch #112 abgelöst (Startseite statt 404); bleibt offen (Entscheid 28.12.2026) |
 | #68 | – | geschlossen, ZU PRÜFEN | Testliste abgehakt, die Folgenabschätzung nennt die Prüfung durch die Fachperson aber weiterhin OFFEN: eines von beiden stimmt nicht |
 
 Abgleich der Testlisten mit den automatischen Tests: [PRUEFUNG-0-4-0](pruefung/PRUEFUNG-0-4-0-testlisten-2026-12.md).
@@ -94,15 +95,17 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 | Alle 12 Issues im Beta-Test auf Auftrag abgehakt, geschlossen und 0.4.0 zugewiesen (#92, #118, #150–#152, #174, #186–#190, #201). Auf test nicht belegte Punkte stehen in #63, #191, #193 und #218 | Erledigt 🟢 |
 | Geschlossene Issues ohne Version (#68, #76–#78, #81, #82, #84, #87, #88, #91, #93, #96) und #206 der Version 0.4.0 zugewiesen | Erledigt 🟢 |
 | Meilenstein 0.3.0 geschlossen | Erledigt 🟢 |
-| Release 0.4.0 freigeben: davor laut BETRIEB §9c die Belege zu #174 (#218) | Offen |
-| #110 als «Nicht geplant» schliessen (durch #112 abgelöst) | Offen |
+| Release 0.4.0 freigegeben, ohne die Belege zu #174 abzuwarten | Erledigt 🟢 |
+| 0.4.0 ausrollen: erst nach den Belegen aus BETRIEB §9c (#218) | Offen |
+| #110 bleibt offen und kommt in 0.6.0 | Erledigt 🟢 |
+| `PortalPeopleTest` scheiterte zwischen Mitternacht in Zürich und Mitternacht UTC; nur der Test war falsch | Erledigt 🟢 |
 
 Plan der nächsten Versionen (Vorschlag vom 28.12.2026; `triage` bleibt bis zur Freigabe):
 
 | Version | Hauptfokus | Issues | Status |
 |---|---|---|---|
 | 0.5.0 | Übertritt und Rollen im Modul | #216 (zuerst), #37, #214, #183, #218 | Offen |
-| 0.6.0 | Portal erproben und Betriebsreife | #63, #85, #97, #99, #103, #155, #165, #191, #192, #194, #217, #221, #224 | Offen |
+| 0.6.0 | Portal erproben und Betriebsreife | #63, #85, #97, #99, #103, #110, #155, #165, #191, #192, #194, #217, #221, #224 | Offen |
 | 0.7.0 | Zuweisungen und Passkey-Pflicht ausbauen | #135–#138, #146, #159, #160, #182, #193 | Offen |
 | 0.8.0 | Anbindung der Schulen | #141, #153, #154 | Offen |
 | 0.9.0 | Externe und Stammdaten | #22, #38 | Offen |

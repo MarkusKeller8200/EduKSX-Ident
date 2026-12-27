@@ -1,9 +1,9 @@
 # EduKSX-Ident – Projektstand
 
-> **Stand 28.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.12 mit der fertigen eduksx/core 0.12.0 (#211)
+> **Stand 28.12.2026:** Version 0.4.0 freigegeben (davor 0.2.0), mit der fertigen eduksx/core 0.12.0 (#211)
 > und `@eduksx/ui` 0.13.0.
 > 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. Alle Issues von 0.4.0
-> sind geschlossen; die fertige 0.4.0 erscheint nach der Erprobung des Notzugangs im Januar 2027 (#218). Das Portal gehört
+> sind geschlossen; ausgerollt wird 0.4.0 erst nach den Belegen aus BETRIEB §9c (#218). Das Portal gehört
 > neu zu 0.4.0 und ist ab Werk aus, seine Erprobung mit Zitadel steht aus (#191, 0.6.0). Die Nachträge darunter zeigen den Verlauf.
 
 > Stand 13.11.2026 (23:30): Brücke 0.1 im Pull Request (#2–#6); gegen das PoC-Zitadel (v4.20.3, Login V2, Edulog-Ersatz)
