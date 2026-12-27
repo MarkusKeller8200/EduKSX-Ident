@@ -447,6 +447,18 @@ url = ""                          # Adresse von Komodo, z. B. "https://komodo.ex
 stacks = []                       # Namen bzw. IDs der Test-Stacks, z. B. ["projekt-test-app"]
 branch = "main"                   # Branch, den die Stacks in Komodo erwarten (Feld «ref» der Webhook-Nachricht)
 
+[lokal]
+# Auf dem eigenen Rechner in Docker bauen und starten (#222, my-github-blueprint#246), nur mit erfundenen Daten. Einstieg
+# docker/lokal.sh mit festem Vertrag (docs/GITHUB-ABLAUF.md §6, ab Blueprint 0.17.0).
+aktiv = true
+projekt = "eduksx-ident"          # Compose-Projektname, gleich wie «name:» in compose.yaml
+compose = ["compose.yaml"]
+dienst = "app"                    # Dienst, dessen Adresse am Schluss genannt wird
+port = 80                         # Port dieses Dienstes im Container
+# nicht versionierte Dateien, die ein Werkzeug aus dem Arbeitsordner übernimmt (beide freiwillig): Port und Einmalpasswörter
+dateien = [".env", "docker/lokal/ausgabe/anmeldung.txt"]
+volumes = []                      # alle Volumes entstehen über Compose
+
 [konformitaet]
 # Workflow «Konformität prüfen»: monatlich die Pflichtregeln prüfen (About, Dokumente, Issues/Meilensteine,
 # Versionierung, Umgebungen, KI-Übergabe) und Abweichungen in einem Issue sammeln. Vom Blueprint aus:

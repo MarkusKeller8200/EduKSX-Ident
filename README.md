@@ -77,6 +77,9 @@ Den neusten Stand von GitHub holen, das Image neu bauen und den Container ersetz
 powershell -ExecutionPolicy Bypass -File docker\aktualisieren.ps1
 ```
 
+Beides geht auch in der Git Bash: `bash docker/lokal.sh --ohne-pull` baut den ausgecheckten Stand und ersetzt die Container,
+`--nur-bauen` baut nur das Image. Diesen Einstieg benutzen auch Werkzeuge, die Zwischenstände von selbst ausrollen.
+
 Das Skript bleibt auf dem ausgecheckten Branch, `-Branch main` wechselt. Mit `-Ordner C:\Pfad` klont es in einen neuen
 Ordner. Die Datenbank und eigene Änderungen im Ordner bleiben erhalten.
 
@@ -93,7 +96,8 @@ einem Docker-Volume.
 
 **Anmelden:** Zitadel läuft mit, in derselben Version wie auf test. Beim ersten Start entstehen eine freigeschaltete Schule mit
 erfundenen Personen und zwei Konten, die Schule und Betrieb verwalten. Einmalpasswörter, Passkey-Links und die Schritte
-stehen in `docker/lokal/ausgabe/anmeldung.txt` (git ignoriert die Datei). Die Verwaltung verlangt einen Passkey, z. B. mit
+stehen in `docker/lokal/ausgabe/anmeldung.txt` (git ignoriert die Datei). Startet ein Werkzeug Ident aus einem eigenen Ordner,
+zeigt sie `docker exec eduksx-ident cat /schluessel/anmeldung.txt`. Die Verwaltung verlangt einen Passkey, z. B. mit
 Windows Hello. Der Browser warnt einmal vor dem selbst erstellten Zertifikat von `https://localhost:8443`.
 
 Bricht das Einrichten beim ersten Start ab, hilft nur ein Neuanfang mit `docker compose down -v`. Das löscht auch die lokale

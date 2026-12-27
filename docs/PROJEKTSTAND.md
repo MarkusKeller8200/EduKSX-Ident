@@ -1,10 +1,10 @@
 # EduKSX-Ident – Projektstand
 
-> **Stand 25.12.2026:** letztes Release 0.2.0, Vorabversion 0.4.0-beta.12 mit der fertigen eduksx/core 0.12.0 (#211)
+> **Stand 28.12.2026:** Version 0.4.0 freigegeben (davor 0.2.0), mit der fertigen eduksx/core 0.12.0 (#211)
 > und `@eduksx/ui` 0.13.0.
-> 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. 0.4.0 ist bis auf #174
-> abgeschlossen; die fertige 0.4.0 erscheint nach der Erprobung des Notzugangs im Januar 2027. Das Portal (0.7.0)
-> ist im Test, seine Erprobung mit Zitadel steht aus (#191). Die Nachträge darunter zeigen den Verlauf.
+> 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. Alle Issues von 0.4.0
+> sind geschlossen; ausgerollt wird 0.4.0 erst nach den Belegen aus BETRIEB §9c (#218). Das Portal gehört
+> neu zu 0.4.0 und ist ab Werk aus, seine Erprobung mit Zitadel steht aus (#191, 0.6.0). Die Nachträge darunter zeigen den Verlauf.
 
 > Stand 13.11.2026 (23:30): Brücke 0.1 im Pull Request (#2–#6); gegen das PoC-Zitadel (v4.20.3, Login V2, Edulog-Ersatz)
 > von Anfang bis Ende geprüft. Als Nächstes: S4-Ereignisse an die Module, Portal für Organisations-Admins.
@@ -73,7 +73,7 @@
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Erledigt | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
-| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Im Test (ab Werk aus) | 0.7.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
+| Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Erledigt (ab Werk aus), Erprobung offen (#191) | 0.4.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
 | Übertritt, Teile 1 und 2: Meldung der Registry, Ende der Zuweisungen, Anmeldung ohne Zugehörigkeit (#37) | Im Test (Entwurf, ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d (UT12), IA11; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
@@ -81,7 +81,7 @@
 
 - Betrieb: Warteschlange (`queue:work`) und Planer (`schedule:work`/Cron) auf test einrichten; in Zitadel die
   Ereignisse aus `ident.events.zitadel` abonnieren
-- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Baustein `Sitemap` aus EduKSX-UI übernehmen (#201), Konten beim Anmeldedienst löschen (#194)
+- Portal auf test erproben (#191), Mailversand einschalten und Sammelversand (#192), gemeinsamer Baustein (#193), Baustein `Sitemap` aus EduKSX-UI übernehmen (#193), Konten beim Anmeldedienst löschen (#194)
 
 ## Technik
 

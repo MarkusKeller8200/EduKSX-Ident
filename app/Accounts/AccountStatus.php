@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * 4. keine Zuweisung für das Modul der Instanz an genau dieser Zugehörigkeit → `unassigned` (R2),
  * 5. sonst `active`.
  *
- * Im Übertritt (#37, KONZEPT-IDENT UT12, Vorschlag BA18) ist eine gültige Zuweisung für die Registry `active`, auch ohne
+ * Im Übertritt (#37, KONZEPT-IDENT UT12, BA18) ist eine gültige Zuweisung für die Registry `active`, auch ohne
  * Zugehörigkeit; nach ihrem Ende und bei gesperrtem Konto gilt Punkt 3, also `removed`. Nur bei Anfragen mit Organisation.
  *
  * Ohne Organisation zählen alle Organisationen der Instanz zusammen, dazu eine gültige Plattformrolle für das Modul;

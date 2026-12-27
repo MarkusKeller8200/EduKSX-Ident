@@ -7,6 +7,7 @@ use App\Claims\TokenRefused;
 use App\Instances\ClientBindings;
 use App\Models\Account;
 use App\Models\ClientPermit;
+use App\Models\LoginServiceClient;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,10 +228,13 @@ final class ClientPermitsTest extends TestCase
         $this->assertSame(['login_only'], ClientPermit::query()->pluck('kind')->all());
     }
 
-    public function test_applications_outside_the_directory_are_not_affected(): void
+    public function test_applications_of_the_login_service_are_not_affected(): void
     {
         $this->person('935', $this->schuleA);
-        $this->assertNotNull($this->token('935', self::PROFILE, 'client-verwaltung'), 'z. B. die Verwaltung des Anmeldedienstes');
+        $this->assertNull($this->token('935', self::PROFILE, 'client-verwaltung'), 'ohne Eintrag kein Token (#174)');
+        LoginServiceClient::query()->create(['client_id' => 'client-verwaltung', 'label' => 'Verwaltung', 'purpose' => 'Anmeldedienst verwalten',
+            'state' => LoginServiceClient::ACTIVE, 'order_reference' => self::ORDER, 'operator' => 'op-1']);
+        $this->assertSame([], $this->token('935', self::PROFILE, 'client-verwaltung'), 'Verwaltung des Anmeldedienstes: Token ohne Organisationen und Rollen');
     }
 
     private function releaseAccessRole(): void

@@ -30,6 +30,8 @@ final class ZitadelBridgeTest extends TestCase
             'ident.edulog.enabled' => true,
             'ident.signing_keys' => ['claims' => 'k-claims', 'intent' => 'k-intent', 'events' => 'k-events'],
         ]);
+        // Ab 0.4.0 erhält nur eine eingetragene Anwendung ein Token (#174): Anmeldungen der Tests kommen aus diesem Modul
+        $this->connectModule('registry')->forceFill(['oidc_client_id' => 'client-registry'])->save();
     }
 
     /** Jeder Aufruf der Tests trägt einen eigenen Zeitstempel: Eine Signatur gilt nur einmal (#54). */
@@ -38,6 +40,9 @@ final class ZitadelBridgeTest extends TestCase
     /** @param  array<string, mixed>  $body */
     private function zitadel(string $path, string $target, array|object $body, ?int $time = null): TestResponse
     {
+        if ($path === 'claims') {
+            $body = [...(array) $body, 'application' => ((array) $body)['application'] ?? ['client_id' => 'client-registry']];
+        }
         $json = (string) json_encode($body);
         $time ??= time() - (++$this->sequence);
 
@@ -81,7 +86,7 @@ final class ZitadelBridgeTest extends TestCase
     {
         Account::query()->create(['issuer' => 'https://ident.example', 'subject' => 'z-1']);
         $time = time();
-        $body = ['user' => ['id' => 'z-1']];
+        $body = ['user' => ['id' => 'z-1'], 'application' => ['client_id' => 'client-registry']];
         $this->zitadel('claims', 'claims', $body, $time)->assertOk();
         $this->zitadel('claims', 'claims', $body, $time)->assertStatus(409)->assertJson(['code' => 'replayed_request']);
         // andere Schreibweise derselben Signatur (Reihenfolge, Leerzeichen, Zusatzteil) bleibt eine Wiederholung
@@ -238,8 +243,11 @@ final class ZitadelBridgeTest extends TestCase
     /** #82 (I14): Wer sich ausserhalb von Edulog anmeldet und keinen Vorschlag hat, erhält leere Claims und kein Konto. */
     public function test_login_outside_edulog_creates_no_account(): void
     {
+        // Name und Adresse ohne Freigabe der Schule: kein Token (FA8), auch dann kein Konto
         $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-60'],
             'userinfo' => ['name' => 'Erika Erfunden', 'email' => 'e.erfunden@schule.example']])->assertOk()
+            ->assertJsonPath('forwardedStatusCode', 403);
+        $this->zitadel('claims', 'claims', ['user' => ['id' => 'z-60']])->assertOk()
             ->assertJsonPath('append_claims.0.value', [])
             ->assertJsonPath('append_claims.1.value', []);
 

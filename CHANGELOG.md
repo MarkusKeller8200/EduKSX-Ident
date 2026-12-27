@@ -17,6 +17,20 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   gelten Rollen im Übertritt nie. Verlässt die Person die abgebende Schule in Ident, endet die Rolle sofort. Im Bestandsabgleich
   ist das Konto bis dahin `active`. Portal: eigene Liste in der Überprüfung und Abschnitt «Übertritt» im eigenen Bereich.
   `ident:assign request` mit `--sending-org=<ID>|none`. Migration `2026_12_25_010000`: neue leere Spalte an `role_assignments`.
+
+## [0.4.0] – 2026-12-28
+
+### In Kürze
+Schulen können Rollen vergeben, die nur für einen Bereich und eine bestimmte Zeit gelten. Dafür gibt es neu ein Portal im Browser;
+es ist ausgeschaltet, bis es erprobt ist. Anwendungen, die Ident nicht kennt, können niemanden mehr anmelden.
+
+**Vor dem Ausrollen:** Alle Anwendungen und die Verwaltung des Anmeldedienstes eintragen und den Rückweg prüfen (BETRIEB §9c, #218).
+Diese Version enthält auch 0.3.0, die nie einzeln erschien.
+
+### Neu
+- **Einheitlicher Einstieg für lokales Docker (#222):** `docker/lokal.sh --ohne-pull` baut und startet Ident, `--nur-bauen` baut
+  nur das Image; `docker\aktualisieren.ps1` ruft ihn auf. Die Einmalpasswörter liegen neu auch im Docker-Volume und sind aus jedem
+  Ordner auffindbar. Daten und Port bleiben.
 - **Lokale Anmeldeseite im EduKSX-Aussehen:** Logo, Farben und Texte wie auf test, ohne den Namen des Anmeldedienstes und ohne
   Selbstregistrierung (`docker/lokal/gestaltung.php`).
 - **Lokal anmelden:** `compose.yaml` startet Zitadel mit und richtet zwei erfundene Konten und eine freigeschaltete Schule ein.
