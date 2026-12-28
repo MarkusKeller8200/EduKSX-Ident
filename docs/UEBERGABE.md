@@ -98,7 +98,7 @@ Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module w
 | Punkt | Status |
 |---|---|
 | #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung; gemergt mit PR 234 | Im Test |
-| #183 Rollen im Modul: Stand aus PR 195 übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
+| #183 Rollen im Modul, gemergt mit PR 235 (PR 195 geschlossen): Stand übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
 | #159 Vorschläge aus Modulen: Schnittstelle, zwei Portalseiten, Befehl `ident:proposals`; Wahl X1–X7 ist zu bestätigen | Im Test |
 | #218 Stellvertretung bei sensibler Rolle: automatischer Test. Ident kennt die vertretene Person nicht und schliesst sie beim Genehmigen darum nicht aus (KONZEPT-ROLLEN verlangt das, der Core kann es mit `substituteFor`) | Offen |
 | #214 in dieser Übergabe auf Erledigt gesetzt | Erledigt 🟢 |
