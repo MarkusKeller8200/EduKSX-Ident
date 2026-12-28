@@ -71,6 +71,18 @@ final class TransitionGuests
             ->orWhereIn('account_id', Membership::query()->where('organization_id', strtolower($organizationId))->where('status', Membership::CONFIRMED)->select('account_id')));
     }
 
+    /**
+     * Ohne Zuweisungen zu einem einzelnen Schulwechsel (UT7): Schon dass es sie gibt, kann auf ein Kind schliessen lassen. Sie sehen nur
+     * die Rechteverwaltung der aufnehmenden Schule und die Person selbst.
+     *
+     * @param  Builder<RoleAssignment>  $query
+     * @return Builder<RoleAssignment>
+     */
+    public static function withoutCases(Builder $query, ?string $exceptAccount = null): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('scopes->transition_case')->when($exceptAccount !== null, fn (Builder $q) => $q->orWhere('account_id', $exceptAccount)));
+    }
+
     /** @return Builder<RoleAssignment> Zuweisungen der Schule an Konten ohne bestätigte Zugehörigkeit */
     private function outside(string $organizationId): Builder
     {

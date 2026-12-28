@@ -30,7 +30,7 @@ use RuntimeException;
  * Die Vorschau der Seite ist derselbe Ablauf, danach zurückgerollt: So zeigt sie genau, was entstehen würde.
  *
  * @phpstan-type Entry array{function_role: string, scope: array<string, string>, sending_organization: string, valid_until: string, sub?: string, claim_id?: string, anchor_organization_id?: string}
- * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}
+ * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, single: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}
  */
 final class TransitionTransfers
 {
@@ -246,7 +246,7 @@ final class TransitionTransfers
             $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
             $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account->display_name), 'role' => $entry['function_role'],
                 'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
-                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'refusable' => $assignment === null && $claim !== null,
+                'lead' => $entry['function_role'] === self::LEAD, 'single' => isset($entry['scope']['transition_case']), 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'refusable' => $assignment === null && $claim !== null,
                 'replaced' => $assignment === null ? [] : array_values($same->modelKeys()), 'assignment' => $assignment];
         }
 

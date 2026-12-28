@@ -101,12 +101,16 @@ abstract class PortalController
             'expired' => $a->valid_until !== null && $a->valid_until <= now(), 'reviewed' => PortalDates::show($a->reviewed_at), 'by_operator' => ! $school, 'basis' => $a->basis];
     }
 
-    /** @param  array<string, string>  $scopes */
+    /**
+     * Geltungsbereich in Worten; die Kennung eines einzelnen Kindes nie (UT7).
+     *
+     * @param  array<string, string>  $scopes
+     */
     private static function scope(array $scopes): string
     {
         $labels = PortalRoles::scopeLabels();
 
-        return implode(', ', array_map(fn (string $type, string $id): string => $type === 'organization' ? $labels[$type] : ($labels[$type] ?? (ScopeTypes::has($type) ? ScopeTypes::label($type) : $type)).' '.$id, array_keys($scopes), $scopes));
+        return implode(', ', array_map(fn (string $type, string $id): string => $type === 'organization' ? $labels[$type] : (in_array($type, ScopeTypes::HIDDEN, true) ? ScopeTypes::label($type) : ($labels[$type] ?? (ScopeTypes::has($type) ? ScopeTypes::label($type) : $type)).' '.$id), array_keys($scopes), $scopes));
     }
 
     /** @var array<string, string> */

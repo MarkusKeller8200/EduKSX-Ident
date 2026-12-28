@@ -15,6 +15,7 @@ use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
 use EduKSX\Core\Access\AccessAdministration;
+use EduKSX\Core\Access\ScopeTypes;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -176,6 +177,9 @@ final class ManageAssignments extends Command
             if (isset($scopes[$type])) {
                 throw new ProblemException(422, 'invalid_assignment', "Geltungsbereich «{$type}» doppelt: je Typ einer (R17).");
             }
+            if ($type === 'transition_case') {
+                throw new ProblemException(422, 'invalid_assignment', 'Eine Rolle für einen einzelnen Schulwechsel entsteht nur mit der Bestätigung im Portal (UT7, UT14).');
+            }
             $scopes[$type] = $id;
         }
 
@@ -216,7 +220,7 @@ final class ManageAssignments extends Command
             $rows = $rows->whereIn('id', $ids)->values();
         }
         $this->table(['Zuweisung', 'Konto', 'Rolle', 'Geltungsbereiche', 'Von', 'Bis', 'Zustand'], $rows->map(fn (RoleAssignment $a) => [
-            $a->id, $a->account_id, $a->function_role, json_encode($a->scopes), $a->valid_from->format('Y-m-d\TH:i\Z'),
+            $a->id, $a->account_id, $a->function_role, json_encode(array_replace($a->scopes, array_fill_keys(array_intersect(ScopeTypes::HIDDEN, array_keys($a->scopes)), '(verborgen)'))), $a->valid_from->format('Y-m-d\TH:i\Z'),
             $a->valid_until?->format('Y-m-d\TH:i\Z') ?? '–', $a->state,
         ])->all());
         $this->audit($due ? 'assignment.due' : 'assignment.list', strtolower($org), ['account_id' => $account !== '' ? strtolower($account) : null]);   // zeigt Konto-IDs

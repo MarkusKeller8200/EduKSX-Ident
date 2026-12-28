@@ -47,6 +47,8 @@ final class TransitionGuestsTest extends TestCase
 
     private Account $guest;
 
+    private const FALL = '7b0c1f2e-0000-4000-8000-0000000000d1';
+
     protected function setUp(): void
     {
         $this->fixtures();
@@ -54,14 +56,14 @@ final class TransitionGuestsTest extends TestCase
         $this->registry = $this->connectModule('registry', ['sender'], ['ident.access.changed']);
         $this->registry->forceFill(['manifest' => [...$this->registry->manifest, 'access' => [
             'schema' => 2, 'mode' => 'organization',
-            'abilities' => ['pupils.read' => self::ability(['scope_types' => ['organization', 'transition', 'sending_organization', 'transition_class'], 'label' => 'Klasse im Übertritt lesen'])],
+            'abilities' => ['pupils.read' => self::ability(['scope_types' => ['organization', 'transition', 'sending_organization', 'transition_class', 'transition_case'], 'label' => 'Klasse im Übertritt lesen'])],
             'roles' => ['sender' => ['pupils.read']],
             'function_roles' => ['transition.teacher' => ['sender'], 'pedagogy.teacher' => ['sender']],
         ]]])->save();
         $this->approve($this->registry);
         $this->instance = $this->installation('registry-a', 'registry', self::CLIENT, $this->schuleA);
         Transition::query()->create(['id' => self::T, 'organization_id' => $this->schuleA->id, 'school_year' => (int) now()->addYear()->format('Y'), 'state' => 'open',
-            'sequence' => 1, 'sending_organizations' => [], 'classes' => [self::KLASSE], 'single_cases' => []]);
+            'sequence' => 1, 'sending_organizations' => [], 'classes' => [self::KLASSE], 'single_cases' => [self::FALL]]);
         $this->guest = $this->staff('gast', 'Gina Gast', $this->schuleB);
     }
 
@@ -163,6 +165,24 @@ final class TransitionGuestsTest extends TestCase
         $this->assertNull($this->token(client: 'client-glossary-a'));
         $this->assertNull($this->token('beides', 'client-glossary-a'), 'auch nicht für eine Person der Schule');
         $this->assertNotNull($this->token('beides'));
+    }
+
+    public function test_the_single_case_stands_in_the_token_of_the_registry_only(): void
+    {
+        $access = self::access();
+        $access['abilities']['terms.read']['scope_types'] = ['organization', 'transition', 'transition_class', 'transition_case'];
+        $access['function_roles']['transition.teacher'] = ['reader'];
+        $this->approveAccess($access);
+        $this->installation('glossary-a', 'glossary', 'client-glossary-a', $this->schuleA);
+        $member = $this->staff('beides', 'Bea Beides', $this->schuleA);
+        app(RoleAssignments::class)->request($this->schuleA, $member, 'transition.teacher', ['transition' => self::T, 'transition_case' => self::FALL],
+            new DateTimeImmutable('-1 hour'), new DateTimeImmutable((now()->year + 1).'-07-31T00:00:00Z'), 'UEB-1', $this->anna, 'SCH-2026-1', 'test-op', false, null);
+
+        $roles = $this->token('beides')['eduksx_roles']['modules']['registry'] ?? [];
+        $this->assertSame(['sender'], array_column($roles, 'role'));
+        $this->assertStringContainsString(self::FALL, (string) json_encode($roles));
+        $this->assertStringNotContainsString('transition_class', (string) json_encode($roles), 'nie die ganze Klasse');
+        $this->assertNull($this->token('beides', 'client-glossary-a'), 'andere Module nennen den Schulwechsel nie');
     }
 
     public function test_only_transition_roles_and_only_while_they_hold(): void
