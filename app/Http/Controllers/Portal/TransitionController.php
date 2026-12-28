@@ -65,7 +65,7 @@ final class TransitionController extends PortalController
             ['entries.required' => 'Bitte mindestens einen Eintrag stehen lassen oder abbrechen.']);
         $transfer = $this->open($request, $transfers, $rights);
         // eine zweite Übergabe in einem anderen Fenster: bestätigt wird nur, was diese Seite gezeigt hat
-        $shown = is_string($transfer) ? null : self::shown((string) $data['shown'], $transfer);
+        $shown = is_string($transfer) ? null : $this->shown((string) $data['shown'], $transfer);
         if (is_string($transfer) || $shown === null || $transfer->id !== strtolower((string) $data['transfer'])) {
             return redirect()->route('portal.transition.confirm', [], 303)->with('error', 'Diese Übergabe lässt sich nicht mehr bestätigen.');
         }
@@ -190,7 +190,7 @@ final class TransitionController extends PortalController
         return $transfer;
     }
 
-    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, replaced: list<string>, assignment: ?RoleAssignment}>  $rows */
+    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}>  $rows */
     private function page(string $state, TransitionTransfer $transfer, array $rows): Response
     {
         return Inertia::render('transition/confirm', [
@@ -199,7 +199,7 @@ final class TransitionController extends PortalController
             'receiving' => $this->context->organization()->name,
             'transition' => $transfer->transition_id,
             'expires' => $transfer->expires_at->getTimestamp(),
-            'shown' => $state === 'ready' ? self::seal($transfer, $rows) : null,
+            'shown' => $state === 'ready' ? $this->seal($transfer, $rows) : null,
             'back' => $state === 'done' ? self::back($transfer) : null,
             'entries' => array_map(fn (array $row): array => ['role' => $this->roles->label($row['role'], $this->context->organizationId()), 'replaced' => $row['replaced'] !== []] + array_diff_key($row, ['assignment' => true]), $rows),
         ]);
@@ -209,22 +209,22 @@ final class TransitionController extends PortalController
      * Was die Seite gezeigt hat, verschlüsselt an die Seite: Bestätigt wird nur, wessen Namen die Person gesehen hat, auch
      * wenn ein anderer Eintrag inzwischen möglich wäre.
      *
-     * @param  list<array{index: int, assignment: ?RoleAssignment, ...}>  $rows
+     * @param  list<array{index: int, replaced: list<string>, assignment: ?RoleAssignment, ...}>  $rows
      */
-    private static function seal(TransitionTransfer $transfer, array $rows): string
+    private function seal(TransitionTransfer $transfer, array $rows): string
     {
-        $accounts = [];
+        $seen = [];
         foreach ($rows as $row) {
             if ($row['assignment'] !== null) {
-                $accounts[$row['index']] = $row['assignment']->account_id;
+                $seen[$row['index']] = TransitionTransfers::seen($row['assignment']->account_id, $row['replaced']);
             }
         }
 
-        return Crypt::encryptString((string) json_encode(['transfer' => $transfer->id, 'accounts' => (object) $accounts]));
+        return Crypt::encryptString((string) json_encode(['transfer' => $transfer->id, 'actor' => $this->context->account()->id, 'seen' => (object) $seen]));
     }
 
     /** @return array<int, string>|null */
-    private static function shown(string $sealed, TransitionTransfer $transfer): ?array
+    private function shown(string $sealed, TransitionTransfer $transfer): ?array
     {
         try {
             $data = json_decode(Crypt::decryptString($sealed), true);
@@ -232,7 +232,7 @@ final class TransitionController extends PortalController
             return null;
         }
 
-        return is_array($data) && ($data['transfer'] ?? null) === $transfer->id && is_array($data['accounts'] ?? null) ? $data['accounts'] : null;
+        return is_array($data) && ($data['transfer'] ?? null) === $transfer->id && ($data['actor'] ?? null) === $this->context->account()->id && is_array($data['seen'] ?? null) ? $data['seen'] : null;
     }
 
     /** Eingetragene Rücksprungadresse der Instanz mit der Kennung der Übergabe als einziger Angabe (UT16). */

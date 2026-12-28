@@ -121,6 +121,17 @@ Versand von Mails sind nicht geprüft.
 | Lesen der Codes und Zuweisungen stand nur mit der Instanz im Protokoll | jetzt mit Organisation, Übertritt, Anzahl und Ergebnis | Im Test |
 | Tagesgrenzen liessen sich mit gleichzeitigen Anfragen überschreiten | zuerst zählen, dann prüfen (gleichzeitig nicht nachgestellt) | Im Test |
 
+Zweite Prüfung der acht Behebungen am 28.12.2026, anderer unabhängiger Agent: Sie halten, keine Befunde mit Schwere «mittel» oder
+«hoch». Fünf kleine Befunde sind behoben, aber nicht erneut unabhängig geprüft. Das ist keine Freigabe.
+
+| Befund (alle tief) | Folge | Status |
+| --- | --- | --- |
+| Beim Lesen der Codes fehlte die Anzahl im Protokoll | ergänzt, mit Test | Im Test |
+| Nach einem zurückgerollten Ersatz stimmte die geladene Zuweisung nicht mehr mit der Datenbank überein (ohne bleibende Wirkung) | behoben, mit Test | Im Test |
+| «Eintrag abweisen» stand auch bei einem noch nicht eingelösten Code, und die Folge war nicht genannt | nur bei eingelöstem Code, mit Erklärung | Im Test |
+| Die Angabe, was die Seite gezeigt hat, war nicht an die handelnde Person gebunden | gebunden, mit Test | Im Test |
+| Eine erst nach dem Anzeigen entstandene gleiche Rolle wurde ohne Hinweis ersetzt | der Eintrag entsteht dann nicht, mit Test | Im Test |
+
 ## Abgleich mit dem Konzept (28.12.2026)
 
 | Punkt | Folge | Status |

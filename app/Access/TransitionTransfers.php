@@ -30,7 +30,7 @@ use RuntimeException;
  * Die Vorschau der Seite ist derselbe Ablauf, danach zurückgerollt: So zeigt sie genau, was entstehen würde.
  *
  * @phpstan-type Entry array{function_role: string, scope: array<string, string>, sending_organization: string, valid_until: string, sub?: string, claim_id?: string, anchor_organization_id?: string}
- * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, replaced: list<string>, assignment: ?RoleAssignment}
+ * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}
  */
 final class TransitionTransfers
 {
@@ -115,7 +115,7 @@ final class TransitionTransfers
      * Bestätigen: Die Übergabe ist danach weg, auch wenn nichts entstand.
      *
      * @param  list<int>  $selected  Einträge, die die Person nicht entfernt hat
-     * @param  array<int, string>  $shown  Eintrag → Konto, dessen Namen die Seite gezeigt hat; andere entstehen nie
+     * @param  array<int, string>  $shown  Eintrag → {@see seen()}, wie ihn die Seite gezeigt hat; andere entstehen nie
      * @return list<Row>
      */
     public function confirm(TransitionTransfer $transfer, Account $actor, array $selected, array $shown, string $order): array
@@ -176,6 +176,18 @@ final class TransitionTransfers
         return substr($text, 0, 4).'-'.substr($text, 4);
     }
 
+    /**
+     * Was die Person zu einem Eintrag gesehen hat: wessen Namen und welche Zuweisungen er ersetzt.
+     *
+     * @param  list<string>  $replaced
+     */
+    public static function seen(string $accountId, array $replaced): string
+    {
+        sort($replaced);
+
+        return hash('sha256', implode('|', [$accountId, ...$replaced]));
+    }
+
     /** @return Builder<RoleAssignment> */
     private function handedOver(Transition $transition): Builder
     {
@@ -213,10 +225,13 @@ final class TransitionTransfers
             $account = isset($entry['claim_id']) ? $claim?->account : $accounts[$entry['sub'] ?? ''] ?? null;
             $assignment = null;
             $same = new Collection;
-            if ($account !== null && ($shown === null || ($shown[$index] ?? null) === $account->id)) {
+            if ($account !== null) {
                 $scopes = ['transition' => $transition->id, ...$entry['scope']];
                 $same = $open->filter(fn (RoleAssignment $a): bool => $a->account_id === $account->id && $a->function_role === $entry['function_role'] && $a->scopes == $scopes);
                 try {
+                    if ($shown !== null && ($shown[$index] ?? null) !== self::seen((string) $account->id, array_values($same->modelKeys()))) {
+                        $this->refuse();   // anderes Konto, oder eine Ersetzung, die nicht auf der Seite stand
+                    }
                     if ($same->contains(fn (RoleAssignment $a): bool => in_array($a->id, $made, true))) {
                         $this->refuse();   // zweimal derselbe Eintrag
                     }
@@ -231,7 +246,7 @@ final class TransitionTransfers
             $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
             $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account->display_name), 'role' => $entry['function_role'],
                 'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
-                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null,
+                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'refusable' => $assignment === null && $claim !== null,
                 'replaced' => $assignment === null ? [] : array_values($same->modelKeys()), 'assignment' => $assignment];
         }
 
@@ -276,7 +291,8 @@ final class TransitionTransfers
             $this->refuse();
         }
         foreach ($same as $previous) {
-            $this->assignments->endOne($previous, $order, PortalOperators::SCHOOL);
+            // auf einer Kopie: Rollt der Eintrag zurück, stimmt die geladene Zuweisung weiterhin mit der Datenbank überein
+            $this->assignments->endOne(clone $previous, $order, PortalOperators::SCHOOL);
         }
         $assignment = $this->assignments->request($organization, $account, $role, $scopes, Carbon::now()->toDateTimeImmutable(), $until,
             "registry/{$transferId}", $actor, $order, PortalOperators::SCHOOL, sending: $sending);

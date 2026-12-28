@@ -7,7 +7,7 @@ import StepButton from '@/components/step-button';
 import { day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
-type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean; replaced: boolean };
+type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean; /** eingelöster Code, der sich abweisen lässt */ refusable: boolean; replaced: boolean };
 type Props = {
     state: 'ready' | 'done' | 'expired' | 'forbidden' | 'other_school' | 'passkey';
     transfer?: string;
@@ -62,7 +62,7 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
     const done = state === 'done';
     const shown = entries.filter((entry) => !removed.includes(entry.index));
     // Mit einem Code lässt sich der Eintrag auch abweisen: Dann ist der Code verbraucht (IA13)
-    const refuse = shown.length === 1 && shown[0].coded && !shown[0].possible;
+    const refuse = shown.length === 1 && shown[0].refusable;
     const possible = shown.filter((entry) => entry.possible);
 
     return (
@@ -142,6 +142,7 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
                 ) : null
             ) : (
                 <div className="flex flex-wrap gap-2">
+                    {refuse ? <p className="w-full text-sm">Abweisen verbraucht den Link der Person endgültig. Ist nur vorübergehend etwas nicht in Ordnung, wählen Sie «Abbrechen»; dann bleibt er gültig.</p> : null}
                     <StepButton
                         url={SELF}
                         variant={refuse ? 'destructive' : 'default'}

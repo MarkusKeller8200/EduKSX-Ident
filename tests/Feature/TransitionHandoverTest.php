@@ -580,6 +580,44 @@ final class TransitionHandoverTest extends TestCase
         $this->assertTrue($this->audited('ident.portal.assignment.revoked'));
     }
 
+    public function test_what_was_shown_belongs_to_the_person_and_covers_replacements(): void
+    {
+        $transfer = $this->openPage([$this->entry()]);
+        $anna = (string) $this->sealed();
+        $this->signIn($this->beat);
+        $this->get(self::PAGE."?transfer={$transfer}");
+        $this->confirm($transfer, [0], $anna)->assertRedirect(self::PAGE)->assertSessionHas('error');
+        // Nach dem Anzeigen entsteht dieselbe Rolle auf einem anderen Weg: nie ohne Hinweis ersetzen
+        $shown = (string) $this->sealed();
+        $other = $this->install($this->lena, 'transition.teacher');
+        $other->forceFill(['scopes' => ['transition' => self::T, 'transition_class' => self::KLASSE], 'valid_until' => '2027-05-31 22:00:00'])->save();
+        $this->confirm($transfer, [0], $shown)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('entries.0.possible', false));
+        $this->assertSame([$other->id], RoleAssignment::query()->where('function_role', 'transition.teacher')->where('state', RoleAssignment::ACTIVE)->pluck('id')->all());
+
+        // Ein gescheiterter Ersatz lässt die bisherige stehen; der zweite Eintrag ersetzt sie richtig
+        $transfer = $this->openPage([$this->entry(['valid_until' => '2027-08-30']), $this->entry(['valid_until' => '2027-06-30'])], 'einmalwert-nummer-2');
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.possible', false)->where('entries.1.possible', true)->where('entries.1.replaced', true));
+        $this->confirm($transfer, [0, 1])->assertOk();
+        $this->assertSame(RoleAssignment::REVOKED, $other->refresh()->state);
+        $this->assertSame(['2027-06-30'], array_column($this->api('GET', '/assignments')->json('assignments'), 'valid_until'));
+    }
+
+    public function test_only_a_redeemed_code_can_be_refused_and_reading_is_logged_with_the_count(): void
+    {
+        $this->api('POST', '/claims', $this->claimBody())->assertOk();
+        $this->openPage([$this->byCode()]);
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.possible', false)->where('entries.0.refusable', false));
+        app(TransitionClaims::class)->redeem($this->gina, self::CODE);
+        $this->openPage([$this->byCode(['valid_until' => '2028-01-01'])], 'einmalwert-nummer-2');
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.possible', false)->where('entries.0.refusable', true));
+
+        $this->api('GET', '/claims')->assertOk();
+        $row = (string) json_encode(DB::table('security_events')->where('action', 'ident.transition.claims_read')->get());
+        foreach ([self::T, (string) $this->schuleA->id, 'accepted', 'count'] as $value) {
+            $this->assertStringContainsString($value, $row);
+        }
+    }
+
     public function test_a_transfer_ends_when_the_instance_loses_the_school(): void
     {
         $transfer = $this->openPage([$this->entry()]);

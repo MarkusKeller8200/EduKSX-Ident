@@ -70,7 +70,7 @@ final class TransitionHandoverController
         $instance = $this->instance($request, 'claims_read');
         $found = $this->open($instance, $transition, null, 'claims_read');
         $response = $this->claimStates($found, $this->url('portal.transition.redeem'));
-        $this->log($instance, 'claims_read', 'accepted', $found);
+        $this->log($instance, 'claims_read', 'accepted', $found, ['count' => count($response->getData(true)['claims'])]);
 
         return $response;
     }
