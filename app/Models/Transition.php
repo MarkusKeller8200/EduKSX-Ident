@@ -45,7 +45,12 @@ class Transition extends Model
     /** Spätestes Ende jeder Zuweisung (exklusiv, UT8): Ablauf des 31. Juli vor Beginn des Schuljahres der Aufnahme. */
     public function latestEnd(): CarbonImmutable
     {
-        return CarbonImmutable::parse("{$this->school_year}-08-01 00:00:00", 'Europe/Zurich')->utc();
+        return self::latestEndOf($this->school_year);
+    }
+
+    public static function latestEndOf(int $schoolYear): CarbonImmutable
+    {
+        return CarbonImmutable::parse("{$schoolYear}-08-01 00:00:00", 'Europe/Zurich')->utc();
     }
 
     /**

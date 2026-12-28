@@ -17,6 +17,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   gelten Rollen im Übertritt nie. Verlässt die Person die abgebende Schule in Ident, endet die Rolle sofort. Im Bestandsabgleich
   ist das Konto bis dahin `active`. Portal: eigene Liste in der Überprüfung und Abschnitt «Übertritt» im eigenen Bereich.
   `ident:assign request` mit `--sending-org=<ID>|none`. Migration `2026_12_25_010000`: neue leere Spalte an `role_assignments`.
+- **Übertritt, Grenzen für das Schuljahr (#214, KONZEPT-IDENT UT15):** Eröffnen lässt sich ein Übertritt nur für ein Schuljahr, das
+  höchstens zwei Jahre voraus liegt und dessen 31. Juli noch nicht vorbei ist, sonst 422 `school_year_out_of_range`. Bestehende
+  Übertritte lassen sich auch später noch ändern und abschliessen.
 
 ## [0.4.0] – 2026-12-28
 

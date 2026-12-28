@@ -996,7 +996,7 @@
             }
           },
           "422": {
-            "description": "Meldung passt nicht zum Schema, oder das Schuljahr ist geändert (`invalid_request`); ohne gesendete Werte.",
+            "description": "Meldung passt nicht zum Schema, oder das Schuljahr ist geändert (`invalid_request`), oder für dieses Schuljahr lässt sich jetzt kein Übertritt eröffnen (`school_year_out_of_range`); ohne gesendete Werte.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1496,7 +1496,7 @@
             "type": "integer",
             "minimum": 2020,
             "maximum": 2100,
-            "description": "Schuljahr der Aufnahme als Jahr, in dem es beginnt (2027 = Schuljahr 2027/28, in das die Kinder übertreten). Daraus leitet Ident die Obergrenze für das Enddatum jeder Zuweisung ab: der 31. Juli dieses Jahres, also das Ende des Schuljahres, in dem der Übertritt läuft, vor Beginn des Schuljahres der Aufnahme (UT8). Ein eigenes Enddatum trägt die Meldung nicht. Nach dem Eröffnen unveränderlich."
+            "description": "Schuljahr der Aufnahme als Jahr, in dem es beginnt (2027 = Schuljahr 2027/28, in das die Kinder übertreten). Daraus leitet Ident die Obergrenze für das Enddatum jeder Zuweisung ab: der 31. Juli dieses Jahres, also das Ende des Schuljahres, in dem der Übertritt läuft, vor Beginn des Schuljahres der Aufnahme (UT8). Ein eigenes Enddatum trägt die Meldung nicht. Nach dem Eröffnen unveränderlich. Beim Eröffnen nimmt Ident nur ein Jahr an, das höchstens zwei Jahre nach dem laufenden Kalenderjahr liegt und dessen 31. Juli noch nicht vorbei ist (Europe/Zurich), sonst 422 mit dem Fehlercode `school_year_out_of_range`; für Meldungen zu bestehenden Übertritten gilt die Grenze nicht (UT15)."
           },
           "state": {
             "enum": [

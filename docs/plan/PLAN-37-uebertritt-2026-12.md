@@ -58,7 +58,7 @@ Unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist kein
 | Ältere Zuweisung mit zu spätem Ende blieb bestehen | endet mit der ersten Meldung | Im Test |
 | Aufräumen übersprang Zeilen bei mehr als 200 Übertritten | blättert nach Kennung | Im Test |
 | Verklemmung zwischen Meldung und Vergabe möglich (nicht nachgestellt) | Meldung wird bis zu dreimal versucht | Im Test |
-| Das Schema erlaubt ein Schuljahr bis 2100; ein Fehler der Registry hielte den Stand jahrzehntelang | beschlossen: höchstens zwei Jahre voraus, 31. Juli noch nicht vorbei (UT15); Umsetzung in #214 | Offen |
+| Das Schema erlaubt ein Schuljahr bis 2100; ein Fehler der Registry hielte den Stand jahrzehntelang | beschlossen: höchstens zwei Jahre voraus, 31. Juli noch nicht vorbei (UT15), umgesetzt mit #214 | Im Test |
 
 Teil 2, unabhängiger Agent, Code und Datenschutz, Urteil «mit Auflagen». Das ist keine Freigabe. Die Korrekturen hat am 28.12.2026 ein zweiter unabhängiger Agent nachgeprüft (unten).
 
@@ -90,6 +90,6 @@ Behebung der zwei Befunde unten ist mit Tests belegt, aber nicht erneut unabhän
 | Punkt | Folge | Status |
 | --- | --- | --- |
 | BA18 beschlossen wie gebaut | Verweise nachgeführt | Im Test |
-| UT15 Grenzen für das Schuljahr | #214, noch nicht gebaut: Ident nimmt heute 2020 bis 2100 an | Offen |
+| UT15 Grenzen für das Schuljahr | Umgesetzt mit #214: geprüft nur bei der ersten Meldung zu einer Kennung, Datum in der Schweiz | Im Test |
 | Nachtrag zu IA11: eigenes Token je schreibendem Scope, höchstens 90 Tage gültig | In BETRIEB §14b als Vorgabe; `ident:instance` erzwingt es noch nicht (erlaubt bis 365 Tage). Mit Teil 3 einbauen | Offen |
 | UT14, UT16, IA13 | Umfang von Teil 3 | Offen |

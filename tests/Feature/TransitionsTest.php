@@ -14,6 +14,7 @@ use App\Models\Transition;
 use DateTimeImmutable;
 use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\SecurityLog;
+use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +136,29 @@ final class TransitionsTest extends TestCase
         $this->assertCount(2, Transition::query()->sole()->classes);
         $this->report(4, ['school_year' => 2028])->assertUnprocessable();
         $this->assertSame([2027, 3], [Transition::query()->sole()->school_year, Transition::query()->sole()->sequence]);
+    }
+
+    public function test_the_school_year_is_limited_only_when_opening(): void
+    {
+        $refused = function (int $year): void {
+            $this->report(1, ['school_year' => $year])->assertUnprocessable()->assertJsonPath('code', 'school_year_out_of_range')->assertDontSee((string) $year);
+            $this->assertSame(0, Transition::query()->count());
+        };
+        ServiceAccountToken::query()->update(['expires_at' => '2029-01-01 00:00:00']);
+        $this->travelTo('2027-07-31T21:59:59Z');   // in Zürich noch der 31. Juli
+        $refused(2026);
+        $refused(2030);
+        $refused(2100);
+        $this->report()->assertOk();
+        $this->travelTo('2027-07-31T22:00:00Z');   // 1. August
+        $this->report(2, ['classes' => []])->assertOk();
+        $this->report(3, ['state' => 'closed'])->assertOk()->assertJsonPath('state', 'closed');
+        Transition::query()->delete();
+        $refused(2027);
+        $this->travelTo('2027-12-31T22:59:59Z');   // letzter Augenblick 2027 in Zürich
+        $refused(2030);
+        $this->travelTo('2027-12-31T23:00:00Z');
+        $this->report(1, ['school_year' => 2030])->assertOk();
     }
 
     public function test_closing_is_final_and_ends_every_assignment_at_once(): void

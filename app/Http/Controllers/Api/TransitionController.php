@@ -58,6 +58,9 @@ final class TransitionController
             throw $this->notFound();
         }
         $this->log($instance, $result['outcome'], $report);
+        if ($result['transition'] === null) {
+            throw new ProblemException(422, 'school_year_out_of_range', 'Für dieses Schuljahr lässt sich jetzt kein Übertritt eröffnen.');
+        }
         if ($result['outcome'] === 'school_year') {
             throw new ProblemException(422, 'invalid_request', 'Das Schuljahr eines eröffneten Übertritts ist unveränderlich.');
         }
