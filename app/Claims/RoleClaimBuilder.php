@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Log;
 final class RoleClaimBuilder
 {
     public function __construct(private readonly AccessRegister $register, private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments,
-        private readonly PlatformAssignments $platform, private readonly TransitionGuests $guests) {}
+        private readonly PlatformAssignments $platform, private readonly TransitionGuests $guests, private readonly ModuleRoleClaims $moduleRoles) {}
 
     /** Gilt für das Modul der Claim Version 2? */
     public function manifestFor(ConnectedModule $module): ?ModuleAccessManifest
@@ -64,7 +64,7 @@ final class RoleClaimBuilder
         $this->assertUnlocked($account);
         $orgs = $this->organizations($account, $module);
         $claims = array_filter(array_map(fn (string $id): ?array => $this->roles($account, $module, $id, $now), array_combine(array_keys($orgs), array_keys($orgs))));
-        $assigned = array_filter($claims, fn (array $roles): bool => $roles['modules'][$module->module_key] !== []);
+        $assigned = array_filter($claims, fn (array $roles): bool => self::assigned($roles, $module));
         if ($requested !== []) {
             $roles = count($requested) === 1 ? $assigned[$requested[0]] ?? null : null;
             if ($roles === null) {
@@ -134,7 +134,7 @@ final class RoleClaimBuilder
             $organization = $guest === [] ? null : $this->organizations(null, $module)[$id] ?? null;
         }
         $roles = $account === null || $organization === null ? null : $this->roles($account, $module, $id, $now, $guest);
-        if ($account === null || $organization === null || $roles === null || $roles['modules'][$module->module_key] === []) {
+        if ($account === null || $organization === null || $roles === null || ! self::assigned($roles, $module)) {
             throw new TokenRefused('no_assignment');
         }
         if (! $this->selfCheck($account, $module, [$organization], $roles, $now)) {
@@ -153,19 +153,36 @@ final class RoleClaimBuilder
     }
 
     /**
-     * @param  list<RoleAssignment>|null  $only  nur diese Zuweisungen
-     * @return ?array{organization_id: string, version: string, actor: string, modules: array<string, list<array<string, mixed>>>}
+     * Zuweisung zum Modul (OA4)? Auch, wenn alle Rollen der Person gerade ausgesetzt sind (VM11): Sie meldet sich an und sieht das.
+     *
+     * @param  array<string, mixed>  $roles
+     */
+    private static function assigned(array $roles, ConnectedModule $module): bool
+    {
+        return $roles['modules'][$module->module_key] !== [] || ($roles['suspended'] ?? []) !== [];
+    }
+
+    /**
+     * @param  list<RoleAssignment>|null  $only  nur diese Zuweisungen (Übertritt ohne Zugehörigkeit), dann nie eine Modulzuweisung (VM20)
+     * @return ?array{organization_id: string, version: string, actor: string, modules: array<string, list<array<string, mixed>>>, suspended?: list<array{role: string, since: string, until: string}>}
      */
     private function roles(Account $account, ConnectedModule $module, string $organizationId, DateTimeImmutable $now, ?array $only = null): ?array
     {
         $current = $this->access->snapshot($module, $organizationId);
 
-        return $current === null ? null : [
+        if ($current === null) {
+            return null;
+        }
+        $withStart = AssignmentStart::enabledFor($module);
+        $entries = $this->assignments->entries($account, $organizationId, $current['access'], $now, $withStart ? $this->access->mappedSince($module, $organizationId, $now) : null, $only);
+        $claim = $this->moduleRoles->apply($account, $module, $organizationId, $current['access'], $only === null ? $current['assignable'] : [], $entries, $now, $withStart);
+
+        return [
             'organization_id' => $organizationId,
             'version' => $current['version'],
             'actor' => RoleClaim::PERSON,
-            'modules' => [$module->module_key => $this->assignments->entries($account, $organizationId, $current['access'], $now,
-                AssignmentStart::enabledFor($module) ? $this->access->mappedSince($module, $organizationId, $now) : null, $only)],
+            'modules' => [$module->module_key => $claim['entries']],
+            ...($claim['suspended'] === [] ? [] : ['suspended' => $claim['suspended']]),
         ];
     }
 

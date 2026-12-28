@@ -22,6 +22,7 @@ use EduKSX\Core\Spec\Schemas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\RoleFixtures;
 use Tests\TestCase;
 
@@ -504,6 +505,7 @@ final class RoleAssignmentsTest extends TestCase
         $notices = require database_path('migrations/2026_12_18_220000_access_notices.php');   // verweist auf role_assignments
         $second = require database_path('migrations/2026_12_24_010000_second_admin.php');
         DB::table('account_locks')->delete();
+        Schema::dropIfExists('assignment_token_ids');   // spätere Tabelle mit Verweis auf role_assignments (#183)
         $second->down();
         $notices->down();
         $migration->down();

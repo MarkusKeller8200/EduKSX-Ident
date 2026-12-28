@@ -41,7 +41,7 @@ final class PlatformManifest
      */
     public static function lightRoles(array $access): array
     {
-        return AccessManifest::isValid($access)
+        return AccessManifest::problems($access) === []
             ? array_values(array_intersect(AccessManifest::functionalPlatformRoles($access), self::roles($access))) : [];
     }
 

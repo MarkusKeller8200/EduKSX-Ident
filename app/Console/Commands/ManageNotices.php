@@ -120,6 +120,8 @@ final class ManageNotices extends Command
             'review_due' => 'Überprüfung zum Schuljahr offen',
             'review_overdue' => 'Letzte Verwaltungs- oder Genehmigungsstelle nicht bestätigt',
             'review_escalated' => 'Plattformbetrieb: Stelle auch nach 60 Tagen nicht bestätigt',
+            'module_roles' => 'Schritte aus einem Modul zu sichten',
+            'module_roles_limit' => 'Höchstzahl der Aussetzungen an einem Tag erreicht',
             default => $kind,
         };
     }

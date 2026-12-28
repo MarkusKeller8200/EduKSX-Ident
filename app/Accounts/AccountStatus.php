@@ -3,6 +3,7 @@
 namespace App\Accounts;
 
 use App\Access\AccessRegister;
+use App\Access\ModuleRoleUpkeep;
 use App\Access\OrganizationAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
@@ -151,7 +152,8 @@ final class AccountStatus
         }
         foreach ($byOrganization as $organization => $members) {
             $access = $this->access->for($module, (string) $organization);
-            $assigned = $access === null ? [] : $this->assignments->assigned((string) $organization, $access, $members);
+            $assigned = $access === null ? [] : $this->assignments->assigned((string) $organization, $access, $members)
+                + ModuleRoleUpkeep::assigned((string) $organization, $module->id, $members);   // im Modul vergeben (#183, VM2)
             foreach ($members as $account) {
                 $out[$account][$organization] = isset($assigned[$account]);
             }

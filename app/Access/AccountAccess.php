@@ -69,6 +69,9 @@ final class AccountAccess
                 $byOrganization[strtolower((string) $assignment->organization_id)][$module] = true;
             }
         }
+        foreach (ModuleRoleUpkeep::modulesOf($account) as $organizationId => $modules) {
+            $byOrganization[$organizationId] = [...$byOrganization[$organizationId] ?? [], ...array_fill_keys($modules, true)];   // Rollen aus dem Modul (#183)
+        }
         if ($effect !== 'locked') {
             // auch dort, wo noch eine Sperre des Kontos steht, aber keine Zuweisung mehr (Auflage B2): sonst bliebe sie
             // mit dem `sub` dauerhaft im Verlauf, und eine später neu vergebene Rolle wäre im Modul gesperrt

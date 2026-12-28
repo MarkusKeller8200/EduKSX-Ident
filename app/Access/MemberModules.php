@@ -2,10 +2,12 @@
 
 namespace App\Access;
 
+use App\Claims\ModuleRoleClaims;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\Membership;
 use App\Models\ModuleRole;
+use DateTimeImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class MemberModules
 {
-    public function __construct(private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments) {}
+    public function __construct(private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments, private readonly ModuleRoleClaims $moduleRoles) {}
 
     /**
      * @param  Membership  $membership  bestätigte Zugehörigkeit des Kontos
@@ -38,7 +40,8 @@ final class MemberModules
         foreach (ConnectedModule::query()->active()->get() as $module) {
             $key = $module->module_key;
             $member = isset($manifests[$key])
-                ? in_array($module->id, $served, true) && $this->assignments->entries($account, $organizationId, $manifests[$key], $now) !== []
+                ? in_array($module->id, $served, true)
+                    && ($this->assignments->entries($account, $organizationId, $manifests[$key], $now) !== [] || $this->granted($account, $module, $organizationId, $now))
                 : in_array($key, $version1, true);
             if ($member) {
                 $name = $module->manifest['name'] ?? null;
@@ -48,5 +51,14 @@ final class MemberModules
         usort($out, fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 
         return $out;
+    }
+
+    /** Zugang allein aus einer Modulzuweisung (#183)? Eine ausgesetzte Rolle zählt mit: Anmelden bleibt möglich (VM11), und die Liste verrät sie so nicht. */
+    private function granted(Account $account, ConnectedModule $module, string $organizationId, DateTimeImmutable $now): bool
+    {
+        $current = $this->access->snapshot($module, $organizationId);
+        $own = $current === null ? null : $this->moduleRoles->apply($account, $module, $organizationId, $current['access'], $current['assignable'], [], $now, false);
+
+        return $own !== null && ($own['entries'] !== [] || $own['suspended'] !== []);
     }
 }

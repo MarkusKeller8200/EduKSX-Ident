@@ -22,6 +22,7 @@ den Stand der Repos. Status je Punkt: Offen, In Arbeit, Im Test, 🟢 Erledigt.
 | [PLAN-132 Zugriffstoken für Dienste](PLAN-132-dienste-zugriffstoken-2026-12.md) | 1 | 15 | 0 | 6 | Aufruf auf test; Zielmodule müssen Scopes nennen; drei Punkte beim Core |
 | [PLAN-162 Organisation je Anwendung](PLAN-162-organisation-je-anwendung-2026-12.md) | 0 | 14 | 0 | 6 | Abbruch in Zitadel auf test belegen; Ausnahmen von OA4 im Architektur-Repository |
 | [PLAN-37 Übertritt](PLAN-37-uebertritt-2026-12.md) | 0 | 67 | 0 | 4 | Teile 1 bis 3 von 4 gebaut; offen Teil 4 nach #216 |
+| [PLAN-183 Rollen im Modul vergeben](PLAN-183-modulrollen-im-modul-2026-12.md) | 0 | 15 | 0 | 1 | Gebaut für 0.5.0; ab Werk aus, Voraussetzungen vor dem Einschalten offen |
 | [PLAN-150 Portal](PLAN-150-portal-2026-12.md) | 9 | 56 | 2 | 6 | Erprobung mit Zitadel auf test (#191), Mailversand und mehr als 50 Einladungen je Tag (#192), Konten beim Anmeldedienst (#194) |
 
 ## Fortführung

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Zitadel;
 
 use App\Access\AccessRegister;
+use App\Access\ModuleSessions;
 use App\Accounts\AccountLinker;
 use App\Claims\ClaimsBuilder;
 use App\Claims\ProfileGuard;
@@ -69,7 +70,7 @@ final class ClaimsController
     /** Zitadel bricht ab und zeigt der Person diese Meldung, immer dieselbe (OA8). */
     private const REFUSAL = ['forwardedStatusCode' => 403, 'forwardedErrorMessage' => TokenRefused::MESSAGE];
 
-    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services, ProfileGuard $profile, AccessRegister $register): JsonResponse
+    public function __invoke(Request $request, ClaimsBuilder $claims, AccountLinker $accounts, RoleClaimBuilder $v2, PasskeyDuty $duty, EnforcementStates $states, ServiceClaimBuilder $services, ProfileGuard $profile, AccessRegister $register, ModuleSessions $sessions): JsonResponse
     {
         $subject = (string) $request->input('user.id', $request->input('userinfo.sub', ''));
         $issuer = (string) config('ident.issuer');
@@ -114,10 +115,11 @@ final class ClaimsController
             } catch (TokenRefused $e) {
                 return $this->refused($e, $account, (string) $client);
             }
+            self::note($request, $sessions, $account, $binding->module, $c['eduksx_roles']);
 
             return response()->json(['append_claims' => [
                 ['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']],
-                ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']],
+                ['key' => 'eduksx_roles', 'value' => self::roles($request, $c['eduksx_roles'])],
                 ...$this->passkey($request, $account, $binding->module, $duty, $states),
             ]]);
         }
@@ -141,7 +143,8 @@ final class ClaimsController
             }
             $out = [['key' => 'eduksx_orgs', 'value' => $c['eduksx_orgs']]];
             if (isset($c['eduksx_roles'])) {
-                $out[] = ['key' => 'eduksx_roles', 'value' => $c['eduksx_roles']];
+                self::note($request, $sessions, $account, $module, $c['eduksx_roles']);
+                $out[] = ['key' => 'eduksx_roles', 'value' => self::roles($request, $c['eduksx_roles'])];
             }
             if ($platform !== null) {
                 $out[] = ['key' => 'eduksx_platform', 'value' => $platform];
@@ -186,6 +189,34 @@ final class ClaimsController
         }
 
         return response()->json(self::REFUSAL);
+    }
+
+    /**
+     * Ausgesetzte Rollen (#183, VM21, VM22 l) nur dort, wo die Person selbst sie sieht (ID-Token, Userinfo derselben
+     * Anwendung), nie im Zugriffstoken und nie nach einem Token-Austausch (`actor`). Ein einfach weitergereichtes
+     * Zugriffstoken erkennt Ident nicht: Zitadel fragt dann gleich an. Darum hat das Aussetzen einen eigenen Schalter.
+     *
+     * @param  array<string, mixed>  $roles
+     * @return array<string, mixed>
+     */
+    private static function roles(Request $request, array $roles): array
+    {
+        return $request->input('function') === self::ID_TOKEN_FUNCTION && $request->input('actor') === null ? $roles : array_diff_key($roles, ['suspended' => true]);
+    }
+
+    /**
+     * Lieferung an diese Person festhalten (#183, VM22 k), ausser jemand anderes handelt für sie. Nur das Zugriffstoken zählt:
+     * Zitadel ruft diese Action allein beim Ausstellen auf (Anmeldung, Erneuerung; Typ JWT). `preuserinfo` läuft auch bei
+     * Userinfo und Introspection, die jeder Inhaber eines Tokens auslösen kann (v4.22.1, internal/api/oidc).
+     *
+     * @param  array<string, mixed>  $roles
+     */
+    private static function note(Request $request, ModuleSessions $sessions, ?Account $account, ?ConnectedModule $module, array $roles): void
+    {
+        if ($account !== null && $module !== null && is_string($roles['organization_id'] ?? null)
+            && $request->input('function') === self::ACCESS_TOKEN_FUNCTION && $request->input('actor') === null) {
+            $sessions->delivered($account, $module, $roles['organization_id']);
+        }
     }
 
     /** @return list<array{key: string, value: bool}> */
