@@ -35,6 +35,11 @@ trait ModuleRoleFixtures
     protected function setUp(): void
     {
         $this->roleSetUp();
+        $this->setUpModuleRoles();
+    }
+
+    private function setUpModuleRoles(): void
+    {
         config(['ident.module_roles.enabled' => true, 'ident.module_roles.suspending' => true]);
         $this->admin = $this->person('900', $this->schuleA);
         $this->owner = $this->person('901', $this->schuleA);

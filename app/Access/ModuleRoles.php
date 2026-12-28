@@ -9,6 +9,7 @@ use App\Models\ModuleAssignment;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
+use App\Portal\PortalOperators;
 use Carbon\CarbonInterface;
 use EduKSX\Core\Access\CustomRole;
 use EduKSX\Core\Data\Actor;
@@ -23,8 +24,8 @@ use Illuminate\Support\Str;
  *
  * - {@see perform()}: Schritte einer Person mit dem Recht zu vergeben, erst nach ihrem Beleg mit Passkey
  *   (Bestätigungsseite). {@see decide()} sagt vorher dasselbe, ohne etwas zu ändern.
- * - {@see approve()} und die übrigen Schritte der Rechteverwaltung der Schule: bis zum Schulportal (#150) über den Befehl
- *   `ident:module-role`, nur auf schriftlichen Auftrag und mit denselben Prüfungen der genannten Konten.
+ * - {@see approve()} und die übrigen Schritte der Rechteverwaltung der Schule: im Schulportal durch die Person selbst, ohne
+ *   Portal über den Befehl `ident:module-role` auf schriftlichen Auftrag. Beide Wege prüfen dasselbe.
  *
  * Alle Schritte eines Moduls an einer Schule laufen nacheinander (Sperre des Sperrstands).
  */
@@ -257,19 +258,22 @@ final class ModuleRoles
     /**
      * Schritte aus dem Modul sichten (VM13): durch eine Person, die weder gehandelt hat noch betroffen ist noch vergeben
      * darf. Eigene bleiben offen. Gibt die Anzahl zurück.
+     *
+     * @param  ?list<string>  $only  nur diese Schritte: Was seit dem Öffnen der Seite dazukam, hat niemand gesehen
      */
-    public function sight(ConnectedModule $module, Organization $organization, Account $by, string $order, string $operator): int
+    public function sight(ConnectedModule $module, Organization $organization, Account $by, string $order, string $operator, ?array $only = null): int
     {
-        return DB::transaction(function () use ($module, $organization, $by, $order, $operator): int {
+        return DB::transaction(function () use ($module, $organization, $by, $order, $operator, $only): int {
             [$scope, $people] = $this->open($module, $organization, [$by->id]);
             if (! $people[strtolower($by->id)]->sights($scope)) {
                 self::no('no_authority', 'Sichten kann eine genehmigende Stelle, Informationssicherheit oder Datenschutz der Schule, die in diesem Modul nicht selbst vergeben darf (VM13).');
             }
             $count = DB::table('module_role_acts')->where('organization_id', $organization->id)->where('module_id', $module->id)->whereNull('sighted_at')
+                ->when($only !== null, fn ($q) => $q->whereIn('id', $only))
                 ->where(fn ($q) => $q->whereNull('account_id')->orWhere('account_id', '!=', $by->id))->where(fn ($q) => $q->whereNull('actor_id')->orWhere('actor_id', '!=', $by->id))
                 ->update(['sighted_at' => Carbon::now(), 'sighted_by' => $by->id]);
             SecurityLog::step('ident.module_role.sighted', null, 'ok', $organization->id,
-                ['module' => $module->module_key, 'count' => $count, 'order' => $order], "Betreiber {$operator}", new Actor('account', $by->id));
+                ['module' => $module->module_key, 'count' => $count, 'order' => $order], self::behalf($operator), new Actor('account', $by->id));
 
             return $count;
         });
@@ -462,7 +466,7 @@ final class ModuleRoles
                     self::no('self', 'An der eigenen Person ändert niemand etwas (VM4, VM11).');
                 }
                 $kind = $step($scope, $people[strtolower($by->id)], $person, $current);
-                $this->log($scope, $kind, $row->account_id, $row->role, new Actor('account', $by->id), ['order' => $order, 'management' => true], "Betreiber {$operator}");
+                $this->log($scope, $kind, $row->account_id, $row->role, new Actor('account', $by->id), ['order' => $order, 'management' => true], self::behalf($operator));
             });
         } catch (ModuleRoleRefused $e) {
             $this->refused($e, 'management', $row->module, $row->organization, $by->id, $row->account_id, $row->role);
@@ -524,6 +528,12 @@ final class ModuleRoles
         if (! AssignableRoles::suspending()) {
             self::no('suspending_off', 'Das Aussetzen ist in dieser Installation nicht eingeschaltet (IDENT_MODULE_ROLES_SUSPENDING).');
         }
+    }
+
+    /** Fürs Protokoll: Schritte im Schulportal macht die Schule selbst, alle anderen der Betrieb auf Auftrag. */
+    private static function behalf(string $operator): ?string
+    {
+        return $operator === PortalOperators::SCHOOL ? null : "Betreiber {$operator}";
     }
 
     private static function unavailable(): ModuleRoleRefused

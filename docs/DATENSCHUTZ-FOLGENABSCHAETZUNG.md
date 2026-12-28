@@ -107,6 +107,7 @@ Organisations-Admins (#38) und mit Rechtsgrundlagen und Vertrag. Für I13, I14 u
 - 2026-12-24: I25 und I26 (Übertritt, #37) ergänzt.
 - 2026-12-28: I27 (Bestätigung aus der Registry, #37) ergänzt.
 - 2026-12-23: I28 und I29 (Rollen im Modul vergeben und aussetzen, #183, ab Werk aus) neu, samt Nachweis der Sitzung und Userinfo (KONZEPT-ROLLEN VM22 k, l).
+- 2026-12-28: I28 und I29 unverändert; Sichtung und zweite Person laufen neu im Portal mit Passkey statt über den Betrieb.
 - 2026-12-23: I23 um Betreiberpersonen im Portal und um Link und Code aus zwei Händen ergänzt (#188).
 - 2026-12-23: I22 bis I24 (Einladungen, Verwaltung im Portal, geteilte Geräte) neu (#150, #152, #188). Ob das Portal eine eigene Vorabkontrolle braucht: ZU PRÜFEN durch die Fachperson.
 - 2026-12-23: I20 um die verantwortliche Person und den Sperrstand ergänzt (#132, KONZEPT-ROLLEN §8i).

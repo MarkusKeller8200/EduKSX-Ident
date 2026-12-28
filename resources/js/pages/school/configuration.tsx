@@ -11,6 +11,7 @@ type Impact = {
     approval: boolean;
     access: { gained: string[]; lost: string[] };
     task: string | null;
+    assignable: { gained: string[]; lost: string[]; granters_gained: string[]; granters_lost: string[]; task: string | null };
     updates: { title: string; items: string[] }[];
     roles: { role: string; gained: string[]; lost: string[]; people: number }[];
 };
@@ -29,7 +30,7 @@ export default function Configuration({ configuration, module, impact, outdated 
     const title = `${module.name}: Version ${configuration.version}`;
     const submitted = configuration.state === 'submitted';
     const edits = may(RIGHTS.mappingsUpdate);
-    const nothing = impact !== null && impact.roles.length === 0 && impact.access.gained.length === 0 && impact.access.lost.length === 0 && impact.updates.length === 0;
+    const nothing = impact !== null && impact.roles.length === 0 && impact.access.gained.length === 0 && impact.access.lost.length === 0 && Object.values(impact.assignable).every((value) => !Array.isArray(value) || value.length === 0) && impact.updates.length === 0;
 
     return (
         <Layout title={title} changes={configuration.open}>
@@ -143,11 +144,25 @@ export default function Configuration({ configuration, module, impact, outdated 
                                 <span className="font-medium">Ohne Zugang zum Modul:</span> {impact.access.lost.join(', ')}
                             </p>
                         ) : null}
+                        <Release label="Neu im Modul vergebbar" items={impact.assignable.gained} task={impact.assignable.task} />
+                        <Release label="Nicht mehr im Modul vergebbar" items={impact.assignable.lost} />
+                        <Release label="Dürfen neu im Modul Rollen vergeben" items={impact.assignable.granters_gained} task={impact.assignable.gained.length === 0 ? impact.assignable.task : null} />
+                        <Release label="Dürfen im Modul keine Rollen mehr vergeben" items={impact.assignable.granters_lost} />
                         {impact.updates.length > 0 ? <Updates groups={impact.updates} /> : null}
                     </PageSection>
                 </>
             ) : null}
         </Layout>
+    );
+}
+
+/** Freigabe der Vergabe im Modul: Wer entscheidet, muss sie sehen. */
+function Release({ label, items, task = null }: { label: string; items: string[]; task?: string | null }) {
+    return items.length === 0 ? null : (
+        <p className="text-sm">
+            <span className="font-medium">{label}:</span> {items.join(', ')}
+            {task ? `. Aufgabe: ${task}` : ''}
+        </p>
     );
 }
 

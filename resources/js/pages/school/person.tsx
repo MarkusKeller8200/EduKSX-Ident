@@ -5,6 +5,8 @@ import type { RoleOption } from '@/components/grant-form';
 import Layout from '@/components/layout';
 import { PageBand, PageSection, TablePanel } from '@/components/page-layout';
 import { AssignmentState, Effects, MemberState, period } from '@/components/roles';
+import { ModuleRoleCard } from '@/components/module-roles';
+import type { ModuleRoleRow } from '@/components/module-roles';
 import StepButton from '@/components/step-button';
 import { day } from '@/lib/format';
 import { RIGHTS, useRights } from '@/lib/rights';
@@ -30,10 +32,11 @@ type Props = {
     assignments: (Assignment & { effects: Effect[] })[];
     past: (Assignment & { ended: string | null })[];
     options: RoleOption[];
+    moduleRoles: ModuleRoleRow[];
     scopeLabels: Record<string, string>;
 };
 
-export default function PersonPage({ person, assignments, past, options, scopeLabels }: Props) {
+export default function PersonPage({ person, assignments, past, options, moduleRoles, scopeLabels }: Props) {
     const { may } = useRights();
     const base = `/portal/schule/personen/${person.id}`;
     const confirmed = person.status === 'confirmed';
@@ -89,6 +92,17 @@ export default function PersonPage({ person, assignments, past, options, scopeLa
                             ))}
                         </ul>
                     )}
+                </PageSection>
+            ) : null}
+            {moduleRoles.length > 0 ? (
+                <PageSection title="Rollen im Modul" panel={false} description={<p>In einem Modul vergeben oder ausgesetzt, zusätzlich zu den Rollen oben.</p>}>
+                    <ul className="flex flex-col gap-3">
+                        {moduleRoles.map((row) => (
+                            <li key={row.id}>
+                                <ModuleRoleCard row={row} />
+                            </li>
+                        ))}
+                    </ul>
                 </PageSection>
             ) : null}
             {options.length > 0 ? (

@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Im Modul vergebene Rollen (#183): die Schritte der Rechteverwaltung der Schule, bis das Schulportal (#150) kommt. Nur auf
- * schriftlichen Auftrag (HI12); `--by` nennt das Konto der Person, die in der Schule entschieden hat. Vergeben und
+ * Im Modul vergebene Rollen (#183): die Schritte der Rechteverwaltung der Schule, wo das Schulportal nicht freigeschaltet ist
+ * (sonst Seite «Rollen im Modul»). Nur auf schriftlichen Auftrag (HI12); `--by` nennt das Konto der Person, die in der Schule entschieden hat. Vergeben und
  * aussetzen kann der Befehl bewusst nicht: Das geht nur im Modul mit dem Beleg der handelnden Person.
  *
  *     php artisan ident:module-role list --org=<ID> --module=registry --order=… [--account=<Konto-ID>]     (protokolliert)

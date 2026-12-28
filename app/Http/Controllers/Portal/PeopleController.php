@@ -12,6 +12,7 @@ use App\Models\RoleAssignment;
 use App\Portal\PortalAssignments;
 use App\Portal\PortalDates;
 use App\Portal\PortalMail;
+use App\Portal\PortalModuleRoles;
 use App\Portal\PortalRoles;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
@@ -40,6 +41,7 @@ final class PeopleController extends PortalController
                 'proposed' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? $count(Membership::PROPOSED) : null,
                 'requests' => $approve ? RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->count() : null,
                 'configurations' => $approve ? AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->count() : null,
+                'module_roles' => ($read || $approve) && PortalModuleRoles::used($id) ? PortalModuleRoles::open($id) : null,
                 'reviews' => $this->context->can(AccessAdministration::REVIEWS_MANAGE) ? count($review->due($id)) : null,
                 'members' => $read ? $count(Membership::CONFIRMED) : null,
                 'invitations' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)
@@ -82,7 +84,7 @@ final class PeopleController extends PortalController
         ]);
     }
 
-    public function show(string $membership): Response
+    public function show(string $membership, PortalModuleRoles $moduleRoles): Response
     {
         $id = $this->context->organizationId();
         $current = $this->own(Membership::class, $membership);
@@ -103,6 +105,7 @@ final class PeopleController extends PortalController
             'assignments' => $open->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'effects' => $this->roles->effects($a->function_role, $id)])->values()->all(),
             'past' => $past->take(20)->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'ended' => $a->ended_at === null ? PortalDates::lastDay($a->valid_until) : PortalDates::show($a->ended_at)])->values()->all(),
             'options' => $current->status === Membership::CONFIRMED && $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) && ! $this->isSelf($current) ? $this->roles->options($id) : [],
+            'moduleRoles' => $moduleRoles->rows($this->actor(...), $current->account_id),
             'scopeLabels' => PortalRoles::scopeLabels(),
         ]);
     }

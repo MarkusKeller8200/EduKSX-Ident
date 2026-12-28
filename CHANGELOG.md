@@ -32,7 +32,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Schritt braucht den Passkey auf einer Seite von Ident (`/rollen/…`), weitreichende Rollen zusätzlich eine zweite Person.
   Welche Rollen das sind, kennzeichnet das Modul (`access.assignable_roles`) und gibt die Schule frei
   (`ident:access-config draft --assignable=…`). Neu: `POST /api/v1/access/module-roles/people` und `…/steps`,
-  `ident:module-role`. Die Abfrage gelingt nur innert 15 Minuten nach einer
+  `ident:module-role`. Im Portal: Seite «Rollen im Modul» (bestätigen, ablehnen, beenden, sichten), Freigabe auf der Seite des
+  Moduls, Angaben bei der Person und im eigenen Bereich. Die Abfrage gelingt nur innert 15 Minuten nach einer
   Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
   `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
   `2026_12_28_010000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
