@@ -1,6 +1,6 @@
 ---
 name: doku-nachfuehren
-description: Regeln für README, Doku, CHANGELOG und die Übergabe-Dokumente von EduKSX-Registry. Verwenden nach jeder Umsetzung, am Ende einer Sitzung und vor einem Chatwechsel.
+description: Regeln für README, Doku, CHANGELOG und die Übergabe-Dokumente von EduKSX-Ident. Verwenden nach jeder Umsetzung, am Ende einer Sitzung und vor einem Chatwechsel.
 ---
 
 # Doku nachführen

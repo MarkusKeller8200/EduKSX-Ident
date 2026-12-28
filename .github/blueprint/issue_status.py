@@ -7,7 +7,7 @@ Ein geschlossenes Issue hat kein Status-Label mehr: «geschlossen» ist der Stat
   entfernen.
 - Geschlossen als erledigt, aber noch ein offenes Kästchen `- [ ]` → Issue wieder öffnen, kurzer Kommentar,
   Labels bleiben.
-- Geschlossen als erledigt, aber ohne Versions-Meilenstein («X.Y.Z …», #211, Regel I3) → Issue wieder öffnen, kurzer
+- Geschlossen als erledigt, aber ohne Versions-Meilenstein («X.Y.Z …» oder «Modul X.Y.Z …», #211, #244, Regel I3) → Issue wieder öffnen, kurzer
   Kommentar, Labels bleiben. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben Vorrat; als erledigt geschlossen
   wird nur in einer Version. Aus mit [versionierung] meilenstein_pflicht = false; Issues, die ein Workflow führt
   (Markierung «<!-- blueprint:…» bzw. «<!-- codeql:…»), sind ausgenommen.
@@ -47,11 +47,13 @@ KOMMENTAR = (
     "Soll es nicht umgesetzt werden, als «Nicht geplant» schliessen."
 )
 KOMMENTAR_MEILENSTEIN = (
-    "Wieder geöffnet: Als erledigt geschlossen wird ein Issue nur mit einem Versions-Meilenstein (z. B. «1.2.0 – Thema»), "
+    "Wieder geöffnet: Als erledigt geschlossen wird ein Issue nur mit einem Versions-Meilenstein (z. B. «1.2.0 – Thema» "
+    "oder je Modul «Modulname 1.2.0»), "
     "nicht in einer Sammlung oder ohne Meilenstein (docs/GITHUB-ABLAUF.md §7, I3). Bitte den Meilenstein der Version "
     "setzen und das Issue dann erneut schliessen. Soll es nicht umgesetzt werden, als «Nicht geplant» schliessen."
 )
-VERSIONS_MEILENSTEIN = re.compile(r"^\d+\.\d+\.\d+(?:\s|$)")
+# «1.2.0 – Thema» oder je Modul «Escola-API 1.20.0» (#244); das Modul ist ein Wort, «Version 1.2.0» zählt nicht
+VERSIONS_MEILENSTEIN = re.compile(r"^(?:(?!(?:Version|Release)\s)[^\W\d_][\w.-]*\s+)?\d+\.\d+\.\d+(?:\s|$)", re.IGNORECASE)
 WORKFLOW_MARKE = re.compile(r"<!-- (?:blueprint|codeql):")
 
 
@@ -67,7 +69,7 @@ def config() -> dict:
 
 
 def versions_meilenstein(issue: dict) -> bool:
-    """Trägt das Issue einen Versions-Meilenstein «X.Y.Z» bzw. «X.Y.Z – Thema» (keine Sammlung)?"""
+    """Trägt das Issue einen Versions-Meilenstein «X.Y.Z», auch mit Modul davor oder Thema danach (keine Sammlung)?"""
     return bool(VERSIONS_MEILENSTEIN.match(str((issue.get("milestone") or {}).get("title") or "")))
 
 

@@ -1,6 +1,6 @@
 ---
 name: db-standards
-description: Standards für Datenmodell, Schema, Migrationen und Datenzugriffe von EduKSX-Registry (Schlüssel, Mandantentrennung, abwärtskompatible Migrationen, Indizes, Personendaten, Historie). Verwenden, bevor Tabellen, Felder, Beziehungen, Indizes oder Migrationen entstehen oder geändert werden, und wenn Abfragen langsam sind.
+description: Standards für Datenmodell, Schema, Migrationen und Datenzugriffe von EduKSX-Ident (Schlüssel, Mandantentrennung, abwärtskompatible Migrationen, Indizes, Personendaten, Historie). Verwenden, bevor Tabellen, Felder, Beziehungen, Indizes oder Migrationen entstehen oder geändert werden, und wenn Abfragen langsam sind.
 ---
 
 # Standards für Datenbank und Datenzugriffe

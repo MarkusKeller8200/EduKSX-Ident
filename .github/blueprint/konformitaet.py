@@ -58,6 +58,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import issue_status  # noqa: E402  (Versions-Meilensteine, #244)
 import release  # noqa: E402  (SemVer, Versionsdatei, Release-Gate)
 
 BESTANDEN, NICHT, NA, OFFEN = "bestanden", "nicht bestanden", "nicht anwendbar", "nicht prüfbar"
@@ -89,24 +90,36 @@ class LocalFiles:
 
 
 class RemoteFiles:
-    """Dateien über die Contents-API (Standard-Branch)."""
+    """Dateien über die Contents-API (Standard-Branch). Jeder Pfad wird nur einmal abgefragt (#242): die Regeln lesen
+    dieselben Workflows mehrfach. Gemerkt werden Inhalte und «nicht vorhanden»; andere Fehler (API-Limit, kein Zugriff)
+    nicht, damit ein späterer Zugriff erneut fragt."""
     def __init__(self, repo: str):
-        self.repo = repo
+        self.repo, self.cache = repo, {}
+
+    def _contents(self, rel: str):
+        if rel not in self.cache:
+            try:
+                self.cache[rel] = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            except RuntimeError as e:
+                if "HTTP 404" not in str(e):
+                    raise
+                self.cache[rel] = e
+        data = self.cache[rel]
+        if isinstance(data, RuntimeError):
+            raise RuntimeError(str(data))
+        return data
 
     def read(self, rel: str) -> str | None:
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            return self.read_streng(rel)
         except RuntimeError:
             return None
-        if not isinstance(data, dict) or data.get("type") != "file":
-            return None
-        return base64.b64decode(data.get("content", "")).decode("utf-8", "replace")
 
     def read_streng(self, rel: str) -> str | None:
         """Wie read, aber None nur, wenn die Datei nachweislich fehlt (HTTP 404); jeder andere Fehler (API-Limit,
         kein Zugriff) wirft RuntimeError – sonst gälte ein Projekt fälschlich als nicht eingerichtet (#115)."""
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            data = self._contents(rel)
         except RuntimeError as e:
             if "HTTP 404" in str(e):
                 return None
@@ -117,7 +130,7 @@ class RemoteFiles:
 
     def listdir(self, rel: str) -> list[str]:
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            data = self._contents(rel)
         except RuntimeError:
             return []
         return sorted(x["name"] for x in data if x.get("type") == "file") if isinstance(data, list) else []
@@ -321,7 +334,7 @@ def check_issues(cfg: dict, files, gh_: GitHub | None) -> list[dict]:
         titles = {m["title"] for m in ms}
         want = SAMMLUNGEN if cfg.get("meilensteine", {}).get("sammlungen", True) else []
         miss = [t for t in want if t not in titles]
-        rel = [t for t in titles if re.match(r"^\d+\.\d+\.\d+", t)]
+        rel = [t for t in titles if re.match(r"^\d+\.\d+\.\d+", t) or issue_status.VERSIONS_MEILENSTEIN.match(t)]   # auch je Modul (#244)
         hint = ("fehlt: " + ", ".join(miss)) if miss else ("kein Release-Meilenstein «X.Y.Z – Thema»" if not rel else "")
         out.append(_result(g, "Meilensteine (Sammlungen und Release)", NICHT if miss or not rel else BESTANDEN, hint))
         out.append(check_kurztext(ms))
@@ -332,7 +345,8 @@ KURZTEXT = re.compile(r"^\d+\.\d+\.\d+\s*[–—-]\s*\S")
 
 
 def check_kurztext(meilensteine: list[dict]) -> dict:
-    """Offene Release-Meilensteine heissen «X.Y.Z – Kurztext zum Hauptfokus» (#211, docs/GITHUB-ABLAUF.md §7, M2)."""
+    """Offene Release-Meilensteine heissen «X.Y.Z – Kurztext zum Hauptfokus» (#211, docs/GITHUB-ABLAUF.md §7, M2).
+    Bei Meilensteinen je Modul («Escola-API 1.20.0», #244) nennt das Modul den Inhalt; der Kurztext ist freiwillig."""
     regel = "Release-Meilensteine mit Kurztext"
     offen = [str(m.get("title", "")) for m in meilensteine if m.get("state", "open") == "open"
              and re.match(r"^\d+\.\d+\.\d+(?:\s|$)", str(m.get("title", "")))]
@@ -987,6 +1001,30 @@ def check_pflichtseiten(cfg: dict, files) -> list[dict]:
     return [_result(g, regel, BESTANDEN, "W1–W8 als Seiten vorhanden")]
 
 
+def check_lokal(cfg: dict, files) -> dict:
+    """Hinweis (#246): Projekt mit Container, aber ohne den einheitlichen Einstieg docker/lokal.sh. Nie «nicht
+    bestanden»: er dient nur dem eigenen Rechner. [lokal] aktiv = false: bewusst ohne lokalen Container (Bibliothek)."""
+    regel = "Einheitlicher Einstieg für lokales Docker (docker/lokal.sh)"
+    aktiv = cfg.get("lokal", {}).get("aktiv", "auto")
+    if aktiv is False:
+        return _result("Blueprint", regel, NA, "kein lokaler Container ([lokal] aktiv = false)")
+    text = files.read("docker/lokal.sh")
+    if text is None:
+        wurzel = {*files.listdir("."), *(f"docker/{n}" for n in files.listdir("docker"))}
+        container = any(re.fullmatch(r"(docker/)?(Dockerfile|(docker-)?compose[\w.-]*\.ya?ml)", n) for n in wurzel)
+        if aktiv is not True and not container:
+            return _result("Blueprint", regel, NA, "kein Dockerfile und keine Compose-Datei gefunden")
+        return _result("Blueprint", regel, NA, "Hinweis: docker/lokal.sh fehlt – [lokal] in .github/blueprint.toml ausfüllen "
+                       "und apply.py ausführen; ohne lokalen Container aktiv = false (docs/GITHUB-ABLAUF.md §6)")
+    fehlt = [o for o in ("--ohne-pull", "--nur-bauen") if o not in text]
+    if "Bereit: " not in text:
+        fehlt.append("letzte Zeile «Bereit: …»")
+    if fehlt:
+        return _result("Blueprint", regel, NA, "Hinweis: docker/lokal.sh erfüllt den Vertrag nicht, es fehlt: "
+                       + ", ".join(fehlt) + " (docs/GITHUB-ABLAUF.md §6)")
+    return _result("Blueprint", regel, BESTANDEN, "docker/lokal.sh")
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -1033,6 +1071,7 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
     out.append(check_timeout(files))
     out.append(check_ci_sparen(files))
     out.append(check_referenz(cfg, files, stand))
+    out.append(check_lokal(cfg, files))
     pin = cfg.get("actions", {}).get("sha_pinning", "auto")
     needed = public if pin == "auto" else bool(pin)
     unpinned = []
