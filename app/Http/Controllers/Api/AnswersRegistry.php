@@ -54,7 +54,10 @@ trait AnswersRegistry
         return is_string($value) && preg_match(self::UUID, $value) === 1;
     }
 
-    /** @return array<array-key, mixed>|null */
+    /**
+     * @param  int<1, max>  $depth
+     * @return array<array-key, mixed>|null
+     */
     private static function json(Request $request, int $bytes, int $depth): ?array
     {
         $raw = (string) $request->getContent();

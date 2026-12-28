@@ -28,7 +28,7 @@ use RuntimeException;
  * Die Vorschau der Seite ist derselbe Ablauf, danach zurückgerollt: So zeigt sie genau, was entstehen würde.
  *
  * @phpstan-type Entry array{function_role: string, scope: array<string, string>, sending_organization: string, valid_until: string, sub?: string, claim_id?: string, anchor_organization_id?: string}
- * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, possible: bool, assignment: ?RoleAssignment}
+ * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, assignment: ?RoleAssignment}
  */
 final class TransitionTransfers
 {
@@ -210,9 +210,9 @@ final class TransitionTransfers
                 }
             }
             $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
-            $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account?->display_name), 'role' => $entry['function_role'],
+            $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account->display_name), 'role' => $entry['function_role'],
                 'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
-                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'possible' => $assignment !== null, 'assignment' => $assignment];
+                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'assignment' => $assignment];
         }
 
         return $rows;
@@ -235,8 +235,13 @@ final class TransitionTransfers
             $this->refuse();
         }
         $anchor = isset($entry['anchor_organization_id']) ? Organization::query()->find($entry['anchor_organization_id']) ?? $this->refuse() : null;
-        // ohne abgebende Schule in Ident genügt nur ein eingelöster Code; sonst gehört die Person zur aufnehmenden Schule
-        $sending = $anchor !== null ? SendingSchool::in($anchor) : (isset($entry['claim_id']) ? SendingSchool::notInIdent() : null);
+        // eigene Schulgemeinde (UT5) oder keine Angabe: Die Person gehört zur aufnehmenden Schule. Ohne abgebende Schule in Ident
+        // genügt nur ein eingelöster Code.
+        $sending = match (true) {
+            $anchor !== null && $anchor->id === $organization->id => null,
+            $anchor !== null => SendingSchool::in($anchor),
+            default => isset($entry['claim_id']) ? SendingSchool::notInIdent() : null,
+        };
         $scopes = ['transition' => $transition->id, ...$entry['scope']];
         $until = PortalDates::until($entry['valid_until']) ?? $this->refuse();
         $open = RoleAssignment::query()->where('organization_id', $organization->id)->where('scopes->transition', $transition->id)

@@ -7,11 +7,11 @@ import StepButton from '@/components/step-button';
 import { day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
-type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; possible: boolean };
+type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean };
 type Props = {
     state: 'ready' | 'done' | 'expired' | 'forbidden' | 'other_school' | 'passkey';
     transfer?: string;
-    school?: string;
+    receiving?: string;
     transition?: string;
     expires?: number;
     back?: string | null;
@@ -28,7 +28,7 @@ const BLOCKED = {
 } as const;
 
 /** Übergabe aus der Registry bestätigen (UT14): Einträge lassen sich entfernen, aber weder ergänzen noch ändern. */
-export default function Confirm({ state, transfer = '', school, transition, expires, back, entries = [] }: Props) {
+export default function Confirm({ state, transfer = '', receiving, transition, expires, back, entries = [] }: Props) {
     const { busy, send } = useSend();
     const [removed, setRemoved] = useState<number[]>([]);
 
@@ -66,12 +66,12 @@ export default function Confirm({ state, transfer = '', school, transition, expi
             <PageBand title={done ? 'Ergebnis' : 'Übertritt bestätigen'}>
                 {done
                     ? `${possible.length} von ${shown.length} Einträgen sind entstanden. Die Personen sehen ihre Rolle in ihrem Bereich.`
-                    : `Diese Rollen hat die Registry für ${school} übergeben. Sie gelten erst, wenn Sie bestätigen. Bitte vergleichen Sie die Prüfkennzeichen mit der Registry.`}
+                    : `Diese Rollen hat die Registry für ${receiving} übergeben. Sie gelten erst, wenn Sie bestätigen. Bitte vergleichen Sie die Prüfkennzeichen mit der Registry.`}
             </PageBand>
             <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
                 <div>
                     <dt className="text-muted-foreground">Aufnehmende Schule</dt>
-                    <dd className="font-medium">{school}</dd>
+                    <dd className="font-medium">{receiving}</dd>
                 </div>
                 <div>
                     <dt className="text-muted-foreground">Kennung des Übertritts</dt>
@@ -89,21 +89,21 @@ export default function Confirm({ state, transfer = '', school, transition, expi
                     {shown.map((entry) => (
                         <li key={entry.index}>
                             <Card>
-                                <CardContent className="flex flex-wrap items-start justify-between gap-3">
-                                    <div className="flex flex-col gap-1">
-                                        <h3 className="font-semibold">{entry.name ?? 'Nicht entstanden'}</h3>
+                                <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                    <div className="flex min-w-0 flex-col gap-1">
+                                        <h3 className="font-semibold">{entry.name ?? (done ? 'Nicht entstanden' : 'Lässt sich nicht bestätigen')}</h3>
                                         <p className="text-sm">
                                             {entry.role}, bis {day(entry.until)}
                                         </p>
                                         {entry.lead ? <p className="text-sm font-medium">Leitung, ganze abgebende Schulgemeinde</p> : null}
                                         {entry.possible && !entry.bound ? (
-                                            <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule. Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.</p>
+                                            <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule.{entry.coded ? ' Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.' : ''}</p>
                                         ) : null}
                                         {!entry.possible ? (
                                             <p className="text-sm text-muted-foreground">{done ? 'Aus diesem Eintrag ist keine Rolle entstanden.' : 'Aus diesem Eintrag kann keine Rolle entstehen.'}</p>
                                         ) : null}
                                     </div>
-                                    <div className="flex flex-col items-start gap-2 sm:items-end">
+                                    <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
                                         {done ? <Badge variant={entry.possible ? 'success' : 'warning'}>{entry.possible ? 'Entstanden' : 'Nicht entstanden'}</Badge> : null}
                                         <p className="text-sm">
                                             <span className="text-muted-foreground">Prüfkennzeichen </span>

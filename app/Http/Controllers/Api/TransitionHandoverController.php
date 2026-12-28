@@ -235,7 +235,9 @@ final class TransitionHandoverController
             return false;
         }
 
-        return DateTimeImmutable::createFromFormat('!Y-m-d', $value)?->format('Y-m-d') === $value;
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $day !== false && $day->format('Y-m-d') === $value;
     }
 
     private static function readTime(mixed $value): ?Carbon

@@ -178,13 +178,13 @@ final class TransitionController extends PortalController
         return $transfer;
     }
 
-    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, possible: bool, assignment: mixed}>  $rows */
+    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, assignment: mixed}>  $rows */
     private function page(string $state, TransitionTransfer $transfer, array $rows): Response
     {
         return Inertia::render('transition/confirm', [
             'state' => $state,
             'transfer' => $transfer->id,
-            'school' => $this->context->organization()->name,
+            'receiving' => $this->context->organization()->name,
             'transition' => $transfer->transition_id,
             'expires' => $transfer->expires_at->getTimestamp(),
             'back' => $state === 'done' ? self::back($transfer) : null,

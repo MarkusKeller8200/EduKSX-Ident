@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Alert, AuthLayout, Button, buttonClasses } from '@eduksx/ui';
 import { useEffect, useState } from 'react';
 import { Flash } from '@/components/messages';
@@ -14,7 +14,6 @@ function takeCode(): string {
     const fresh = window.location.hash.slice(1);
     if (fresh !== '') {
         window.sessionStorage.setItem(KEY, fresh);
-        window.history.replaceState(window.history.state, '', window.location.pathname);
     }
 
     return window.sessionStorage.getItem(KEY) ?? '';
@@ -24,6 +23,13 @@ export default function Redeem({ named }: { named: boolean }) {
     const { auth, flash } = usePage<Shared>().props;
     const { busy, send } = useSend();
     const [code, setCode] = useState(takeCode);
+
+    useEffect(() => {
+        // Über den Router, sonst schreibt er die Adresse mit dem Code wieder in den Verlauf
+        if (window.location.hash !== '') {
+            router.replace({ url: window.location.pathname, preserveState: true, preserveScroll: true });
+        }
+    }, [code]);
 
     useEffect(() => {
         // Ein zweiter Link im selben Tab lädt die Seite nicht neu

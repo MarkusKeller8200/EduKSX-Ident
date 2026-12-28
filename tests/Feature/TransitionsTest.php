@@ -244,7 +244,12 @@ final class TransitionsTest extends TestCase
     public function test_only_the_registry_with_the_scope_and_when_enabled(): void
     {
         $this->putJson('/api/v1/transitions/'.self::T, $this->body())->assertUnauthorized();
-        $this->report(1, [], $this->registryToken('glossary-a', 'glossary', $this->schuleA->name))->assertForbidden();
+        // Der Scope gehört nur zur Registry (IA11); auch ein von Hand geänderter Eintrag hilft nicht
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'glossary-x', '--module' => 'glossary', '--operator' => 'test-op',
+            '--scope' => ['ident:transitions.report'], '--organization' => [$this->schuleA->name]])->assertFailed();
+        $glossary = $this->registryToken('glossary-a', 'glossary', $this->schuleA->name, 'ident:access.state');
+        ModuleInstance::query()->where('name', 'glossary-a')->sole()->serviceAccount->forceFill(['scopes' => ['ident:transitions.report']])->save();
+        $this->report(1, [], $glossary)->assertForbidden();
         $this->report(1, [], $this->registryToken('registry-x', 'registry', $this->schuleA->name, 'ident:access.state'))->assertForbidden();
         config(['ident.transitions.enabled' => false]);
         $this->report()->assertStatus(503);

@@ -1109,6 +1109,678 @@
           }
         }
       }
+    },
+    "/api/v1/transitions/{transition}/claims": {
+      "parameters": [
+        {
+          "name": "transition",
+          "in": "path",
+          "required": true,
+          "description": "Zufällige Kennung des Übertritts aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-000000000001",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "depositTransitionClaims",
+        "tags": [
+          "access"
+        ],
+        "summary": "Einlösecodes hinterlegen",
+        "description": "#37 (IA13 a, `spec/v2/transition-claims-request`): je Code nur Kennung, Hashwert und Fristende; alle oder keiner. Die Antwort nennt alle hinterlegten Codes des Übertritts.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionClaimsRequest"
+              },
+              "example": {
+                "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                "claims": [
+                  {
+                    "claim_id": "6e1d0c9b-8a7f-4e6d-9c5b-4a3f2e1d0c9b",
+                    "claim_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                    "expires_at": "2027-03-16T08:15:00Z"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hinterlegte Codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionClaims"
+                },
+                "example": {
+                  "transition_id": "b7a1d2c3-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "generated_at": "2027-03-02T08:15:00Z",
+                  "claims": [
+                    {
+                      "claim_id": "6e1d0c9b-8a7f-4e6d-9c5b-4a3f2e1d0c9b",
+                      "state": "open"
+                    }
+                  ],
+                  "redeem_url": "https://ident.schule.example/uebertritt/einloesen"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Eine Kennung ist schon mit anderem Inhalt hinterlegt oder verbraucht (`claim_conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage passt nicht zum Schema, Fristende vorbei oder später als in 14 Tagen (`invalid_request`), oder mehr als 1000 Codes im Übertritt (`too_many_claims`); ohne gesendete Werte.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "transitionClaims",
+        "tags": [
+          "access"
+        ],
+        "summary": "Stand der Einlösecodes lesen",
+        "description": "#37 (IA13 a): je Code nur `open` oder `redeemed`. Verfallene, zurückgezogene und verbrauchte fehlen.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hinterlegte Codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionClaims"
+                },
+                "example": {
+                  "transition_id": "b7a1d2c3-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "generated_at": "2027-03-02T08:15:00Z",
+                  "claims": [
+                    {
+                      "claim_id": "6e1d0c9b-8a7f-4e6d-9c5b-4a3f2e1d0c9b",
+                      "state": "redeemed"
+                    }
+                  ],
+                  "redeem_url": "https://ident.schule.example/uebertritt/einloesen"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transitions/{transition}/claims/{claim}": {
+      "parameters": [
+        {
+          "name": "transition",
+          "in": "path",
+          "required": true,
+          "description": "Zufällige Kennung des Übertritts aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-000000000001",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "claim",
+          "in": "path",
+          "required": true,
+          "description": "Kennung des Einlösecodes aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-0000000000e1",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "deleteTransitionClaim",
+        "tags": [
+          "access"
+        ],
+        "summary": "Einlösecode löschen",
+        "description": "#37 (IA13, UT16): löscht auch eine offene Übergabe, die ihn nennt. Eine schon bestätigte Zuweisung bleibt.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gelöscht."
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transitions/{transition}/assignments": {
+      "parameters": [
+        {
+          "name": "transition",
+          "in": "path",
+          "required": true,
+          "description": "Zufällige Kennung des Übertritts aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-000000000001",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "handOverTransitionAssignments",
+        "tags": [
+          "access"
+        ],
+        "summary": "Auswahl zum Bestätigen übergeben",
+        "description": "#37 (UT14, IA13 b, `spec/v2/transition-assignments-request`): Zuweisungen entstehen erst, wenn die handelnde Person sie im Portal mit frischem Passkey bestätigt. Je Instanz und Übertritt gibt es höchstens eine offene Übergabe; eine neue ersetzt sie.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionAssignmentsRequest"
+              },
+              "example": {
+                "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                "nonce": "Zk3vQ9s1LmN8pR2tUwXy",
+                "assignments": [
+                  {
+                    "sub": "312345678901234567",
+                    "function_role": "transition.teacher",
+                    "scope": {
+                      "transition_class": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d"
+                    },
+                    "sending_organization": "0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a",
+                    "valid_until": "2027-07-31"
+                  },
+                  {
+                    "sub": "312345678901234999",
+                    "function_role": "transition.teacher",
+                    "scope": {
+                      "transition_class": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d"
+                    },
+                    "sending_organization": "0d9e8f7a-6b5c-4d3e-9f2a-1b0c9d8e7f6a",
+                    "valid_until": "2027-07-31",
+                    "anchor_organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Empfangen, wartet höchstens 10 Minuten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionAssignments"
+                },
+                "example": {
+                  "transfer_id": "7c6b5a49-3827-4615-a504-f3e2d1c0b9a8",
+                  "transition_id": "b7a1d2c3-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "nonce": "Zk3vQ9s1LmN8pR2tUwXy",
+                  "state": "awaiting_confirmation",
+                  "received": 1,
+                  "expires_at": "2027-03-02T08:25:00Z",
+                  "confirmation_url": "https://ident.schule.example/uebertritt/bestaetigen?transfer=7c6b5a49-3827-4615-a504-f3e2d1c0b9a8"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Gleicher Einmalwert mit anderem Inhalt (`nonce_conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage passt nicht zum Schema (`invalid_request`); ohne gesendete Werte.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "transitionAssignments",
+        "tags": [
+          "access"
+        ],
+        "summary": "Gültige Zuweisungen des Übertritts lesen",
+        "description": "#37 (IA13 c): nur Zuweisungen aus Übergaben, mit dem, was die Registry selbst übergeben hat. Nie Name, abgebende Organisation oder Grund für Fehlendes.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gültige Zuweisungen.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionAssignmentList"
+                },
+                "example": {
+                  "transition_id": "b7a1d2c3-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "generated_at": "2027-03-02T08:30:00Z",
+                  "assignments": [
+                    {
+                      "assignment_id": "3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a",
+                      "sub": "312345678901234567",
+                      "function_role": "transition.teacher",
+                      "scope": {
+                        "transition_class": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d"
+                      },
+                      "valid_until": "2027-07-31"
+                    },
+                    {
+                      "assignment_id": "8e7d6c5b-4a39-4281-9706-f5e4d3c2b1a0",
+                      "claim_id": "6e1d0c9b-8a7f-4e6d-9c5b-4a3f2e1d0c9b",
+                      "function_role": "transition.teacher",
+                      "scope": {
+                        "transition_case": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b"
+                      },
+                      "valid_until": "2027-06-30"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transitions/{transition}/assignments/{assignment}": {
+      "parameters": [
+        {
+          "name": "transition",
+          "in": "path",
+          "required": true,
+          "description": "Zufällige Kennung des Übertritts aus der Registry.",
+          "example": "7b0c1f2e-0000-4000-8000-000000000001",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "assignment",
+          "in": "path",
+          "required": true,
+          "description": "Kennung der Zuweisung in Ident.",
+          "example": "7b0c1f2e-0000-4000-8000-0000000000e1",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "endTransitionAssignment",
+        "tags": [
+          "access"
+        ],
+        "summary": "Einzelne Zuweisung beenden",
+        "description": "#37 (UT16, IA13 d): wirkt sofort und endgültig, nur für Zuweisungen aus Übergaben.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Beendet."
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.assign` fehlt oder die Instanz gehört nicht zur Registry (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unbekannt, fremd oder abgeschlossen, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Meldungen zum Übertritt oder das Portal sind nicht eingeschaltet, oder die Rücksprungadresse fehlt (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1585,6 +2257,455 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          }
+        }
+      },
+      "TransitionClaimsRequest": {
+        "title": "EduKSX – Einlösecodes für Personen im Übertritt, Anfrage (Version 2)",
+        "description": "Inhalt von `POST /api/v1/transitions/{transition_id}/claims` in Ident (KONZEPT-IDENT §3d UT14, IA13). Die Registry der aufnehmenden Organisation hinterlegt mit dem Dienst-Token ihrer Instanz (Scope `ident:transitions.assign`) Einlösecodes für Personen einer anderen Schulgemeinde, deren Konto sie nicht kennt (Fall B, UT6). Ident erhält nur eine zufällige Kennung und den Hashwert des Codes: keine Adresse, keinen Namen, keine Rolle und keinen Geltungsbereich. Den Code selbst versendet die Registry; Ident erfährt ihn erst, wenn die Person ihn mit ihrem eigenen Konto einlöst. Ein Einlösecode gibt keine Rechte und gilt 14 Tage und einmal. Eine wiederholte Anfrage mit derselben Kennung und demselben Hashwert ändert nichts; dieselbe Kennung mit anderem Hashwert oder anderem Fristende weist Ident mit 409 ab, ebenso eine Kennung, deren Code verbraucht, zurückgezogen oder verfallen ist.",
+        "type": "object",
+        "required": [
+          "organization_id",
+          "claims"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation; der Übertritt im Pfad muss ihr gehören und offen sein, sonst 404 ohne Unterschied (IA11)."
+          },
+          "claims": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "claim_id",
+                "claim_hash",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Zufällige Kennung der Registry für diesen Einlösecode; nie wiederverwendet, ohne Bezug zur Person."
+                },
+                "claim_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "SHA-256 des Einlösecodes, hexadezimal in Kleinbuchstaben. Der Code ist ein Zufallswert von mindestens 32 Bytes; er steht nie in einer Anfrage der Registry an Ident und nie in einem Protokoll."
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "Z$",
+                  "description": "Fristende des Vorschlags in der Registry (UT6, UT16), höchstens 14 Tage nach dem Hinterlegen. Ident lässt den Code danach nicht mehr einlösen und löscht ihn, auch wenn das Löschen durch die Registry ausbleibt; ein späteres Datum weist Ident ab."
+                }
+              }
+            }
+          }
+        }
+      },
+      "TransitionClaims": {
+        "title": "EduKSX – Einlösecodes für Personen im Übertritt, Antwort (Version 2)",
+        "description": "Antwort von Ident auf `POST` und `GET /api/v1/transitions/{transition_id}/claims` (KONZEPT-IDENT §3d UT14, IA13). Je Einlösecode nennt Ident nur, ob er eingelöst ist. Die Antwort nennt nie ein Subjekt, einen Namen oder den Grund, warum ein Code nicht eingelöst ist; verfallene, zurückgezogene und verbrauchte Codes sind gelöscht und fehlen. `redeemed` darf die Registry nur der bestätigenden Schulverwaltung der aufnehmenden Schule zeigen, nie der vorschlagenden Leitung (UT6, EL10). Ident sendet `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "transition_id",
+          "organization_id",
+          "generated_at",
+          "claims",
+          "redeem_url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transition_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Kennung des Übertritts aus dem Pfad."
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "claims": {
+            "type": "array",
+            "maxItems": 1000,
+            "description": "Höchstens 1000 hinterlegte Codes je Übertritt (IA13).",
+            "items": {
+              "type": "object",
+              "required": [
+                "claim_id",
+                "state"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Kennung aus der Anfrage."
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "redeemed"
+                  ],
+                  "description": "`open`: hinterlegt, noch nicht eingelöst. `redeemed`: Eine Person hat den Code mit ihrem Konto eingelöst; Rechte hat sie damit nicht, erst die Bestätigung nach UT14 gibt sie."
+                }
+              }
+            }
+          },
+          "redeem_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 300,
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^?#@]*$",
+            "description": "Adresse der Einlöseseite von Ident, ohne Code, ohne Abfrage und ohne Fragment (UT16). Die Registry hängt den Einlösecode als Fragment an und verwendet die Adresse nur, wenn sie beim eingetragenen Ursprung von Ident liegt. Kein Benutzerteil in der Adresse; die Registry vergleicht Schema, Host und Port nach dem Zerlegen, nie als Zeichenfolge."
+          }
+        }
+      },
+      "TransitionAssignmentsRequest": {
+        "title": "EduKSX – Bestätigte Zuweisungen im Übertritt, Anfrage (Version 2)",
+        "description": "Inhalt von `POST /api/v1/transitions/{transition_id}/assignments` in Ident (KONZEPT-IDENT §3d UT5, UT6, UT14, IA13). Die Registry der aufnehmenden Organisation übergibt mit dem Dienst-Token ihrer Instanz (Scope `ident:transitions.assign`) die Auswahl, die die Schule in der Registry getroffen hat. Das Dienst-Token allein genügt nie: Ident hält die Übergabe höchstens 10 Minuten vor, zeigt sie niemandem sonst und löscht sie ohne Bestätigung; Zuweisungen entstehen erst, wenn die handelnde Person sie auf einer Seite von Ident mit frischem Passkey bestätigt (UT14, wie KONZEPT-ROLLEN VM7). Fall A (UT5) nennt das Subjekt des verknüpften Kontos, Fall B (UT6) die Kennung eines eingelösten Einlösecodes; nie beides. Die Anfrage enthält keinen Namen, keine Adresse, keine Bezeichnung und keinen Freitext. Alle Angaben gelten bei Ident als ungeprüfte Angaben der Registry; Ident prüft sie bei der Bestätigung gegen den gemeldeten Stand des Übertritts (IA11) und den eigenen Bestand.",
+        "if": {
+          "properties": {
+            "assignments": {
+              "contains": {
+                "required": [
+                  "claim_id"
+                ]
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "assignments": {
+              "maxItems": 1
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "nonce",
+          "assignments"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation; der Übertritt im Pfad muss ihr gehören und in Ident offen sein, sonst 404 ohne Unterschied (IA11)."
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Einmalwert der Registry; derselbe Wert mit demselben Inhalt erzeugt keine zweite Übergabe, mit anderem Inhalt antwortet Ident mit 409. Ident protokolliert ihn nicht."
+          },
+          "assignments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Fall A: die ganze bestätigte Liste in einer Anfrage. Fall B: genau ein Eintrag je Anfrage, weil je Person bestätigt wird (UT6); `sub` und `claim_id` stehen nie in derselben Anfrage.",
+            "items": {
+              "type": "object",
+              "required": [
+                "function_role",
+                "scope",
+                "sending_organization",
+                "valid_until"
+              ],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "sub"
+                  ]
+                },
+                {
+                  "required": [
+                    "claim_id"
+                  ]
+                }
+              ],
+              "properties": {
+                "sub": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "description": "Fall A: Subjekt des verknüpften Kontos bei Ident, wie es die Registry aus der Verknüpfung kennt. Nie eine E-Mail-Adresse."
+                },
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Fall B: Kennung eines Einlösecodes, den die Person eingelöst hat (`v2/transition-claims`). Ist er nicht eingelöst, entsteht nichts. Verbraucht ist der Code erst mit Bestätigung oder Abweisung des Eintrags, nicht mit dem Verfall der Übergabe."
+                },
+                "scope": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 1,
+                  "additionalProperties": false,
+                  "description": "Genau ein Geltungsbereich des Übertritts; die Kennung muss im gemeldeten Stand dieses Übertritts stehen (UT2, IA11). Den Bereich `transition` nennt die Registry nicht: Ident ergänzt ihn an jeder Zuweisung aus dem Pfad, und das Token trägt ihn zusammen mit diesem Bereich.",
+                  "properties": {
+                    "transition_class": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Klasse im Übertritt."
+                    },
+                    "transition_case": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Einzelnes Kind, Fall C (UT7); gilt als Personendatum und steht nie in einer Fehlerantwort."
+                    },
+                    "sending_organization": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Ganze abgebende Schulgemeinde in diesem Übertritt, nur für die Rolle der Leitung einer abgebenden Schulverwaltung (UT6) und nur mit `claim_id`. Der Wert ist die zufällige Kennung aus der Meldung zum Übertritt (UT2) und muss gleich `sending_organization` des Eintrags sein; das prüft Ident."
+                    }
+                  }
+                },
+                "sending_organization": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Zufällige Kennung der abgebenden Schulgemeinde aus der Meldung zum Übertritt (UT2); bei Fall A jene der eigenen Schulgemeinde."
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "description": "Enddatum der Zuweisung, Pflicht; spätestens der 31. Juli vor Beginn des Schuljahres der Aufnahme (UT8). Ein späteres Datum weist Ident für diesen Eintrag ab, es kürzt nie still."
+                },
+                "anchor_organization_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Wahlweise: Organisation in Ident, zu der die Person als Mitarbeitende gehört und an der die Zuweisung hängt; entfällt oder ruht diese Zugehörigkeit, endet die Zuweisung sofort (UT12). Die Registry führt sie je abgebender Schulgemeinde fest, nie je Person wählbar (UT14). Fehlt die Angabe, führt Ident die abgebende Schulgemeinde nicht (UT12, ZU PRÜFEN). Gehört die Person der genannten Organisation nicht als Mitarbeitende an, entsteht nichts. Ident verwendet die Angabe nur dafür und zeigt sie niemandem ausser der Person selbst."
+                },
+                "function_role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,2}$",
+                  "description": "Funktionsrolle des Übertritts aus dem Core-Konzept, z. B. `transition.teacher`; nie eine Modulrolle, weil eine Modulrolle mehreren Funktionsrollen zugeordnet sein kann. Ident nimmt nur Funktionsrollen des Übertritts, denen der genehmigte Steckbrief der Registry eine Modulrolle zuordnet, und nur, wenn jedes Recht dieser Modulrolle den Geltungsbereich des Eintrags in `scope_types` führt. `sending_organization` ist nur für die Funktionsrolle der Leitung einer abgebenden Schulverwaltung zulässig (UT6)."
+                }
+              },
+              "not": {
+                "required": [
+                  "sub"
+                ],
+                "properties": {
+                  "scope": {
+                    "required": [
+                      "sending_organization"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "TransitionAssignments": {
+        "title": "EduKSX – Bestätigte Zuweisungen im Übertritt, Antwort (Version 2)",
+        "description": "Antwort von Ident auf `POST /api/v1/transitions/{transition_id}/assignments` (KONZEPT-IDENT §3d UT14, IA13). Ident bestätigt nur den Empfang; die Registry leitet die handelnde Person mit `transfer_id` auf die Seite von Ident. Ohne Bestätigung verfällt die Übergabe zum Zeitpunkt `expires_at` und wird gelöscht. Die Antwort sagt nie, welche Einträge zu Zuweisungen werden oder ob ein Konto bekannt ist. Was entstanden ist, liest die Registry danach mit `GET` auf denselben Pfad (`v2/transition-assignment-list`). Ident sendet `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "transfer_id",
+          "transition_id",
+          "organization_id",
+          "nonce",
+          "state",
+          "received",
+          "expires_at",
+          "confirmation_url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transfer_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Zufällige Kennung der Übergabe; gilt einmal, nur für die Bestätigung und nur bis `expires_at`. Sie ist kein Berechtigungsnachweis: Ident prüft Recht und Passkey der handelnden Person selbst."
+          },
+          "transition_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Kennung des Übertritts aus dem Pfad."
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation."
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Einmalwert aus der Anfrage, unverändert."
+          },
+          "state": {
+            "const": "awaiting_confirmation",
+            "description": "Einziger Zustand, den die Registry auf diesem Weg erfährt."
+          },
+          "received": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Anzahl empfangener Einträge, gleich der Anzahl in der Anfrage."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Ende der Frist für die Bestätigung, höchstens 10 Minuten nach dem Empfang."
+          },
+          "confirmation_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 300,
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^?#@]*\\?transfer=[0-9a-f-]{36}$",
+            "description": "Adresse der Bestätigungsseite von Ident für diese Übergabe (UT16). Sie enthält nur `transfer_id`. Die Registry leitet die handelnde Person nur dorthin, wenn die Adresse beim eingetragenen Ursprung von Ident liegt. Nach der Bestätigung oder dem Abbruch schickt Ident die Person an die für die Instanz eingetragene Rücksprungadresse, mit `transfer_id` als einziger Angabe und ohne Ergebnis. Kein Benutzerteil in der Adresse; die Registry vergleicht Schema, Host und Port nach dem Zerlegen, nie als Zeichenfolge."
+          }
+        }
+      },
+      "TransitionAssignmentList": {
+        "title": "EduKSX – Gültige Zuweisungen eines Übertritts (Version 2)",
+        "description": "Antwort von Ident auf `GET /api/v1/transitions/{transition_id}/assignments` (KONZEPT-IDENT §3d UT14, IA13 c), Dienst-Token der Instanz der Registry, Scope `ident:transitions.assign`. Je gültiger Zuweisung dieses Übertritts nennt Ident deren Kennung und das, was die Registry selbst übergeben hat. Die Antwort nennt nie einen Namen, nie die abgebende Organisation und nie einen Grund, warum ein übergebener Eintrag fehlt; beendete Zuweisungen fehlen. Unbekannte und fremde Übertritte beantwortet Ident ohne Unterschied mit 404. Ident sendet `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "transition_id",
+          "organization_id",
+          "generated_at",
+          "assignments"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transition_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Kennung des Übertritts aus dem Pfad."
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Aufnehmende Organisation."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "assignments": {
+            "type": "array",
+            "maxItems": 1000,
+            "description": "Höchstens 1000 gültige Zuweisungen je Übertritt (IA13).",
+            "items": {
+              "type": "object",
+              "required": [
+                "assignment_id",
+                "function_role",
+                "scope",
+                "valid_until"
+              ],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "required": [
+                    "sub"
+                  ]
+                },
+                {
+                  "required": [
+                    "claim_id"
+                  ]
+                }
+              ],
+              "properties": {
+                "assignment_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Kennung der Zuweisung in Ident, für die Abfrage nach IA2."
+                },
+                "sub": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "description": "Fall A: Subjekt aus der Übergabe."
+                },
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Fall B: Kennung des Einlösecodes aus der Übergabe; das Subjekt erfährt die Registry erst mit der Anmeldung der Person."
+                },
+                "scope": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "transition_class": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Klasse im Übertritt."
+                    },
+                    "transition_case": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Einzelnes Kind, Fall C (UT7)."
+                    },
+                    "sending_organization": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "description": "Ganze abgebende Schulgemeinde in diesem Übertritt, Rolle der Leitung (UT6)."
+                    }
+                  },
+                  "description": "Den Bereich `transition` nennt die Registry nicht: Ident ergänzt ihn an jeder Zuweisung aus dem Pfad, und das Token trägt ihn zusammen mit diesem Bereich."
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "function_role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,2}$",
+                  "description": "Funktionsrolle aus der Übergabe."
+                }
+              }
+            }
           }
         }
       }
