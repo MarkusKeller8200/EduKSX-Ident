@@ -116,7 +116,7 @@ automatischen Tests geprüft, ausser wo etwas anderes steht.
 | A7 | Bestätigt wurde auch, was sich seit dem Laden der Seite geändert hatte | die Seite schickt einen Prüfwert der gezeigten Rechte mit | Im Test |
 | A8 | Wer nur genehmigt, konnte Laufendes entziehen und Aussetzungen aufheben (VM9) | Entziehen braucht im Portal `assignments.revoke`, Aufheben `assignments.create`. Der Befehl zur Erprobung bleibt, wie er war | Im Test |
 | A9 | Anträge liessen sich bei ausgeschalteter Vergabe bestätigen | nur noch ablehnen | Im Test |
-| A10 | Darf die Person, die einen Schritt als zweite Person bestätigt hat, denselben Schritt sichten (VM13)? Das Konzept sagt es nicht ausdrücklich, heute ist es möglich | unverändert, von der projektverantwortlichen Person zu entscheiden | Offen |
+| A10 | Darf die Person, die einen Schritt als zweite Person bestätigt hat, denselben Schritt sichten (VM13)? Das Konzept sagt es nicht ausdrücklich, heute ist es möglich | ja, bleibt so (Entscheid der projektverantwortlichen Person vom 28.12.2026) | Erledigt 🟢 |
 | A11 | Revision, Datenschutz und Informationssicherheit fehlten als Lesende in `DATENSCHUTZ.md` | ergänzt | Im Test |
 | A12 | Beim Sperren einer Zuweisung konnte gleichzeitig ihre Kennung im Token wechseln | zuerst den Sperrstand sperren. Der Wettlauf selbst ist nicht automatisch getestet | Im Test |
 

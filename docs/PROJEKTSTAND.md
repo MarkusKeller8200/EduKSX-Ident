@@ -1,6 +1,8 @@
 # EduKSX-Ident – Projektstand
 
-> **Nachtrag 28.12.2026 (0.5.0 in Arbeit):** `main` läuft mit eduksx/core 0.13.0 (#216); veröffentlicht ist weiterhin 0.4.0.
+> **Nachtrag 28.12.2026 (0.5.0 in Arbeit):** Vorabversion 0.5.0-beta.1 für test mit eduksx/core 0.13.0 (#216), Übertritt
+> (#37, #214), Rollen im Modul (#183) und Vorschlägen aus Modulen (#159), die drei Funktionen ab Werk aus. Fertig veröffentlicht
+> ist weiterhin 0.4.0. Auch die Vorabversion weist Anwendungen ohne Eintrag immer ab: vor dem Ausrollen die Belege aus BETRIEB §9c (#218).
 
 > **Stand 28.12.2026:** Version 0.4.0 freigegeben (davor 0.2.0), mit der fertigen eduksx/core 0.12.0 (#211)
 > und `@eduksx/ui` 0.13.0.
