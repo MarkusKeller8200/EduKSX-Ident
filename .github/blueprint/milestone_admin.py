@@ -68,12 +68,19 @@ def version_of(title: str) -> tuple[int, int, int] | None:
     return (int(match[1]), int(match[2]), int(match[3])) if match else None
 
 
+def module_of(title: str) -> str:
+    """Modul vor der Version («Escola-API 1.20.0» → «escola-api», #244); leer ohne Modul."""
+    match = VERSION_PATTERN.search(title)
+    return title[:match.start()].strip().casefold() if match else ""
+
+
 def next_milestone(source: dict, milestones: list[dict]) -> dict | None:
-    """Offener Meilenstein mit der kleinsten Version über der des Quell-Meilensteins."""
+    """Offener Meilenstein desselben Moduls mit der kleinsten Version über der des Quell-Meilensteins."""
     current = version_of(source["title"])
     if current is None:
         return None
     later = [(v, m) for m in milestones if m["state"] == "open" and m["number"] != source["number"]
+             and module_of(m["title"]) == module_of(source["title"])
              and (v := version_of(m["title"])) is not None and v > current]
     return min(later, key=lambda pair: pair[0])[1] if later else None
 

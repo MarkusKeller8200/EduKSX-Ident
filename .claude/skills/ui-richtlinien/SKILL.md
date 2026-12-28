@@ -1,6 +1,6 @@
 ---
 name: ui-richtlinien
-description: Richtlinien für die Benutzeroberfläche von EduKSX-Registry (Abläufe, Bildschirme, Zustände, Texte, Barrierefreiheit nach WCAG 2.1 AA, einheitliches Erscheinungsbild). Verwenden, bevor eine Oberfläche entsteht oder sich spürbar ändert, und beim Prüfen von Änderungen an der Oberfläche.
+description: Richtlinien für die Benutzeroberfläche von EduKSX-Ident (Abläufe, Bildschirme, Zustände, Texte, Barrierefreiheit nach WCAG 2.1 AA, einheitliches Erscheinungsbild). Verwenden, bevor eine Oberfläche entsteht oder sich spürbar ändert, und beim Prüfen von Änderungen an der Oberfläche.
 ---
 
 # Richtlinien für die Oberfläche
