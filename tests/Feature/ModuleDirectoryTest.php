@@ -232,4 +232,33 @@ final class ModuleDirectoryTest extends TestCase
         $this->expectException(ModuleRejected::class);
         app(UrlGuard::class)->check('http://glossary.example/.well-known/eduksx-module.json');
     }
+
+    /** Core 0.13 (#216): Rechteübersicht und Vergabe im Modul sind freiwillige Schlüssel des Berechtigungsmanifests. */
+    public function test_reads_the_optional_role_lists_of_core_0_13(): void
+    {
+        $example = json_decode((string) file_get_contents(base_path('vendor/eduksx/core/resources/spec/v1/examples/module-manifest/valid/mit-berechtigungsmanifest.json')), true);
+        $ability = ['inheritable' => true, 'delegable' => true, 'protection' => 'normal', 'category' => 'functional', 'actors' => ['person'],
+            'sensitive' => false, 'approval' => false, 'step_up' => false, 'expiry_required' => false, 'audit' => true,
+            'scope_types' => ['organization'], 'label' => 'Begriffe lesen'];
+        $example['access'] = ['schema' => 2, 'mode' => 'organization', 'abilities' => ['terms.read' => $ability,
+            'terms.view_file' => [...$ability, 'inheritable' => false, 'delegable' => false, 'protection' => 'privileged',
+                'sensitive' => true, 'approval' => true, 'step_up' => true, 'expiry_required' => true, 'label' => 'Akten lesen']],
+            'roles' => ['reader' => ['terms.read'], 'filer' => ['terms.view_file']], 'function_roles' => ['pedagogy.teacher' => ['reader']],
+            'overview_roles' => ['reader'], 'assignable_roles' => ['reader']];
+        $this->fakeManifest($example);
+        $this->artisan('ident:module', ['action' => 'add', 'module' => 'glossary', '--url' => 'https://glossary.example/'])->assertSuccessful();
+        $module = ConnectedModule::findByKey('glossary');
+        $this->assertNotNull($module);
+        $register = app(AccessRegister::class);
+        $this->assertTrue($register->approve($module, $register->pending($module)[0]->fingerprint, 'test-op'));
+        $this->assertSame(['reader'], $register->current($module)?->access['assignable_roles'] ?? null);
+        $this->assertSame(['reader'], $register->current($module)->access['overview_roles'] ?? null);
+
+        // eine ausgeschlossene Rolle weist den ganzen Steckbrief ab (VM3)
+        $example['access']['assignable_roles'] = ['filer'];
+        $this->fakeManifest($example);
+        $this->expectException(ModuleRejected::class);
+        $this->expectExceptionMessage('assignable_roles');
+        $this->app->make(ManifestFetcher::class)->fetch('glossary', 'https://glossary.example');
+    }
 }

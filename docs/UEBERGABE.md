@@ -16,8 +16,8 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
   Die fertige 0.4.0 erscheint ohne diese Belege (Entscheid 28.12.2026, ersetzt jenen vom 25.12.2026). **Vor dem Ausrollen von
   0.4.0** zuerst die Belege: Sie weist Anwendungen ohne Eintrag immer ab. Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.12.0) plus `'ident.hold_' => 'holds'`
-  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.12.0 (25.12.2026, ohne Abweichung).
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.13.0) plus `'ident.hold_' => 'holds'`
+  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.13.0 (28.12.2026, ohne Abweichung).
 
 **Offene Issues und ihr Status**
 
@@ -42,12 +42,12 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
 | #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
 | #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (`transition_case`) wartet auf eduksx/core 0.13.0 (#216), [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
-| #214 | 0.5.0 | In Arbeit | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), am 28.12.2026 freigegeben; nur mit automatischen Tests geprüft |
+| #214 | 0.5.0 | Erledigt 🟢 | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), nur mit automatischen Tests geprüft. Issue geschlossen am 28.12.2026 |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.7.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.7.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
-| #216 | 0.5.0 | Offen | Umstieg auf eduksx/core 0.13.0 (Manifest-Schlüssel `overview_roles`, `assignable_roles`); am 25.12.2026 freigegeben, Umsetzung erst nach der fertigen 0.4.0 |
+| #216 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.13.0: Manifest-Schlüssel `overview_roles`, `assignable_roles`; Schalter `IDENT_…` mit `off`/`no` gelten als aus. Offen: Werte auf test und prod vergleichen, ausrollen, danach Glossary und Registry melden |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
 | #222 | 0.4.0 | Erledigt 🟢 | Einheitlicher Einstieg `docker/lokal.sh` für lokales Docker (README «Lokal in Docker»), am 26.12.2026 auf dem Entwicklungsrechner ausgerollt. Nur unter Linux mit Platzhalter-Images geprüft: `--nur-bauen` und fehlgeschlagener Build. Issue geschlossen am 26.12.2026 |
 | #150, #151, #152 | 0.4.0 | Erledigt 🟢 | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16. Issues geschlossen am 28.12.2026; Erprobung mit dem echten Anmeldedienst in #191 |
@@ -90,6 +90,15 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 28.12.2026 (nachts) – 0.5.0 für andere Module
+
+Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module warten.
+
+| Punkt | Status |
+|---|---|
+| #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung | Im Test |
+| #214 in dieser Übergabe auf Erledigt gesetzt | Erledigt 🟢 |
 
 ### Sitzung 28.12.2026 – Versionen abschliessen und nächste planen
 

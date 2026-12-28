@@ -1,5 +1,7 @@
 # EduKSX-Ident – Projektstand
 
+> **Nachtrag 28.12.2026 (0.5.0 in Arbeit):** `main` läuft mit eduksx/core 0.13.0 (#216); veröffentlicht ist weiterhin 0.4.0.
+
 > **Stand 28.12.2026:** Version 0.4.0 freigegeben (davor 0.2.0), mit der fertigen eduksx/core 0.12.0 (#211)
 > und `@eduksx/ui` 0.13.0.
 > 0.3.0 ist gebaut und in den Vorabversionen enthalten, aber nie einzeln veröffentlicht. Alle Issues von 0.4.0
