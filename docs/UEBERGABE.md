@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversion 0.5.0-beta.1 für test; dort läuft bis zum Ausrollen 0.4.0-beta.12.
+Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversion 0.5.0-beta.1 für test veröffentlicht am 28.12.2026; dort läuft bis zum Ausrollen 0.4.0-beta.12.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -44,7 +44,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (einzelnes Kind, `transition_case`) gebaut, nur mit automatischen Tests geprüft, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #214 | 0.5.0 | Erledigt 🟢 | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), nur mit automatischen Tests geprüft. Issue geschlossen am 28.12.2026 |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
-| #183 | 0.5.0 | Im Test | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30), samt Seite «Rollen im Modul» im Portal; löst PR 195 ab; ab Werk aus, nur mit automatischen Tests geprüft. Wahl W1–W25 und Nachweis der Sitzung vorläufig in KONZEPT-ROLLEN VM22 und VM23, Bestätigung offen; Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
+| #183 | 0.5.0 | Im Test | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30), samt Seite «Rollen im Modul» im Portal; löst PR 195 ab; ab Werk aus, nur mit automatischen Tests geprüft. Wahl W1–W25, VM22 und VM23 samt Restrisiko bestätigt am 28.12.2026; offen ist, ob auch Module ohne Schule beim Konto (heute das Glossary) vergeben dürfen (EduKSX-Architektur); Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
 | #159 | 0.5.0 | Im Test | Lokal geführte Rollen eines Moduls als Vorschläge übernehmen (UE1 bis UE13, IA12); ab Werk aus, nur mit automatischen Tests geprüft, Wahl X1–X7 bestätigt; [Plan](plan/PLAN-159-vorschlaege-2026-12.md), BETRIEB §9e. Vorgezogen aus 0.7.0 |
 | #160 | 0.7.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #238 | 0.6.0 | `triage` | Stellvertretung bei sensibler Rolle: die vertretene Person darf nicht genehmigen (Ident kennt sie nicht) |
@@ -99,7 +99,7 @@ Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module w
 | Punkt | Status |
 |---|---|
 | #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung; gemergt mit PR 234 | Im Test |
-| #183 Rollen im Modul, gemergt mit PR 235 (PR 195 geschlossen): Stand übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
+| #183 Rollen im Modul, gemergt mit PR 235 (PR 195 geschlossen): Stand übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25, VM22 und VM23 bestätigt | Im Test |
 | #159 Vorschläge aus Modulen und Teil 4 von #37, gemergt mit PR 237: Schnittstelle, zwei Portalseiten, Befehl `ident:proposals`; Wahl X1–X7 mit dem Merge bestätigt | Im Test |
 | Unabhängige Prüfung von PR 235 und 237: nichts Blockierendes, 26 Punkte behoben, Liste in [PLAN-183](plan/PLAN-183-modulrollen-im-modul-2026-12.md) (A1–A12) und [PLAN-159](plan/PLAN-159-vorschlaege-2026-12.md) (B1–B15) | Im Test |
 | Darf die zweite Person den Schritt sichten, den sie selbst bestätigt hat (VM13, PLAN-183 A10)? Ja, wie heute (Entscheid 28.12.2026) | Erledigt 🟢 |

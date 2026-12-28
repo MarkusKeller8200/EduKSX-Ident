@@ -27,8 +27,13 @@ Stand 28.12.2026. Konzept: EduKSX-Architektur `docs/KONZEPT-ROLLEN.md` §8m (RO3
 
 ## Getroffene Wahl
 
+**Bestätigt am 28.12.2026** von der projektverantwortlichen Person: W1 bis W25, KONZEPT-ROLLEN VM22 (a) bis (l) samt Restrisiko und VM23. Eine
+Ausnahme: Ob das Vergeben auch in Modulen möglich sein soll, die beim Konto keine Schule führen (W4, VM22 e, heute das Glossary), prüft
+EduKSX-Architektur neu; bis dahin bleiben sie ausgeschlossen. «Im Test» in den Tabellen meint die Erprobung, nicht den Entscheid.
+Rechtsgrundlage, Fristen und Vorabkontrolle (EduKSX-Architektur #22) sind damit nicht beurteilt.
+
 Gewählt am 23.12.2026 ohne Rückfrage (Auftrag der projektverantwortlichen Person) und im Architektur-Repository geprüft:
-vorläufig übernommen als KONZEPT-ROLLEN VM22, die Bestätigung durch die projektverantwortliche Person steht aus. Jede Wahl ist umkehrbar, solange der
+übernommen als KONZEPT-ROLLEN VM22. Jede Wahl ist umkehrbar, solange der
 Pull Request nicht gemergt ist.
 
 | Nr. | Frage | Wahl | Status |
@@ -36,7 +41,7 @@ Pull Request nicht gemergt ist.
 | W1 | Geltungsbereich bei der Vergabe (VM20, ZU PRÜFEN) | nur die ganze Organisation. Der Baustein der UI fragt keinen Bereich ab, und die Verwaltung eines Moduls wählt so keine Klassen. Eine Rolle, deren Rechte die Organisation als Bereich nicht zulassen, ist nicht vergebbar | Im Test |
 | W2 | Wo das Recht zu vergeben steht (VM4) | in der Freigabe der Schule als Liste von Funktionsrollen, geführt als `access.module_roles.assign`. Im Token steht es nicht; das Modul erfährt es aus der Antwort auf den Abruf (403 ohne Recht). Nie vererbt, nie bei einer Funktionsrolle mit Leserecht auf das Sicherheitsprotokoll. `org_admin` erhält es nicht von selbst | Im Test |
 | W3 | Sofortiges Aussetzen bei Rollen aus einer Funktion | Der Sperrstand kennt nur ganze Zuweisungen. Beim Aussetzen entwertet Ident darum die Kennung, unter der die Zuweisung im Token dieses Moduls steht, und vergibt eine neue. Die übrigen Rollen dieser Zuweisung sind bis zur nächsten Erneuerung (höchstens 5 Minuten) mit weg. Verworfen: die Zuweisung sperren (nähme alle Rollen für die ganze Dauer), nur auf den Ablauf warten (nicht sofort) | Im Test |
-| W4 | Module, die die Schule beim Konto nicht führen (VM8, ZU PRÜFEN) | ausgeschlossen: Hat eine Instanz des Moduls die Form «je Konto» (BA17), ist keine Freigabe möglich. Betrifft heute das Glossary | Im Test |
+| W4 | Module, die die Schule beim Konto nicht führen (VM8, ZU PRÜFEN) | ausgeschlossen: Hat eine Instanz des Moduls die Form «je Konto» (BA17), ist keine Freigabe möglich. Betrifft heute das Glossary. Neu zu prüfen in EduKSX-Architektur (Entscheid 28.12.2026) | Im Test |
 | W5 | Passkey oder zweiter Faktor (VM7, ZU PRÜFEN) | immer Passkey | Im Test |
 | W6 | Genügt der Schlüssel als Zeichen für den Core (VM20, ZU PRÜFEN)? | ja, dazu ein Schalter für die ganze Installation (`IDENT_MODULE_ROLES`, ab Werk aus). Geht ein Modul auf einen älteren Core zurück, meldet sein Steckbrief den Schlüssel nicht mehr; die Rückkehr braucht eine neue Genehmigung des Manifests | Im Test |
 | W7 | Fristen von 12 Monaten gegen Löschung nach 30 Tagen (VM5, VM10, VM14) | eigene Spur: Konto der betroffenen Person, Art, Tag und ein Prüfwert mit Schlüssel aus Modul, Schule und Rolle bzw. handelnder Person; ohne Grund, nach 12 Monaten gelöscht, mit dem Konto sofort | Im Test |
@@ -57,7 +62,7 @@ Nachträge aus der Umsetzung und der Prüfung vom 23.12.2026:
 | W17 | Nie gesichtete Schritte | nach 12 Monaten ohne Personen; die Sperre der Vergabe bleibt bis zur Sichtung | Im Test |
 | W18 | Frist im Protokoll | Entscheide 5 Jahre ab dem Eintrag, nicht ab dem Ende des Kontos | Im Test |
 | W19 | Rolle auf der Bestätigungsseite | Schlüssel der Rolle und die Bezeichnungen ihrer Rechte, weil Manifeste keine Namen für Rollen führen | Im Test |
-| W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Vorläufig bestätigt in VM23 b | Im Test |
+| W20 | Aussetzen ohne vergebbare Rolle (VM10, VM21) | nicht möglich: Das Recht zu vergeben und auszusetzen steht in der Freigabe der Schule, und diese braucht mindestens eine vergebbare Rolle. Bestätigt in VM23 b | Im Test |
 | W21 | Rolle, die erst die Schule einer Funktion der Governance zuordnet (VM3, VM11 a) | Aus einer solchen Funktion stammend lässt sie sich bei dieser Person nicht aussetzen. Vergebbar bleibt sie: Sie gibt nur fachliche Rechte, und VM3 schliesst Rollen nach dem Manifest aus | Im Test |
 
 Aus dem Schulportal dazugekommen (28.12.2026, ohne Rückfrage gewählt, umkehrbar):
@@ -74,7 +79,7 @@ Aus VM22 dazugekommen:
 | Nr. | Festlegung | Umsetzung | Status |
 | --- | --- | --- | --- |
 | VM22 k | Nachweis der Sitzung bei der Abfrage der Personen | Ident hält je Person mit dem Recht zu vergeben, Modul und Schule den Zeitpunkt der letzten Lieferung für ein Zugriffstoken (`module_role_sessions`; Userinfo und Introspection zählen nicht), nur bei eingeschalteter Vergabe. Älter als 15 Minuten zählt er nicht und wird mit dem nächsten Lauf (alle 5 Minuten) gelöscht. Ohne Nachweis dieselbe Antwort wie ohne Recht | Im Test |
-| VM22 l | Ausgesetzte Rollen nie im Zugriffstoken und nie nach einem Token-Austausch | Austausch erkennbar an `actor`. Über Userinfo liest sie jeder Inhaber des Zugriffstokens; dieses Restrisiko ist vorläufig angenommen. Bis zur Bestätigung durch die projektverantwortliche Person und zum Beleg auf test bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | Im Test |
+| VM22 l | Ausgesetzte Rollen nie im Zugriffstoken und nie nach einem Token-Austausch | Austausch erkennbar an `actor`. Über Userinfo liest sie jeder Inhaber des Zugriffstokens; dieses Restrisiko ist angenommen (Entscheid 28.12.2026). Bis zum Beleg auf test bleibt das Aussetzen mit eigenem Schalter aus (`IDENT_MODULE_ROLES_SUSPENDING`) | Im Test |
 | VM22 h | Eine entwertete Kennung wirkt im Modul nie als Entzug der Zugangsrolle | Ident vergibt sofort eine neue Kennung. Dass das Modul das Konto weder ruhen lässt noch sperrt und die Sitzung nicht endgültig beendet, ist mit Core #509 auf test zu belegen | Offen |
 | VM22 f | Spur für die Fristen in der Auskunft | `ident:module-role person` nennt Art, Tag und Löschtag, nur aus der auskunftgebenden Schule. Dafür trägt die Spur neu die Art und einen Prüfwert der Schule | Im Test |
 | VM23 a | Herkunft einer Modulzuweisung | nur für Module mit dem Schlüssel und bei eingeschalteter Vergabe; nie vergebende Person, Grund, Antrag oder Aussetzung | Im Test |
@@ -96,7 +101,7 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | 7 | Module ohne Schule beim Konto | nie freigebbar; ein Wechsel beendet Freigabe und Abfrage sofort | Im Test |
 | 8 | Unvereinbarkeiten, Mindestbesetzung, Überprüfung | beide hängen an Rechten, die nach M2 nie vergebbar sind; Überprüfung nach VS9: jede Zuweisung endet nach höchstens 12 Monaten, die Schule sichtet jeden Schritt. Laufende Vergaben stehen im Portal unter «Rollen im Modul» | Im Test |
 | 9 | Fristen | Vorgänge 24 Stunden, Beendetes 30 Tage, Anträge 90 Tage, Spur 12 Monate, Protokoll 5 Jahre bzw. 1 Jahr, mit dem Konto sofort | Im Test |
-| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), nach einem Token-Austausch fehlt das Feld. Restrisiko vorläufig angenommen, das Aussetzen ist bis zur Bestätigung aus | In Arbeit |
+| 10 | Ausgesetzte Rollen nur im Token der Anmeldung | nicht im Zugriffstoken. Userinfo derselben Anwendung ist zulässig (VM22 l), nach einem Token-Austausch fehlt das Feld. Restrisiko angenommen (Entscheid 28.12.2026), das Aussetzen ist bis zum Beleg auf test aus | Im Test |
 | 11 | Befehl nur auf Auftrag | Auftrag und Kürzel für jeden Schritt und jede Ansicht, dieselben Prüfungen, keine Sichtung von selbst | Im Test |
 | 12 | Auskunft ohne handelnde Personen | nur Angaben der auskunftgebenden Schule | Im Test |
 
@@ -131,7 +136,8 @@ automatischen Tests geprüft, ausser wo etwas anderes steht.
 | Mailweg (EL12) für die Mitteilung an die Person | EduKSX-Architektur | Offen |
 | Aufgabe und Rechtsgrundlage der Schule, Fristen, Anhörung, Vorabkontrolle (#22) | projektverantwortliche Person | Offen |
 | Folgenabschätzung und Verzeichnis von Ident und des Moduls | Ident nachgeführt, Modul offen | In Arbeit |
-| Bestätigung von VM22 und VM23, vor dem Aussetzen auch des Restrisikos zu Userinfo (Wahl W1 bis W19, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person | Offen |
+| Bestätigung von VM22 und VM23, vor dem Aussetzen auch des Restrisikos zu Userinfo (Wahl W1 bis W25, Nachweis der Sitzung, Userinfo, Befehl M13) | projektverantwortliche Person, 28.12.2026 | Erledigt 🟢 |
+| Vergeben in Modulen ohne Schule beim Konto, heute das Glossary (W4, VM22 e) | EduKSX-Architektur | Offen |
 | Schulportal (#150) statt des Befehls, bevor eine echte Schule damit arbeitet (VM22 j) | Ident; gebaut am 28.12.2026, Erprobung auf test offen | Im Test |
 
 ## Schnittstelle für Module
