@@ -48,7 +48,7 @@ return [
     | Konto. Rollen, die eine Organisations-Admin-Rolle vorschlagen (Bestätigung nötig, I7).
     */
     'edulog' => [
-        'enabled' => (bool) env('IDENT_EDULOG_ENABLED', false),
+        'enabled' => filter_var(env('IDENT_EDULOG_ENABLED', false), FILTER_VALIDATE_BOOL),
         'allowed_roles' => ['teacher', 'administration', 'principal', 'technician'],
         'admin_roles' => ['principal', 'administration'],
     ],
@@ -67,7 +67,7 @@ return [
         'timeout' => 5,
         'max_bytes' => 262144,
         // SSRF-Schutz: nur HTTPS an öffentliche Adressen. Nur in dev (lokale Module, http) einschalten.
-        'allow_private' => (bool) env('IDENT_MODULES_ALLOW_PRIVATE', false),
+        'allow_private' => filter_var(env('IDENT_MODULES_ALLOW_PRIVATE', false), FILTER_VALIDATE_BOOL),
         // Schlüsselwechsel: nach so vielen Tagen gilt nur noch der neue Schlüssel (#76)
         'rotation_days' => (int) env('IDENT_MODULES_ROTATION_DAYS', 7),
         // Ausgehender Proxy für Abrufe bei Modulen (#78). Leer = direkt, an die geprüfte Adresse gebunden. Mit Proxy
@@ -91,7 +91,7 @@ return [
     | `unknown_min_24h` und mehr als `unknown_ratio`.
     */
     'accounts_status' => [
-        'enabled' => (bool) env('IDENT_ACCOUNTS_STATUS_ENABLED', false),
+        'enabled' => filter_var(env('IDENT_ACCOUNTS_STATUS_ENABLED', false), FILTER_VALIDATE_BOOL),
         'unknown_min' => 5,
         'unknown_min_24h' => 50,
         'unknown_ratio' => 0.1,
@@ -152,7 +152,7 @@ return [
     | Leerlauf und Höchstdauer der Sitzung (KONZEPT-ANMELDUNG §3), Alter der Bestätigung für ändernde Schritte (VS5).
     */
     'portal' => [
-        'enabled' => (bool) env('IDENT_PORTAL_ENABLED', false),
+        'enabled' => filter_var(env('IDENT_PORTAL_ENABLED', false), FILTER_VALIDATE_BOOL),
         'client_id' => env('IDENT_PORTAL_CLIENT_ID'),
         'operators' => env('IDENT_PORTAL_OPERATORS', ''),
         'session_idle' => 1800,
@@ -163,9 +163,9 @@ return [
         'invitations_per_day' => 50,
         // Mails (#192): Einladungen verschicken und Betroffene über ihre Zugehörigkeit informieren. Braucht MAIL_* mit SMTP über TLS und einen
         // Vertrag mit dem Mailanbieter (EL12). Ab Werk aus: Dann gibt die Schule den Link selbst weiter
-        'mail' => (bool) env('IDENT_PORTAL_MAIL', false),
+        'mail' => filter_var(env('IDENT_PORTAL_MAIL', false), FILTER_VALIDATE_BOOL),
         // Nennt der Anbieter der Anmeldung die Adresse verlässlich als bestätigt (EL6)? Vorgabe nein: Dann wartet die Zugehörigkeit auf die Schule
-        'trust_verified_email' => (bool) env('IDENT_PORTAL_TRUST_VERIFIED_EMAIL', false),
+        'trust_verified_email' => filter_var(env('IDENT_PORTAL_TRUST_VERIFIED_EMAIL', false), FILTER_VALIDATE_BOOL),
     ],
 
     /*
@@ -204,7 +204,7 @@ return [
     | aus: Vor dem ersten echten Übertritt beurteilt die Fachperson Datenschutz das Vorhaben (UT13); bis dahin nur erfundene Daten.
     */
     'transitions' => [
-        'enabled' => (bool) env('IDENT_TRANSITIONS_ENABLED', false),
+        'enabled' => filter_var(env('IDENT_TRANSITIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
         'per_minute' => (int) env('IDENT_TRANSITIONS_PER_MINUTE', 60),
         // je Instanz und 24 Stunden: übergebene Einträge, auch unbestätigte, und einzeln beendete Zuweisungen (IA13, UT16)
         'entries_per_day' => (int) env('IDENT_TRANSITIONS_ENTRIES_PER_DAY', 1000),
@@ -217,8 +217,8 @@ return [
     | Instanzen, die es verlangen (PD6); erst auf true, wenn auf test belegt ist, dass der Anmeldedienst den Client nennt.
     */
     'passkeys' => [
-        'trial_passed' => (bool) env('IDENT_PASSKEY_TRIAL_PASSED', false),
-        'per_client' => (bool) env('IDENT_PASSKEY_PER_CLIENT', false),
+        'trial_passed' => filter_var(env('IDENT_PASSKEY_TRIAL_PASSED', false), FILTER_VALIDATE_BOOL),
+        'per_client' => filter_var(env('IDENT_PASSKEY_PER_CLIENT', false), FILTER_VALIDATE_BOOL),
     ],
 
     /*

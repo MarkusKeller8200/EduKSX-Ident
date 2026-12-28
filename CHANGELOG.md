@@ -28,6 +28,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   Migration `2026_12_28_000000`: Tabellen `transition_claims` und `transition_transfers`, neue leere Spalten an `role_assignments` und
   `module_instances`.
 
+### Geändert
+- **`eduksx/core` 0.13.0 (#216):** Ident nimmt Steckbriefe mit den freiwilligen Schlüsseln `overview_roles` (Rechteübersicht) und
+  `assignable_roles` (Rollen im Modul vergeben) an. Module ergänzen sie erst, wenn diese Fassung auf der Umgebung läuft. Keine Migration.
+- **Schalter mit `off` oder `no` gelten als aus (#216):** Bisher schaltete jeder nicht leere Wert ausser `false` und `0` ein. Das gilt für
+  alle Ja/Nein-Schalter `IDENT_…`; ein unbekannter Wert schaltet nichts ein. Umgebungen vor dem Ausrollen durchsehen: Ein
+  Schalter mit einem anderen Wert als `true`, `1`, `on` oder `yes` ist danach aus.
+
 ## [0.4.0] – 2026-12-28
 
 ### In Kürze
