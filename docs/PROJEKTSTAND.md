@@ -73,11 +73,12 @@
 | «Nur Anmeldung», eine Organisation im Token, Name und Adresse nach Freigabe (#170) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG OA4, OA7, FA8; Vermerk «Wahl entfallen» offen bis zur Wahl der Schule (#146) |
 | Anwendungen ohne Eintrag, Liste der Anwendungen des Anmeldedienstes (#174) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b OA10; meldet auf test zuerst nur |
 | Rollen eines Moduls im Modul vergeben, in Ident gespeichert, samt Seite im Portal (#183) | Im Test | 0.5.0 | KONZEPT-ROLLEN §8m (RO30); ab Werk aus |
+| Lokal geführte Rollen eines Moduls als Vorschläge übernehmen (#159) | Im Test | 0.5.0 | KONZEPT-ROLLEN §8n (RO31), KONZEPT-IDENT IA12; ab Werk aus |
 | Feste Organisation je Anwendung (#162) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §4b (AN17: OA2, OA4, OA8) |
 | Passkey-Pflicht: Merkmal, Ausnahmen, Stand je Instanz (`ident:passkey`, #118, #130) | Im Test | 0.4.0 | KONZEPT-ANMELDUNG §3d (PP, PM, PD) |
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Erledigt | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
 | Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Erledigt (ab Werk aus), Erprobung offen (#191) | 0.4.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
-| Übertritt, Teile 1 bis 3: Meldung der Registry, Ende der Zuweisungen, Anmeldung ohne Zugehörigkeit, Bestätigung im Portal (#37) | Im Test (ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d (UT12, UT14, UT16), IA11, IA13; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
+| Übertritt, Teile 1 bis 4: Meldung der Registry, Ende der Zuweisungen, Anmeldung ohne Zugehörigkeit, Bestätigung im Portal, Rolle für ein einzelnes Kind (#37) | Im Test (ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d (UT12, UT14, UT16), IA11, IA13; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant

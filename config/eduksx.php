@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign', 'ident:access.module_roles'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Übertritt (#37), Rollen im Modul (#183)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign', 'ident:access.module_roles', 'ident:access.proposals'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Übertritt (#37), Rollen im Modul (#183), Vorschläge (#159)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -39,12 +39,14 @@ return [
             'ident:transitions.report' => 'Meldung zum Übertritt, nur für die Registry (PUT und GET /api/v1/transitions/{id}, #37)',
             'ident:transitions.assign' => 'Einlösecodes, Übergabe und Ende von Zuweisungen im Übertritt, nur für die Registry (/api/v1/transitions/{id}/claims und …/assignments, #37)',
             'ident:access.module_roles' => 'Rollen im Modul vergeben (/api/v1/access/module-roles/…, #183)',
+            'ident:access.proposals' => 'Lokal geführte Rollen als Vorschläge übergeben (POST /api/v1/access/proposals, #159)',
         ],
         'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate'], 'ident:transitions.report' => ['ident.operate'], 'ident:transitions.assign' => ['ident.operate'],
-            'ident:access.module_roles' => ['ident.operate']],
+            'ident:access.module_roles' => ['ident.operate'], 'ident:access.proposals' => ['ident.operate']],
         // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
         // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
         'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign',
+            'ident:access.proposals',   // gibt nie ein Recht: Das verlangt die Bestätigung im Portal; jede Übergabe steht im Sicherheitsprotokoll (#159)
             'ident:access.module_roles'],   // ändert selbst nie eine Zuweisung: Das verlangt den Passkey der Person; nur das Abholen eines Ausgangs steht nicht eigens im Protokoll, der Schritt selbst schon (#183)
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',

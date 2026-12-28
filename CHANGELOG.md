@@ -27,6 +27,15 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   stehen allein an einer eigenen Instanz der Registry, ihr Token gilt höchstens 90 Tage. `ident:instance configure --return=<Adresse>`.
   Migration `2026_12_28_000000`: Tabellen `transition_claims` und `transition_transfers`, neue leere Spalten an `role_assignments` und
   `module_instances`.
+- **Übertritt, vierter Teil (#37, KONZEPT-IDENT UT7):** Rollen für ein einzelnes Kind (`transition_case`), sofern die Registry den
+  Schulwechsel gemeldet hat. Sie entstehen nur mit der Bestätigung im Portal und enden sofort, wenn der Schulwechsel wegfällt. Die
+  Kennung steht nur im Token der Registry; das Portal nennt «Einzelner Schulwechsel», und den Eintrag sehen nur die Rechteverwaltung
+  der aufnehmenden Schule und die Person selbst.
+- **Bisherige Rollen aus Modulen übernehmen (#159, Architektur KONZEPT-ROLLEN §8n):** Ein Modul übergibt Rollen, die es selbst
+  geführt hat, als Vorschläge. Die Rechteverwaltung der Schule bestätigt die Übergabe im Portal mit frischem Passkey und entscheidet
+  danach je Person. Nie entstehen mehr Rechte als bisher, und sensible Rollen brauchen eine zweite Person. Neuer Pfad
+  `POST /api/v1/access/proposals`, Scope `ident:access.proposals`, Befehl `ident:proposals`. Ab Werk aus
+  (`IDENT_ACCESS_PROPOSALS`, BETRIEB §9e). Migration `2026_12_28_020000`: drei neue Tabellen.
 - **Rollen eines Moduls im Modul vergeben (#183, Architektur KONZEPT-ROLLEN §8m):** Wer an einer Schule dazu berechtigt ist,
   gibt, entzieht und setzt Rollen eines Moduls dort aus, wo gearbeitet wird; geprüft und gespeichert wird in Ident. Jeder
   Schritt braucht den Passkey auf einer Seite von Ident (`/rollen/…`), weitreichende Rollen zusätzlich eine zweite Person.

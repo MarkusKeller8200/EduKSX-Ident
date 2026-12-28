@@ -16,6 +16,7 @@ use App\Http\Controllers\Portal\OperatorPeopleController;
 use App\Http\Controllers\Portal\OperatorPlatformController;
 use App\Http\Controllers\Portal\OwnRolesController;
 use App\Http\Controllers\Portal\PeopleController;
+use App\Http\Controllers\Portal\ProposalsController;
 use App\Http\Controllers\Portal\TransitionController;
 use App\Portal\InfoPages;
 use EduKSX\Core\Access\AccessAdministration;
@@ -60,6 +61,15 @@ Route::prefix('uebertritt')->name('transition.')->group(function () {
     });
 });
 
+// Vorschläge aus einem Modul (#159, UE2): die Übergabe bestätigen. Recht, Schule und Passkey prüft der Controller
+Route::prefix('uebernahme')->name('takeover.')->group(function () {
+    Route::get('/', [ProposalsController::class, 'takeover'])->name('confirm');
+    Route::middleware('portal:person')->group(function () {
+        Route::post('/', [ProposalsController::class, 'accept'])->name('store');
+        Route::post('abbrechen', [ProposalsController::class, 'cancel'])->name('cancel');
+    });
+});
+
 // Eigener Bereich
 Route::middleware('portal:person')->group(function () {
     Route::get('/', [HomeController::class, 'show'])->name('home');
@@ -98,6 +108,9 @@ Route::prefix('schule')->group(function () use ($module, $right) {
         Route::post('personen/{membership}/bestaetigen', [PeopleController::class, 'confirm'])->whereUuid('membership')->name('people.confirm');
         Route::post('personen/{membership}/ablehnen', [PeopleController::class, 'reject'])->whereUuid('membership')->name('people.reject');
         Route::post('personen/{membership}/rollen', [AssignmentsController::class, 'store'])->whereUuid('membership')->name('assignments.store');
+        Route::get('vorschlaege', [ProposalsController::class, 'index'])->name('proposals');
+        Route::post('vorschlaege/{proposal}/bestaetigen', [ProposalsController::class, 'confirm'])->whereUuid('proposal')->name('proposals.confirm');
+        Route::post('vorschlaege/{proposal}/ablehnen', [ProposalsController::class, 'reject'])->whereUuid('proposal')->name('proposals.reject');
         Route::get('import', [ImportController::class, 'show'])->name('import');
         Route::post('import', [ImportController::class, 'run'])->name('import.run');
         Route::get('einladungen', [InvitationsController::class, 'index'])->name('invitations');

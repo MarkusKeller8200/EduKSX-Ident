@@ -6,6 +6,7 @@ use App\Access\AssignmentReview;
 use App\Access\TransitionGuests;
 use App\Membership\Memberships;
 use App\Models\AccessConfiguration;
+use App\Models\AccessProposal;
 use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
@@ -41,6 +42,7 @@ final class PeopleController extends PortalController
                 'proposed' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? $count(Membership::PROPOSED) : null,
                 'requests' => $approve ? RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->count() : null,
                 'configurations' => $approve ? AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->count() : null,
+                'proposals' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? (AccessProposal::pending()->where('organization_id', $id)->count() ?: null) : null,
                 'module_roles' => ($read || $approve) && PortalModuleRoles::used($id) ? PortalModuleRoles::open($id) : null,
                 'reviews' => $this->context->can(AccessAdministration::REVIEWS_MANAGE) ? count($review->due($id)) : null,
                 'members' => $read ? $count(Membership::CONFIRMED) : null,
@@ -92,7 +94,7 @@ final class PeopleController extends PortalController
         // die Adresse nur, wenn der Name allein nicht reicht (VS10)
         $namesakes = Membership::query()->where('organization_id', $id)->where('account_id', '!=', $current->account_id)
             ->whereHas('account', fn ($q) => $q->where('display_name', $account?->display_name))->exists();
-        $assignments = TransitionGuests::without(RoleAssignment::query(), $id)->where('organization_id', $id)->where('account_id', $current->account_id)->orderByDesc('created_at')->get();
+        $assignments = $this->visible($id)->where('organization_id', $id)->where('account_id', $current->account_id)->orderByDesc('created_at')->get();
         [$open, $past] = $assignments->partition(fn (RoleAssignment $a): bool => ! in_array($a->state, [RoleAssignment::REVOKED, RoleAssignment::REJECTED], true)
             && ($a->valid_until === null || $a->valid_until > now()));
 
@@ -175,8 +177,21 @@ final class PeopleController extends PortalController
     /** @return Builder<RoleAssignment> */
     private function current(string $organizationId)
     {
-        return TransitionGuests::without(RoleAssignment::query(), $organizationId)->where('organization_id', $organizationId)->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+        return $this->visible($organizationId)->where('organization_id', $organizationId)->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()));
+    }
+
+    /**
+     * Zuweisungen, die diese Person unter den Personen der Schule sehen darf: einen einzelnen Schulwechsel nur, wer Rollen vergibt,
+     * oder wen er betrifft (UT7).
+     *
+     * @return Builder<RoleAssignment>
+     */
+    private function visible(string $organizationId): Builder
+    {
+        $query = TransitionGuests::without(RoleAssignment::query(), $organizationId);
+
+        return $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? $query : TransitionGuests::withoutCases($query, (string) $this->context->account()->id);
     }
 
     private function isSelf(Membership $membership): bool

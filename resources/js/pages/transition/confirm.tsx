@@ -7,7 +7,7 @@ import StepButton from '@/components/step-button';
 import { day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
-type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean; /** eingelöster Code, der sich abweisen lässt */ refusable: boolean; replaced: boolean };
+type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; /** gilt nur für ein einzelnes Kind */ single: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean; /** eingelöster Code, der sich abweisen lässt */ refusable: boolean; replaced: boolean };
 type Props = {
     state: 'ready' | 'done' | 'expired' | 'forbidden' | 'other_school' | 'passkey';
     transfer?: string;
@@ -100,6 +100,7 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
                                             {entry.role}, bis {day(entry.until)}
                                         </p>
                                         {entry.lead ? <p className="text-sm font-medium">Leitung, ganze abgebende Schulgemeinde</p> : null}
+                                        {entry.single ? <p className="text-sm font-medium">Nur für einen einzelnen Schulwechsel</p> : null}
                                         {entry.possible && !entry.bound ? (
                                             <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule.{entry.coded ? ' Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.' : ''}</p>
                                         ) : null}

@@ -245,6 +245,21 @@ Folgenabschätzung und die Mitteilung an die betroffene Person.
 | Wechsel von `APP_KEY` | Danach erkennt Ident die Schritte der letzten 12 Monate nicht mehr (zweite Aussetzung, Unabhängigkeit der zweiten Person), und die Auskunft ordnet die Spur keiner Schule mehr zu: In den 12 Monaten danach in der Auskunft darauf hinweisen. Nur wechseln, wenn nötig, und die Schulen informieren | Offen |
 | Abschalten | `IDENT_MODULE_ROLES=false`: Vergebene Rollen fallen mit dem nächsten Token weg (höchstens 5 Minuten), ausgesetzte bleiben ausgesetzt | Im Test |
 
+### 9e. Lokal geführte Rollen als Vorschläge (#159, KONZEPT-ROLLEN §8n)
+
+Ab Werk aus. Ein Modul übergibt Rollen, die es bisher selbst geführt hat; die Schule entscheidet im Portal je Person. Einschalten
+erst, wenn die Voraussetzungen nach UE13 erfüllt sind ([Plan](plan/PLAN-159-vorschlaege-2026-12.md)). Bis dahin nur mit erfundenen
+Daten erproben.
+
+| Schritt | Vorgehen | Status |
+| --- | --- | --- |
+| Einschalten | `IDENT_ACCESS_PROPOSALS=true`, erst wenn beide Instanzen von Ident auf diesem Stand laufen. Grenzen: `IDENT_ACCESS_PROPOSALS_PER_MINUTE` (10), `IDENT_ACCESS_PROPOSALS_ENTRIES_PER_DAY` (1000 je Instanz) | Offen |
+| Dienst-Token | Eigene Instanz des Moduls nur mit dem Scope `ident:access.proposals` (§9) und nur für die Schulen, die übergeben | Offen |
+| Je Schule und Modul | Auf schriftlichen Auftrag: `ident:proposals enable --org=<ID> --module=<Schlüssel> --order=<Referenz>`. Das Portal der Schule muss freigeschaltet sein | Im Test |
+| Im Modul | Bestätigungsseite: `<Adresse von Ident>/portal/uebernahme?transfer=<transfer_id>`, innert 10 Minuten | Im Test |
+| Übersicht | `ident:proposals list` zeigt nur die Anzahl offener Vorschläge, keine Personen | Im Test |
+| Abschalten | `ident:proposals disable …` löscht offene Vorschläge und Übergaben dieser Schule und dieses Moduls. Bereits übernommene Rollen bleiben | Im Test |
+
 ## 10. Löschregister: Schlüssel, Sicherung, Zurückspielen (#84, DB-Standard B3 Nr. 2–4)
 
 Das Löschregister `IDENT_DELETION_REGISTER` hält jede endgültige Löschung eines Kontos fest. Jede Zeile ist mit einem
@@ -447,6 +462,7 @@ Die Registry der aufnehmenden Schule meldet ihre Übertritte an Ident (EduKSX-Ar
 | Begrenzung | `IDENT_TRANSITIONS_PER_MINUTE` je Instanz, Vorgabe 60; `IDENT_TRANSITIONS_ENTRIES_PER_DAY` übergebene Einträge (1000) und `IDENT_TRANSITIONS_ENDS_PER_DAY` einzeln beendete Zuweisungen (300) je Instanz und 24 Stunden | Im Test |
 | Bestätigen aus der Registry | Zweite Instanz mit `--scope=ident:transitions.assign`, dann `ident:instance configure <Name> --return=https://…` mit der Rücksprungadresse der Registry (ohne Abfrage). Dazu Portal eingeschaltet, `APP_URL` mit https und Schule für das Portal freigeschaltet; sonst 503 | Offen |
 | Übergabe | Gilt 10 Minuten. Bestätigen kann, wer an der Schule Rollen vergeben darf, mit frischem Passkey, nie für sich selbst. «Nicht entstanden» nennt bewusst keinen Grund. Mögliche Gründe: Konto gesperrt oder ohne Namen, keine Zugehörigkeit, Klasse nicht gemeldet, Enddatum nach dem 31. Juli, Rolle ohne Modulrolle in der Registry oder mit einem Recht, das eine zweite Person verlangt | Im Test |
+| Einzelner Schulwechsel | Eine Rolle für ein einzelnes Kind entsteht nur mit der Bestätigung im Portal, `ident:assign request` weist sie ab. Voraussetzung: Der Schulwechsel ist gemeldet (`single_cases`) und der freigegebene Stand der Registry nennt `transition_case` in den `scope_types`. Die Kennung zeigt Ident nirgends; den Eintrag sehen nur die Rechteverwaltung der aufnehmenden Schule und die Person selbst. Meldet die Registry den Schulwechsel ab, endet die Rolle sofort | Im Test |
 | Einlösecodes | Die Registry versendet den Link, Ident kennt nur den Hashwert. Einlösen setzt ein Konto in Ident voraus; Ident legt dabei keines an. Ein Lauf jede Minute löscht Verfallenes | Im Test |
 | Token oder Instanz gesperrt | Offene Übergaben der Instanz enden sofort, bestätigte Zuweisungen bleiben | Im Test |
 | Rollen vergeben | `ident:assign` mit einer Rolle `transition.*` verlangt den gemeldeten Übertritt als Geltungsbereich `transition`, eine Grundlage und ein Ende spätestens am 31. Juli vor der Aufnahme. Gehört die Person nicht zur Schule, zusätzlich `--sending-org=<ID>` mit der abgebenden Schule, oder `--sending-org=none`, wenn Ident sie nicht führt. Lernende erhalten sie nie; wer auch Elternteil ist, braucht eine wirksame Rolle als Mitarbeitende | Im Test |

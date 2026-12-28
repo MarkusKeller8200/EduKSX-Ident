@@ -99,6 +99,14 @@ final class PortalMail
         self::notify($organization, $account, 'Rolle im Übertritt beendet', "Ihre Rolle «{$role}» bei {$organization->name} gilt ab sofort nicht mehr.");
     }
 
+    /** Vorschlag aus einem Modul entschieden (#159, UE9), ohne Grund. */
+    public static function proposalDecided(Organization $organization, ?Account $account, string $module, bool $confirmed): void
+    {
+        self::notify($organization, $account, 'Bisherige Rolle in einem Modul', $confirmed
+            ? "{$organization->name} hat Ihre bisherige Rolle in {$module} übernommen. Welche Rolle Sie haben, sehen Sie in Ihrem Bereich."
+            : "{$organization->name} hat Ihre bisherige Rolle in {$module} nicht übernommen.");
+    }
+
     private static function notify(Organization $organization, ?Account $account, string $subject, string $text): void
     {
         $address = (string) $account?->email;

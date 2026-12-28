@@ -190,7 +190,7 @@ final class TransitionController extends PortalController
         return $transfer;
     }
 
-    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}>  $rows */
+    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, single: bool, bound: bool, coded: bool, possible: bool, refusable: bool, replaced: list<string>, assignment: ?RoleAssignment}>  $rows */
     private function page(string $state, TransitionTransfer $transfer, array $rows): Response
     {
         return Inertia::render('transition/confirm', [

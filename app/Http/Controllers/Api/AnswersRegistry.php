@@ -9,7 +9,7 @@ use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 
-/** Gemeinsames der Schnittstellen zum Übertritt (#37, IA11, IA13): nur Instanzen der Registry, je Instanz begrenzt. */
+/** Gemeinsames der Schnittstellen, die eine Meldung annehmen: Übertritt (#37, IA11, IA13; {@see registry()}) und Vorschläge (#159, IA12). Je Instanz begrenzt. */
 trait AnswersRegistry
 {
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';

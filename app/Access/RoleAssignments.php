@@ -366,6 +366,7 @@ final class RoleAssignments
             $this->endOne($assignment, 'membership-end', $operator);
             $ended++;
         }
+        AccessProposals::endMembership($accountId, $organizationId);   // offene Vorschläge aus einem Modul (#159)
         app(ModuleRoleUpkeep::class)->endMembership($accountId, $organizationId);   // auch Rollen, die im Modul vergeben sind (#183, VM6)
 
         return $ended;

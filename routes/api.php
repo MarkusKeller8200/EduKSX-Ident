@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccessAssignmentController;
+use App\Http\Controllers\Api\AccessProposalsController;
 use App\Http\Controllers\Api\AccessStaffingController;
 use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
@@ -50,6 +51,9 @@ Route::middleware(['eduksx.service-token:ident:transitions.assign', 'ident.insta
     Route::get('assignments', [TransitionHandoverController::class, 'assignments']);
     Route::delete('assignments/{assignment}', [TransitionHandoverController::class, 'endAssignment']);
 });
+
+// Lokal geführte Rollen eines Moduls als Vorschläge (#159, KONZEPT-ROLLEN §8n, IA12): gibt nie ein Recht, bestätigt wird im Portal
+Route::post('v1/access/proposals', AccessProposalsController::class)->middleware(['eduksx.service-token:ident:access.proposals', 'ident.instance']);
 
 // Rollen eines Moduls im Modul vergeben (#183, KONZEPT-ROLLEN §8m VM7, VM8): Personen abfragen, Schritt anstossen, Ergebnis holen
 Route::prefix('v1/access/module-roles')->middleware(['eduksx.service-token:ident:access.module_roles', 'ident.instance'])->group(function () {

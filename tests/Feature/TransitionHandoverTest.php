@@ -45,6 +45,8 @@ final class TransitionHandoverTest extends TestCase
 
     private const KLASSE = '7b0c1f2e-0000-4000-8000-0000000000c1';
 
+    private const FALL = '7b0c1f2e-0000-4000-8000-0000000000d1';
+
     private const CODE_ID = '7b0c1f2e-0000-4000-8000-0000000000e1';
 
     private const CODE = 'Q2hyaXN0bWFzLWdlaGVpbWVyLWNvZGUtbWl0LTMyLWJ5dGVz';
@@ -71,7 +73,7 @@ final class TransitionHandoverTest extends TestCase
         $this->token = $this->issue('registry-a');
         $this->installation()->forceFill(['return_url' => 'https://registry.example/uebertritt/zurueck'])->save();
         Transition::query()->create(['id' => self::T, 'organization_id' => $this->schuleA->id, 'school_year' => 2027, 'state' => 'open',
-            'sequence' => 1, 'sending_organizations' => [self::GEMEINDE], 'classes' => [self::KLASSE], 'single_cases' => []]);
+            'sequence' => 1, 'sending_organizations' => [self::GEMEINDE], 'classes' => [self::KLASSE], 'single_cases' => [self::FALL]]);
         $this->lena = $this->staff('lena', 'Lena Lehrperson', $this->schuleA);
         $this->gina = $this->staff('gina', 'Gina Gast', $this->schuleB);
     }
@@ -81,7 +83,7 @@ final class TransitionHandoverTest extends TestCase
     {
         $this->registry->forceFill(['manifest' => [...$this->registry->manifest, 'access' => [
             'schema' => 2, 'mode' => 'organization',
-            'abilities' => ['pupils.read' => self::ability(['scope_types' => ['organization', 'transition', 'transition_class'], 'label' => 'Klasse im Übertritt lesen', ...$ability]),
+            'abilities' => ['pupils.read' => self::ability(['scope_types' => ['organization', 'transition', 'transition_class', 'transition_case'], 'label' => 'Klasse im Übertritt lesen', ...$ability]),
                 'proposals.create' => self::ability(['scope_types' => ['transition', 'sending_organization'], 'label' => 'Personen vorschlagen'])],
             'roles' => ['sender' => ['pupils.read'], 'lead' => ['proposals.create']],
             'function_roles' => ['transition.teacher' => ['sender'], 'transition.administration_head' => ['lead'], 'pedagogy.teacher' => ['sender']],
@@ -217,6 +219,58 @@ final class TransitionHandoverTest extends TestCase
         $this->assertSame([['assignment_id' => strtolower($assignment->id), 'sub' => 'lena', 'function_role' => 'transition.teacher', 'scope' => ['transition_class' => self::KLASSE], 'valid_until' => '2027-07-31']], $list->json('assignments'));
     }
 
+    public function test_a_single_case_counts_only_for_its_child_and_only_the_school_and_the_person_see_it(): void
+    {
+        $transfer = $this->openPage([$this->entry(['scope' => ['transition_case' => self::FALL]])]);
+        $page = $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.possible', true)->where('entries.0.single', true));
+        $this->assertStringNotContainsString(self::FALL, (string) $page->getContent());
+        $this->confirm($transfer)->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        $this->assertEquals(['transition' => self::T, 'transition_case' => self::FALL], $assignment->scopes, 'nie eine Klasse');
+        $this->assertSame([['transition_case' => self::FALL]], array_column($this->api('GET', '/assignments')->assertOk()->json('assignments'), 'scope'));
+        $this->assertSame(0, DB::table('security_events')->where('details', 'like', '%'.self::FALL.'%')->count());
+
+        // Rechteverwaltung: sieht die Zuweisung, nie die Kennung
+        $membership = DB::table('memberships')->where('account_id', $this->lena->id)->value('id');
+        $url = "/portal/schule/personen/{$membership}";
+        $this->signIn($this->anna);
+        $shown = $this->get($url)->assertOk()->inertiaProps('assignments');
+        $this->assertStringContainsString('Einzelner Schulwechsel', $shown[0]['scope']);
+        $this->assertStringNotContainsString(self::FALL, (string) json_encode($shown));
+        $this->assertContains('transition.teacher', array_column($this->get('/portal/schule/personen')->inertiaProps('roleOptions'), 'value'));
+
+        // Revision und Datenverantwortung erfahren nicht einmal, dass es sie gibt
+        foreach (['governance.auditor', 'governance.data_owner'] as $i => $role) {
+            $reader = $this->staff("leser{$i}", "Lara Leser {$i}", $this->schuleA);
+            $this->install($reader, $role);
+            $this->signIn($reader);
+            $this->assertSame([], $this->get($url)->assertOk()->inertiaProps('assignments'));
+            $this->assertNotContains('transition.teacher', array_column($this->get('/portal/schule/personen')->inertiaProps('roleOptions'), 'value'));
+        }
+        $this->flushSession();
+        $this->login('lena');
+        $this->assertCount(1, $this->get('/portal')->inertiaProps('memberships.0.roles'));
+
+        $this->artisan('ident:assign', ['action' => 'list', '--org' => $this->schuleA->id, '--operator' => 'test-op'])->doesntExpectOutputToContain(self::FALL)->expectsOutputToContain('(verborgen)')->assertSuccessful();
+
+        // fällt der Schulwechsel weg, endet die Rolle sofort; die Klasse bleibt unberührt
+        $transfer = $this->openPage([$this->entry()], 'einmalwert-nummer-2');
+        $this->confirm($transfer)->assertOk();
+        $report = $this->issue('registry-report', 'ident:transitions.report');
+        $this->api('PUT', '', ['transition_id' => self::T, 'organization_id' => (string) $this->schuleA->id, 'school_year' => 2027, 'state' => 'open', 'sequence' => 2,
+            'sending_organizations' => [self::GEMEINDE], 'classes' => [self::KLASSE], 'single_cases' => []], $report)->assertOk();
+        $this->assertSame(RoleAssignment::REVOKED, $assignment->refresh()->state);
+        $this->assertSame([['transition_class' => self::KLASSE]], array_column($this->api('GET', '/assignments')->json('assignments'), 'scope'));
+    }
+
+    public function test_a_single_case_never_comes_from_a_written_order(): void
+    {
+        $this->artisan('ident:assign', ['action' => 'request', '--org' => $this->schuleA->id, '--account' => $this->lena->id, '--role' => 'transition.teacher', '--until' => '2027-07-30T00:00:00Z',
+            '--scope' => ['transition:'.self::T, 'transition_case:'.self::FALL], '--requested-by' => $this->anna->id, '--order' => 'SCH-2027-1', '--operator' => 'test-op'])
+            ->doesntExpectOutputToContain(self::FALL)->assertFailed();
+        $this->assertSame(0, RoleAssignment::query()->where('function_role', 'transition.teacher')->count());
+    }
+
     public function test_a_person_redeems_and_the_school_confirms(): void
     {
         $answer = $this->api('POST', '/claims', $this->claimBody())->assertOk();
@@ -300,7 +354,9 @@ final class TransitionHandoverTest extends TestCase
             'ohne Zugehörigkeit' => [['sub' => 'gina']],
             'fremde Klasse' => [['scope' => ['transition_class' => self::CODE_ID]]],
             'fremde Schulgemeinde' => [['sending_organization' => self::CODE_ID]],
-            'Einzelfall vor Core 0.13' => [['scope' => ['transition_case' => self::KLASSE]]],
+            'nicht gemeldeter Schulwechsel' => [['scope' => ['transition_case' => self::KLASSE]]],
+            'Schulwechsel als Klasse' => [['scope' => ['transition_class' => self::FALL]]],
+            'Leitung mit einzelnem Schulwechsel' => [['function_role' => 'transition.administration_head', 'scope' => ['transition_case' => self::FALL]]],
             'zu spätes Ende' => [['valid_until' => '2027-08-01']],
             'vergangenes Ende' => [['valid_until' => '2027-01-31']],
             'keine Rolle des Übertritts' => [['function_role' => 'pedagogy.teacher']],

@@ -41,11 +41,11 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #169 | 0.4.0 | Erledigt 🟢 | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488. Issue geschlossen am 25.12.2026 |
 | #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
 | #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
-| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (`transition_case`) wartet auf eduksx/core 0.13.0 (#216), [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
+| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (einzelnes Kind, `transition_case`) gebaut, nur mit automatischen Tests geprüft, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #214 | 0.5.0 | Erledigt 🟢 | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), nur mit automatischen Tests geprüft. Issue geschlossen am 28.12.2026 |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Im Test | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30), samt Seite «Rollen im Modul» im Portal; löst PR 195 ab; ab Werk aus, nur mit automatischen Tests geprüft. Wahl W1–W21 und Nachweis der Sitzung vorläufig in KONZEPT-ROLLEN VM22 und VM23, Bestätigung offen; Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
-| #159 | 0.7.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
+| #159 | 0.5.0 | Im Test | Lokal geführte Rollen eines Moduls als Vorschläge übernehmen (UE1 bis UE13, IA12); ab Werk aus, nur mit automatischen Tests geprüft. Wahl X1–X7 zu bestätigen; [Plan](plan/PLAN-159-vorschlaege-2026-12.md), BETRIEB §9e. Vorgezogen aus 0.7.0 |
 | #160 | 0.7.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #216 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.13.0: Manifest-Schlüssel `overview_roles`, `assignable_roles`; Schalter `IDENT_…` mit `off`/`no` gelten als aus. Offen: Werte auf test und prod vergleichen, ausrollen, danach Glossary und Registry melden |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
@@ -98,7 +98,9 @@ Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module w
 | Punkt | Status |
 |---|---|
 | #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung; gemergt mit PR 234 | Im Test |
-| #183 Rollen im Modul: Stand aus PR 195 übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
+| #183 Rollen im Modul, gemergt mit PR 235 (PR 195 geschlossen): Stand übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
+| #159 Vorschläge aus Modulen: Schnittstelle, zwei Portalseiten, Befehl `ident:proposals`; Wahl X1–X7 ist zu bestätigen | Im Test |
+| #218 Stellvertretung bei sensibler Rolle: automatischer Test. Ident kennt die vertretene Person nicht und schliesst sie beim Genehmigen darum nicht aus (KONZEPT-ROLLEN verlangt das, der Core kann es mit `substituteFor`) | Offen |
 | #214 in dieser Übergabe auf Erledigt gesetzt | Erledigt 🟢 |
 
 ### Sitzung 28.12.2026 – Versionen abschliessen und nächste planen
@@ -117,9 +119,9 @@ Plan der nächsten Versionen (Vorschlag vom 28.12.2026; `triage` bleibt bis zur 
 
 | Version | Hauptfokus | Issues | Status |
 |---|---|---|---|
-| 0.5.0 | Übertritt und Rollen im Modul | #216 (zuerst), #37, #214, #183, #218 | Offen |
+| 0.5.0 | Übertritt und Rollen im Modul | #216 (zuerst), #37, #214, #183, #159, #218 | Offen |
 | 0.6.0 | Portal erproben und Betriebsreife | #63, #85, #97, #99, #103, #110, #155, #165, #191, #192, #194, #217, #221, #224 | Offen |
-| 0.7.0 | Zuweisungen und Passkey-Pflicht ausbauen | #135–#138, #146, #159, #160, #182, #193 | Offen |
+| 0.7.0 | Zuweisungen und Passkey-Pflicht ausbauen | #135–#138, #146, #160, #182, #193 | Offen |
 | 0.8.0 | Anbindung der Schulen | #141, #153, #154 | Offen |
 | 0.9.0 | Externe und Stammdaten | #22, #38 | Offen |
 
@@ -133,7 +135,7 @@ Plan der nächsten Versionen (Vorschlag vom 28.12.2026; `triage` bleibt bis zur 
 | Obergrenze für das Schuljahr einbauen (#214) | Im Test |
 | Passkey-Pflicht für Personen ohne Zugehörigkeit (EduKSX-Architektur #440) | Offen |
 | Bestätigen aus der Registry (UT5, UT6): Teil 3 gebaut am 28.12.2026 mit PR 227 (IA13, UT14, UT16; #37) | Im Test |
-| Zuweisung für ein einzelnes Kind (UT7): `transition_case` ist in eduksx/core 0.13.0, Teil 4 bauen nach #216 (#37) | Offen |
+| Zuweisung für ein einzelnes Kind (UT7, `transition_case`, #37): die Registry muss `transition_case` in den `scope_types` ihrer Rechte melden, sonst weist die Bestätigung den Eintrag ab | Im Test |
 
 ### Sitzung 24.12.2026 – Prüfung der Verwaltung
 

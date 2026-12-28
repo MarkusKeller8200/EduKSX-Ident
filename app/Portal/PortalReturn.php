@@ -10,7 +10,7 @@ use Illuminate\Contracts\Session\Session;
  */
 final class PortalReturn
 {
-    public const TARGETS = ['bestaetigen' => 'portal.transition.confirm', 'einloesen' => 'portal.transition.redeem'];
+    public const TARGETS = ['bestaetigen' => 'portal.transition.confirm', 'einloesen' => 'portal.transition.redeem', 'uebernehmen' => 'portal.takeover.confirm'];
 
     private const TARGET = 'portal_target';
 

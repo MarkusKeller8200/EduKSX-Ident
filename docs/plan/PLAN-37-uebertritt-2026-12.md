@@ -11,7 +11,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | 1 | Meldung der Registry annehmen, Zuweisungen am gemeldeten Stand halten und beenden, Löschfrist (UT2, UT3, UT7, UT8, UT11, IA11) | Im Test |
 | 2 | Anmeldung an der Registry ohne Zugehörigkeit, eigene Liste in Portal und Überprüfung, Bereich «Übertritt» der Person, Bestandsabgleich (UT12) | Im Test |
 | 3 | Zuweisungen aus der Registry bestätigen (UT5, UT6, UT14, UT16, IA13) | Im Test |
-| 4 | Fall C: Zuweisung mit `transition_case` (UT7) | Offen; braucht eduksx/core 0.13.0 (#216) |
+| 4 | Fall C: Zuweisung mit `transition_case` (UT7) | Im Test |
 
 ## Teil 1
 
@@ -57,7 +57,9 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | Eintrag wird erst nach dem Anzeigen möglich | entsteht nicht: Die Person hat den Namen nicht gesehen | Im Test |
 | Eintrag mit Code lässt sich nicht bestätigen | Knopf «Eintrag abweisen» verbraucht den Code (IA13), Abbrechen nicht | Im Test |
 | Person ohne Konto in Ident löst einen Code ein | geht nicht, Ident legt kein Konto an (UT6 verlangt ein bestätigtes Konto) | Im Test |
-| Rolle für ein einzelnes Kind (`transition_case`) | wird bei der Bestätigung bis Teil 4 abgewiesen | Im Test |
+| Rolle für ein einzelnes Kind (`transition_case`) | entsteht nur mit der Bestätigung im Portal, nie mit `ident:assign`: Die Kennung des Kindes gehört nicht in Befehle und Aufträge | Im Test |
+| Wer sieht, dass es eine solche Rolle gibt (UT7) | nur, wer an der aufnehmenden Schule Rollen vergibt, und die Person selbst. Revision, Datenschutz und Datenverantwortung sehen den Eintrag unter den Personen nicht, auch nicht im Filter nach Rolle | Im Test |
+| Kennung des Kindes | steht nur im Token der Registry und in deren eigener Schnittstelle; Portal und `ident:assign list` nennen «Einzelner Schulwechsel» ohne Kennung | Im Test |
 | Schuljahr ändert sich nach dem Eröffnen | 422, nicht 409: Eine höhere Nummer würde den Widerspruch nicht lösen | Im Test |
 | Reihenfolge der Kennungen | ohne Bedeutung, gilt als gleicher Inhalt | Im Test |
 | Löschen vor Ablauf von 12 Monaten | erst nach dem 31. Juli und nur ohne Zuweisung. Vorher könnte eine alte Meldung einen abgeschlossenen Übertritt wieder eröffnen | Im Test |

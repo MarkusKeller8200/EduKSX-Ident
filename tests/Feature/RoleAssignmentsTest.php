@@ -77,6 +77,32 @@ final class RoleAssignmentsTest extends TestCase
         $this->assertSame($second->id, $sensitive->approved_by);
     }
 
+    public function test_a_substitute_in_a_sensitive_role_needs_a_second_person(): void
+    {
+        // Stellvertretung (#218): dieselbe sensible Rolle, befristet, während die vertretene Person sie behält
+        $admin = $this->person('105', $this->schuleA);
+        $second = $this->person('106', $this->schuleA);
+        $regular = $this->person('107', $this->schuleA);
+        $substitute = $this->person('108', $this->schuleA);
+        $assignments = app(RoleAssignments::class);
+        $assignments->approve($this->grant($regular, 'administration.clerk', $admin), $second, 'SCH-2026-1', 'test-op');
+
+        $assignment = $this->grant($substitute, 'administration.clerk', $admin, until: new DateTimeImmutable('+30 days'));
+        $this->assertSame(RoleAssignment::REQUESTED, $assignment->state);
+        $this->assertSame([], $assignments->effective($substitute, (string) $this->schuleA->id), 'vor der Bestätigung kein Recht');
+        foreach ([$admin, $substitute] as $notIndependent) {
+            try {
+                $assignments->approve($assignment, $notIndependent, 'SCH-2026-1', 'test-op');
+                $this->fail('Genehmigung durch nicht unabhängige Person');
+            } catch (ProblemException $e) {
+                $this->assertSame(422, $e->status);
+            }
+        }
+        $assignments->approve($assignment, $second, 'SCH-2026-1', 'test-op');
+        $this->assertCount(1, $assignments->effective($substitute, (string) $this->schuleA->id));
+        $this->assertCount(1, $assignments->effective($regular, (string) $this->schuleA->id));
+    }
+
     public function test_own_assignment_needs_a_second_person(): void
     {
         $admin = $this->person('110', $this->schuleA);
