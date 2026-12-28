@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; auf test läuft bis zum Ausrollen 0.4.0-beta.12.
+Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversion 0.5.0-beta.1 für test; dort läuft bis zum Ausrollen 0.4.0-beta.12.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -10,11 +10,11 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 
 **Stand Code und CI**
 - Meilenstein «0.4.0 – Funktionsrollen (Etappe 3)» ist gebaut: Zuweisungen T1–T8 (#36), Passkey-Pflicht (#118, #130),
-  Rollen-Ausnahme (#29). Letzte Vorabversion **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
+  Rollen-Ausnahme (#29). Letzte Vorabversion zu 0.4.0: **0.4.0-beta.12** für test (Freigabe 25.12.2026, mit der fertigen eduksx/core 0.12.0), mit #132, #144, #147, #149, #161, #162, #166, #168, #169, #170, #173, #174, #177, #180 und dem ausgeschalteten Portal (#150–#152, #186–#190); sie
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Im Meilenstein 0.4.0 ist kein Issue mehr offen. Die fehlenden Belege zu #174 (BETRIEB §9c) stehen in #218. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt.
   Die fertige 0.4.0 erscheint ohne diese Belege (Entscheid 28.12.2026, ersetzt jenen vom 25.12.2026). **Vor dem Ausrollen von
-  0.4.0** zuerst die Belege: Sie weist Anwendungen ohne Eintrag immer ab. Status: Offen.
+  0.4.0 oder 0.5.0-beta.1** zuerst die Belege: Beide weisen Anwendungen ohne Eintrag immer ab. Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.13.0) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.13.0 (28.12.2026, ohne Abweichung).
@@ -102,7 +102,7 @@ Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module w
 | #183 Rollen im Modul, gemergt mit PR 235 (PR 195 geschlossen): Stand übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
 | #159 Vorschläge aus Modulen und Teil 4 von #37, gemergt mit PR 237: Schnittstelle, zwei Portalseiten, Befehl `ident:proposals`; Wahl X1–X7 mit dem Merge bestätigt | Im Test |
 | Unabhängige Prüfung von PR 235 und 237: nichts Blockierendes, 26 Punkte behoben, Liste in [PLAN-183](plan/PLAN-183-modulrollen-im-modul-2026-12.md) (A1–A12) und [PLAN-159](plan/PLAN-159-vorschlaege-2026-12.md) (B1–B15) | Im Test |
-| Darf die zweite Person den Schritt sichten, den sie selbst bestätigt hat (VM13, PLAN-183 A10)? Von der projektverantwortlichen Person zu entscheiden | Offen |
+| Darf die zweite Person den Schritt sichten, den sie selbst bestätigt hat (VM13, PLAN-183 A10)? Ja, wie heute (Entscheid 28.12.2026) | Erledigt 🟢 |
 | #218 Stellvertretung bei sensibler Rolle: automatischer Test. Ident kennt die vertretene Person nicht und schliesst sie beim Genehmigen darum nicht aus (KONZEPT-ROLLEN verlangt das, der Core kann es mit `substituteFor`): #238 | Offen |
 | #214 in dieser Übergabe auf Erledigt gesetzt | Erledigt 🟢 |
 
