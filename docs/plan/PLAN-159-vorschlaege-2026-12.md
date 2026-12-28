@@ -19,7 +19,7 @@ möglichst alles umsetzen, worauf andere Module warten. Gegenstück ist die Übe
 
 ## Getroffene Wahl
 
-Ohne Rückfrage gewählt, umkehrbar bis zum Merge.
+Ohne Rückfrage gewählt; mit dem Merge von PR 237 am 28.12.2026 bestätigt.
 
 | Nr. | Frage | Wahl | Status |
 | --- | --- | --- | --- |
@@ -30,6 +30,28 @@ Ohne Rückfrage gewählt, umkehrbar bis zum Merge.
 | X5 | Sammelbestätigung (UE6) | keine | Im Test |
 | X6 | Merker bei bestätigten Vorschlägen (UE12) | 12 Monate wie bei abgelehnten; Dauer ZU PRÜFEN | Im Test |
 | X7 | Rückkehr ins Modul nach dem Bestätigen | keine; die Person bleibt im Portal | Im Test |
+
+## Unabhängige Prüfung vom 28.12.2026
+
+Zweite Prüfung von Code und Datenschutz nach dem Merge von PR 237, nichts Blockierendes. «Im Test» heisst: behoben und mit
+automatischen Tests geprüft, ausser wo etwas anderes steht.
+
+| Nr. | Befund | Umsetzung | Status |
+| --- | --- | --- | --- |
+| B1 | Das Recht, im Modul selbst Rollen zu vergeben (#183), zählte beim Vergleich nicht (UE5) | zählt als eigenes Recht je Modul | Im Test |
+| B2 | Eine geerbte Zugangsrolle zählte als bisheriges Recht | Zugangsrollen erbt niemand, wie im Token. Ohne eigenen Test | Im Test |
+| B3 | Rollen, die eine Grundlage verlangen (E49), erhielten von selbst `vorschlag/…` | die Seite fragt die Grundlage ab | Im Test |
+| B4 | Die Verwaltung eines Moduls konnte eine Rolle für ein einzelnes Kind sehen (UT7) | ausgenommen | Im Test |
+| B5 | Ein Antrag, der auf die zweite Person wartet oder abgelehnt ist, stand als «Übernommen» da | der Vorschlag führt neu die Zuweisung daraus; Anzeige und Mail nennen «Beantragt» oder «Nicht übernommen» | Im Test |
+| B6 | Das Protokoll der Schule verriet, wer eine Rolle für ein einzelnes Kind hat | Person und Rolle sieht dort nur, wer Rollen vergibt, und die Person selbst | Im Test |
+| B7 | Entscheide über Vorschläge blieben nur 1 Jahr im Protokoll | 5 Jahre wie andere Entscheide über Rollen. Ohne eigenen Test | Im Test |
+| B8 | Der Filter im Protokoll zeigte die Entscheide nicht | eigene Gruppe. Ohne eigenen Test | Im Test |
+| B9 | Offene Übergaben überlebten den Widerruf des Tokens und die Sperre der Instanz | werden gelöscht | Im Test |
+| B10 | Die Seite rechnete für jede Zeile alles neu | höchstens 50 Zeilen, Angaben der Schule einmal gelesen; nie beim Entscheiden | Im Test |
+| B11, B12 | Austritt aus der Schule gleichzeitig mit Übergabe oder Entscheid | die Zugehörigkeit wird zuerst gesperrt; gezeigt wird nur, wer bestätigt dazugehört. Der Wettlauf selbst ist nicht automatisch getestet | Im Test |
+| B13 | Erneutes Einschalten behielt den alten Auftrag | der neue Auftrag gilt | Im Test |
+| B14 | Dieselbe Übergabe mit anderer Reihenfolge der Felder war nicht sicher erkannt | Vergleich unabhängig von der Reihenfolge und genau nach Typ | Im Test |
+| B15 | «Protokoll ohne Person» stimmt nur für Übergabe und Bestätigung | Texte berichtigt | Im Test |
 
 ## Offen
 

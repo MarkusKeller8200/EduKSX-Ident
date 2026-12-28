@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Badge, Card, CardContent, EmptyState, Field, NativeSelect } from '@eduksx/ui';
+import { Badge, Card, CardContent, EmptyState, Field, Input, NativeSelect } from '@eduksx/ui';
 import { ArrowRightLeft } from '@eduksx/ui/lucide';
 import { useState } from 'react';
 import DateField from '@/components/date-field';
@@ -18,7 +18,7 @@ type Row = {
     limit: string | null;
     open_until: string | null;
     own: boolean;
-    roles: { key: string; label: string; second_person: boolean }[];
+    roles: { key: string; label: string; second_person: boolean; /** braucht Vertrag, Auftrag oder Verfahren */ basis: boolean }[];
     /** nur die Rolle in diesem Modul, ohne Funktionsrolle */
     alone: boolean;
     more: { label: string; rights: string[] }[];
@@ -51,7 +51,9 @@ function Proposal({ row }: { row: Row }) {
     const url = `/portal/schule/vorschlaege/${row.id}`;
     const about = `${row.role} in ${row.module}, ${row.person}`;
     const possible = row.roles.length > 0 || row.alone;
-    const second = row.roles.find((item) => item.key === role)?.second_person ?? false;
+    const [basis, setBasis] = useState('');
+    const chosen = row.roles.find((item) => item.key === role);
+    const second = chosen?.second_person ?? false;
 
     return (
         <Card>
@@ -88,6 +90,11 @@ function Proposal({ row }: { row: Row }) {
                         <Field label="Letzter Tag" hint={row.limit ? `Spätestens ${day(row.limit)}.` : row.alone ? 'Höchstens 12 Monate.' : 'Leer lassen für unbefristet.'} error={errors.until} required={row.limit !== null || row.alone}>
                             <DateField value={until || null} min={today()} max={row.limit ?? undefined} onChange={(value) => setUntil(value ?? '')} />
                         </Field>
+                        {chosen?.basis ? (
+                            <Field label="Grundlage" hint="Referenz ohne Leerzeichen, z. B. V-2026-14. Keine Namen und Gründe." error={errors.basis} required className="sm:col-span-2">
+                                <Input value={basis} maxLength={100} onChange={(e) => setBasis(e.target.value)} />
+                            </Field>
+                        ) : null}
                     </div>
                 ) : row.own ? null : (
                     <p className="text-sm">Dieser Vorschlag lässt sich nicht übernehmen, ohne mehr Rechte zu geben. Passt eine andere Rolle, vergeben Sie sie unter «Personen» und lehnen den Vorschlag ab.</p>
@@ -107,7 +114,7 @@ function Proposal({ row }: { row: Row }) {
                 {row.own ? null : (
                     <div className="flex flex-wrap items-center gap-2">
                         {possible ? (
-                            <StepButton url={`${url}/bestaetigen`} data={{ role: row.roles.length > 0 ? role : null, until: until || null }} about={about}>
+                            <StepButton url={`${url}/bestaetigen`} data={{ role: row.roles.length > 0 ? role : null, until: until || null, basis: chosen?.basis ? basis || null : null }} about={about}>
                                 {second ? 'Beantragen' : 'Übernehmen'}
                             </StepButton>
                         ) : null}

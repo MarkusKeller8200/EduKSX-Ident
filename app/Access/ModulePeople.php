@@ -27,7 +27,9 @@ final class ModulePeople
         }
         $published = OrganizationAccess::usable($module, $this->access->published($module, $organization->id));
 
-        return new ModuleScope($module, $organization, $manifest, OrganizationAccess::apply($manifest, $published, $this->access->roles($organization->id)), $published);
+        $roles = $this->access->roles($organization->id);
+
+        return new ModuleScope($module, $organization, $manifest, OrganizationAccess::withoutTransition(OrganizationAccess::apply($manifest, $published, $roles), $module, $roles), $published);
     }
 
     public static function connected(ConnectedModule $module, string $organizationId): bool
@@ -50,7 +52,9 @@ final class ModulePeople
         $excluded = $this->assignments->pupilsOrGuardians($organizationId, $ids);
         $functions = RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('account_id', $ids)
             ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->where('valid_from', '<=', $now)
-            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now))->orderBy('id')->get()->groupBy('account_id');
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', $now))->orderBy('id')->get()
+            ->reject(fn (RoleAssignment $a): bool => isset($a->scopes['transition_case']))   // Rolle für ein einzelnes Kind: erfährt die Verwaltung eines Moduls nie (UT7)
+            ->groupBy('account_id');
         $own = ModuleAssignment::query()->where('organization_id', $organizationId)->where('module_id', $scope->module->id)->whereIn('account_id', $ids)
             ->whereIn('state', [ModuleAssignment::REQUESTED, ...ModuleAssignment::RUNNING])->where('valid_until', '>', $now)->orderBy('role')->get()->groupBy('account_id');
         $suspensions = RoleSuspension::query()->where('organization_id', $organizationId)->where('module_id', $scope->module->id)->whereIn('account_id', $ids)

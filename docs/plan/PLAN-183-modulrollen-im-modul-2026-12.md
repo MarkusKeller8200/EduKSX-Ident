@@ -100,6 +100,26 @@ zum Code sind behoben und je mit einem Test belegt. Der Bericht ist keine Freiga
 | 11 | Befehl nur auf Auftrag | Auftrag und Kürzel für jeden Schritt und jede Ansicht, dieselben Prüfungen, keine Sichtung von selbst | Im Test |
 | 12 | Auskunft ohne handelnde Personen | nur Angaben der auskunftgebenden Schule | Im Test |
 
+## Unabhängige Prüfung vom 28.12.2026
+
+Zweite Prüfung von Code und Datenschutz nach dem Merge von PR 235, nichts Blockierendes. «Im Test» heisst: behoben und mit
+automatischen Tests geprüft, ausser wo etwas anderes steht.
+
+| Nr. | Befund | Umsetzung | Status |
+| --- | --- | --- | --- |
+| A1 | Zwei gleichzeitige Bestätigungen: Die zweite überschrieb die erste | Bestätigen geht nur, solange der Antrag offen ist | Im Test |
+| A2 | Vergabe und Kontosperre konnten sich gegenseitig blockieren, die Sperre ging dabei verloren | gleiche Reihenfolge der Sperren (Konto, dann Sperrstand), die Meldung des Anmeldedienstes wird dreimal versucht. Der Wettlauf selbst ist nicht automatisch getestet | Im Test |
+| A3 | Beim Bestätigen einer Aussetzung galten die Grenzen aus VM11 nicht nochmals | Governance, fehlende Rolle und Beteiligung an einem offenen Vorgang werden neu geprüft; der Antrag selbst zählt dabei nicht mit | Im Test |
+| A4 | Die betroffene Person sah auf der Seite, wer gehandelt hat, und offene Anträge auf Aussetzen (VM12, VM14) | beides ausgeblendet. Im Protokoll der Schule steht die handelnde Person weiterhin, auch für betroffene Personen mit dem Recht, es zu lesen | Im Test |
+| A5 | Eine ausgesetzte Rolle stand gleichzeitig als «Gilt» da, bei ausgeschalteter Vergabe ebenso | Anzeige «Ausgesetzt» bzw. «Wirkt zurzeit nicht» | Im Test |
+| A6 | Der Zeitpunkt einer Aussetzung blieb in `assignment_token_ids` über Jahre lesbar | dort steht nun der Beginn der Zuweisung. Dass es einmal eine Aussetzung oder ein Ruhen gab, bleibt am Eintrag erkennbar | Im Test |
+| A7 | Bestätigt wurde auch, was sich seit dem Laden der Seite geändert hatte | die Seite schickt einen Prüfwert der gezeigten Rechte mit | Im Test |
+| A8 | Wer nur genehmigt, konnte Laufendes entziehen und Aussetzungen aufheben (VM9) | Entziehen braucht im Portal `assignments.revoke`, Aufheben `assignments.create`. Der Befehl zur Erprobung bleibt, wie er war | Im Test |
+| A9 | Anträge liessen sich bei ausgeschalteter Vergabe bestätigen | nur noch ablehnen | Im Test |
+| A10 | Darf die Person, die einen Schritt als zweite Person bestätigt hat, denselben Schritt sichten (VM13)? Das Konzept sagt es nicht ausdrücklich, heute ist es möglich | unverändert, von der projektverantwortlichen Person zu entscheiden | Offen |
+| A11 | Revision, Datenschutz und Informationssicherheit fehlten als Lesende in `DATENSCHUTZ.md` | ergänzt | Im Test |
+| A12 | Beim Sperren einer Zuweisung konnte gleichzeitig ihre Kennung im Token wechseln | zuerst den Sperrstand sperren. Der Wettlauf selbst ist nicht automatisch getestet | Im Test |
+
 ## Voraussetzungen vor dem Einschalten
 
 | Punkt | Wer | Status |

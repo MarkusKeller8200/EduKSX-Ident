@@ -27,7 +27,67 @@ use EduKSX\Core\Access\RoleMapping;
  */
 final class OrganizationAccess
 {
+    /** @var ?array<string, mixed> Zwischenspeicher, nur innerhalb von {@see remembering()} */
+    private ?array $memo = null;
+
     public function __construct(private readonly AccessRegister $register) {}
+
+    /**
+     * Für eine Anzeige mit vielen Zeilen: Manifeste, Freigaben und eigene Rollen nur einmal lesen. Nie um einen Schritt, der
+     * etwas ändert: Dort zählt immer der jetzige Stand.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $view
+     * @return T
+     */
+    public function remembering(callable $view): mixed
+    {
+        $this->memo = [];
+        try {
+            return $view();
+        } finally {
+            $this->memo = null;
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $read
+     * @return T
+     */
+    private function once(string $key, callable $read): mixed
+    {
+        if ($this->memo === null) {
+            return $read();
+        }
+        if (! array_key_exists($key, $this->memo)) {
+            $this->memo[$key] = $read();
+        }
+
+        return $this->memo[$key];
+    }
+
+    /**
+     * Funktionsrollen, die in einem Modul Rollen vergeben dürfen (#183, VM4), je Modul. Dieses Recht steht in keinem Manifest.
+     *
+     * @return array<string, list<string>>
+     */
+    public function granters(string $organizationId): array
+    {
+        return $this->once("granters|{$organizationId}", function () use ($organizationId): array {
+            $out = [];
+            foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
+                $manifest = $this->register->current($module)?->access;
+                if ($manifest !== null) {
+                    $out[$module->module_key] = AssignableRoles::granters($manifest, self::usable($module, $this->published($module, $organizationId)));
+                }
+            }
+
+            return $out;
+        });
+    }
 
     /**
      * Manifest, wie es für die Organisation gilt; null ohne freigegebene Fassung.
@@ -71,16 +131,18 @@ final class OrganizationAccess
      */
     public function all(string $organizationId): array
     {
-        $roles = $this->roles($organizationId);
-        $out = [];
-        foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
-            $manifest = $this->register->current($module)?->access;
-            if ($manifest !== null) {
-                $out[$module->module_key] = self::withoutTransition(self::apply($manifest, $this->published($module, $organizationId), $roles), $module, $roles);
+        return $this->once("all|{$organizationId}", function () use ($organizationId): array {
+            $roles = $this->roles($organizationId);
+            $out = [];
+            foreach (ConnectedModule::query()->active()->orderBy('module_key')->get() as $module) {
+                $manifest = $this->register->current($module)?->access;
+                if ($manifest !== null) {
+                    $out[$module->module_key] = self::withoutTransition(self::apply($manifest, $this->published($module, $organizationId), $roles), $module, $roles);
+                }
             }
-        }
 
-        return $out;
+            return $out;
+        });
     }
 
     /**
@@ -191,11 +253,13 @@ final class OrganizationAccess
      */
     public function roles(string $organizationId): array
     {
-        /** @var array<string, string> $roles */
-        $roles = OrganizationRole::query()->where('organization_id', strtolower($organizationId))->whereNull('archived_at')
-            ->orderBy('role_key')->pluck('parent', 'role_key')->all();
+        return $this->once("roles|{$organizationId}", function () use ($organizationId): array {
+            /** @var array<string, string> $roles */
+            $roles = OrganizationRole::query()->where('organization_id', strtolower($organizationId))->whereNull('archived_at')
+                ->orderBy('role_key')->pluck('parent', 'role_key')->all();
 
-        return $roles;
+            return $roles;
+        });
     }
 
     /**
@@ -247,7 +311,7 @@ final class OrganizationAccess
      * @param  array<string, string>  $roles
      * @return array<string, mixed>
      */
-    private static function withoutTransition(array $access, ConnectedModule $module, array $roles): array
+    public static function withoutTransition(array $access, ConnectedModule $module, array $roles): array
     {
         if ($module->module_key !== Transitions::MODULE) {
             $access['function_roles'] = array_filter((array) $access['function_roles'],

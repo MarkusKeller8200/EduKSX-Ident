@@ -15,19 +15,28 @@ export type ModuleRoleRow = {
     person: string;
     membership: string | null;
     state: string;
+    /** Zustand, wie er wirkt */
+    shown: string;
+    /** Prüfwert der gezeigten Rechte */
+    seen: string | null;
     from: string | null;
     until: string | null;
-    by: string;
+    /** null: Wer gehandelt hat, erfährt die betroffene Person nicht */
+    by: string | null;
     approved_by: string | null;
     reason: string | null;
     steps: ('approve' | 'reject' | 'withdraw')[];
     hint: string | null;
 };
 
-/** Zustand einer Rolle im Modul als Wort: gilt, ruht oder ausgesetzt. */
+/** Zustand einer Rolle im Modul als Wort: gilt, ruht, ausgesetzt oder zurzeit ohne Wirkung. */
 export function ModuleRoleState({ state }: { state: string }) {
     if (state === 'suspended') {
         return <Badge variant="warning">Ausgesetzt</Badge>;
+    }
+
+    if (state === 'off') {
+        return <Badge variant="outline">Wirkt zurzeit nicht</Badge>;
     }
 
     return state === 'resting' ? <Badge variant="warning">Ruht</Badge> : <Badge variant="success">Gilt</Badge>;
@@ -58,21 +67,22 @@ export function ModuleRoleCard({ row, named = false }: { row: ModuleRoleRow; /**
                                     row.person
                                 ) : null}
                             </span>
-                            {requested ? <PendingBadge>{suspension ? 'Aussetzen beantragt' : 'Wartet auf Bestätigung'}</PendingBadge> : <ModuleRoleState state={suspension ? 'suspended' : row.state} />}
+                            {requested ? <PendingBadge>{suspension ? 'Aussetzen beantragt' : 'Wartet auf Bestätigung'}</PendingBadge> : <ModuleRoleState state={row.shown} />}
                         </h3>
                         <p className="text-sm text-muted-foreground">
                             {row.from ? period(row) : `bis ${day(row.until)}`}
                             {row.reason ? `. Grund: ${row.reason}` : ''}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {requested ? 'Beantragt' : suspension ? 'Ausgesetzt' : 'Vergeben'} von {row.by}
+                            {requested ? 'Beantragt' : suspension ? 'Ausgesetzt' : 'Vergeben'}
+                            {row.by ? ` von ${row.by}` : ' von einer anderen Person'}
                             {row.approved_by ? `, bestätigt von ${row.approved_by}` : ''}
                         </p>
                         {row.state === 'resting' ? <p className="text-sm text-muted-foreground">Die Rolle hat seit der Vergabe weitergehende Rechte erhalten. Sie gilt erst wieder, wenn eine zweite Person sie bestätigt.</p> : null}
                     </div>
                     <div className="flex flex-wrap gap-2">
                         {row.steps.includes('approve') ? (
-                            <StepButton size="sm" url={`${url}/approve`} about={about}>
+                            <StepButton size="sm" url={`${url}/approve`} data={{ seen: row.seen }} about={about}>
                                 Bestätigen
                             </StepButton>
                         ) : null}

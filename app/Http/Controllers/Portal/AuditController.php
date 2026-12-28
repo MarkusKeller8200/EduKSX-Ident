@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Models\RoleAssignment;
 use App\Portal\PortalAudit;
 use App\Portal\PortalDates;
+use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Security\SecurityLogReader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,10 +32,11 @@ final class AuditController extends PortalController
             $query['to'] = Carbon::parse($filter['bis'], PortalDates::ZONE)->endOfDay()->utc();
         }
         $page = SecurityLogReader::page($this->context->organizationId(), $query, (int) ($filter['seite'] ?? 1));
+        $hidden = $this->singleCases($page['entries']);
         $this->context->record('audit.viewed', null, ['page' => $page['page'], 'filtered' => $query !== []]);
 
         return Inertia::render('school/audit', [
-            'entries' => array_map($this->entry(...), $page['entries']),
+            'entries' => array_map(fn (array $e): array => isset($hidden[$e['event_id']]) ? [...$this->entry($e), 'person' => null, 'role' => null] : $this->entry($e), $page['entries']),
             'page' => $page['page'],
             'more' => $page['more'],
             'filter' => ['art' => $filter['art'] ?? '', 'von' => $filter['von'] ?? '', 'bis' => $filter['bis'] ?? ''],
@@ -66,6 +70,30 @@ final class AuditController extends PortalController
     private static function time(string $at): string
     {
         return Carbon::parse($at, 'UTC')->setTimezone(PortalDates::ZONE)->format('d.m.Y H:i');
+    }
+
+    /**
+     * Einträge zu einer Rolle für ein einzelnes Kind: Person und Rolle sieht nur, wer Rollen vergibt, und die Person selbst
+     * (KONZEPT-IDENT UT7). Der Eintrag bleibt stehen, weil jede Vergabe im Protokoll steht (IA13).
+     *
+     * @param  list<array{event_id: string, target_type: string|null, target_id: string|null, details: array<array-key, mixed>}>  $entries
+     * @return array<string, true>
+     */
+    private function singleCases(array $entries): array
+    {
+        if ($this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)) {
+            return [];
+        }
+        $of = [];
+        foreach ($entries as $e) {
+            $id = $e['target_type'] === 'assignment' ? $e['target_id'] : ($e['details']['assignment_id'] ?? null);
+            if (is_string($id) && Str::isUuid($id)) {
+                $of[$e['event_id']] = strtolower($id);
+            }
+        }
+        $cases = RoleAssignment::query()->whereKey(array_values(array_unique($of)))->whereNotNull('scopes->transition_case')->where('account_id', '!=', $this->context->account()->id)->pluck('id')->flip();
+
+        return array_map(fn (): bool => true, array_filter($of, fn (string $id): bool => $cases->has($id)));
     }
 
     /**

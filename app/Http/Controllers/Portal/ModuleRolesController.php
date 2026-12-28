@@ -10,6 +10,7 @@ use App\Models\RoleSuspension;
 use App\Portal\PortalContext;
 use App\Portal\PortalModuleRoles;
 use App\Portal\PortalOperators;
+use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,15 +32,20 @@ final class ModuleRolesController extends PortalController
         ]);
     }
 
-    public function act(string $kind, string $id, string $action, ModuleRoles $roles): RedirectResponse
+    public function act(Request $request, string $kind, string $id, string $action, ModuleRoles $roles, PortalModuleRoles $view): RedirectResponse
     {
+        /** @var array{seen?: ?string} $data */
+        $data = $request->validate(['seen' => ['nullable', 'string', 'max:64']]);
         $row = $kind === 'zuweisung' ? $this->own(ModuleAssignment::class, $id) : $this->own(RoleSuspension::class, $id);
         $suspension = $row instanceof RoleSuspension;
 
-        return $this->attempt("module_role.{$action}", function () use ($row, $action, $roles, $suspension): string {
+        return $this->attempt("module_role.{$action}", function () use ($row, $action, $roles, $view, $suspension, $data): string {
+            if ($action === 'withdraw' && ! in_array($row->state, [ModuleAssignment::REQUESTED], true) && $row->account_id !== $this->context->account()->id && ! $view->mayWithdraw($row)) {
+                throw new ProblemException(403, 'portal_missing_right', 'Für diesen Schritt fehlt Ihnen das Recht.');
+            }
             $step = [$row, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL];
             match ($action) {
-                'approve' => $roles->approve(...$step),
+                'approve' => $roles->approve(...[...$step, (string) ($data['seen'] ?? '')]),
                 'reject' => $roles->reject(...$step),
                 default => $roles->withdraw(...$step),
             };

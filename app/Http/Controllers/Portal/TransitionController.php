@@ -84,7 +84,7 @@ final class TransitionController extends PortalController
                 $made = array_values(array_filter(array_column($rows, 'assignment')));
                 foreach ($made as $assignment) {
                     $this->context->record('assignment.granted', ['type' => 'assignment', 'id' => (string) $assignment->id],
-                        ['role' => $assignment->function_role, 'account_id' => $assignment->account_id, 'scopes' => array_keys($assignment->scopes)]);
+                        ['role' => $assignment->function_role, 'account_id' => $assignment->account_id, 'scopes' => array_values(array_diff(array_keys($assignment->scopes), ['transition_case']))]);
                 }
                 $this->context->record('transition.confirmed', ['type' => 'transition', 'id' => $transfer->transition_id],
                     ['received' => count($transfer->entries), 'selected' => count($rows), 'granted' => count($made)]);

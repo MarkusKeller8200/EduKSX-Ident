@@ -58,7 +58,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | Eintrag mit Code lässt sich nicht bestätigen | Knopf «Eintrag abweisen» verbraucht den Code (IA13), Abbrechen nicht | Im Test |
 | Person ohne Konto in Ident löst einen Code ein | geht nicht, Ident legt kein Konto an (UT6 verlangt ein bestätigtes Konto) | Im Test |
 | Rolle für ein einzelnes Kind (`transition_case`) | entsteht nur mit der Bestätigung im Portal, nie mit `ident:assign`: Die Kennung des Kindes gehört nicht in Befehle und Aufträge | Im Test |
-| Wer sieht, dass es eine solche Rolle gibt (UT7) | nur, wer an der aufnehmenden Schule Rollen vergibt, und die Person selbst. Revision, Datenschutz und Datenverantwortung sehen den Eintrag unter den Personen nicht, auch nicht im Filter nach Rolle | Im Test |
+| Wer sieht, dass es eine solche Rolle gibt (UT7) | nur, wer an der aufnehmenden Schule Rollen vergibt, und die Person selbst. Revision, Datenschutz und Datenverantwortung sehen den Eintrag unter den Personen nicht, auch nicht im Filter nach Rolle. Im Protokoll der Schule steht der Schritt für sie ohne Person und Rolle, und die Verwaltung eines Moduls erfährt davon nichts | Im Test |
 | Kennung des Kindes | steht nur im Token der Registry und in deren eigener Schnittstelle; Portal und `ident:assign list` nennen «Einzelner Schulwechsel» ohne Kennung | Im Test |
 | Schuljahr ändert sich nach dem Eröffnen | 422, nicht 409: Eine höhere Nummer würde den Widerspruch nicht lösen | Im Test |
 | Reihenfolge der Kennungen | ohne Bedeutung, gilt als gleicher Inhalt | Im Test |

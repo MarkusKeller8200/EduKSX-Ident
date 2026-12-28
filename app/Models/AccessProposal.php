@@ -35,6 +35,9 @@ class AccessProposal extends Model
 
     public const CONFIRMED = 'confirmed';
 
+    /** Nie gespeichert, nur aus {@see outcome()}: Der Antrag wartet auf eine zweite Person. */
+    public const REQUESTED = 'requested';
+
     public const REJECTED = 'rejected';
 
     public const LAPSED = 'lapsed';
@@ -44,6 +47,22 @@ class AccessProposal extends Model
     protected function casts(): array
     {
         return ['lapses' => 'integer', 'expires_at' => 'datetime'];
+    }
+
+    /** Was daraus wurde: Ein Antrag, den die zweite Person noch prüft oder abgelehnt hat, ist nicht übernommen (UE6). */
+    public function outcome(): string
+    {
+        return $this->state !== self::CONFIRMED ? $this->state : match ($this->assignment?->state) {
+            RoleAssignment::REQUESTED => self::REQUESTED,
+            RoleAssignment::REJECTED => self::REJECTED,
+            default => self::CONFIRMED,
+        };
+    }
+
+    /** @return BelongsTo<RoleAssignment, $this> */
+    public function assignment(): BelongsTo
+    {
+        return $this->belongsTo(RoleAssignment::class, 'assignment_id');
     }
 
     /**

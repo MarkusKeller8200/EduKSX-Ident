@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Access\AccessConfigurations;
 use App\Models\AccessConfiguration;
 use App\Models\Account;
 use App\Models\ModuleAssignment;
+use App\Models\RoleAssignment;
 use App\Models\RoleSuspension;
 use EduKSX\Core\Testing\FakeIdent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,9 +42,11 @@ class PortalModuleRolesTest extends TestCase
         return collect($this->get(self::PAGE)->assertOk()->inertiaProps('rows'))->firstWhere('id', $of->id) ?? $this->fail('Zeile fehlt');
     }
 
-    private function send(ModuleAssignment|RoleSuspension $row, string $action): string
+    /** @param  ?string  $seen  Prüfwert der gezeigten Rechte; null = der jetzt angezeigte */
+    private function send(ModuleAssignment|RoleSuspension $row, string $action, ?string $seen = null): string
     {
-        $response = $this->post(self::PAGE.'/'.($row instanceof ModuleAssignment ? 'zuweisung' : 'aussetzung')."/{$row->id}/{$action}")->assertRedirect();
+        $data = $action === 'approve' && $row instanceof ModuleAssignment ? ['seen' => $seen ?? $this->row($row)['seen']] : [];
+        $response = $this->post(self::PAGE.'/'.($row instanceof ModuleAssignment ? 'zuweisung' : 'aussetzung')."/{$row->id}/{$action}", $data)->assertRedirect();
 
         return (string) ($response->getSession()->get('error') ?? $response->getSession()->get('success'));
     }
@@ -90,6 +94,11 @@ class PortalModuleRolesTest extends TestCase
         $this->assertSame('längere Abwesenheit', $this->row($row)['reason']);
         $this->assertStringContainsString('ausgesetzt', $this->send($row, 'approve'));
         $this->assertSame(['reader'], $this->roles($this->teacher));
+        // wer nur bestätigt, hebt nicht auf (VM9)
+        $this->assertSame([], $this->row($row)['steps']);
+        $this->assertStringContainsString('fehlt Ihnen das Recht', $this->send($row, 'withdraw'));
+        $this->signIn($this->admin);
+        $this->assertSame(['withdraw'], $this->row($row)['steps']);
         $this->assertStringContainsString('aufgehoben', $this->send($row, 'withdraw'));
         $this->assertSame(['editor', 'reader'], $this->roles($this->teacher));
 
@@ -127,7 +136,7 @@ class PortalModuleRolesTest extends TestCase
         $row = $this->row($this->suspension($this->teacher));
         $this->assertNull($row['reason']);
         $this->assertSame([], $row['steps']);
-        $this->assertStringContainsString('genehmigende Stelle', $this->send($this->suspension($this->teacher), 'withdraw'));
+        $this->assertStringContainsString('fehlt Ihnen das Recht', $this->send($this->suspension($this->teacher), 'withdraw'));
 
         // nur genehmigend: kein Überblick über Laufendes
         $president = $this->staff('petra', 'Petra Präsidium', $this->schuleA);
@@ -140,6 +149,84 @@ class PortalModuleRolesTest extends TestCase
         $this->install($plain, 'ict.application_manager');
         $this->signIn($plain);
         $this->get(self::PAGE)->assertForbidden();
+    }
+
+    public function test_a_decision_counts_once_and_only_for_the_rights_shown(): void
+    {
+        $this->step('assign', $this->teacher, 'lead');
+        $row = $this->assignment($this->teacher, 'lead');
+        $this->signIn($this->admin);
+        $seen = (string) $this->row($row)['seen'];
+        $access = self::manifest();
+        $access['roles']['lead'][] = 'terms.edit';
+        $this->update($access);
+        $this->publish(app(AccessConfigurations::class)->draft($this->schuleA, $this->glossary, [], true, $this->admin, self::ORDER, 'test-op'), $this->owner);
+        $this->signIn($this->admin);
+        $this->assertNotSame($seen, $this->row($row)['seen']);
+        $this->assertStringContainsString('Rechte dieser Rolle haben sich geändert', $this->send($row, 'approve', $seen));
+        $this->assertStringContainsString('Rechte dieser Rolle haben sich geändert', $this->send($row, 'approve', ''));
+        $this->assertStringContainsString('gilt ab sofort', $this->send($row, 'approve'));
+        $decided = $row->refresh()->decided_at;
+        $this->travel(5)->seconds();
+        $this->assertStringContainsString('nichts mehr zu bestätigen', $this->send($row, 'approve'));
+        $this->assertEquals($decided, $row->refresh()->decided_at);
+    }
+
+    public function test_switched_off_granting_confirms_nothing_and_shows_what_counts(): void
+    {
+        $this->step('assign', $this->teacher, 'editor');
+        $this->step('assign', $this->teacher, 'lead');
+        config(['ident.module_roles.enabled' => false]);
+        $this->signIn($this->admin);
+        $lead = $this->row($this->assignment($this->teacher, 'lead'));
+        $this->assertSame(['reject'], $lead['steps']);
+        $this->assertStringContainsString('ausgeschaltet', $lead['hint']);
+        $this->assertStringContainsString('ausgeschaltet', $this->send($this->assignment($this->teacher, 'lead'), 'approve'));
+        $this->assertSame('off', $this->row($this->assignment($this->teacher))['shown']);
+        $this->signInOnly($this->teacher);
+        $this->assertSame(['off'], array_column($this->get('/portal')->inertiaProps('memberships.0.module_roles'), 'state'));
+    }
+
+    public function test_a_suspended_role_is_never_shown_as_valid(): void
+    {
+        $this->step('assign', $this->teacher, 'editor');
+        $this->assertSame('suspended', $this->step('suspend', $this->teacher, 'editor', 5));
+        $this->signIn($this->admin);
+        $this->assertSame('suspended', $this->row($this->assignment($this->teacher))['shown']);
+        $this->signInOnly($this->teacher);
+        $this->assertSame([['editor', 'suspended']], array_map(fn (array $r): array => [$r['role'], $r['state']], $this->get('/portal')->inertiaProps('memberships.0.module_roles')));
+    }
+
+    public function test_the_affected_person_never_reads_who_acted(): void
+    {
+        $this->step('assign', $this->teacher, 'editor');
+        $this->assertSame('requested', $this->step('suspend', $this->teacher, 'editor', 60));
+        $this->install($this->teacher, 'governance.data_owner');
+        $this->signIn($this->teacher);
+        $page = $this->page(self::PAGE, 'school/module-roles');
+        $this->assertStringNotContainsString('Gina Vergibt', (string) $page->getContent());
+        $this->assertSame([[$this->assignment($this->teacher)->id, null]], array_map(fn (array $r): array => [$r['id'], $r['by']], $page->inertiaProps('rows')), 'den offenen Antrag erfährt sie nicht');
+        $this->assertSame(['assigned'], array_column($page->inertiaProps('acts.0.steps'), 'kind'));
+        $this->signIn($this->owner);
+        $this->assertSame('Gina Vergibt', $this->row($this->assignment($this->teacher))['by']);
+    }
+
+    public function test_limits_of_suspending_count_again_when_it_is_confirmed(): void
+    {
+        $this->assertSame('requested', $this->step('suspend', $this->teacher, 'editor', 60));
+        $row = $this->suspension($this->teacher);
+        $this->signIn($this->owner);
+        // seither kann die Person über einen anderen offenen Antrag derselben handelnden Person entscheiden (VM11 d)
+        $this->step('assign', $this->staff('nora', 'Nora Neu', $this->schuleA), 'lead');
+        $office = $this->give($this->teacher, 'org_admin', $this->admin);
+        $this->assertStringContainsString('offenen Schritt', $this->send($row, 'approve'));
+        RoleAssignment::query()->whereKey($office)->update(['state' => RoleAssignment::REVOKED]);
+        // die Rolle fehlt inzwischen
+        RoleAssignment::query()->where('account_id', $this->teacher->id)->update(['state' => RoleAssignment::REVOKED]);
+        $this->assertStringContainsString('hat diese Rolle nicht', $this->send($row, 'approve'));
+        $this->assertSame(RoleSuspension::REQUESTED, $row->refresh()->state);
+        RoleAssignment::query()->where('account_id', $this->teacher->id)->where('function_role', 'pedagogy.teacher')->update(['state' => RoleAssignment::ACTIVE]);
+        $this->assertStringContainsString('ausgesetzt', $this->send($row, 'approve'), 'der Antrag selbst steht dem nie im Weg');
     }
 
     public function test_only_shown_steps_are_sighted(): void

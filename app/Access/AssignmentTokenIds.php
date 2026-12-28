@@ -3,7 +3,6 @@
 namespace App\Access;
 
 use App\Models\RoleAssignment;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -55,7 +54,8 @@ final class AssignmentTokenIds
         $organizationId = strtolower($assignment->organization_id);
         $this->changes->record($organizationId, 'assignment', 'revoked', self::of($id, $module), [$module]);
         $new = (string) Str::uuid7();
-        DB::table('assignment_token_ids')->updateOrInsert(['assignment_id' => $id, 'module' => $module], ['token_id' => $new, 'created_at' => Carbon::now()]);
+        // `created_at` ist der Beginn der Zuweisung: Wann jemand die Rolle ausgesetzt hat, soll hier nicht über Jahre stehen (VM14)
+        DB::table('assignment_token_ids')->updateOrInsert(['assignment_id' => $id, 'module' => $module], ['token_id' => $new, 'created_at' => $assignment->created_at ?? $assignment->valid_from]);
         if ($assignment->state === RoleAssignment::SUSPENDED) {
             $this->changes->record($organizationId, 'assignment', 'locked', $new, [$module]);   // die Sperre geht mit
         }

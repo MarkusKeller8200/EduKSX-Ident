@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Access\OrganizationAccess;
 use App\Accounts\DeletionRegister;
 use App\Accounts\RegisterGuard;
 use App\Instances\OperatorActor;
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(OrganizationAccess::class);   // eine je Anfrage: Listen lesen Manifeste und Freigaben nur einmal
         // Planer im Container (#144): Das Startskript nennt einen Kanal, der die Meldungen geplanter Befehle ins Protokoll
         // des Containers bringt. Zur Laufzeit gelesen, nicht aus dem Zwischenspeicher der Einstellungen: Ein Befehl über
         // `docker exec` hat den Kanal nicht und schreibt wie bisher nach stderr
@@ -130,7 +132,7 @@ class AppServiceProvider extends ServiceProvider
             'access_proposal_openings' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'order_reference' => $i, 'operator' => $i] + $timestamps,
             'access_proposal_transfers' => ['id' => $i, 'organization_id' => $i, 'instance_id' => $i, 'nonce' => $i, 'entries' => DataClass::Personal, 'expires_at' => $i] + $timestamps,
             'access_proposals' => ['id' => $i, 'organization_id' => $i, 'module_id' => $i, 'account_id' => $i, 'role' => $i, 'state' => $i, 'valid_until' => $i,
-                'lapses' => $i, 'expires_at' => $i] + $timestamps,
+                'lapses' => $i, 'assignment_id' => $i, 'expires_at' => $i] + $timestamps,
             'assignment_token_ids' => ['assignment_id' => $i, 'module' => $i, 'token_id' => $i, 'created_at' => $i],
             // Sperrstand (#36, E52): Versionen und Verlauf; `ref` ist bei Konten das `sub` (pseudonyme Kennung)
             'access_versions' => ['organization_id' => $i, 'module' => $i, 'security_version' => $i, 'floor_version' => $i] + $timestamps,

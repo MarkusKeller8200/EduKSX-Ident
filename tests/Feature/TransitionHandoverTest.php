@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Access\AccessRegister;
+use App\Access\ModulePeople;
 use App\Access\RoleAssignments;
 use App\Access\TransitionClaims;
 use App\Access\TransitionTransfers;
@@ -246,7 +247,17 @@ final class TransitionHandoverTest extends TestCase
             $this->signIn($reader);
             $this->assertSame([], $this->get($url)->assertOk()->inertiaProps('assignments'));
             $this->assertNotContains('transition.teacher', array_column($this->get('/portal/schule/personen')->inertiaProps('roleOptions'), 'value'));
+            if ($role === 'governance.auditor') {
+                // auch das Protokoll nennt dazu weder Person noch Rolle
+                $entries = collect($this->get('/portal/schule/protokoll')->assertOk()->inertiaProps('entries'));
+                $this->assertStringNotContainsString('transition.teacher', (string) $entries->toJson());
+                $this->assertStringNotContainsString('transition_case', (string) $entries->toJson());
+            }
         }
+        // die Rolle endet mit dem Kind: Die Verwaltung eines Moduls sieht die Person deswegen nie
+        $people = app(ModulePeople::class);
+        $scope = $people->scope(ConnectedModule::query()->where('module_key', 'registry')->sole(), $this->schuleA);
+        $this->assertSame([], $people->load($scope, [$this->lena->id])[$this->lena->id]->fromFunctions ?? []);
         $this->flushSession();
         $this->login('lena');
         $this->assertCount(1, $this->get('/portal')->inertiaProps('memberships.0.roles'));

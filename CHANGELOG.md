@@ -47,6 +47,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
   `2026_12_28_010000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
 
+### Behoben
+Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 und #183:
+- **Rollen im Modul (#183):** Ein Antrag lässt sich nur einmal, nur mit den gezeigten Rechten und nur bei eingeschalteter Vergabe
+  bestätigen; beim Bestätigen einer Aussetzung gelten alle Grenzen nochmals. Laufendes beendet nur, wer Rollen entziehen bzw. vergeben
+  darf. Betroffene sehen auf der Seite nicht, wer gehandelt hat, und eine ausgesetzte Rolle steht nie als gültig da. Eine Kontosperre
+  geht bei gleichzeitiger Vergabe nicht mehr verloren.
+- **Vorschläge aus Modulen (#159):** Das Recht, im Modul zu vergeben, zählt beim Vergleich mit. Ein Antrag bei der zweiten Person heisst
+  «Beantragt» statt «Übernommen». Rollen mit Grundlage fragen danach. Entscheide bleiben 5 Jahre im Protokoll und haben dort einen
+  eigenen Filter. Migration `2026_12_28_030000`: neue leere Spalte an `access_proposals`.
+- **Übertritt, einzelnes Kind (#37):** Auch das Protokoll der Schule und die Verwaltung eines Moduls verraten nicht mehr, wer eine solche
+  Rolle hat.
+
 ### Geändert
 - **`eduksx/core` 0.13.0 (#216):** Ident nimmt Steckbriefe mit den freiwilligen Schlüsseln `overview_roles` (Rechteübersicht) und
   `assignable_roles` (Rollen im Modul vergeben) an. Module ergänzen sie erst, wenn diese Fassung auf der Umgebung läuft. Keine Migration.

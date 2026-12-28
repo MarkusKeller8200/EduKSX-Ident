@@ -38,6 +38,15 @@ final readonly class ModuleScope
             AssignableRoles::rights($this->manifest, $this->published, $role));
     }
 
+    /** Prüfwert der Rechte einer Rolle: Bestätigt wird nur, was die Seite gezeigt hat. */
+    public function seen(string $role): string
+    {
+        $rights = AssignableRoles::rights($this->manifest, $this->published, $role);
+        sort($rights);
+
+        return hash('sha256', implode('|', $rights));
+    }
+
     /** Aussetzbar nur, wo die Schule die Vergabe im Modul freigegeben hat (VM16) und die Rolle es zulässt (VM11). */
     public function suspendable(string $role): bool
     {
