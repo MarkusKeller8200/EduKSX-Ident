@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Portal;
 use App\Access\AccessConfigurations;
 use App\Access\AccessRegister;
 use App\Access\AccessRole;
+use App\Access\AssignableRoles;
 use App\Access\OrganizationAccess;
 use App\Access\PlatformManifest;
+use App\Instances\AccountForms;
 use App\Models\AccessConfiguration;
 use App\Models\ConnectedModule;
 use App\Models\RoleAssignment;
@@ -71,6 +73,7 @@ final class ModulesController extends PortalController
                 'requested_by' => $this->actor($c->requested_by), 'own' => $c->requested_by === $this->context->account()->id, 'created_at' => PortalDates::show($c->created_at)])->all(),
             'accessRole' => AccessRole::name($manifest) === null ? null : ['released' => AccessRole::released($manifest, $published, $access->roles($id)), 'task' => $published->access_release['task'] ?? '',
                 'options' => array_values(array_map(fn (string $r): array => ['value' => $r, 'label' => $this->roles->label($r, $id)], array_filter($keys, fn (string $r): bool => AccessRole::releasable($manifest, $r, $access->roles($id)))))],
+            'assignable' => $this->assignable($current, $manifest, $published, $keys, $access->roles($id)),
         ]);
     }
 
@@ -79,20 +82,24 @@ final class ModulesController extends PortalController
         $current = $this->module($module);
         $data = $request->validate(['changes' => ['array', 'max:200'], 'changes.*' => ['nullable', 'array', 'max:50'], 'changes.*.*' => ['string', 'max:100'],
             'template' => ['array', 'max:200'], 'template.*' => ['string', 'max:120'], 'accept_update' => ['boolean'],
-            'access' => ['nullable', 'array'], 'access.for' => ['array', 'max:200'], 'access.for.*' => ['string', 'max:120'], 'access.task' => ['nullable', 'string', 'max:200'], 'access.confirmed' => ['boolean']]);
+            'access' => ['nullable', 'array'], 'access.for' => ['array', 'max:200'], 'access.for.*' => ['string', 'max:120'], 'access.task' => ['nullable', 'string', 'max:200'], 'access.confirmed' => ['boolean'],
+            'assignable' => ['nullable', 'array'], 'assignable.roles' => ['array', 'max:200'], 'assignable.roles.*' => ['string', 'max:100'], 'assignable.granters' => ['array', 'max:200'],
+            'assignable.granters.*' => ['string', 'max:120'], 'assignable.task' => ['nullable', 'string', 'max:200'], 'assignable.confirmed' => ['boolean']]);
         $access = isset($data['access']) ? ['for' => array_values($data['access']['for'] ?? []), 'task' => (string) ($data['access']['task'] ?? ''), 'confirmed' => (bool) ($data['access']['confirmed'] ?? false)] : null;
+        $assignable = isset($data['assignable']) ? ['roles' => array_values($data['assignable']['roles'] ?? []), 'granters' => array_values($data['assignable']['granters'] ?? []),
+            'task' => (string) ($data['assignable']['task'] ?? ''), 'confirmed' => (bool) ($data['assignable']['confirmed'] ?? false)] : null;
         $changes = array_map(fn (?array $roles): array => array_values($roles ?? []), $data['changes'] ?? []);
         foreach ($data['template'] ?? [] as $role) {
             $changes[$role] = null;
         }
         $created = null;
-        $response = $this->attempt('config.draft', function () use ($current, $configurations, $changes, $data, $access, &$created): string {
+        $response = $this->attempt('config.draft', function () use ($current, $configurations, $changes, $data, $access, $assignable, &$created): string {
             $this->assertMay(AccessAdministration::MAPPINGS_UPDATE);
-            if ($changes === [] && $access === null && ! ($data['accept_update'] ?? false)) {
+            if ($changes === [] && $access === null && $assignable === null && ! ($data['accept_update'] ?? false)) {
                 throw new ProblemException(422, 'nothing_changed', 'Es ist nichts geändert.');
             }
-            DB::transaction(function () use ($current, $configurations, $changes, $data, $access, &$created): void {
-                $draft = $configurations->draft($this->context->organization(), $current, $changes, (bool) ($data['accept_update'] ?? false), $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL, $access);
+            DB::transaction(function () use ($current, $configurations, $changes, $data, $access, $assignable, &$created): void {
+                $draft = $configurations->draft($this->context->organization(), $current, $changes, (bool) ($data['accept_update'] ?? false), $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL, $access, $assignable);
                 $configurations->validate($draft, $draft->order_reference, PortalOperators::SCHOOL);
                 $this->log('draft', $draft);
                 $created = $draft->id;
@@ -127,6 +134,8 @@ final class ModulesController extends PortalController
             'module' => ['key' => $module->module_key, 'name' => PortalRoles::moduleName($module)],
             'impact' => $impact === null ? null : ['approval' => $impact['approval'] || $current->needs_approval, 'access' => array_map(fn (array $roles): array => array_map(fn (string $r): string => $this->roles->label($r, $id), $roles), $impact['access']),
                 'task' => $current->access_release['task'] ?? null, 'updates' => $this->updates($impact['updates'], $manifest),
+                'assignable' => [...$impact['assignable'], 'granters_gained' => $this->names($impact['assignable']['granters_gained']), 'granters_lost' => $this->names($impact['assignable']['granters_lost']),
+                    'task' => $current->assignable_release['task'] ?? null],
                 'roles' => array_map(fn (string $role, array $change): array => ['role' => $this->roles->label($role, $id), 'gained' => self::labels($manifest, $change['gained']), 'lost' => self::labels($manifest, $change['lost']),
                     'people' => $this->holders($role)], array_keys($impact['roles']), $impact['roles'])],
             'outdated' => $outdated,
@@ -159,6 +168,38 @@ final class ModulesController extends PortalController
 
             return $step[0];
         });
+    }
+
+    /**
+     * Freigabe der Vergabe im Modul (#183, VM3, VM4): Welche Rollen lassen sich dort vergeben, und wer darf es? Null, wo es
+     * nichts zu zeigen gibt.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @param  list<string>  $functions
+     * @param  array<string, string>  $own
+     * @return array{roles: list<string>, granters: list<string>, task: string, role_options: list<array{value: string, label: string}>, granter_options: list<array{value: string, label: string}>}|null
+     */
+    private function assignable(ConnectedModule $module, array $manifest, ?AccessConfiguration $published, array $functions, array $own): ?array
+    {
+        $release = $published?->assignable_release;
+        $marked = AssignableRoles::enabled() && AccountForms::knowsSchool($module) ? (AssignableRoles::marked($manifest) ?? []) : [];
+        if ($release === null && $marked === []) {
+            return null;
+        }
+
+        return ['roles' => $release['roles'] ?? [], 'granters' => $release['granters'] ?? [], 'task' => $release['task'] ?? '',
+            'role_options' => array_map(fn (string $r): array => ['value' => $r, 'label' => $r], array_values(array_unique([...$marked, ...$release['roles'] ?? []]))),
+            'granter_options' => array_map(fn (string $r): array => ['value' => $r, 'label' => $this->roles->label($r, $this->context->organizationId())],
+                array_values(array_unique([...array_filter($functions, fn (string $r): bool => AssignableRoles::mayGrant($r, $own)), ...$release['granters'] ?? []])))];
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @return list<string>
+     */
+    private function names(array $roles): array
+    {
+        return array_map(fn (string $r): string => $this->roles->label($r, $this->context->organizationId()), $roles);
     }
 
     private function log(string $action, AccessConfiguration $c): void

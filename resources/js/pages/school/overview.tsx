@@ -5,7 +5,7 @@ import Numbers from '@/components/numbers';
 import { PageBand, PageSection } from '@/components/page-layout';
 import { FOCUS_RING } from '@/lib/focus';
 
-type Counts = Record<'proposed' | 'requests' | 'configurations' | 'reviews' | 'members' | 'invitations', number | null>;
+type Counts = Record<'proposed' | 'requests' | 'configurations' | 'module_roles' | 'reviews' | 'members' | 'invitations', number | null>;
 
 /** Nur Zahlen, keine Namen: Die Übersicht steht oft offen auf einem Bildschirm. */
 export default function Overview({ counts, admins }: { counts: Counts; admins: number | null }) {
@@ -13,6 +13,7 @@ export default function Overview({ counts, admins }: { counts: Counts; admins: n
     const todo = [
         { label: 'Zugehörigkeiten bestätigen', value: counts.proposed, href: '/portal/schule/personen?status=proposed' },
         { label: 'Anträge entscheiden', value: requests, href: '/portal/schule/antraege' },
+        { label: 'Rollen im Modul prüfen', value: counts.module_roles, href: '/portal/schule/modulrollen' },
         { label: 'Rollen überprüfen', value: counts.reviews, href: '/portal/schule/ueberpruefung' },
     ].filter((item) => item.value !== null);
     const stock = [

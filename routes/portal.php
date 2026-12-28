@@ -7,6 +7,7 @@ use App\Http\Controllers\Portal\ImportController;
 use App\Http\Controllers\Portal\InfoController;
 use App\Http\Controllers\Portal\InvitationsController;
 use App\Http\Controllers\Portal\LoginController;
+use App\Http\Controllers\Portal\ModuleRolesController;
 use App\Http\Controllers\Portal\ModulesController;
 use App\Http\Controllers\Portal\OperatorController;
 use App\Http\Controllers\Portal\OperatorModulesController;
@@ -83,6 +84,13 @@ Route::prefix('schule')->group(function () use ($module, $right) {
     Route::get('zuordnungen/{configuration}', [ModulesController::class, 'configuration'])->middleware($right(AccessAdministration::MAPPINGS_READ, AccessAdministration::APPROVALS_REVIEW))
         ->whereUuid('configuration')->name('config');
     Route::get('antraege', [AssignmentsController::class, 'requests'])->middleware($right(AccessAdministration::APPROVALS_REVIEW))->name('requests');
+    // Im Modul vergebene Rollen (#183): Wer welchen Schritt darf, prüft App\Access\ModuleRoles
+    Route::middleware($right(AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW))->group(function () use ($module) {
+        Route::get('modulrollen', [ModuleRolesController::class, 'index'])->name('module-roles');
+        Route::post('modulrollen/{kind}/{id}/{action}', [ModuleRolesController::class, 'act'])->whereIn('kind', ['zuweisung', 'aussetzung'])->whereUuid('id')
+            ->whereIn('action', ['approve', 'reject', 'withdraw'])->name('module-roles.act');
+        Route::post('modulrollen/{module}/sichten', [ModuleRolesController::class, 'sight'])->where('module', $module)->name('module-roles.sight');
+    });
     Route::get('ueberpruefung', [AssignmentsController::class, 'reviews'])->middleware($right(AccessAdministration::REVIEWS_MANAGE))->name('reviews');
     Route::get('protokoll', [AuditController::class, 'index'])->middleware($right(AccessAdministration::AUDIT_READ))->name('audit');
 

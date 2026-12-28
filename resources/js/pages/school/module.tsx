@@ -20,11 +20,12 @@ type Props = {
     waiting: { title: string; items: string[] }[];
     drafts: Draft[];
     accessRole: { released: string[]; task: string; options: Option[] } | null;
+    assignable: { roles: string[]; granters: string[]; task: string; role_options: Option[]; granter_options: Option[] } | null;
 };
 /** Vorgesehene Änderung je Rolle; `null` = zurück zur Vorlage. */
 type Changes = Record<string, string[] | null>;
 
-export default function Module({ module, moduleRoles, rows, waiting, drafts, accessRole }: Props) {
+export default function Module({ module, moduleRoles, rows, waiting, drafts, accessRole, assignable }: Props) {
     const { may, fresh } = useRights();
     const { busy, send } = useSend();
     const [changes, setChanges] = useState<Changes>({});
@@ -172,6 +173,7 @@ export default function Module({ module, moduleRoles, rows, waiting, drafts, acc
                 </Collapsible>
             </PageSection>
             {accessRole ? <Access access={accessRole} editable={editable && changed === 0} url={url} /> : null}
+            {assignable ? <Assignable release={assignable} editable={editable && changed === 0} url={url} /> : null}
             {editing ? (
                 <EditDialog
                     row={editing}
@@ -276,6 +278,55 @@ function Access({ access, editable, url }: { access: NonNullable<Props['accessRo
                     ) : null}
                     <div>
                         <Button disabled={!fresh || same || (added && (!confirmed || task.trim() === ''))} loading={busy} onClick={() => void send(url, { access: { for: roles, task, confirmed } })}>
+                            Entwurf speichern
+                        </Button>
+                    </div>
+                </>
+            )}
+        </PageSection>
+    );
+}
+
+/** Welche Rollen sich im Modul vergeben lassen und wer das darf. Jede Erweiterung genehmigt eine zweite Person. */
+function Assignable({ release, editable, url }: { release: NonNullable<Props['assignable']>; editable: boolean; url: string }) {
+    const { fresh } = useRights();
+    const { busy, send } = useSend();
+    const [roles, setRoles] = useState(release.roles);
+    const [granters, setGranters] = useState(release.granters);
+    const [task, setTask] = useState(release.task);
+    const [confirmed, setConfirmed] = useState(false);
+    const label = (role: string): string => release.granter_options.find((option) => option.value === role)?.label ?? role;
+    const added = roles.some((role) => !release.roles.includes(role)) || granters.some((role) => !release.granters.includes(role));
+    const same = !added && roles.length === release.roles.length && granters.length === release.granters.length;
+    const half = (roles.length === 0) !== (granters.length === 0);
+
+    return (
+        <PageSection
+            title="Rollen im Modul vergeben"
+            columns={1}
+            description={<p>Personen mit einer der gewählten Funktionen dürfen die freigegebenen Rollen direkt im Modul vergeben und aussetzen. Sie bestätigen jeden Schritt mit Passkey. Nehmen Sie eine Rolle heraus, enden ihre Vergaben im Modul.</p>}
+        >
+            {!editable ? (
+                <p className="text-sm">{release.roles.length === 0 ? 'Für keine Rolle freigegeben.' : `Vergebbar: ${release.roles.join(', ')}. Vergeben dürfen: ${release.granters.map(label).join(', ')}.`}</p>
+            ) : (
+                <>
+                    <MultiSelect label="Vergebbare Rollen" options={release.role_options} value={roles} onChange={setRoles} placeholder="Rollen wählen" />
+                    <MultiSelect label="Vergeben dürfen" options={release.granter_options} value={granters} onChange={setGranters} placeholder="Funktionen wählen" />
+                    {added ? (
+                        <>
+                            <Field label="Wofür braucht die Schule das?" hint="Die Aufgabe in einem Satz, ohne Namen." required>
+                                <Input value={task} maxLength={200} onChange={(e) => setTask(e.target.value)} />
+                            </Field>
+                            <Checkbox
+                                label="Folgenabschätzung, Verzeichnis und Datenschutzhinweis sind nachgeführt, die Mitarbeitenden sind informiert, und der Vertrag ist geprüft."
+                                checked={confirmed}
+                                onChange={(e) => setConfirmed(e.target.checked)}
+                            />
+                        </>
+                    ) : null}
+                    {half ? <p className="text-sm text-muted-foreground">Wählen Sie mindestens eine Rolle und eine Funktion, oder leeren Sie beides.</p> : null}
+                    <div>
+                        <Button disabled={!fresh || same || half || (added && (!confirmed || task.trim() === ''))} loading={busy} onClick={() => void send(url, { assignable: { roles, granters, task, confirmed } })}>
                             Entwurf speichern
                         </Button>
                     </div>

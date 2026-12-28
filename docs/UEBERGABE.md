@@ -44,7 +44,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (`transition_case`) wartet auf eduksx/core 0.13.0 (#216), [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #214 | 0.5.0 | Erledigt 🟢 | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), nur mit automatischen Tests geprüft. Issue geschlossen am 28.12.2026 |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
-| #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
+| #183 | 0.5.0 | Im Test | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30), samt Seite «Rollen im Modul» im Portal; löst PR 195 ab; ab Werk aus, nur mit automatischen Tests geprüft. Wahl W1–W21 und Nachweis der Sitzung vorläufig in KONZEPT-ROLLEN VM22 und VM23, Bestätigung offen; Aussetzen mit eigenem Schalter bis zum Beleg auf test; [Plan](plan/PLAN-183-modulrollen-im-modul-2026-12.md), BETRIEB §9d |
 | #159 | 0.7.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
 | #160 | 0.7.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #216 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.13.0: Manifest-Schlüssel `overview_roles`, `assignable_roles`; Schalter `IDENT_…` mit `off`/`no` gelten als aus. Offen: Werte auf test und prod vergleichen, ausrollen, danach Glossary und Registry melden |
@@ -97,7 +97,8 @@ Auftrag: alles aus 0.5.0 umsetzen, dazu möglichst alles, worauf andere Module w
 
 | Punkt | Status |
 |---|---|
-| #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung | Im Test |
+| #216 Umstieg auf Core 0.13.0; `security_log` abgeglichen, keine Abweichung; gemergt mit PR 234 | Im Test |
+| #183 Rollen im Modul: Stand aus PR 195 übernommen, Seite im Portal und Freigabe durch die Schule ergänzt; Wahl W1–W25 und VM22, VM23 sind zu bestätigen | Im Test |
 | #214 in dieser Übergabe auf Erledigt gesetzt | Erledigt 🟢 |
 
 ### Sitzung 28.12.2026 – Versionen abschliessen und nächste planen

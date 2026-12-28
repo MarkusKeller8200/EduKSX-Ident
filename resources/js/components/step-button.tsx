@@ -7,7 +7,7 @@ import { useSend } from '@/lib/send';
 
 type Props = Omit<ButtonProps, 'onClick' | 'loading' | 'type'> & {
     url: string;
-    data?: Record<string, string | boolean | null | number[]>;
+    data?: Record<string, string | boolean | null | number[] | string[]>;
     /** Rückfrage vor Schritten mit Folgen */
     confirm?: { title: string; text: ReactNode; label: string; destructive?: boolean };
     /** Zusatz für Bildschirmleser, wenn derselbe Knopf mehrmals vorkommt: «Genehmigen: Klassenlehrperson, Anna Muster» */

@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
  */
 final class AccessNotices
 {
-    public const KINDS = ['granted', 'withdrawn', 'min_staffing', 'review_due', 'review_overdue', 'review_escalated'];
+    public const KINDS = ['granted', 'withdrawn', 'min_staffing', 'review_due', 'review_overdue', 'review_escalated', 'module_roles', 'module_roles_limit'];
 
     public const REPEAT_DAYS = 30;
 
@@ -115,6 +115,29 @@ final class AccessNotices
 
         return DB::table('access_notices')->insert(['id' => (string) Str::uuid7(), 'organization_id' => $organizationId,
             'kind' => 'review_due', 'reviews_open' => $count, 'created_at' => Carbon::now()]);
+    }
+
+    /**
+     * Schritte aus einem Modul zu sichten (#183, VM13): je Organisation höchstens ein offener Auftrag. Die Anzahl zeigt
+     * `ident:module-role`; Namen stehen nie darin.
+     */
+    public function moduleRolesOpen(string $organizationId): void
+    {
+        $this->once($organizationId, 'module_roles');
+    }
+
+    /** Höchstzahl der Aussetzungen eines Tages erreicht (VM10), ohne Angabe der Person. */
+    public function moduleRoleLimit(string $organizationId): void
+    {
+        $this->once($organizationId, 'module_roles_limit');
+    }
+
+    private function once(string $organizationId, string $kind): void
+    {
+        $organizationId = strtolower($organizationId);
+        if (DB::table('access_notices')->where('organization_id', $organizationId)->where('kind', $kind)->whereNull('done_at')->doesntExist()) {
+            DB::table('access_notices')->insert(['id' => (string) Str::uuid7(), 'organization_id' => $organizationId, 'kind' => $kind, 'created_at' => Carbon::now()]);
+        }
     }
 
     /** Auftrag erledigt: nur mit Versandreferenz und Kürzel, Eintrag im Sicherheitsprotokoll (C8). */

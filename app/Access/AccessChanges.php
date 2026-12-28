@@ -132,7 +132,8 @@ final class AccessChanges
         }
         if ($released) {
             // leere Gruppen als Objekt, nicht als Liste
-            $state['released'] = ['roles' => (object) array_map(fn (array $abilities): object => (object) $abilities, $configuration['released'])];
+            $state['released'] = ['roles' => (object) array_map(fn (array $abilities): object => (object) $abilities, $configuration['released']),
+                ...($configuration['assignable'] === null ? [] : ['assignable_roles' => $configuration['assignable']])];
         }
 
         return $state;
@@ -188,7 +189,7 @@ final class AccessChanges
      * Version der Berechtigungskonfiguration für den Sperrstand (R30; ohne Manifest «none») und der freigegebene Stand
      * dazu, beides aus demselben Lesevorgang (#166, FS2).
      *
-     * @return array{version: string, released: array<string, array<string, string>>}
+     * @return array{version: string, released: array<string, array<string, string>>, assignable: list<string>|null} assignable: null, solange das Modul die Angabe nicht kennt (#183, VM20)
      */
     private function configuration(?string $organizationId, string $module): array
     {
@@ -196,13 +197,14 @@ final class AccessChanges
         if ($connected !== null && $organizationId !== null) {
             $snapshot = $this->access->snapshot($connected, $organizationId);
 
-            return ['version' => $snapshot['version'] ?? 'none', 'released' => $snapshot['released'] ?? []];
+            return ['version' => $snapshot['version'] ?? 'none', 'released' => $snapshot['released'] ?? [],
+                'assignable' => AssignableRoles::shown($snapshot['access'] ?? null) ? $snapshot['assignable'] ?? [] : null];
         }
         // Plattformrollen stehen nur im Manifest; keine Schule passt sie an (R45)
         $manifest = $connected === null ? null : app(AccessRegister::class)->current($connected);
 
-        return $manifest === null ? ['version' => 'none', 'released' => []]
-            : ['version' => $manifest->fingerprint, 'released' => OrganizationAccess::releasedPlatform($manifest->access)];
+        return $manifest === null ? ['version' => 'none', 'released' => [], 'assignable' => null]
+            : ['version' => $manifest->fingerprint, 'released' => OrganizationAccess::releasedPlatform($manifest->access), 'assignable' => null];
     }
 
     private function next(?string $organizationId, string $module, Carbon $now): int

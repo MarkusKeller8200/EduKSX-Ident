@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, CardContent, CardHeader, EmptyState } from 
 import { School } from '@eduksx/ui/lucide';
 import Layout from '@/components/layout';
 import { PageBand, PageSection } from '@/components/page-layout';
+import { ModuleRoleState } from '@/components/module-roles';
 import { AssignmentState, MemberState, period } from '@/components/roles';
 import { day } from '@/lib/format';
 import { FOCUS_RING } from '@/lib/focus';
@@ -16,6 +17,7 @@ type Row = {
     source: string;
     since: string | null;
     roles: { id: string; label: string; state: string; future: boolean; from: string | null; until: string | null }[];
+    module_roles: { id: string; module: string; role: string; state: string; from: string | null; until: string | null }[];
     manages: boolean;
     enabled: boolean;
     current: boolean;
@@ -77,6 +79,22 @@ export default function Home({ memberships, transitions, claims }: { memberships
                                             ))}
                                         </ul>
                                     )}
+                                    {row.module_roles.length > 0 ? (
+                                        <div>
+                                            <h3 className="text-sm font-semibold">Im Modul vergeben oder ausgesetzt</h3>
+                                            <ul className="flex flex-col divide-y divide-border">
+                                                {row.module_roles.map((role) => (
+                                                    <li key={role.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                                                        <span>
+                                                            {role.role} in {role.module}
+                                                            <span className="block text-sm text-muted-foreground">{period(role)}</span>
+                                                        </span>
+                                                        <ModuleRoleState state={role.state} />
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ) : null}
                                     {row.notice ? (
                                         <a href={row.notice} target="_blank" rel="noreferrer" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
                                             Datenschutzhinweis der Schule

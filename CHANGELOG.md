@@ -27,6 +27,16 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   stehen allein an einer eigenen Instanz der Registry, ihr Token gilt höchstens 90 Tage. `ident:instance configure --return=<Adresse>`.
   Migration `2026_12_28_000000`: Tabellen `transition_claims` und `transition_transfers`, neue leere Spalten an `role_assignments` und
   `module_instances`.
+- **Rollen eines Moduls im Modul vergeben (#183, Architektur KONZEPT-ROLLEN §8m):** Wer an einer Schule dazu berechtigt ist,
+  gibt, entzieht und setzt Rollen eines Moduls dort aus, wo gearbeitet wird; geprüft und gespeichert wird in Ident. Jeder
+  Schritt braucht den Passkey auf einer Seite von Ident (`/rollen/…`), weitreichende Rollen zusätzlich eine zweite Person.
+  Welche Rollen das sind, kennzeichnet das Modul (`access.assignable_roles`) und gibt die Schule frei
+  (`ident:access-config draft --assignable=…`). Neu: `POST /api/v1/access/module-roles/people` und `…/steps`,
+  `ident:module-role`. Im Portal: Seite «Rollen im Modul» (bestätigen, ablehnen, beenden, sichten), Freigabe auf der Seite des
+  Moduls, Angaben bei der Person und im eigenen Bereich. Die Abfrage gelingt nur innert 15 Minuten nach einer
+  Lieferung an die handelnde Person (VM22). **Ab Werk aus** (`IDENT_MODULE_ROLES`, Aussetzen eigens mit
+  `IDENT_MODULE_ROLES_SUSPENDING`), Voraussetzungen in BETRIEB §9d. Migration
+  `2026_12_28_010000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
 
 ### Geändert
 - **`eduksx/core` 0.13.0 (#216):** Ident nimmt Steckbriefe mit den freiwilligen Schlüsseln `overview_roles` (Rechteübersicht) und

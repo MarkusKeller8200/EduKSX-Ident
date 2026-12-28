@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\TransitionClaim;
 use App\Portal\PortalDates;
+use App\Portal\PortalModuleRoles;
 use App\Portal\PortalRights;
 use App\Portal\PortalSession;
 use Illuminate\Http\RedirectResponse;
@@ -31,8 +32,10 @@ final class HomeController extends PortalController
         $confirmed = $memberships->where('status', Membership::CONFIRMED)->pluck('organization_id')->all();
         $organizations = Organization::query()->whereKey($assignments->keys()->diff($confirmed)->all())->orderBy('name')->get();
 
+        $moduleRoles = PortalModuleRoles::own($account);
+
         return Inertia::render('home', [
-            'memberships' => $memberships->map(function (Membership $m) use ($account, $rights, $assignments, $session): array {
+            'memberships' => $memberships->map(function (Membership $m) use ($account, $rights, $assignments, $session, $moduleRoles): array {
                 /** @var Organization $organization */
                 $organization = $m->organization;
                 $manages = $rights->of($account, $organization) !== [];
@@ -41,6 +44,7 @@ final class HomeController extends PortalController
                     'roles' => ($assignments[$organization->id] ?? collect())->map(fn (RoleAssignment $a): array => ['id' => $a->id,
                         'label' => $this->roles->label($a->function_role, (string) $organization->id), 'state' => $a->state,
                         'future' => $a->valid_from > now(), 'from' => PortalDates::show($a->valid_from), 'until' => PortalDates::lastDay($a->valid_until)])->values()->all(),
+                    'module_roles' => $moduleRoles[$organization->id] ?? [],
                     'manages' => $manages, 'enabled' => $organization->portal_enabled_at !== null, 'current' => $session->organizationId() === $organization->id,
                     'notice' => $organization->privacy_notice_url];
             })->all(),

@@ -2,6 +2,7 @@
 
 namespace App\Passkeys;
 
+use App\Access\ModuleRoleUpkeep;
 use App\Access\OrganizationAccess;
 use App\Access\PlatformAssignments;
 use App\Access\RoleAssignments;
@@ -31,7 +32,7 @@ final class PasskeyDuty
     public const PRIVILEGED_DAYS = 7;
 
     public function __construct(private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments,
-        private readonly PlatformAssignments $platform) {}
+        private readonly PlatformAssignments $platform, private readonly ModuleRoleUpkeep $moduleRoles) {}
 
     public function required(Account $account): bool
     {
@@ -86,6 +87,7 @@ final class PasskeyDuty
                     $since[] = $at instanceof CarbonInterface ? $at : $membership->since();
                 }
             }
+            $since[] = $this->moduleRoles->privilegedSince($account, $membership->organization_id);   // im Modul vergeben (#183)
             foreach ($this->assignments->effective($account, $membership->organization_id) as $assignment) {
                 $manifests ??= $this->access->all($membership->organization_id);
                 if ($assignment->function_role === 'org_admin' || $this->grantsProtected($assignment, $manifests)) {

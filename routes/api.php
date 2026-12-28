@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AccessStaffingController;
 use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
+use App\Http\Controllers\Api\ModuleRolesController;
 use App\Http\Controllers\Api\TransitionController;
 use App\Http\Controllers\Api\TransitionHandoverController;
 use App\Http\Controllers\Zitadel\ClaimsController;
@@ -48,4 +49,11 @@ Route::middleware(['eduksx.service-token:ident:transitions.assign', 'ident.insta
     Route::post('assignments', [TransitionHandoverController::class, 'transfer']);
     Route::get('assignments', [TransitionHandoverController::class, 'assignments']);
     Route::delete('assignments/{assignment}', [TransitionHandoverController::class, 'endAssignment']);
+});
+
+// Rollen eines Moduls im Modul vergeben (#183, KONZEPT-ROLLEN §8m VM7, VM8): Personen abfragen, Schritt anstossen, Ergebnis holen
+Route::prefix('v1/access/module-roles')->middleware(['eduksx.service-token:ident:access.module_roles', 'ident.instance'])->group(function () {
+    Route::post('people', [ModuleRolesController::class, 'people']);
+    Route::post('steps', [ModuleRolesController::class, 'start']);
+    Route::get('steps/{step}', [ModuleRolesController::class, 'result'])->whereUuid('step');
 });

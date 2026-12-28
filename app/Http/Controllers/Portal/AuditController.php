@@ -74,7 +74,7 @@ final class AuditController extends PortalController
      */
     private function entry(array $e): array
     {
-        $account = $e['details']['account_id'] ?? null;
+        $account = $e['details']['account_id'] ?? ($e['target_type'] === 'account' ? $e['target_id'] : null);
         $role = $e['details']['role'] ?? null;
 
         return ['id' => $e['event_id'], 'at' => self::time($e['occurred_at']), 'action' => PortalAudit::label($e['action']),

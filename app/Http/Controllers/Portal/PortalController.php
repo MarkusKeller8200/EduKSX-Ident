@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Access\ModuleRoleRefused;
 use App\Models\Account;
 use App\Models\FirstAdminRequest;
 use App\Models\Membership;
@@ -35,8 +36,12 @@ abstract class PortalController
     {
         try {
             $message = $step();
-        } catch (ProblemException|ModuleRejected $e) {
-            $this->context->record('refused', null, ['step' => $name, 'cause' => $e instanceof ProblemException ? $e->problemCode : 'module_rejected'], 'denied');
+        } catch (ProblemException|ModuleRejected|ModuleRoleRefused $e) {
+            $this->context->record('refused', null, ['step' => $name, 'cause' => match (true) {
+                $e instanceof ProblemException => $e->problemCode,
+                $e instanceof ModuleRoleRefused => $e->cause,
+                default => 'module_rejected',
+            }], 'denied');
 
             return back(303)->with('error', PortalMessage::clean($e->getMessage()));
         } catch (StaleModel|QueryException|DeadlockException $e) {

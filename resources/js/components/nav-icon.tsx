@@ -1,4 +1,4 @@
-import { Blocks, ClipboardCheck, FileUp, History, House, Inbox, Info, LayoutDashboard, LogIn, Map, Send, Settings, ShieldCheck, School, Users, Wrench } from '@eduksx/ui/lucide';
+import { Blocks, ClipboardCheck, FileUp, History, House, Inbox, Info, LayoutDashboard, LogIn, Map, Send, Settings, ShieldCheck, School, UserCog, Users, Wrench } from '@eduksx/ui/lucide';
 
 const ICONS = {
     home: House,
@@ -8,6 +8,7 @@ const ICONS = {
     requests: Inbox,
     reviews: ClipboardCheck,
     roles: ShieldCheck,
+    'module-roles': UserCog,
     modules: Blocks,
     import: FileUp,
     audit: History,
