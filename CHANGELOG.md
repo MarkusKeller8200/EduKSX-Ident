@@ -20,6 +20,13 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 - **Übertritt, Grenzen für das Schuljahr (#214, KONZEPT-IDENT UT15):** Eröffnen lässt sich ein Übertritt nur für ein Schuljahr, das
   höchstens zwei Jahre voraus liegt und dessen 31. Juli noch nicht vorbei ist, sonst 422 `school_year_out_of_range`. Bestehende
   Übertritte lassen sich auch später noch ändern und abschliessen.
+- **Übertritt, dritter Teil (#37, KONZEPT-IDENT UT14, UT16, IA13):** Die Registry übergibt ihre Auswahl an Rollen; gültig wird sie erst,
+  wenn die Rechteverwaltung der aufnehmenden Schule sie im Portal mit frischem Passkey bestätigt. Personen anderer Schulen lösen
+  dafür zuerst einen Link mit ihrem eigenen Konto ein und können ihn wieder zurückziehen. Die Registry liest gültige Zuweisungen und
+  beendet einzelne. Neue Pfade `…/transitions/{id}/claims` und `…/assignments`, Scope `ident:transitions.assign`. Schreibende Scopes
+  stehen allein an einer eigenen Instanz der Registry, ihr Token gilt höchstens 90 Tage. `ident:instance configure --return=<Adresse>`.
+  Migration `2026_12_28_000000`: Tabellen `transition_claims` und `transition_transfers`, neue leere Spalten an `role_assignments` und
+  `module_instances`.
 
 ## [0.4.0] – 2026-12-28
 

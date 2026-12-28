@@ -41,7 +41,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #169 | 0.4.0 | Erledigt 🟢 | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488. Issue geschlossen am 25.12.2026 |
 | #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
 | #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
-| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teile 3 (IA13) und 4 (`transition_case`, eduksx/core 0.13.0 mit #216) sind baubar, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
+| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) gemergt mit PR 210; Teil 3 (Bestätigung aus der Registry, IA13) gebaut mit PR 227, nur mit automatischen Tests geprüft; Teil 4 (`transition_case`) wartet auf eduksx/core 0.13.0 (#216), [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #214 | 0.5.0 | In Arbeit | Grenzen für das Schuljahr beim Eröffnen eines Übertritts (UT15), am 28.12.2026 freigegeben; nur mit automatischen Tests geprüft |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
@@ -122,7 +122,7 @@ Plan der nächsten Versionen (Vorschlag vom 28.12.2026; `triage` bleibt bis zur 
 | Bestandsabgleich im Übertritt (BA18) und Obergrenze für das Schuljahr (UT15) im Architektur-Repository beschlossen | Erledigt 🟢 |
 | Obergrenze für das Schuljahr einbauen (#214) | Im Test |
 | Passkey-Pflicht für Personen ohne Zugehörigkeit (EduKSX-Architektur #440) | Offen |
-| Bestätigen aus der Registry (UT5, UT6): Schnittstelle beschlossen (IA13, UT14, UT16), Teil 3 bauen (#37) | Offen |
+| Bestätigen aus der Registry (UT5, UT6): Teil 3 gebaut am 28.12.2026 mit PR 227 (IA13, UT14, UT16; #37) | Im Test |
 | Zuweisung für ein einzelnes Kind (UT7): `transition_case` ist in eduksx/core 0.13.0, Teil 4 bauen nach #216 (#37) | Offen |
 
 ### Sitzung 24.12.2026 – Prüfung der Verwaltung

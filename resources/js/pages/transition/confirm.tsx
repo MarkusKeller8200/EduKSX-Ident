@@ -7,13 +7,15 @@ import StepButton from '@/components/step-button';
 import { day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
-type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean };
+type Entry = { index: number; name: string | null; role: string; until: string; mark: string; lead: boolean; bound: boolean; /** mit Einlösecode, also nicht aus der eigenen Schule */ coded: boolean; possible: boolean; replaced: boolean };
 type Props = {
     state: 'ready' | 'done' | 'expired' | 'forbidden' | 'other_school' | 'passkey';
     transfer?: string;
     receiving?: string;
     transition?: string;
     expires?: number;
+    /** was die Seite zeigt, vom Server verschlüsselt; geht unverändert zurück */
+    shown?: string | null;
     back?: string | null;
     entries?: Entry[];
 };
@@ -28,7 +30,7 @@ const BLOCKED = {
 } as const;
 
 /** Übergabe aus der Registry bestätigen (UT14): Einträge lassen sich entfernen, aber weder ergänzen noch ändern. */
-export default function Confirm({ state, transfer = '', receiving, transition, expires, back, entries = [] }: Props) {
+export default function Confirm({ state, transfer = '', receiving, transition, expires, shown: sealed = null, back, entries = [] }: Props) {
     const { busy, send } = useSend();
     const [removed, setRemoved] = useState<number[]>([]);
 
@@ -59,6 +61,8 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
 
     const done = state === 'done';
     const shown = entries.filter((entry) => !removed.includes(entry.index));
+    // Mit einem Code lässt sich der Eintrag auch abweisen: Dann ist der Code verbraucht (IA13)
+    const refuse = shown.length === 1 && shown[0].coded && !shown[0].possible;
     const possible = shown.filter((entry) => entry.possible);
 
     return (
@@ -99,6 +103,7 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
                                         {entry.possible && !entry.bound ? (
                                             <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule.{entry.coded ? ' Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.' : ''}</p>
                                         ) : null}
+                                        {entry.replaced ? <p className="text-sm text-muted-foreground">{done ? 'Ersetzt die bisherige gleiche Rolle.' : 'Die Person hat diese Rolle schon. Die neue Bestätigung ersetzt sie.'}</p> : null}
                                         {!entry.possible ? (
                                             <p className="text-sm text-muted-foreground">{done ? 'Aus diesem Eintrag ist keine Rolle entstanden.' : 'Aus diesem Eintrag kann keine Rolle entstehen.'}</p>
                                         ) : null}
@@ -139,12 +144,13 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
                 <div className="flex flex-wrap gap-2">
                     <StepButton
                         url={SELF}
-                        disabled={busy || possible.length === 0}
-                        data={{ transfer, entries: shown.map((entry) => entry.index) }}
+                        variant={refuse ? 'destructive' : 'default'}
+                        disabled={busy || (possible.length === 0 && !refuse)}
+                        data={{ transfer, shown: sealed, entries: shown.map((entry) => entry.index) }}
                     >
-                        {possible.length === 1 ? 'Eine Rolle bestätigen' : `${possible.length} Rollen bestätigen`}
+                        {refuse ? 'Eintrag abweisen' : possible.length === 1 ? 'Eine Rolle bestätigen' : `${possible.length} Rollen bestätigen`}
                     </StepButton>
-                    <Button variant="outline" loading={busy} onClick={() => void send('/portal/uebertritt/abbrechen')}>
+                    <Button variant="outline" loading={busy} onClick={() => void send('/portal/uebertritt/abbrechen', { transfer })}>
                         Abbrechen und zurück zur Registry
                     </Button>
                 </div>

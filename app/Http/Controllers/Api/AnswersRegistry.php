@@ -34,13 +34,14 @@ trait AnswersRegistry
     /** @param  callable(): void  $log */
     private function limit(string $key, int $max, int $seconds, int $amount, callable $log): void
     {
-        if (RateLimiter::attempts($key) + $amount > $max) {
+        // zuerst zählen, dann prüfen: Zwei gleichzeitige Anfragen überschreiten die Grenze nicht
+        if (RateLimiter::increment($key, $seconds, $amount) > $max) {
+            RateLimiter::decrement($key, $seconds, $amount);
             $log();
 
             throw ProblemException::common(429, 'too_many_requests', 'Zu viele Meldungen; später erneut versuchen.',
                 ['Retry-After' => (string) max(1, RateLimiter::availableIn($key))]);
         }
-        RateLimiter::increment($key, $seconds, $amount);
     }
 
     /** @return list<string> */

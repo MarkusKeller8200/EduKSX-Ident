@@ -6,6 +6,7 @@ use App\Access\RoleAssignments;
 use App\Access\TransitionClaims;
 use App\Access\TransitionTransfers;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use App\Models\TransitionTransfer;
 use App\Portal\PortalContext;
 use App\Portal\PortalMail;
@@ -13,8 +14,10 @@ use App\Portal\PortalReturn;
 use App\Portal\PortalRights;
 use App\Portal\PortalSession;
 use EduKSX\Core\Access\AccessAdministration;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -58,11 +61,12 @@ final class TransitionController extends PortalController
     /** Antwort ohne Weiterleitung: Das Ergebnis steht nur einmal auf der Seite und nie in der Sitzung. */
     public function store(Request $request, TransitionTransfers $transfers, PortalRights $rights): Response|RedirectResponse
     {
-        $data = $request->validate(['transfer' => ['required', 'uuid'], 'entries' => ['required', 'array', 'min:1', 'max:200'], 'entries.*' => ['integer', 'min:0', 'max:199']],
+        $data = $request->validate(['transfer' => ['required', 'uuid'], 'entries' => ['required', 'array', 'min:1', 'max:200'], 'entries.*' => ['integer', 'min:0', 'max:199'], 'shown' => ['required', 'string', 'max:40000']],
             ['entries.required' => 'Bitte mindestens einen Eintrag stehen lassen oder abbrechen.']);
         $transfer = $this->open($request, $transfers, $rights);
         // eine zweite Übergabe in einem anderen Fenster: bestätigt wird nur, was diese Seite gezeigt hat
-        if (is_string($transfer) || $transfer->id !== strtolower((string) $data['transfer'])) {
+        $shown = is_string($transfer) ? null : self::shown((string) $data['shown'], $transfer);
+        if (is_string($transfer) || $shown === null || $transfer->id !== strtolower((string) $data['transfer'])) {
             return redirect()->route('portal.transition.confirm', [], 303)->with('error', 'Diese Übergabe lässt sich nicht mehr bestätigen.');
         }
         if ((new PortalSession($request->session()))->freshUntil() === null) {
@@ -71,9 +75,12 @@ final class TransitionController extends PortalController
             return back(303)->with('error', 'Die Bestätigung mit Passkey ist abgelaufen. Bitte oben neu bestätigen und den Schritt wiederholen.');
         }
         $rows = null;
-        $response = $this->attempt('transition.confirm', function () use ($transfers, $transfer, $data, &$rows): ?string {
-            $rows = DB::transaction(function () use ($transfers, $transfer, $data): array {
-                $rows = $transfers->confirm($transfer, $this->context->account(), array_values(array_map(intval(...), $data['entries'])), PortalContext::reference());
+        $response = $this->attempt('transition.confirm', function () use ($transfers, $transfer, $data, $shown, &$rows): ?string {
+            $rows = DB::transaction(function () use ($transfers, $transfer, $data, $shown): array {
+                $rows = $transfers->confirm($transfer, $this->context->account(), array_values(array_map(intval(...), $data['entries'])), $shown, PortalContext::reference());
+                foreach (array_merge(...array_column($rows, 'replaced')) as $id) {
+                    $this->context->record('assignment.revoked', ['type' => 'assignment', 'id' => $id], ['cause' => 'replaced']);
+                }
                 $made = array_values(array_filter(array_column($rows, 'assignment')));
                 foreach ($made as $assignment) {
                     $this->context->record('assignment.granted', ['type' => 'assignment', 'id' => (string) $assignment->id],
@@ -83,7 +90,7 @@ final class TransitionController extends PortalController
                     ['received' => count($transfer->entries), 'selected' => count($rows), 'granted' => count($made)]);
 
                 return $rows;
-            });
+            }, 3);
 
             return null;
         });
@@ -104,10 +111,15 @@ final class TransitionController extends PortalController
     public function cancel(Request $request, TransitionTransfers $transfers, PortalRights $rights): HttpResponse
     {
         $transfer = $this->open($request, $transfers, $rights);
-        PortalReturn::forget($request->session());
         if (is_string($transfer)) {
+            PortalReturn::forget($request->session());
+
             return redirect()->route('portal.home', [], 303)->with('success', 'Abgebrochen. Es ist nichts entstanden.');
         }
+        if ($transfer->id !== strtolower((string) $request->string('transfer'))) {
+            return redirect()->route('portal.transition.confirm', [], 303)->with('error', 'Inzwischen ist eine andere Übergabe offen. Bitte prüfen.');
+        }
+        PortalReturn::forget($request->session());
         $transfers->cancel($transfer);
         $this->context->record('transition.cancelled', ['type' => 'transition', 'id' => $transfer->transition_id]);
 
@@ -178,7 +190,7 @@ final class TransitionController extends PortalController
         return $transfer;
     }
 
-    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, assignment: mixed}>  $rows */
+    /** @param  list<array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, coded: bool, possible: bool, replaced: list<string>, assignment: ?RoleAssignment}>  $rows */
     private function page(string $state, TransitionTransfer $transfer, array $rows): Response
     {
         return Inertia::render('transition/confirm', [
@@ -187,9 +199,40 @@ final class TransitionController extends PortalController
             'receiving' => $this->context->organization()->name,
             'transition' => $transfer->transition_id,
             'expires' => $transfer->expires_at->getTimestamp(),
+            'shown' => $state === 'ready' ? self::seal($transfer, $rows) : null,
             'back' => $state === 'done' ? self::back($transfer) : null,
-            'entries' => array_map(fn (array $row): array => ['role' => $this->roles->label($row['role'], $this->context->organizationId())] + array_diff_key($row, ['assignment' => true]), $rows),
+            'entries' => array_map(fn (array $row): array => ['role' => $this->roles->label($row['role'], $this->context->organizationId()), 'replaced' => $row['replaced'] !== []] + array_diff_key($row, ['assignment' => true]), $rows),
         ]);
+    }
+
+    /**
+     * Was die Seite gezeigt hat, verschlüsselt an die Seite: Bestätigt wird nur, wessen Namen die Person gesehen hat, auch
+     * wenn ein anderer Eintrag inzwischen möglich wäre.
+     *
+     * @param  list<array{index: int, assignment: ?RoleAssignment, ...}>  $rows
+     */
+    private static function seal(TransitionTransfer $transfer, array $rows): string
+    {
+        $accounts = [];
+        foreach ($rows as $row) {
+            if ($row['assignment'] !== null) {
+                $accounts[$row['index']] = $row['assignment']->account_id;
+            }
+        }
+
+        return Crypt::encryptString((string) json_encode(['transfer' => $transfer->id, 'accounts' => (object) $accounts]));
+    }
+
+    /** @return array<int, string>|null */
+    private static function shown(string $sealed, TransitionTransfer $transfer): ?array
+    {
+        try {
+            $data = json_decode(Crypt::decryptString($sealed), true);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return is_array($data) && ($data['transfer'] ?? null) === $transfer->id && is_array($data['accounts'] ?? null) ? $data['accounts'] : null;
     }
 
     /** Eingetragene Rücksprungadresse der Instanz mit der Kennung der Übergabe als einziger Angabe (UT16). */

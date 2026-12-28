@@ -19,7 +19,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Bestätigte Zuweisungen im Übertritt (#37; Architektur KONZEPT-IDENT §3d UT14, UT16, IA13), Scope `ident:transitions.assign`:
@@ -69,10 +68,11 @@ final class TransitionHandoverController
     public function claims(Request $request, string $transition): JsonResponse
     {
         $instance = $this->instance($request, 'claims_read');
-        $found = $this->open($instance, $transition, null, null);
-        Log::info('ident.transition_claims', ['instance' => $instance->id]);
+        $found = $this->open($instance, $transition, null, 'claims_read');
+        $response = $this->claimStates($found, $this->url('portal.transition.redeem'));
+        $this->log($instance, 'claims_read', 'accepted', $found);
 
-        return $this->claimStates($found, $this->url('portal.transition.redeem'));
+        return $response;
     }
 
     public function deleteClaim(Request $request, string $transition, string $claim): Response
@@ -114,12 +114,12 @@ final class TransitionHandoverController
     public function assignments(Request $request, string $transition): JsonResponse
     {
         $instance = $this->instance($request, 'assignments_read');
-        $found = $this->open($instance, $transition, null, null);
-        Log::info('ident.transition_assignments', ['instance' => $instance->id]);
+        $found = $this->open($instance, $transition, null, 'assignments_read');
         $list = array_map(fn (RoleAssignment $a): array => ['assignment_id' => strtolower($a->id),
             ...($a->transition_claim_id === null ? ['sub' => (string) $a->account->subject] : ['claim_id' => $a->transition_claim_id]),
             'function_role' => $a->function_role, 'scope' => array_diff_key($a->scopes, ['transition' => true]), 'valid_until' => (string) PortalDates::lastDay($a->valid_until)],
             $this->transfers->valid($found));
+        $this->log($instance, 'assignments_read', 'accepted', $found, ['count' => count($list)]);
 
         return $this->answer(['transition_id' => $found->id, 'organization_id' => $found->organization_id, 'generated_at' => self::time(now()), 'assignments' => $list]);
     }
@@ -146,15 +146,13 @@ final class TransitionHandoverController
     }
 
     /** Offener Übertritt einer Schule dieser Instanz; unbekannt, fremd und abgeschlossen sehen gleich aus (IA13). */
-    private function open(ModuleInstance $instance, string $id, ?string $organizationId, ?string $step): Transition
+    private function open(ModuleInstance $instance, string $id, ?string $organizationId, string $step): Transition
     {
         $organizations = $this->organizations($instance);
         $found = ! self::uuid($id) || ($organizationId !== null && ! in_array($organizationId, $organizations, true)) ? null
             : Transition::query()->whereKey($id)->whereIn('organization_id', $organizationId === null ? $organizations : [$organizationId])->where('state', Transition::OPEN)->with('organization')->first();
         if ($found === null) {
-            if ($step !== null) {
-                $this->log($instance, $step, 'not_found');
-            }
+            $this->log($instance, $step, 'not_found');
 
             throw $this->notFound();
         }

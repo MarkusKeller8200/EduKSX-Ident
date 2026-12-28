@@ -10,7 +10,7 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | --- | --- | --- |
 | 1 | Meldung der Registry annehmen, Zuweisungen am gemeldeten Stand halten und beenden, Löschfrist (UT2, UT3, UT7, UT8, UT11, IA11) | Im Test |
 | 2 | Anmeldung an der Registry ohne Zugehörigkeit, eigene Liste in Portal und Überprüfung, Bereich «Übertritt» der Person, Bestandsabgleich (UT12) | Im Test |
-| 3 | Zuweisungen aus der Registry bestätigen (UT5, UT6) | Offen; Schnittstelle beschlossen (IA13, UT14, UT16) |
+| 3 | Zuweisungen aus der Registry bestätigen (UT5, UT6, UT14, UT16, IA13) | Im Test |
 | 4 | Fall C: Zuweisung mit `transition_case` (UT7) | Offen; braucht eduksx/core 0.13.0 (#216) |
 
 ## Teil 1
@@ -35,10 +35,29 @@ Bis zur Beurteilung durch die Fachperson Datenschutz (UT13) nur erfundene Daten.
 | T11 | Bestandsabgleich: gültige Zuweisung `active`, nach dem Ende und bei gesperrtem Konto `removed`; nur bei Anfragen mit Organisation (BA18) | Im Test |
 | T12 | Portal: nie unter den Personen der Schule; eigene Liste in der Überprüfung, Abschnitt «Übertritt» im eigenen Bereich | Im Test |
 
+## Teil 3
+
+| Nr. | Regel | Status |
+| --- | --- | --- |
+| T13 | Einlösecodes hinterlegen, lesen und löschen; Ident kennt nur Kennung, Hashwert und Frist; höchstens 1000 je Übertritt, 14 Tage | Im Test |
+| T14 | Einlösen erst nach der Anmeldung mit dem eigenen Konto, Code nie in Pfad, Abfrage oder Protokoll; Fehler immer gleich; Zurückziehen unter «Meine Schulen und Rollen» | Im Test |
+| T15 | Übergabe höchstens 10 Minuten, je Instanz und Übertritt eine; Bestätigung nur mit dem Recht, Rollen zu vergeben, frischem Passkey und nie für sich selbst | Im Test |
+| T16 | Jeder Eintrag durchläuft alle Regeln der Vergabe einzeln; nach aussen nur «entstanden» oder «nicht entstanden» | Im Test |
+| T17 | Leitung einer abgebenden Schulverwaltung: nur mit Code, nur für die ganze Schulgemeinde, höchstens drei | Im Test |
+| T18 | Registry liest nur, was sie selbst übergab, und beendet einzelne dieser Zuweisungen sofort; die Person erhält eine Mitteilung | Im Test |
+| T19 | Abschluss, Sperre der Instanz und Widerruf des Tokens löschen offene Übergaben; der Abschluss auch die Codes | Im Test |
+| T20 | Schreibende Scopes je an einer eigenen Instanz, nur Registry, Token höchstens 90 Tage (IA11) | Im Test |
+
 ## Getroffene Wahl
 
 | Frage | Wahl | Status |
 | --- | --- | --- |
+| Neue Übergabe, solange eine offen ist (IA13 nennt nur «höchstens eine») | ersetzt die bisherige; eine Seite mit der alten bestätigt nichts mehr | Im Test |
+| Eine gleiche Rolle besteht schon | die neue Bestätigung ersetzt sie, die Seite sagt es; eine ausgesetzte bleibt ausgesetzt, der Eintrag entsteht nicht | Im Test |
+| Eintrag wird erst nach dem Anzeigen möglich | entsteht nicht: Die Person hat den Namen nicht gesehen | Im Test |
+| Eintrag mit Code lässt sich nicht bestätigen | Knopf «Eintrag abweisen» verbraucht den Code (IA13), Abbrechen nicht | Im Test |
+| Person ohne Konto in Ident löst einen Code ein | geht nicht, Ident legt kein Konto an (UT6 verlangt ein bestätigtes Konto) | Im Test |
+| Rolle für ein einzelnes Kind (`transition_case`) | wird bei der Bestätigung bis Teil 4 abgewiesen | Im Test |
 | Schuljahr ändert sich nach dem Eröffnen | 422, nicht 409: Eine höhere Nummer würde den Widerspruch nicht lösen | Im Test |
 | Reihenfolge der Kennungen | ohne Bedeutung, gilt als gleicher Inhalt | Im Test |
 | Löschen vor Ablauf von 12 Monaten | erst nach dem 31. Juli und nur ohne Zuweisung. Vorher könnte eine alte Meldung einen abgeschlossenen Übertritt wieder eröffnen | Im Test |
@@ -85,11 +104,29 @@ Behebung der zwei Befunde unten ist mit Tests belegt, aber nicht erneut unabhän
 | Lernende und Eltern mit Zugehörigkeit zur aufnehmenden Schule konnten eine Rolle im Übertritt erhalten (UT12) | behoben, siehe «Getroffene Wahl» | Im Test |
 | Die abgebende Schule stand im Sicherheitsprotokoll des Befehls `ident:assign` (UT14: nur an der Zuweisung) | aus dem Protokoll entfernt | Im Test |
 
+## Prüfung von Teil 3 (28.12.2026)
+
+Unabhängiger Agent, Code und Datenschutz, keine Befunde mit Schwere «hoch». Das ist keine Freigabe. Die Behebungen sind mit Tests
+belegt, soweit unten nichts anderes steht, aber nicht erneut unabhängig geprüft. PostgreSQL, gleichzeitige Schritte und der
+Versand von Mails sind nicht geprüft.
+
+| Befund | Folge | Status |
+| --- | --- | --- |
+| Ein Eintrag, der erst nach dem Anzeigen möglich wurde, entstand ohne gezeigten Namen | behoben | Im Test |
+| Ein abgewiesener Code liess sich auf der Seite nie verbrauchen | Knopf «Eintrag abweisen» | Im Test |
+| Ersetzte Zuweisung fehlte im Sicherheitsprotokoll; doppelte Einträge meldeten beide «entstanden» | behoben | Im Test |
+| Verklemmung zwischen Bestätigung und Austritt möglich | gleiche Sperrfolge und bis zu drei Versuche (nicht nachgestellt) | Im Test |
+| Übergabe blieb gültig, wenn die Instanz die Schule verlor | behoben | Im Test |
+| Abbrechen löschte eine neuere Übergabe aus einem anderen Fenster | behoben | Im Test |
+| Lesen der Codes und Zuweisungen stand nur mit der Instanz im Protokoll | jetzt mit Organisation, Übertritt, Anzahl und Ergebnis | Im Test |
+| Tagesgrenzen liessen sich mit gleichzeitigen Anfragen überschreiten | zuerst zählen, dann prüfen (gleichzeitig nicht nachgestellt) | Im Test |
+
 ## Abgleich mit dem Konzept (28.12.2026)
 
 | Punkt | Folge | Status |
 | --- | --- | --- |
 | BA18 beschlossen wie gebaut | Verweise nachgeführt | Im Test |
 | UT15 Grenzen für das Schuljahr | Umgesetzt mit #214: geprüft nur bei der ersten Meldung zu einer Kennung, Datum in der Schweiz | Im Test |
-| Nachtrag zu IA11: eigenes Token je schreibendem Scope, höchstens 90 Tage gültig | In BETRIEB §14b als Vorgabe; `ident:instance` erzwingt es noch nicht (erlaubt bis 365 Tage). Mit Teil 3 einbauen | Offen |
-| UT14, UT16, IA13 | Umfang von Teil 3 | Offen |
+| Nachtrag zu IA11: eigenes Token je schreibendem Scope, höchstens 90 Tage gültig | Mit Teil 3 erzwungen in `ident:instance` | Im Test |
+| UT14, UT16, IA13 | Umfang von Teil 3 | Im Test |
+| UT16: Nach dem Bestätigen «schickt» Ident die Person zurück, UT14 verlangt je Eintrag «entstanden» oder «nicht entstanden» | Gebaut: Die Seite zeigt das Ergebnis, zurück geht es mit dem Knopf. Nach dem Abbrechen geht es sofort zurück | Im Test |

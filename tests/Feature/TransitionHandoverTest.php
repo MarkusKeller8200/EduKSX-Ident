@@ -166,9 +166,15 @@ final class TransitionHandoverTest extends TestCase
     }
 
     /** @param  list<int>  $selected */
-    private function confirm(string $transfer, array $selected = [0]): TestResponse
+    private function confirm(string $transfer, array $selected = [0], ?string $shown = null): TestResponse
     {
-        return $this->from(self::PAGE)->post(self::PAGE, ['transfer' => $transfer, 'entries' => $selected]);
+        return $this->from(self::PAGE)->post(self::PAGE, ['transfer' => $transfer, 'entries' => $selected, 'shown' => $shown ?? $this->sealed() ?? 'nichts']);
+    }
+
+    /** Was die Seite gezeigt hat, wie sie es zurückschickt. */
+    private function sealed(): ?string
+    {
+        return $this->get(self::PAGE)->viewData('page')['props']['shown'] ?? null;
     }
 
     private function assertMatches(string $schema, TestResponse $response): void
@@ -401,7 +407,9 @@ final class TransitionHandoverTest extends TestCase
     {
         $this->redeemed();
         $transfer = $this->openPage([$this->byCode()]);
-        $this->post('/portal/uebertritt/abbrechen', [], ['X-Inertia' => 'true'])->assertStatus(409)
+        $this->post('/portal/uebertritt/abbrechen', ['transfer' => self::CODE_ID])->assertRedirect(self::PAGE)->assertSessionHas('error');
+        $this->assertSame($transfer, $this->transferId(), 'nur die gezeigte Übergabe');
+        $this->post('/portal/uebertritt/abbrechen', ['transfer' => $transfer], ['X-Inertia' => 'true'])->assertStatus(409)
             ->assertHeader('X-Inertia-Location', "https://registry.example/uebertritt/zurueck?transfer_id={$transfer}");
         $this->assertNull($this->transferId());
         $this->assertSame(TransitionClaim::REDEEMED, TransitionClaim::query()->sole()->state);
@@ -548,6 +556,50 @@ final class TransitionHandoverTest extends TestCase
         $this->assertSame('https://registry.example:8443/uebertritt', $this->installation()->return_url);
         $this->issue('registry-m', 'ident:transitions.report');
         $configure('https://registry.example/uebertritt', 'registry-m')->assertFailed();
+    }
+
+    public function test_only_what_the_page_showed_comes_out(): void
+    {
+        $lock = ['account_id' => $this->lena->id, 'cause' => 'locked', 'created_at' => now()];
+        DB::table('account_locks')->insert($lock);
+        $this->staff('carl', 'Carl Kollege', $this->schuleA);
+        $transfer = $this->openPage([$this->entry(), $this->entry(['sub' => 'carl']), $this->entry(['sub' => 'carl', 'valid_until' => '2027-06-30'])]);
+        $shown = (string) $this->sealed();
+        DB::table('account_locks')->delete();
+        // Lena ist inzwischen möglich, stand aber ohne Namen auf der Seite; Carl steht zweimal in der Übergabe
+        $this->confirm($transfer, [0, 1, 2], 'gefälscht')->assertRedirect(self::PAGE)->assertSessionHas('error');
+        $this->confirm($transfer, [0, 1, 2], $shown)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('entries.0.possible', false)->where('entries.0.name', null)
+            ->where('entries.1.possible', true)->where('entries.2.possible', false));
+        $this->assertSame(['2027-07-31'], array_column($this->api('GET', '/assignments')->json('assignments'), 'valid_until'));
+
+        // Ersetzen steht auf der Seite und im Protokoll
+        $transfer = $this->openPage([$this->entry(['sub' => 'carl', 'valid_until' => '2027-06-30'])], 'einmalwert-nummer-2');
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.replaced', true));
+        $this->assertFalse($this->audited('ident.portal.assignment.revoked'));
+        $this->confirm($transfer)->assertOk();
+        $this->assertTrue($this->audited('ident.portal.assignment.revoked'));
+    }
+
+    public function test_a_transfer_ends_when_the_instance_loses_the_school(): void
+    {
+        $transfer = $this->openPage([$this->entry()]);
+        $shown = (string) $this->sealed();
+        DB::table('module_instance_organizations')->where('instance_id', $this->installation()->id)->delete();
+        $this->confirm($transfer, [0], $shown)->assertRedirect(self::PAGE);
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('state', 'expired'));
+    }
+
+    public function test_pupils_do_not_redeem_and_tries_are_limited(): void
+    {
+        $this->api('POST', '/claims', $this->claimBody())->assertOk();
+        $this->install($this->staff('kim', 'Kim Kind', $this->schuleB), 'pupil', $this->schuleB);
+        $this->login('kim');
+        $this->post('/portal/uebertritt/einloesen', ['code' => self::CODE])->assertRedirect(route('portal.transition.redeem'))->assertSessionHas('error');
+        $this->assertSame(TransitionClaim::OPEN, TransitionClaim::query()->sole()->state);
+        for ($i = 1; $i < 10; $i++) {
+            $this->post('/portal/uebertritt/einloesen', ['code' => str_repeat('x', 43)])->assertRedirect(route('portal.transition.redeem'));
+        }
+        $this->post('/portal/uebertritt/einloesen', ['code' => str_repeat('x', 43)])->assertTooManyRequests();
     }
 
     /** Fester Wert, damit Registry und Ident dasselbe Kennzeichen zeigen (SP23, UT16). */
