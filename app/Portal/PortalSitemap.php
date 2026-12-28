@@ -21,6 +21,8 @@ final class PortalSitemap
         'portal.module' => 'über «Module»',
         'portal.config' => 'über «Module»',
         'portal.invitation' => 'nur mit dem Link aus einer Einladung',
+        'portal.transition.confirm' => 'nur aus der Registry, mit einer Übergabe',
+        'portal.transition.redeem' => 'nur mit dem Link aus einer Mitteilung der Schule',
         'portal.operator.organization' => 'über «Schulen»',
         'portal.operator.first-admin' => 'über «Schulen»',
         'portal.operator.module' => 'über «Module der Plattform»',

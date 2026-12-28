@@ -753,7 +753,7 @@ final class RoleAssignments
     }
 
     /** Zuordnungen und Manifeste während der Vergabe festhalten; {@see AccessConfigurations} sperrt sie zum Ändern. */
-    private function holdConfiguration(): void
+    public function holdConfiguration(): void
     {
         ModuleAccessManifest::query()->orderBy('module_id')->orderBy('id')->sharedLock()->get(['id']);
     }

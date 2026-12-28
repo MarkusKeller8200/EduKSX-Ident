@@ -77,6 +77,10 @@ final class Transitions
                 $transition->forceFill([...$content, 'closed_at' => $report['state'] === Transition::CLOSED ? $now : null])->save();
             }
 
+            if ($transition->state === Transition::CLOSED) {
+                TransitionClaims::close($transition);
+            }
+
             return ['transition' => $transition, 'outcome' => 'accepted', 'ended' => $this->endStale($transition, $assignments)];
         }, 3);   // eine Verklemmung mit einer gleichzeitigen Vergabe löst die Wiederholung
     }
@@ -174,7 +178,9 @@ final class Transitions
         foreach ($open as $assignment) {
             // auch ein zu spätes Ende aus der Zeit vor der ersten Meldung (UT8)
             $inTime = $assignment->valid_until !== null && $assignment->valid_until <= $transition->latestEnd();
-            if ($transition->state === Transition::OPEN && $inTime && $this->covers($transition, $assignment->scopes)) {
+            // aus einer Übergabe steht die abgebende Schulgemeinde neben den Geltungsbereichen (UT14)
+            $known = $assignment->transition_sending_id === null || in_array($assignment->transition_sending_id, $transition->sending_organizations, true);
+            if ($transition->state === Transition::OPEN && $inTime && $known && $this->covers($transition, $assignment->scopes)) {
                 continue;
             }
             $assignments->endOne($assignment, $transition->state === Transition::OPEN ? 'transition-change' : 'transition-closed', self::OPERATOR);

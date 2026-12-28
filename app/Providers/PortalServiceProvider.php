@@ -69,5 +69,11 @@ final class PortalServiceProvider extends ServiceProvider
         });
         RateLimiter::for('portal-login', fn (Request $request) => Limit::perMinute(60)->by('portal-login|'.$request->ip()));
         RateLimiter::for('portal-invitation', fn (Request $request) => Limit::perMinute(20)->by('portal-invitation|'.$request->ip()));
+        // Einlösecodes im Übertritt (#37, UT14): je Konto und je Herkunft; eine Schule teilt sich eine Adresse
+        RateLimiter::for('portal-redeem', function (Request $request): array {
+            $account = (string) (new PortalSession($request->session()))->accountId();
+
+            return [Limit::perMinute(10)->by('portal-redeem|'.$account), Limit::perDay(50)->by('portal-redeem-day|'.$account), Limit::perMinute(60)->by('portal-redeem|'.$request->ip())];
+        });
     }
 }

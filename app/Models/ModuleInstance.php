@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property ?string $base_url eigene Adresse, sonst die des Moduls (#130)
  * @property ?string $oidc_client_id eigener Client, sonst der des Moduls (#130)
+ * @property ?string $return_url Rücksprungadresse nach der Bestätigung einer Übergabe (#37, UT16)
  * @property ?string $passkey_state zuletzt gelesener Stand: none, off, ready, on
  * @property bool $passkey_delivers
  * @property ?Carbon $passkey_read_at

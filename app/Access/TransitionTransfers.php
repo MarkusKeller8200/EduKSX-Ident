@@ -1,0 +1,301 @@
+<?php
+
+namespace App\Access;
+
+use App\Models\Account;
+use App\Models\Organization;
+use App\Models\RoleAssignment;
+use App\Models\Transition;
+use App\Models\TransitionClaim;
+use App\Models\TransitionTransfer;
+use App\Portal\PortalDates;
+use App\Portal\PortalOperators;
+use App\Portal\PortalRights;
+use EduKSX\Core\Access\CustomRole;
+use EduKSX\Core\Access\RoleCatalog;
+use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Übergabe der bestätigten Auswahl aus der Registry (#37; KONZEPT-IDENT §3d UT5, UT6, UT14, UT16, IA13 b bis d). Alles, was
+ * die Registry nennt, gilt als ungeprüft: Zuweisungen entstehen erst, wenn eine berechtigte Person sie auf der Seite von
+ * Ident mit frischem Passkey bestätigt, je Eintrag nach allen Regeln der Vergabe. Ein Eintrag, der eine Prüfung nicht
+ * besteht, erzeugt nichts; nach aussen steht nie, warum.
+ *
+ * Die Vorschau der Seite ist derselbe Ablauf, danach zurückgerollt: So zeigt sie genau, was entstehen würde.
+ *
+ * @phpstan-type Entry array{function_role: string, scope: array<string, string>, sending_organization: string, valid_until: string, sub?: string, claim_id?: string, anchor_organization_id?: string}
+ * @phpstan-type Row array{index: int, name: ?string, role: string, until: string, mark: string, lead: bool, bound: bool, possible: bool, assignment: ?RoleAssignment}
+ */
+final class TransitionTransfers
+{
+    /** So lange wartet eine Übergabe auf die Bestätigung (IA13). */
+    public const MINUTES = 10;
+
+    /** Höchstens so viele gültige Zuweisungen je Übertritt (IA13). */
+    public const MAX = 1000;
+
+    /** Leitung einer abgebenden Schulverwaltung: nur sie gilt für eine ganze abgebende Schulgemeinde (UT6). */
+    public const LEAD = 'transition.administration_head';
+
+    /** Höchstens so viele Leitungen je abgebende Schulgemeinde und Übertritt (UT6). */
+    public const LEADS = 3;
+
+    public function __construct(private readonly RoleAssignments $assignments, private readonly OrganizationAccess $access) {}
+
+    /**
+     * Übergabe vorhalten. Je Instanz und Übertritt gibt es höchstens eine: Eine neue ersetzt die bisherige.
+     *
+     * @param  list<Entry>  $entries  geprüft nach `spec/v2/transition-assignments-request`
+     * @return array{outcome: 'accepted'|'unchanged'|'conflict'|'not_found', transfer: ?TransitionTransfer}
+     */
+    public function receive(string $transitionId, string $organizationId, string $instanceId, string $nonce, array $entries): array
+    {
+        return DB::transaction(function () use ($transitionId, $organizationId, $instanceId, $nonce, $entries): array {
+            if (TransitionClaims::lock($transitionId, $organizationId) === null) {
+                return ['outcome' => 'not_found', 'transfer' => null];
+            }
+            $current = TransitionTransfer::query()->where('transition_id', $transitionId)->where('instance_id', $instanceId)->lockForUpdate()->first();
+            if ($current !== null && $current->expires_at > Carbon::now() && hash_equals($current->nonce, $nonce)) {
+                return $current->entries == $entries ? ['outcome' => 'unchanged', 'transfer' => $current] : ['outcome' => 'conflict', 'transfer' => null];
+            }
+            $current?->delete();
+            $transfer = TransitionTransfer::query()->create(['transition_id' => $transitionId, 'instance_id' => $instanceId, 'nonce' => $nonce,
+                'entries' => $entries, 'expires_at' => Carbon::now()->addMinutes(self::MINUTES)->startOfSecond()]);
+
+            return ['outcome' => 'accepted', 'transfer' => $transfer];
+        }, 3);
+    }
+
+    /** Übergabe, die noch auf die Bestätigung wartet. */
+    public function find(string $id): ?TransitionTransfer
+    {
+        return TransitionTransfer::query()->whereKey($id)->where('expires_at', '>', Carbon::now())
+            ->whereHas('transition', fn (Builder $q) => $q->where('state', Transition::OPEN))
+            ->whereHas('instance', fn (Builder $q) => $q->whereHas('serviceAccount', fn (Builder $s) => $s->where('status', 'active'))->whereHas('module', fn (Builder $m) => $m->where('active', true)))
+            ->with(['transition.organization', 'instance.module'])->first();
+    }
+
+    /** Ende des Tokens oder der Instanz: Ihre offenen Übergaben gelten nicht mehr (IA13). */
+    public static function dropInstance(string $instanceId): void
+    {
+        TransitionTransfer::query()->where('instance_id', $instanceId)->delete();
+    }
+
+    /**
+     * Was bei einer Bestätigung durch dieses Konto entstünde.
+     *
+     * @return list<Row>
+     */
+    public function preview(TransitionTransfer $transfer, Account $actor): array
+    {
+        $rows = [];
+        try {
+            DB::transaction(function () use ($transfer, $actor, &$rows): void {
+                $rows = $this->apply($transfer, $actor, null, 'portal/vorschau');
+                throw new RuntimeException('preview');   // nichts davon bleibt
+            });
+        } catch (RuntimeException $e) {
+            if ($e->getMessage() !== 'preview') {
+                throw $e;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Bestätigen: Die Übergabe ist danach weg, auch wenn nichts entstand.
+     *
+     * @param  list<int>  $selected  Einträge, die die Person nicht entfernt hat
+     * @return list<Row>
+     */
+    public function confirm(TransitionTransfer $transfer, Account $actor, array $selected, string $order): array
+    {
+        return DB::transaction(function () use ($transfer, $actor, $selected, $order): array {
+            $rows = $this->apply($transfer, $actor, $selected, $order);
+            TransitionTransfer::query()->whereKey($transfer->id)->delete();
+
+            return $rows;
+        }, 3);
+    }
+
+    /** Abbrechen: Die Übergabe endet, Einlösecodes bleiben gültig. */
+    public function cancel(TransitionTransfer $transfer): void
+    {
+        TransitionTransfer::query()->whereKey($transfer->id)->delete();
+    }
+
+    /**
+     * Gültige Zuweisungen aus Übergaben dieses Übertritts (IA13 c).
+     *
+     * @return list<RoleAssignment>
+     */
+    public function valid(Transition $transition): array
+    {
+        return array_values($this->assignments->current($this->handedOver($transition)->where('state', RoleAssignment::ACTIVE), Carbon::now())
+            ->with('account')->orderBy('id')->limit(self::MAX)->get()->all());
+    }
+
+    /** Eine einzelne Zuweisung aus einer Übergabe sofort beenden (UT16); null, wenn es sie nicht (mehr) gibt. */
+    public function end(Transition $transition, string $assignmentId, string $order): ?RoleAssignment
+    {
+        return DB::transaction(function () use ($transition, $assignmentId, $order): ?RoleAssignment {
+            if (TransitionClaims::lock($transition->id) === null) {
+                return null;
+            }
+            $assignment = $this->handedOver($transition)->whereKey($assignmentId)->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+                ->where('valid_until', '>', Carbon::now())->lockForUpdate()->first();
+            if ($assignment !== null) {
+                $this->assignments->endOne($assignment, $order, Transitions::OPERATOR);
+            }
+
+            return $assignment;
+        }, 3);
+    }
+
+    /**
+     * Kurzes Kennzeichen gegen Verwechslung, wie es auch die Registry zeigt (UT16, SP23). Kein Geheimnis, kein Nachweis.
+     */
+    public static function mark(string $transitionId, string $value): string
+    {
+        $bits = '';
+        foreach (str_split(substr(hash('sha256', "eduksx-transition-check:v1:{$transitionId}:{$value}", true), 0, 5)) as $byte) {
+            $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
+        }
+        $text = implode('', array_map(fn (string $group): string => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[(int) bindec($group)], str_split($bits, 5)));
+
+        return substr($text, 0, 4).'-'.substr($text, 4);
+    }
+
+    /** @return Builder<RoleAssignment> */
+    private function handedOver(Transition $transition): Builder
+    {
+        return RoleAssignment::query()->where('organization_id', $transition->organization_id)->where('scopes->transition', $transition->id)->whereNotNull('transition_sending_id');
+    }
+
+    /**
+     * @param  list<int>|null  $selected  null = alle (Vorschau)
+     * @return list<Row>
+     */
+    private function apply(TransitionTransfer $transfer, Account $actor, ?array $selected, string $order): array
+    {
+        $this->assignments->holdConfiguration();
+        $transition = TransitionClaims::lock($transfer->transition_id);
+        $current = TransitionTransfer::query()->whereKey($transfer->id)->where('expires_at', '>', Carbon::now())->lockForUpdate()->first();
+        if ($transition === null || $current === null) {
+            throw new ProblemException(409, 'transfer_closed', 'Diese Übergabe gilt nicht mehr. Bitte in der Registry neu beginnen.');
+        }
+        $organization = Organization::query()->findOrFail($transition->organization_id);
+        $access = $this->access->for($transfer->instance->module, (string) $organization->id) ?? [];
+        $rows = [];
+        foreach ($current->entries as $index => $entry) {
+            if ($selected !== null && ! in_array($index, $selected, true)) {
+                continue;
+            }
+            $claim = isset($entry['claim_id']) ? TransitionClaim::query()->where('transition_id', $transition->id)->where('claim_id', $entry['claim_id'])
+                ->where('state', TransitionClaim::REDEEMED)->where('expires_at', '>', Carbon::now())->lockForUpdate()->first() : null;
+            $account = isset($entry['claim_id']) ? $claim?->account
+                : Account::query()->where('issuer', (string) config('ident.issuer'))->where('subject', $entry['sub'] ?? '')->first();
+            $assignment = null;
+            if ($account !== null) {
+                try {
+                    // eigener Sicherungspunkt: Ein abgewiesener Eintrag nimmt die übrigen nicht mit
+                    $assignment = DB::transaction(fn (): RoleAssignment => $this->grant($transition, $organization, $access, $entry, $account, $actor, $current->id, $order));
+                } catch (ProblemException) {
+                    // nach aussen ohne Grund (UT14)
+                }
+            }
+            $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
+            $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account?->display_name), 'role' => $entry['function_role'],
+                'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
+                'lead' => $entry['function_role'] === self::LEAD, 'bound' => isset($entry['anchor_organization_id']), 'possible' => $assignment !== null, 'assignment' => $assignment];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $access  freigegebenes Manifest der Registry für die Schule
+     * @param  Entry  $entry
+     */
+    private function grant(Transition $transition, Organization $organization, array $access, array $entry, Account $account, Account $actor, string $transferId, string $order): RoleAssignment
+    {
+        $role = $entry['function_role'];
+        $type = (string) array_key_first($entry['scope']);
+        $this->assertRole($access, $role, $type);
+        if ($account->id === $actor->id || trim((string) $account->display_name) === '' || PortalRights::locked($account)) {
+            $this->refuse();
+        }
+        if (! in_array($entry['sending_organization'], $transition->sending_organizations, true)
+            || ($type === 'sending_organization' && (! isset($entry['claim_id']) || $entry['scope'][$type] !== $entry['sending_organization']))) {
+            $this->refuse();
+        }
+        $anchor = isset($entry['anchor_organization_id']) ? Organization::query()->find($entry['anchor_organization_id']) ?? $this->refuse() : null;
+        // ohne abgebende Schule in Ident genügt nur ein eingelöster Code; sonst gehört die Person zur aufnehmenden Schule
+        $sending = $anchor !== null ? SendingSchool::in($anchor) : (isset($entry['claim_id']) ? SendingSchool::notInIdent() : null);
+        $scopes = ['transition' => $transition->id, ...$entry['scope']];
+        $until = PortalDates::until($entry['valid_until']) ?? $this->refuse();
+        $open = RoleAssignment::query()->where('organization_id', $organization->id)->where('scopes->transition', $transition->id)
+            ->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])->where('valid_until', '>', Carbon::now())->lockForUpdate()->get();
+        // dieselbe Rolle nochmals übergeben: Die neue Bestätigung ersetzt die bisherige, eine ausgesetzte hebt sie nie auf
+        $same = $open->filter(fn (RoleAssignment $a): bool => $a->account_id === $account->id && $a->function_role === $role && $a->scopes == $scopes);
+        if ($same->contains(fn (RoleAssignment $a): bool => $a->state === RoleAssignment::SUSPENDED)) {
+            $this->refuse();
+        }
+        $others = $open->whereNotIn('id', $same->modelKeys());
+        if ($others->count() >= self::MAX || ($role === self::LEAD
+            && $others->filter(fn (RoleAssignment $a): bool => $a->function_role === self::LEAD && ($a->scopes['sending_organization'] ?? null) === $entry['sending_organization'])->count() >= self::LEADS)) {
+            $this->refuse();
+        }
+        foreach ($same as $previous) {
+            $this->assignments->endOne($previous, $order, PortalOperators::SCHOOL);
+        }
+        $assignment = $this->assignments->request($organization, $account, $role, $scopes, Carbon::now()->toDateTimeImmutable(), $until,
+            "registry/{$transferId}", $actor, $order, PortalOperators::SCHOOL, sending: $sending);
+        if ($assignment->state !== RoleAssignment::ACTIVE) {
+            $this->refuse();   // braucht eine zweite Person: über diesen Weg nie (UT14, Nachtrag)
+        }
+        $assignment->forceFill(['transition_sending_id' => $entry['sending_organization'], 'transition_claim_id' => $entry['claim_id'] ?? null])->save();
+
+        return $assignment;
+    }
+
+    /**
+     * Nur Funktionsrollen des Übertritts, denen die Registry eine Modulrolle zuordnet, und nur, wenn jedes Recht daraus den
+     * Geltungsbereich führt und keines eine zweite Person verlangt (UT14).
+     *
+     * @param  array<string, mixed>  $access
+     */
+    private function assertRole(array $access, string $role, string $type): void
+    {
+        if (! RoleCatalog::has($role) || ! RoleCatalog::isAssignable($role) || ! Transitions::isRole($role) || ($role === self::LEAD) !== ($type === 'sending_organization')) {
+            $this->refuse();
+        }
+        $given = [];
+        foreach (CustomRole::sources($role, CustomRole::of($access), CustomRole::cut($access)) as $source) {
+            $given = [...$given, ...(array) ($access['function_roles'][$source] ?? [])];
+        }
+        $abilities = [];
+        foreach ($given as $moduleRole) {
+            $abilities = [...$abilities, ...(array) ($access['roles'][$moduleRole] ?? [])];
+        }
+        if ($abilities === []) {
+            $this->refuse();
+        }
+        foreach ($abilities as $ability) {
+            $definition = (array) ($access['abilities'][$ability] ?? []);
+            if (! in_array($type, (array) ($definition['scope_types'] ?? []), true) || ($definition['sensitive'] ?? false) || ($definition['approval'] ?? false)) {
+                $this->refuse();
+            }
+        }
+    }
+
+    private function refuse(): never
+    {
+        throw new ProblemException(422, 'invalid_assignment', 'Dieser Eintrag lässt sich nicht bestätigen.');
+    }
+}

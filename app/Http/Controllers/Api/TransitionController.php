@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Access\RoleAssignments;
 use App\Access\Transitions;
-use App\Http\Middleware\AuthenticateInstance;
 use App\Models\ModuleInstance;
 use App\Models\Transition;
 use EduKSX\Core\Data\Actor;
@@ -13,7 +12,6 @@ use EduKSX\Core\Security\SecurityLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Meldung zum Übertritt (#37; Architektur KONZEPT-IDENT IA11, `spec/v2/transition-report` und `transition-state`):
@@ -25,13 +23,11 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class TransitionController
 {
+    use AnswersRegistry;
+
     public const ACTION = 'ident.transition_report';
 
-    public const MODULE = Transitions::MODULE;
-
     public const MAX_BYTES = 65536;
-
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
 
     private const LISTS = ['sending_organizations' => 100, 'classes' => 500, 'single_cases' => 200];
 
@@ -82,31 +78,7 @@ final class TransitionController
 
     private function instance(Request $request): ModuleInstance
     {
-        $instance = AuthenticateInstance::of($request);
-        if ($instance->module->module_key !== self::MODULE) {
-            $this->log($instance, 'other_module');
-
-            throw ProblemException::common(403, 'forbidden', 'Nur die Registry meldet Übertritte.');
-        }
-        if (! (bool) config('ident.transitions.enabled', false)) {
-            throw ProblemException::common(503, 'service_unavailable', 'Meldungen zum Übertritt sind nicht eingeschaltet.');
-        }
-        $key = "ident-transitions:{$instance->id}";
-        if (RateLimiter::tooManyAttempts($key, (int) config('ident.transitions.per_minute', 60))) {
-            $this->log($instance, 'too_many');
-
-            throw ProblemException::common(429, 'too_many_requests', 'Zu viele Meldungen; später erneut versuchen.',
-                ['Retry-After' => (string) max(1, RateLimiter::availableIn($key))]);
-        }
-        RateLimiter::hit($key, 60);
-
-        return $instance;
-    }
-
-    /** @return list<string> */
-    private function organizations(ModuleInstance $instance): array
-    {
-        return array_map(strtolower(...), $instance->organizationIds());
+        return $this->registry($request, 'ident-transitions', $this->log(...));
     }
 
     /**
@@ -116,10 +88,9 @@ final class TransitionController
      */
     private function read(Request $request, string $id): ?array
     {
-        $raw = (string) $request->getContent();
-        $body = ! $request->isJson() || strlen($raw) > self::MAX_BYTES ? null : json_decode($raw, true, 4);
+        $body = self::json($request, self::MAX_BYTES, 4);
         $keys = ['transition_id', 'organization_id', 'school_year', 'state', 'sequence', ...array_keys(self::LISTS)];
-        if (! is_array($body) || count($body) !== count($keys) || array_diff($keys, array_keys($body)) !== []
+        if ($body === null || count($body) !== count($keys) || array_diff($keys, array_keys($body)) !== []
             || ! self::uuid($body['transition_id']) || $body['transition_id'] !== $id || ! self::uuid($body['organization_id'])
             || ! is_int($body['school_year']) || $body['school_year'] < 2020 || $body['school_year'] > 2100
             || ! in_array($body['state'], [Transition::OPEN, Transition::CLOSED], true)
@@ -139,11 +110,6 @@ final class TransitionController
             'classes' => $body['classes'], 'single_cases' => $body['single_cases']];
     }
 
-    private static function uuid(mixed $value): bool
-    {
-        return is_string($value) && preg_match(self::UUID, $value) === 1;
-    }
-
     private function state(Transition $transition, int $status = 200): JsonResponse
     {
         return new JsonResponse([
@@ -153,11 +119,6 @@ final class TransitionController
             'sequence' => $transition->sequence,
             'generated_at' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
         ], $status, ['Cache-Control' => 'no-store'], JSON_UNESCAPED_SLASHES);
-    }
-
-    private function notFound(): ProblemException
-    {
-        return ProblemException::common(404, 'not_found', 'Nicht gefunden.');
     }
 
     /** @param  array{transition_id: string, organization_id: string, sequence: int}|null  $report  erst nach der Prüfung der Zuordnung */

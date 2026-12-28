@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,6 +41,12 @@ class Transition extends Model
     {
         return ['school_year' => 'integer', 'sequence' => 'integer', 'sending_organizations' => 'array', 'classes' => 'array',
             'single_cases' => 'array', 'closed_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 
     /** Spätestes Ende jeder Zuweisung (exklusiv, UT8): Ablauf des 31. Juli vor Beginn des Schuljahres der Aufnahme. */

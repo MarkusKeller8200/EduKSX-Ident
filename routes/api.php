@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
 use App\Http\Controllers\Api\TransitionController;
+use App\Http\Controllers\Api\TransitionHandoverController;
 use App\Http\Controllers\Zitadel\ClaimsController;
 use App\Http\Controllers\Zitadel\EdulogIntentController;
 use App\Http\Controllers\Zitadel\EventsController;
@@ -37,4 +38,14 @@ Route::post('v1/access/staffing', AccessStaffingController::class)
 Route::middleware(['eduksx.service-token:ident:transitions.report', 'ident.instance'])->group(function () {
     Route::put('v1/transitions/{transition}', [TransitionController::class, 'update']);
     Route::get('v1/transitions/{transition}', [TransitionController::class, 'show']);
+});
+
+// Bestätigte Zuweisungen im Übertritt (#37, IA13): Einlösecodes, Übergabe, gültige Zuweisungen, Ende einer einzelnen
+Route::middleware(['eduksx.service-token:ident:transitions.assign', 'ident.instance'])->prefix('v1/transitions/{transition}')->group(function () {
+    Route::post('claims', [TransitionHandoverController::class, 'deposit']);
+    Route::get('claims', [TransitionHandoverController::class, 'claims']);
+    Route::delete('claims/{claim}', [TransitionHandoverController::class, 'deleteClaim']);
+    Route::post('assignments', [TransitionHandoverController::class, 'transfer']);
+    Route::get('assignments', [TransitionHandoverController::class, 'assignments']);
+    Route::delete('assignments/{assignment}', [TransitionHandoverController::class, 'endAssignment']);
 });
