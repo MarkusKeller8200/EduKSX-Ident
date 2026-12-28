@@ -6,6 +6,7 @@ use App\Access\AssignmentReview;
 use App\Access\TransitionGuests;
 use App\Membership\Memberships;
 use App\Models\AccessConfiguration;
+use App\Models\AccessProposal;
 use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
@@ -41,6 +42,7 @@ final class PeopleController extends PortalController
                 'proposed' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? $count(Membership::PROPOSED) : null,
                 'requests' => $approve ? RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->count() : null,
                 'configurations' => $approve ? AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->count() : null,
+                'proposals' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? (AccessProposal::pending()->where('organization_id', $id)->count() ?: null) : null,
                 'module_roles' => ($read || $approve) && PortalModuleRoles::used($id) ? PortalModuleRoles::open($id) : null,
                 'reviews' => $this->context->can(AccessAdministration::REVIEWS_MANAGE) ? count($review->due($id)) : null,
                 'members' => $read ? $count(Membership::CONFIRMED) : null,

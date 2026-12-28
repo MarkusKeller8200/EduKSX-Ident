@@ -234,6 +234,16 @@ return [
     'unlisted_clients' => env('IDENT_UNLISTED_CLIENTS', 'report'),
 
     /*
+    | Lokal geführte Rollen eines Moduls als Vorschläge (#159; KONZEPT-ROLLEN §8n): Schalter für die ganze Installation, Vorgabe
+    | aus. Dazu je Schule und Modul `ident:proposals enable`. Anfragen je Instanz und Minute, Einträge je Instanz und 24 Stunden.
+    */
+    'access_proposals' => [
+        'enabled' => filter_var(env('IDENT_ACCESS_PROPOSALS', false), FILTER_VALIDATE_BOOL),
+        'per_minute' => (int) env('IDENT_ACCESS_PROPOSALS_PER_MINUTE', 10),
+        'entries_per_day' => (int) env('IDENT_ACCESS_PROPOSALS_ENTRIES_PER_DAY', 1000),
+    ],
+
+    /*
     | Rollen eines Moduls im Modul vergeben (#183; KONZEPT-ROLLEN §8m): Schalter für die ganze Installation, Vorgabe aus. Dazu
     | braucht es den Schlüssel `assignable_roles` im Manifest und die Freigabe der Schule. Aussetzungen je handelnde Person,
     | Modul, Schule und Tag; Abfragen je Instanz und Minute; verschiedene Personen je Instanz und Tag.

@@ -255,6 +255,29 @@ final class ModuleRoles
         });
     }
 
+    /** Lässt sich eine bisher lokal geführte Rolle als Modulzuweisung übernehmen (#159, UE5)? Nie, wenn sie eine zweite Person braucht. */
+    public function mayTakeOver(ModuleScope $scope, string $byId, ModulePerson $person, string $role): bool
+    {
+        return AssignableRoles::enabled() && strtolower($byId) !== $person->accountId && $person->granting($scope) === null && in_array($role, $scope->assignable(), true)
+            && $person->member && ! $person->excluded && ! $scope->needsSecond($role)
+            && ! isset($person->running[$role]) && ! isset($person->requests[$role]) && ! isset($person->suspensions[$role]) && ! isset($person->suspensionRequests[$role]);
+    }
+
+    /** Bisher lokal geführte Rolle übernehmen (#159, KONZEPT-ROLLEN §8n UE5), durch die Rechteverwaltung der Schule nach einem Vorschlag. */
+    public function takeOver(ConnectedModule $module, Organization $organization, Account $by, Account $person, string $role, ?string $until, string $order): void
+    {
+        DB::transaction(function () use ($module, $organization, $by, $person, $role, $until, $order): void {
+            [$scope, $people] = $this->open($module, $organization, [$by->id, $person->id]);
+            $target = $people[strtolower($person->id)];
+            if (! $this->mayTakeOver($scope, $by->id, $target, $role)) {
+                self::no('not_possible', 'Diese Rolle lässt sich nicht im Modul allein vergeben.');
+            }
+            $this->assertDay($until, self::limits()['assign_until']);
+            $this->assign($scope, $target, $by->id, $role, self::end((string) $until), false);
+            $this->log($scope, 'assigned', $person->id, $role, new Actor('account', $by->id), ['until' => $until, 'order' => $order, 'management' => true]);
+        });
+    }
+
     /**
      * Schritte aus dem Modul sichten (VM13): durch eine Person, die weder gehandelt hat noch betroffen ist noch vergeben
      * darf. Eigene bleiben offen. Gibt die Anzahl zurück.

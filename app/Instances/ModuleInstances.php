@@ -28,8 +28,14 @@ final class ModuleInstances
 
     public const DEFAULT_DAYS = 90;
 
-    /** Schreibende Scopes: je eine eigene Instanz, nur für die Registry, Token höchstens 90 Tage gültig (KONZEPT-IDENT IA11). */
-    public const WRITING = ['ident:transitions.report', 'ident:transitions.assign'];
+    /** Schreibende Scopes: je eine eigene Instanz, Token höchstens 90 Tage gültig (KONZEPT-IDENT IA11, IA12). */
+    public const WRITING = [...self::REGISTRY, self::PROPOSALS];
+
+    /** Übergabe lokal geführter Rollen (#159), für jedes Modul. */
+    public const PROPOSALS = 'ident:access.proposals';
+
+    /** Nur für die Registry (IA11). */
+    private const REGISTRY = ['ident:transitions.report', 'ident:transitions.assign'];
 
     private const WRITING_DAYS = 90;
 
@@ -52,7 +58,7 @@ final class ModuleInstances
             if (count(array_unique($scopes)) !== 1) {
                 throw new InvalidArgumentException('Ein schreibender Scope steht allein: je Scope eine eigene Instanz (IA11).');
             }
-            if ($module->module_key !== Transitions::MODULE) {
+            if ($module->module_key !== Transitions::MODULE && array_intersect($scopes, self::REGISTRY) !== []) {
                 throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11).');
             }
         }

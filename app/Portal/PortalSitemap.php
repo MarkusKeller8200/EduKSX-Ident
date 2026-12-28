@@ -2,6 +2,7 @@
 
 namespace App\Portal;
 
+use App\Models\AccessProposal;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,7 @@ final class PortalSitemap
         'portal.invitation' => 'nur mit dem Link aus einer Einladung',
         'portal.transition.confirm' => 'nur aus der Registry, mit einer Übergabe',
         'portal.transition.redeem' => 'nur mit dem Link aus einer Mitteilung der Schule',
+        'portal.takeover.confirm' => 'nur aus einem Modul, mit einer Übergabe',
         'portal.operator.organization' => 'über «Schulen»',
         'portal.operator.first-admin' => 'über «Schulen»',
         'portal.operator.module' => 'über «Module der Plattform»',
@@ -47,6 +49,7 @@ final class PortalSitemap
                 $page('portal.people', 'Personen', 'people', 'Zugehörigkeiten bestätigen, Rollen vergeben und entziehen.', AccessAdministration::ASSIGNMENTS_READ),
                 $page('portal.invitations', 'Einladungen', 'invitations', 'Neue Personen einladen.', AccessAdministration::ASSIGNMENTS_CREATE),
                 $page('portal.requests', 'Anträge', 'requests', 'Anträge als zweite Person genehmigen oder ablehnen.', AccessAdministration::APPROVALS_REVIEW),
+                $page('portal.proposals', 'Vorschläge', 'proposals', 'Bisherige Rollen aus einem Modul übernehmen oder ablehnen.', AccessAdministration::ASSIGNMENTS_CREATE),
                 $page('portal.module-roles', 'Rollen im Modul', 'module-roles', 'Rollen, die in einem Modul vergeben oder ausgesetzt sind.', AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW),
                 $page('portal.reviews', 'Überprüfung', 'reviews', 'Rollen zum Schuljahreswechsel bestätigen.', AccessAdministration::REVIEWS_MANAGE),
                 $page('portal.roles', 'Rollen', 'roles', 'Was jede Rolle darf; eigene Rollen der Schule.', AccessAdministration::ROLES_READ),
@@ -93,7 +96,8 @@ final class PortalSitemap
             $pages = [];
             foreach ($area['pages'] as $page) {
                 if (($page['rights'] === [] || array_intersect($page['rights'], $context->rights()) !== []) && ! ($page['route'] === 'portal.login' && $context->known())
-                    && ($page['route'] !== 'portal.module-roles' || PortalModuleRoles::used($context->organizationId()))) {
+                    && ($page['route'] !== 'portal.module-roles' || PortalModuleRoles::used($context->organizationId()))
+                    && ($page['route'] !== 'portal.proposals' || AccessProposal::pending()->where('organization_id', $context->organizationId())->exists())) {
                     $pages[] = ['href' => route($page['route'], [], false), 'label' => $page['label'], 'text' => $page['text'], 'icon' => $page['icon']];
                 }
             }

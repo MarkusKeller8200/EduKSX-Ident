@@ -1,5 +1,6 @@
 <?php
 
+use App\Access\AccessProposals;
 use App\Access\TransitionClaims;
 use App\Accounts\RegisterGuard;
 use Illuminate\Foundation\Inspiring;
@@ -69,6 +70,9 @@ Schedule::command('ident:passkey', ['report', '--operator=planer'])->timezone('E
 
 // Einladungen aus dem Portal (#152, EL9): stündlich, damit Adressen abgelaufener Einladungen nicht liegen bleiben
 Schedule::command('ident:invitation', ['maintain'])->hourlyAt(40)->when($applied)->name('ident-invitations')->withoutOverlapping()->onOneServer();
+
+// Vorschläge aus Modulen (#159, UE7): verfallene Übergaben (10 Minuten), Vorschläge (30 Tage) und Merker (12 Monate)
+Schedule::call(fn (AccessProposals $proposals) => $proposals->prune())->everyMinute()->when($applied)->name('ident-proposals-prune')->withoutOverlapping()->onOneServer();
 
 // Übertritt (#37, IA13): verfallene Übergaben (10 Minuten) und Einlösecodes löschen
 Schedule::call(fn (TransitionClaims $claims) => $claims->prune())->everyMinute()->when($applied)->name('ident-transition-prune')->withoutOverlapping()->onOneServer();

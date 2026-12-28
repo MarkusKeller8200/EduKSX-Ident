@@ -245,6 +245,21 @@ Folgenabschätzung und die Mitteilung an die betroffene Person.
 | Wechsel von `APP_KEY` | Danach erkennt Ident die Schritte der letzten 12 Monate nicht mehr (zweite Aussetzung, Unabhängigkeit der zweiten Person), und die Auskunft ordnet die Spur keiner Schule mehr zu: In den 12 Monaten danach in der Auskunft darauf hinweisen. Nur wechseln, wenn nötig, und die Schulen informieren | Offen |
 | Abschalten | `IDENT_MODULE_ROLES=false`: Vergebene Rollen fallen mit dem nächsten Token weg (höchstens 5 Minuten), ausgesetzte bleiben ausgesetzt | Im Test |
 
+### 9e. Lokal geführte Rollen als Vorschläge (#159, KONZEPT-ROLLEN §8n)
+
+Ab Werk aus. Ein Modul übergibt Rollen, die es bisher selbst geführt hat; die Schule entscheidet im Portal je Person. Einschalten
+erst, wenn die Voraussetzungen nach UE13 erfüllt sind ([Plan](plan/PLAN-159-vorschlaege-2026-12.md)). Bis dahin nur mit erfundenen
+Daten erproben.
+
+| Schritt | Vorgehen | Status |
+| --- | --- | --- |
+| Einschalten | `IDENT_ACCESS_PROPOSALS=true`, erst wenn beide Instanzen von Ident auf diesem Stand laufen. Grenzen: `IDENT_ACCESS_PROPOSALS_PER_MINUTE` (10), `IDENT_ACCESS_PROPOSALS_ENTRIES_PER_DAY` (1000 je Instanz) | Offen |
+| Dienst-Token | Eigene Instanz des Moduls nur mit dem Scope `ident:access.proposals` (§9) und nur für die Schulen, die übergeben | Offen |
+| Je Schule und Modul | Auf schriftlichen Auftrag: `ident:proposals enable --org=<ID> --module=<Schlüssel> --order=<Referenz>`. Das Portal der Schule muss freigeschaltet sein | Im Test |
+| Im Modul | Bestätigungsseite: `<Adresse von Ident>/portal/uebernahme?transfer=<transfer_id>`, innert 10 Minuten | Im Test |
+| Übersicht | `ident:proposals list` zeigt nur die Anzahl offener Vorschläge, keine Personen | Im Test |
+| Abschalten | `ident:proposals disable …` löscht offene Vorschläge und Übergaben dieser Schule und dieses Moduls. Bereits übernommene Rollen bleiben | Im Test |
+
 ## 10. Löschregister: Schlüssel, Sicherung, Zurückspielen (#84, DB-Standard B3 Nr. 2–4)
 
 Das Löschregister `IDENT_DELETION_REGISTER` hält jede endgültige Löschung eines Kontos fest. Jede Zeile ist mit einem

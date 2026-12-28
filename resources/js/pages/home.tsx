@@ -18,6 +18,8 @@ type Row = {
     since: string | null;
     roles: { id: string; label: string; state: string; future: boolean; from: string | null; until: string | null }[];
     module_roles: { id: string; module: string; role: string; state: string; from: string | null; until: string | null }[];
+    /** bisherige Rollen aus einem Modul (UE9) */
+    proposals: { id: string; module: string; role: string; state: 'open' | 'confirmed' | 'rejected'; until: string | null }[];
     manages: boolean;
     enabled: boolean;
     current: boolean;
@@ -36,6 +38,8 @@ type Transition = {
 };
 
 type Claim = { id: string; organization: string; until: string | null; mark: string; notice: string | null };
+
+const PROPOSAL = { open: 'Vorgeschlagen', confirmed: 'Übernommen', rejected: 'Nicht übernommen' } as const;
 
 export default function Home({ memberships, transitions, claims }: { memberships: Row[]; transitions: Transition[]; claims: Claim[] }) {
     const { auth } = usePage<Shared>().props;
@@ -90,6 +94,23 @@ export default function Home({ memberships, transitions, claims }: { memberships
                                                             <span className="block text-sm text-muted-foreground">{period(role)}</span>
                                                         </span>
                                                         <ModuleRoleState state={role.state} />
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ) : null}
+                                    {row.proposals.length > 0 ? (
+                                        <div>
+                                            <h3 className="text-sm font-semibold">Bisherige Rollen aus einem Modul</h3>
+                                            <p className="text-sm text-muted-foreground">Ein offener Vorschlag gibt noch keine Rechte. Die Schule entscheidet.</p>
+                                            <ul className="flex flex-col divide-y divide-border">
+                                                {row.proposals.map((item) => (
+                                                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                                                        <span>
+                                                            {item.role} in {item.module}
+                                                            {item.until ? <span className="block text-sm text-muted-foreground">Vorschlag offen bis {day(item.until)}</span> : null}
+                                                        </span>
+                                                        <Badge variant={item.state === 'confirmed' ? 'success' : item.state === 'open' ? 'info' : 'outline'}>{PROPOSAL[item.state]}</Badge>
                                                     </li>
                                                 ))}
                                             </ul>

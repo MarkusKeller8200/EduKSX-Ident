@@ -2208,6 +2208,143 @@
           }
         }
       }
+    },
+    "/api/v1/access/proposals": {
+      "post": {
+        "operationId": "handOverAccessProposals",
+        "tags": [
+          "access"
+        ],
+        "summary": "Lokal geführte Rollen als Vorschläge übergeben",
+        "description": "#159 (KONZEPT-ROLLEN §8n, IA12, `spec/v2/access-proposals-request`): Ident hält die Übergabe höchstens 10 Minuten vor. Vorschläge entstehen erst, wenn die Rechteverwaltung der Schule sie auf `<Ident>/portal/uebernahme?transfer=<transfer_id>` mit frischem Passkey bestätigt; auch sie geben noch kein Recht. Je Instanz und Schule gibt es höchstens eine offene Übergabe; eine neue ersetzt sie. Ab Werk aus, dazu je Schule und Modul freizugeben.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessProposalsRequest"
+              },
+              "example": {
+                "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                "nonce": "c2V0LWVpbm1hbHdlcnQtMDAwMQ",
+                "proposals": [
+                  {
+                    "sub": "312548796541236587",
+                    "role": "editor",
+                    "scopes": {
+                      "organization": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10"
+                    },
+                    "valid_until": "2027-07-31"
+                  },
+                  {
+                    "sub": "312548796541236599",
+                    "role": "moderator",
+                    "scopes": {
+                      "organization": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Empfangen, wartet höchstens 10 Minuten. Sagt nie, was aus einem Eintrag wird.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessProposals"
+                },
+                "example": {
+                  "transfer_id": "8e7d6c5b-4a39-4821-9706-f5e4d3c2b1a0",
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "module": "glossary",
+                  "nonce": "c2V0LWVpbm1hbHdlcnQtMDAwMQ",
+                  "state": "awaiting_confirmation",
+                  "received": 2,
+                  "expires_at": "2027-03-01T08:25:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:access.proposals` fehlt (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fremde oder unbekannte Schule, oder für Modul und Schule nicht eingeschaltet, ohne Unterschied (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Gleicher Einmalwert mit anderem Inhalt (`nonce_conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Anfrage passt nicht zum Schema (`invalid_request`); ohne gesendete Werte.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder zu viele Einträge je Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Vorschläge aus Modulen sind nicht eingeschaltet (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3445,6 +3582,147 @@
                 "format": "date"
               }
             }
+          }
+        }
+      },
+      "AccessProposalsRequest": {
+        "title": "EduKSX – Übergabe lokal geführter Rollen als Vorschläge, Anfrage (Version 2)",
+        "description": "Inhalt von `POST /api/v1/access/proposals` in Ident (KONZEPT-ROLLEN §8n, UE1 bis UE7). Ein Modul übergibt mit seinem Dienst-Token (Scope `ident:access.proposals`, §8i) lokal geführte Rollen verknüpfter Konten. Modul und Instanz leitet Ident aus dem Token ab. Das Dienst-Token allein genügt nie: Ident hält die Übergabe höchstens 10 Minuten vor, zeigt sie niemandem sonst und löscht sie ohne Bestätigung; es wartet, bis die Person mit dem Recht zur Rechteverwaltung sie auf einer Seite von Ident mit frischem Passkey bestätigt (UE2, UE3); erst dann entstehen Vorschläge, und auch diese geben keine Rechte (UE1). Die Anfrage enthält keinen Namen, keine Adresse, keine Begründung und keinen Freitext (UE4). Alle Angaben gelten bei Ident als ungeprüfte Angaben des Moduls; die Funktionsrolle leitet Ident selbst aus dem genehmigten Steckbrief ab. Ruhende Zuweisungen übergibt das Modul nur bis 90 Tage nach Beginn des Ruhens (UE5). Nie übergeben werden Notfallkonten, Servicekonten und nicht verknüpfte Konten.",
+        "type": "object",
+        "required": [
+          "organization_id",
+          "nonce",
+          "proposals"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Organisation, für die die Instanz des Moduls eingetragen ist (KONZEPT-ANMELDUNG OA10) und der die Organisation im Modul zugeordnet ist (MX9); sonst 404."
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Einmalwert des Moduls (base64url); Ident gibt ihn unverändert zurück, protokolliert ihn nicht und hält ihn nur bis `expires_at`. Derselbe Wert mit demselben Inhalt erzeugt keine zweite Übergabe, mit anderem Inhalt antwortet Ident mit 409."
+          },
+          "proposals": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Höchstens 200 Einträge je Übergabe; die Höchstzahl je Tag setzt Ident (UE3) und antwortet darüber mit 429. Je Konto und Rolle höchstens ein Eintrag (UE7).",
+            "items": {
+              "type": "object",
+              "required": [
+                "sub",
+                "role",
+                "scopes"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sub": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "description": "Subjekt des verknüpften Kontos bei Ident, wie es das Modul aus der Verknüpfung kennt. Nie eine E-Mail-Adresse. Zeichenvorrat ohne Punkt und @; ob ein engeres Muster gilt, ist ZU PRÜFEN (UE12)."
+                },
+                "role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,49}$",
+                  "description": "Bisherige Modulrolle aus dem Manifest des Moduls. Ident zeigt sie als ungeprüfte Angabe und leitet die Funktionsrolle aus dem genehmigten Steckbrief ab (UE4)."
+                },
+                "scopes": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "description": "Bisheriger Geltungsbereich als stabile Kennungen, die Ident kennt, nie Bezeichnungen; Obergrenze bei der Bestätigung (UE5). Kennt Ident eine Kennung nicht, entsteht kein Vorschlag. Abbildung lokaler Bereiche und engeres Muster: UE12, ZU PRÜFEN.",
+                  "propertyNames": {
+                    "enum": [
+                      "organization",
+                      "site",
+                      "unit",
+                      "level",
+                      "class",
+                      "group",
+                      "subject",
+                      "course",
+                      "module"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  }
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "description": "Bestehendes Enddatum der lokalen Zuweisung; Obergrenze bei der Bestätigung (UE5)."
+                }
+              }
+            }
+          }
+        }
+      },
+      "AccessProposals": {
+        "title": "EduKSX – Übergabe lokal geführter Rollen als Vorschläge, Antwort (Version 2)",
+        "description": "Antwort von Ident auf `POST /api/v1/access/proposals` (KONZEPT-ROLLEN §8n, UE1 bis UE3, UE10). Ident bestätigt nur den Empfang und hält die Übergabe vor, bis die handelnde Person sie auf einer Seite von Ident bestätigt; das Modul leitet die Person mit `transfer_id` dorthin. Ohne Bestätigung verfällt die Übergabe zum Zeitpunkt `expires_at` und wird gelöscht. Die Antwort sagt nie, welche Einträge zu Vorschlägen werden, ob ein Konto bekannt ist oder was die Schule entscheidet: Vorschläge erscheinen in keiner Antwort an ein Modul (UE1). Ident sendet `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "transfer_id",
+          "organization_id",
+          "module",
+          "nonce",
+          "state",
+          "received",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "transfer_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Zufällige Kennung der Übergabe; gilt einmal, nur für die Bestätigung nach UE2 und nur bis `expires_at`. Sie ist kein Berechtigungsnachweis: Ident prüft Recht und Passkey der handelnden Person selbst."
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "module": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,15}$",
+            "description": "Modul aus dem Dienst-Token."
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Einmalwert aus der Anfrage, unverändert."
+          },
+          "state": {
+            "const": "awaiting_confirmation",
+            "description": "Einziger Zustand, den ein Modul erfährt."
+          },
+          "received": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Anzahl empfangener Einträge, gleich der Anzahl in der Anfrage."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Ende der Frist für die Bestätigung, höchstens 10 Minuten nach dem Empfang (KONZEPT-IDENT IA12)."
           }
         }
       }
