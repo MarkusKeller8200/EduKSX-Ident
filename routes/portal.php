@@ -15,6 +15,7 @@ use App\Http\Controllers\Portal\OperatorPeopleController;
 use App\Http\Controllers\Portal\OperatorPlatformController;
 use App\Http\Controllers\Portal\OwnRolesController;
 use App\Http\Controllers\Portal\PeopleController;
+use App\Http\Controllers\Portal\TransitionController;
 use App\Portal\InfoPages;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,18 @@ Route::middleware('throttle:portal-invitation')->group(function () {
     Route::post('einladung/annehmen', [InvitationsController::class, 'accept'])->name('invitation.accept');
     Route::post('einladung/spaeter', [InvitationsController::class, 'later'])->name('invitation.later');
     Route::post('einladung/ablehnen', [InvitationsController::class, 'decline'])->name('invitation.decline');
+});
+
+// Übertritt (#37, UT14): Bestätigen, was die Registry übergab; Einlösecode hinter «#». Recht, Schule und Passkey prüft der Controller
+Route::prefix('uebertritt')->name('transition.')->group(function () {
+    Route::get('bestaetigen', [TransitionController::class, 'confirm'])->name('confirm');
+    Route::get('einloesen', [TransitionController::class, 'redeem'])->name('redeem');
+    Route::middleware('portal:person')->group(function () {
+        Route::post('bestaetigen', [TransitionController::class, 'store'])->name('store');
+        Route::post('abbrechen', [TransitionController::class, 'cancel'])->name('cancel');
+        Route::post('einloesen', [TransitionController::class, 'claim'])->middleware('throttle:portal-redeem')->name('claim');
+        Route::post('vorschlaege/{claim}/zurueckziehen', [TransitionController::class, 'withdraw'])->whereUuid('claim')->name('withdraw');
+    });
 });
 
 // Eigener Bereich

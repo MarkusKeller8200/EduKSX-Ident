@@ -2,6 +2,8 @@
 
 namespace App\Instances;
 
+use App\Access\Transitions;
+use App\Access\TransitionTransfers;
 use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
@@ -26,6 +28,11 @@ final class ModuleInstances
 
     public const DEFAULT_DAYS = 90;
 
+    /** Schreibende Scopes: je eine eigene Instanz, nur für die Registry, Token höchstens 90 Tage gültig (KONZEPT-IDENT IA11). */
+    public const WRITING = ['ident:transitions.report', 'ident:transitions.assign'];
+
+    private const WRITING_DAYS = 90;
+
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
     public const LABEL_PATTERN = '/^[a-z0-9][a-z0-9._-]{0,39}$/';
 
@@ -39,6 +46,15 @@ final class ModuleInstances
     {
         if (preg_match(self::NAME_PATTERN, $name) !== 1) {
             throw new InvalidArgumentException('Name der Instanz: 2–60 Zeichen, a–z, 0–9 und Bindestrich, beginnt mit einem Buchstaben.');
+        }
+
+        if (array_intersect($scopes, self::WRITING) !== []) {
+            if (count(array_unique($scopes)) !== 1) {
+                throw new InvalidArgumentException('Ein schreibender Scope steht allein: je Scope eine eigene Instanz (IA11).');
+            }
+            if ($module->module_key !== Transitions::MODULE) {
+                throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11).');
+            }
         }
 
         return DB::transaction(function () use ($actor, $module, $name, $scopes, $organizations) {
@@ -140,18 +156,41 @@ final class ModuleInstances
      */
     public function issueToken(OperatorActor $actor, ModuleInstance $instance, string $label, int $days = self::DEFAULT_DAYS): array
     {
+        if ($days > self::WRITING_DAYS && array_intersect($instance->serviceAccount->scopes, self::WRITING) !== []) {
+            throw new InvalidArgumentException('Ein Token mit schreibendem Scope gilt höchstens '.self::WRITING_DAYS.' Tage (IA11).');
+        }
+
         return $this->accounts->createToken($actor, $instance->serviceAccount, $label, $days);
     }
 
     public function revokeToken(OperatorActor $actor, ServiceAccountToken $token): void
     {
         $this->accounts->revokeToken($actor, $token);
+        $instanceId = ModuleInstance::query()->where('service_account_id', $token->service_account_id)->value('id');
+        if (is_string($instanceId)) {
+            TransitionTransfers::dropInstance($instanceId);   // offene Übergaben enden mit dem Token (IA13)
+        }
     }
 
     /** Sperre nur über den Status des Servicekontos (Auflage Datenschutz 3). */
     public function setActive(OperatorActor $actor, ModuleInstance $instance, bool $active): void
     {
         $this->accounts->setStatus($actor, $instance->serviceAccount, $active);
+        if (! $active) {
+            TransitionTransfers::dropInstance($instance->id);
+        }
+    }
+
+    /**
+     * Rücksprungadresse der Registry nach der Bestätigung einer Übergabe (#37, UT16): Dorthin schickt Ident die Person, nie an
+     * eine Adresse aus der Anfrage.
+     */
+    public function setReturnUrl(ModuleInstance $instance, ?string $url): void
+    {
+        if ($url !== null && (strlen($url) > 300 || preg_match('#^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^?\#@\s]*$#D', $url) !== 1)) {
+            throw new InvalidArgumentException('Rücksprungadresse: https, mit Pfad, ohne Benutzerteil, Abfrage und Fragment.');
+        }
+        $instance->forceFill(['return_url' => $url])->save();
     }
 
     /**

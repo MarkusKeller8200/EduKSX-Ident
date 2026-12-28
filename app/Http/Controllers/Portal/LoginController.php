@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Models\Account;
 use App\Portal\PortalInvitations;
 use App\Portal\PortalLogin;
+use App\Portal\PortalReturn;
 use App\Portal\PortalRights;
 use App\Portal\PortalSession;
 use EduKSX\Core\Federation\FederationFailed;
@@ -32,6 +33,7 @@ final class LoginController extends PortalController
     public function start(Request $request, PortalLogin $login): RedirectResponse
     {
         // eine Annahme braucht Name und Adresse der Person, die gewöhnliche Anmeldung nicht
+        PortalReturn::aim($request->session(), $request->query('ziel'));   // Übertritt (#37): zurück auf die Seite, die zur Anmeldung schickte
         $invited = PortalInvitations::pending($request->session()) !== null;
 
         return $this->away($request, fn (): string => $login->start($request, fresh: $request->boolean('neu'), profile: $invited));
@@ -76,12 +78,12 @@ final class LoginController extends PortalController
 
             return redirect()->route('portal.login')->with('error', 'Mit dieser Anmeldung gibt es im Portal noch keinen Zugang. Gehören Sie zu einer Schule, hilft deren Admin-Person weiter.');
         }
-        $session->start((string) $account->id, $result['passkey'], $result['authenticated_at'], $result['id_token']);
+        $next = PortalReturn::carry($request->session(), fn () => $session->start((string) $account->id, $result['passkey'], $result['authenticated_at'], $result['id_token']));
         Inertia::clearHistory();
         $this->context->identify($account);
         $this->context->record('login', null, ['passkey' => $result['passkey']]);
 
-        return redirect()->route('portal.home');
+        return redirect()->route($next);
     }
 
     private function confirmed(Request $request, PortalSession $session, ?Account $account, bool $passkey, int $at): RedirectResponse

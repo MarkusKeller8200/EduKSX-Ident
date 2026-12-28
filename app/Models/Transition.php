@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -42,10 +43,21 @@ class Transition extends Model
             'single_cases' => 'array', 'closed_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Organization, $this> */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
     /** Spätestes Ende jeder Zuweisung (exklusiv, UT8): Ablauf des 31. Juli vor Beginn des Schuljahres der Aufnahme. */
     public function latestEnd(): CarbonImmutable
     {
-        return CarbonImmutable::parse("{$this->school_year}-08-01 00:00:00", 'Europe/Zurich')->utc();
+        return self::latestEndOf($this->school_year);
+    }
+
+    public static function latestEndOf(int $schoolYear): CarbonImmutable
+    {
+        return CarbonImmutable::parse("{$schoolYear}-08-01 00:00:00", 'Europe/Zurich')->utc();
     }
 
     /**

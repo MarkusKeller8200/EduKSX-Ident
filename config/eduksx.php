@@ -15,7 +15,7 @@ return [
         'name' => env('EDUKSX_MODULE_NAME', 'EduKSX-Ident'),
         'operation_mode' => 'central',
         'api_versions' => ['v1'],
-        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Übertritt (#37)
+        'scopes_offered' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign'],   // Bestandsabgleich (#92), Sperrstand und Herkunft (#36), Besetzung (#102), Übertritt (#37)
         'scopes_required' => [],
         'roles' => [],
         'events_emitted' => [],
@@ -37,11 +37,12 @@ return [
             'ident:access.assignments' => 'Herkunft einer Zuweisung (GET /api/v1/access/assignments/{id}, #36)',
             'ident:access.staffing' => 'Besetzung als Stufe (POST /api/v1/access/staffing, #102)',
             'ident:transitions.report' => 'Meldung zum Übertritt, nur für die Registry (PUT und GET /api/v1/transitions/{id}, #37)',
+            'ident:transitions.assign' => 'Einlösecodes, Übergabe und Ende von Zuweisungen im Übertritt, nur für die Registry (/api/v1/transitions/{id}/claims und …/assignments, #37)',
         ],
-        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate'], 'ident:transitions.report' => ['ident.operate']],
+        'scope_abilities' => ['ident:accounts.status' => ['ident.operate'], 'ident:access.state' => ['ident.operate'], 'ident:access.assignments' => ['ident.operate'], 'ident:access.staffing' => ['ident.operate'], 'ident:transitions.report' => ['ident.operate'], 'ident:transitions.assign' => ['ident.operate']],
         // jeder dieser Abrufe steht schon im eigenen Protokoll von Ident (Sicherheits- bzw. Anwendungsprotokoll): im Protokoll
         // der Servicekonten darum einmal je Stunde statt einzeln (Core #446); der Sperrstand wird jede Minute abgefragt
-        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report'],
+        'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign'],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],

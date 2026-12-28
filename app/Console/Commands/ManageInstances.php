@@ -26,7 +26,7 @@ use InvalidArgumentException;
  *     php artisan ident:instance add <name> --module=core --scope=ident:accounts.status --organization=<ID oder Name>
  *     php artisan ident:instance list | show <name>
  *     php artisan ident:instance assign|unassign <name> <organisation>
- *     php artisan ident:instance configure <name> [--url=https://…] [--client=<OIDC-Client>]   (#130; leeren mit --url= bzw. --client=)
+ *     php artisan ident:instance configure <name> [--url=https://…] [--client=<OIDC-Client>] [--return=https://…]   (#130, #37; leeren mit --url= bzw. --client=)
  *     php artisan ident:instance token <name> [--days=90] [--label=…]   (Klartext nur einmal, nur interaktiv)
  *     php artisan ident:instance revoke-token <token-id>
  *     php artisan ident:instance disable|enable|remove <name>
@@ -48,6 +48,7 @@ final class ManageInstances extends Command
         {--scope=* : Scope des Dienst-Tokens (add), z. B. ident:accounts.status}
         {--organization=* : Organisation der Instanz (add), ID oder Name}
         {--url= : eigene Adresse der Instanz (configure)} {--client= : eigener OIDC-Client der Instanz (configure)}
+        {--return= : Rücksprungadresse der Registry nach der Bestätigung einer Übergabe (configure, nur Scope ident:transitions.assign)}
         {--days=90 : Gültigkeit des Tokens in Tagen (token, höchstens 365)}
         {--label= : technische Bezeichnung des Tokens (token), z. B. «2027-01»; keine Namen von Personen}
         {--form= : Form des Bestandsabgleichs (form): account oder organization} {--stores-organization : Das Modul speichert die Schule beim Konto (form --form=organization)}
@@ -162,8 +163,15 @@ final class ManageInstances extends Command
         $value = fn (mixed $given, ?string $current): ?string => ! is_string($given) ? $current : (trim($given) === '' ? null : trim($given));
         $url = $value($this->option('url'), $instance->base_url);
         $client = $value($this->option('client'), $instance->oidc_client_id);
+        $return = $value($this->option('return'), $instance->return_url);
+        if ($return !== $instance->return_url) {
+            if ($return !== null && ! in_array('ident:transitions.assign', $instance->serviceAccount->scopes, true)) {
+                return $this->reject('Eine Rücksprungadresse braucht nur die Instanz mit dem Scope ident:transitions.assign.');
+            }
+            $instances->setReturnUrl($instance, $return);
+        }
         $instances->configure($instance, $url, $client);
-        $this->audit('instance.configured', null, ['instance_id' => $instance->id, 'own_url' => $url !== null, 'own_client' => $client !== null]);
+        $this->audit('instance.configured', null, ['instance_id' => $instance->id, 'own_url' => $url !== null, 'own_client' => $client !== null, 'return_url' => $return !== null]);
         $read = $this->readEnforcement($instance);
         $this->info('Instanz geändert. Durchsetzung der Passkey-Pflicht: '.($read ? EnforcementStates::describe($instance) : 'Steckbrief nicht lesbar').'.');
 

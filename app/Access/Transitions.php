@@ -36,11 +36,14 @@ final class Transitions
     /** Höchste Aufbewahrung nach dem Abschluss in Monaten (UT11; Dauer ZU PRÜFEN, Architektur #22). */
     public const RETENTION_MONTHS = 12;
 
+    /** So viele Jahre nach dem laufenden Kalenderjahr darf das Schuljahr der Aufnahme beim Eröffnen höchstens beginnen (UT15). */
+    private const YEARS_AHEAD = 2;
+
     /**
      * Meldung übernehmen. `null`: Die Kennung gehört zu einer anderen Organisation.
      *
      * @param  array{transition_id: string, organization_id: string, school_year: int, state: string, sequence: int, sending_organizations: list<string>, classes: list<string>, single_cases: list<string>}  $report  geprüft nach `spec/v2/transition-report`
-     * @return array{transition: Transition, outcome: 'accepted'|'unchanged'|'conflict'|'school_year', ended: int}|null
+     * @return array{transition: Transition|null, outcome: 'accepted'|'unchanged'|'conflict'|'school_year'|'school_year_out_of_range', ended: int}|null
      */
     public function report(array $report, RoleAssignments $assignments): ?array
     {
@@ -52,6 +55,10 @@ final class Transitions
 
         return DB::transaction(function () use ($report, $content, $assignments): ?array {
             $now = Carbon::now();
+            // nur die erste Meldung zu einer Kennung: ein bestehender Übertritt lässt sich auch später noch ändern und abschliessen (UT15)
+            if (! self::opens($report['school_year'], $now) && ! Transition::query()->whereKey($report['transition_id'])->exists()) {
+                return ['transition' => null, 'outcome' => 'school_year_out_of_range', 'ended' => 0];
+            }
             // zwei erste Meldungen zugleich: eine legt an, die andere wartet und wird danach verglichen
             $new = DB::table('transitions')->insertOrIgnore([
                 ...$content, ...array_map(json_encode(...), array_filter($content, is_array(...))),
@@ -70,8 +77,18 @@ final class Transitions
                 $transition->forceFill([...$content, 'closed_at' => $report['state'] === Transition::CLOSED ? $now : null])->save();
             }
 
+            if ($transition->state === Transition::CLOSED) {
+                TransitionClaims::close($transition);
+            }
+
             return ['transition' => $transition, 'outcome' => 'accepted', 'ended' => $this->endStale($transition, $assignments)];
         }, 3);   // eine Verklemmung mit einer gleichzeitigen Vergabe löst die Wiederholung
+    }
+
+    /** Darf ein Übertritt in dieses Schuljahr jetzt eröffnet werden (UT15)? Massgebend ist das Datum in der Schweiz. */
+    private static function opens(int $schoolYear, Carbon $now): bool
+    {
+        return $schoolYear <= $now->copy()->setTimezone('Europe/Zurich')->year + self::YEARS_AHEAD && Transition::latestEndOf($schoolYear) > $now;
     }
 
     /** Gehört die Rolle des Katalogs zum Übertritt? Eine eigene Rolle vorher auf ihre Grundrolle zurückführen. */
@@ -161,7 +178,9 @@ final class Transitions
         foreach ($open as $assignment) {
             // auch ein zu spätes Ende aus der Zeit vor der ersten Meldung (UT8)
             $inTime = $assignment->valid_until !== null && $assignment->valid_until <= $transition->latestEnd();
-            if ($transition->state === Transition::OPEN && $inTime && $this->covers($transition, $assignment->scopes)) {
+            // aus einer Übergabe steht die abgebende Schulgemeinde neben den Geltungsbereichen (UT14)
+            $known = $assignment->transition_sending_id === null || in_array($assignment->transition_sending_id, $transition->sending_organizations, true);
+            if ($transition->state === Transition::OPEN && $inTime && $known && $this->covers($transition, $assignment->scopes)) {
                 continue;
             }
             $assignments->endOne($assignment, $transition->state === Transition::OPEN ? 'transition-change' : 'transition-closed', self::OPERATOR);

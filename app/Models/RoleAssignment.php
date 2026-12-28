@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property string $organization_id
  * @property string $account_id
  * @property ?string $sending_organization_id abgebende Schule im Übertritt, wenn Ident sie führt (#37, UT12)
+ * @property ?string $transition_sending_id Kennung der abgebenden Schulgemeinde aus einer Übergabe der Registry (#37, UT14); nie im Token
+ * @property ?string $transition_claim_id Kennung des Einlösecodes aus der Übergabe (#37, UT14)
  * @property string $function_role
  * @property array<string, string> $scopes
  * @property CarbonImmutable $valid_from

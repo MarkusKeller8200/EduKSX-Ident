@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Access\TransitionClaims;
+use App\Access\TransitionTransfers;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
+use App\Models\TransitionClaim;
 use App\Portal\PortalDates;
 use App\Portal\PortalRights;
 use App\Portal\PortalSession;
@@ -16,7 +19,7 @@ use Inertia\Response;
 /** Eigener Bereich (#150, VS15): eigene Zugehörigkeiten und Rollen, Wahl der Schule für die Verwaltung (VS6). */
 final class HomeController extends PortalController
 {
-    public function show(Request $request, PortalRights $rights): Response
+    public function show(Request $request, PortalRights $rights, TransitionClaims $claims): Response
     {
         $account = $this->context->account();
         $session = new PortalSession($request->session());
@@ -46,6 +49,9 @@ final class HomeController extends PortalController
                 ->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'organization' => $o->name, 'label' => $this->roles->label($a->function_role, (string) $o->id),
                     'state' => $a->state, 'future' => $a->valid_from > now(), 'from' => PortalDates::show($a->valid_from), 'until' => PortalDates::lastDay($a->valid_until),
                     'notice' => $o->privacy_notice_url]))->values()->all(),
+            // eingelöst, aber noch nicht bestätigt (#37, UT14): mit dem Kennzeichen, das auch die Schule sieht
+            'claims' => array_map(fn (TransitionClaim $c): array => ['id' => $c->id, 'organization' => $c->transition->organization?->name, 'until' => PortalDates::lastDay($c->expires_at),
+                'mark' => TransitionTransfers::mark($c->transition_id, $c->claim_id), 'notice' => $c->transition->organization?->privacy_notice_url], $claims->waiting($account)),
         ]);
     }
 

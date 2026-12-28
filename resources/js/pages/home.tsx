@@ -33,14 +33,16 @@ type Transition = {
     notice: string | null;
 };
 
-export default function Home({ memberships, transitions }: { memberships: Row[]; transitions: Transition[] }) {
+type Claim = { id: string; organization: string; until: string | null; mark: string; notice: string | null };
+
+export default function Home({ memberships, transitions, claims }: { memberships: Row[]; transitions: Transition[]; claims: Claim[] }) {
     const { auth } = usePage<Shared>().props;
     const { busy, send } = useSend();
 
     return (
         <Layout title="Meine Schulen und Rollen">
             <PageBand title="Meine Schulen und Rollen">Wo Sie dazugehören und welche Rollen Sie haben. Stimmt etwas nicht, wenden Sie sich an die Admin-Person der Schule.</PageBand>
-            {memberships.length === 0 && transitions.length === 0 ? (
+            {memberships.length === 0 && transitions.length === 0 && claims.length === 0 ? (
                 <EmptyState
                     icon={<School className="size-6" aria-hidden />}
                     title="Noch keine Schule"
@@ -111,6 +113,36 @@ export default function Home({ memberships, transitions }: { memberships: Row[];
                         </li>
                     ))}
                 </ul>
+            ) : null}
+            {claims.length > 0 ? (
+                <PageSection title="Übertritt: wartet auf die Schule" panel={false} columns={1} description="Sie haben einen Link eingelöst. Die aufnehmende Schule sieht Ihren Namen und muss den Zugang noch bestätigen. Bis dahin haben Sie keine Rechte.">
+                    <ul className="grid gap-4 lg:grid-cols-2">
+                        {claims.map((item) => (
+                            <li key={item.id}>
+                                <Card className="h-full">
+                                    <CardHeader level={3} title={item.organization} description={`Offen bis ${day(item.until)}`} />
+                                    <CardContent className="flex flex-col gap-3">
+                                        <p className="text-sm">
+                                            <span className="text-muted-foreground">Prüfkennzeichen </span>
+                                            <span className="font-mono font-semibold">{item.mark}</span>
+                                            <span className="block text-muted-foreground">Die Schule sieht dasselbe Kennzeichen. Fragt sie danach, nennen Sie es.</span>
+                                        </p>
+                                        {item.notice ? (
+                                            <a href={item.notice} target="_blank" rel="noreferrer" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
+                                                Datenschutzhinweis der Schule
+                                                <span className="sr-only"> {item.organization} (neuer Tab)</span>
+                                            </a>
+                                        ) : null}
+                                        <Button variant="outline" size="sm" className="w-fit" loading={busy} onClick={() => void send(`/portal/uebertritt/vorschlaege/${item.id}/zurueckziehen`)}>
+                                            Zurückziehen
+                                            <span className="sr-only">: {item.organization}</span>
+                                        </Button>
+                                    </CardContent>
+                                </Card>
+                            </li>
+                        ))}
+                    </ul>
+                </PageSection>
             ) : null}
             {transitions.length > 0 ? (
                 <PageSection title="Übertritt" panel={false} columns={1} description="Rollen an einer aufnehmenden Schule, zu der Sie nicht gehören. Sie gelten nur für den Übertritt und enden am angegebenen Tag oder früher.">

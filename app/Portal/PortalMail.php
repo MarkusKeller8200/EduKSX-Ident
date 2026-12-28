@@ -86,6 +86,27 @@ final class PortalMail
         self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Stimmt das nicht, melden Sie sich bitte bei der Schule.']));
     }
 
+    /** Rolle im Übertritt entstanden (#37, UT14): nennt nur Schule, Rolle und Enddatum. */
+    public static function transitionGranted(Organization $organization, ?Account $account, string $role, string $lastDay): void
+    {
+        $day = date('d.m.Y', (int) strtotime($lastDay));
+        self::notify($organization, $account, 'Rolle im Übertritt', "{$organization->name} hat Ihnen die Rolle «{$role}» gegeben. Sie gilt bis {$day}, längstens bis zum Abschluss des Übertritts.");
+    }
+
+    /** Rolle im Übertritt einzeln beendet (#37, UT16), ohne Grund. */
+    public static function transitionEnded(Organization $organization, ?Account $account, string $role): void
+    {
+        self::notify($organization, $account, 'Rolle im Übertritt beendet', "Ihre Rolle «{$role}» bei {$organization->name} gilt ab sofort nicht mehr.");
+    }
+
+    private static function notify(Organization $organization, ?Account $account, string $subject, string $text): void
+    {
+        $address = (string) $account?->email;
+        if (self::available() && filter_var($address, FILTER_VALIDATE_EMAIL) !== false) {
+            self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Fragen dazu beantwortet die Schule.']));
+        }
+    }
+
     /** Adressen in Mails kommen aus `APP_URL`, nie aus den Kopfzeilen der Anfrage. */
     private static function address(string $url): string
     {

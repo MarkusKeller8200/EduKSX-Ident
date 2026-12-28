@@ -421,11 +421,16 @@ Die Registry der aufnehmenden Schule meldet ihre Übertritte an Ident (EduKSX-Ar
 | Punkt | Vorgehen | Status |
 | --- | --- | --- |
 | Einschalten | `IDENT_TRANSITIONS_ENABLED=true`, vorerst nur auf test und mit erfundenen Daten. Vor dem ersten echten Übertritt beurteilt die Fachperson Datenschutz das Vorhaben (UT13) | Offen |
-| Zugang | Instanz der Registry mit `--scope=ident:transitions.report` eintragen (§9), getrennt von der Instanz für die Abfragen, Token höchstens 90 Tage gültig (IA11; `ident:instance` erzwingt beides noch nicht). Instanzen anderer Module erhalten 403 | Im Test |
-| Begrenzung | `IDENT_TRANSITIONS_PER_MINUTE` je Instanz, Vorgabe 60 | Im Test |
+| Zugang | Instanz der Registry mit `--scope=ident:transitions.report` eintragen (§9), getrennt von der Instanz für die Abfragen, Token höchstens 90 Tage gültig (IA11; `ident:instance` erzwingt beides, bestehende Instanzen und Tokens bleiben unverändert). Instanzen anderer Module erhalten 403 | Im Test |
+| Begrenzung | `IDENT_TRANSITIONS_PER_MINUTE` je Instanz, Vorgabe 60; `IDENT_TRANSITIONS_ENTRIES_PER_DAY` übergebene Einträge (1000) und `IDENT_TRANSITIONS_ENDS_PER_DAY` einzeln beendete Zuweisungen (300) je Instanz und 24 Stunden | Im Test |
+| Bestätigen aus der Registry | Zweite Instanz mit `--scope=ident:transitions.assign`, dann `ident:instance configure <Name> --return=https://…` mit der Rücksprungadresse der Registry (ohne Abfrage). Dazu Portal eingeschaltet, `APP_URL` mit https und Schule für das Portal freigeschaltet; sonst 503 | Offen |
+| Übergabe | Gilt 10 Minuten. Bestätigen kann, wer an der Schule Rollen vergeben darf, mit frischem Passkey, nie für sich selbst. «Nicht entstanden» nennt bewusst keinen Grund. Mögliche Gründe: Konto gesperrt oder ohne Namen, keine Zugehörigkeit, Klasse nicht gemeldet, Enddatum nach dem 31. Juli, Rolle ohne Modulrolle in der Registry oder mit einem Recht, das eine zweite Person verlangt | Im Test |
+| Einlösecodes | Die Registry versendet den Link, Ident kennt nur den Hashwert. Einlösen setzt ein Konto in Ident voraus; Ident legt dabei keines an. Ein Lauf jede Minute löscht Verfallenes | Im Test |
+| Token oder Instanz gesperrt | Offene Übergaben der Instanz enden sofort, bestätigte Zuweisungen bleiben | Im Test |
 | Rollen vergeben | `ident:assign` mit einer Rolle `transition.*` verlangt den gemeldeten Übertritt als Geltungsbereich `transition`, eine Grundlage und ein Ende spätestens am 31. Juli vor der Aufnahme. Gehört die Person nicht zur Schule, zusätzlich `--sending-org=<ID>` mit der abgebenden Schule, oder `--sending-org=none`, wenn Ident sie nicht führt. Lernende erhalten sie nie; wer auch Elternteil ist, braucht eine wirksame Rolle als Mitarbeitende | Im Test |
 | Anmeldung ohne Zugehörigkeit | Nur an der Registry und nur, wenn deren Anwendung fest der Schule zugeordnet ist (§9a). Die Person steht nie unter den Personen der Schule, sondern im Portal unter «Überprüfung» in einer eigenen Liste | Im Test |
 | Austritt an der abgebenden Schule | Führt Ident die Schule, endet die Rolle mit der Zugehörigkeit dort. Mit `none` erfährt Ident den Austritt nicht: Die aufnehmende Schule entzieht die Rolle selbst (Ablauf ZU PRÜFEN, Architektur #22) | Offen |
+| 422 `school_year_out_of_range` | Eröffnen geht nur für ein Schuljahr höchstens zwei Jahre voraus, dessen 31. Juli noch nicht vorbei ist (UT15). Ändern und Abschliessen gehen immer | Im Test |
 | 409 nach dem Zurückspielen einer Sicherung | Ident oder die Registry führt eine ältere Nummer. Die Antwort nennt den Stand von Ident; die Registry meldet mit einer höheren Nummer neu | Im Test |
 | Aufräumen | `ident:assign prune` löscht den Stand 12 Monate nach dem Abschluss, ohne Zuweisungen schon ab dem 31. Juli | Im Test |
 

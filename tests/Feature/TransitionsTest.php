@@ -14,6 +14,7 @@ use App\Models\Transition;
 use DateTimeImmutable;
 use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\SecurityLog;
+use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -137,6 +138,29 @@ final class TransitionsTest extends TestCase
         $this->assertSame([2027, 3], [Transition::query()->sole()->school_year, Transition::query()->sole()->sequence]);
     }
 
+    public function test_the_school_year_is_limited_only_when_opening(): void
+    {
+        $refused = function (int $year): void {
+            $this->report(1, ['school_year' => $year])->assertUnprocessable()->assertJsonPath('code', 'school_year_out_of_range')->assertDontSee((string) $year);
+            $this->assertSame(0, Transition::query()->count());
+        };
+        ServiceAccountToken::query()->update(['expires_at' => '2029-01-01 00:00:00']);
+        $this->travelTo('2027-07-31T21:59:59Z');   // in Zürich noch der 31. Juli
+        $refused(2026);
+        $refused(2030);
+        $refused(2100);
+        $this->report()->assertOk();
+        $this->travelTo('2027-07-31T22:00:00Z');   // 1. August
+        $this->report(2, ['classes' => []])->assertOk();
+        $this->report(3, ['state' => 'closed'])->assertOk()->assertJsonPath('state', 'closed');
+        Transition::query()->delete();
+        $refused(2027);
+        $this->travelTo('2027-12-31T22:59:59Z');   // letzter Augenblick 2027 in Zürich
+        $refused(2030);
+        $this->travelTo('2027-12-31T23:00:00Z');
+        $this->report(1, ['school_year' => 2030])->assertOk();
+    }
+
     public function test_closing_is_final_and_ends_every_assignment_at_once(): void
     {
         $this->report()->assertOk();
@@ -220,7 +244,12 @@ final class TransitionsTest extends TestCase
     public function test_only_the_registry_with_the_scope_and_when_enabled(): void
     {
         $this->putJson('/api/v1/transitions/'.self::T, $this->body())->assertUnauthorized();
-        $this->report(1, [], $this->registryToken('glossary-a', 'glossary', $this->schuleA->name))->assertForbidden();
+        // Der Scope gehört nur zur Registry (IA11); auch ein von Hand geänderter Eintrag hilft nicht
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'glossary-x', '--module' => 'glossary', '--operator' => 'test-op',
+            '--scope' => ['ident:transitions.report'], '--organization' => [$this->schuleA->name]])->assertFailed();
+        $glossary = $this->registryToken('glossary-a', 'glossary', $this->schuleA->name, 'ident:access.state');
+        ModuleInstance::query()->where('name', 'glossary-a')->sole()->serviceAccount->forceFill(['scopes' => ['ident:transitions.report']])->save();
+        $this->report(1, [], $glossary)->assertForbidden();
         $this->report(1, [], $this->registryToken('registry-x', 'registry', $this->schuleA->name, 'ident:access.state'))->assertForbidden();
         config(['ident.transitions.enabled' => false]);
         $this->report()->assertStatus(503);
