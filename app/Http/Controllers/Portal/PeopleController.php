@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Access\AssignmentReview;
+use App\Access\TransitionGuests;
 use App\Membership\Memberships;
 use App\Models\AccessConfiguration;
 use App\Models\Invitation;
@@ -89,7 +90,7 @@ final class PeopleController extends PortalController
         // die Adresse nur, wenn der Name allein nicht reicht (VS10)
         $namesakes = Membership::query()->where('organization_id', $id)->where('account_id', '!=', $current->account_id)
             ->whereHas('account', fn ($q) => $q->where('display_name', $account?->display_name))->exists();
-        $assignments = RoleAssignment::query()->where('organization_id', $id)->where('account_id', $current->account_id)->orderByDesc('created_at')->get();
+        $assignments = TransitionGuests::without(RoleAssignment::query(), $id)->where('organization_id', $id)->where('account_id', $current->account_id)->orderByDesc('created_at')->get();
         [$open, $past] = $assignments->partition(fn (RoleAssignment $a): bool => ! in_array($a->state, [RoleAssignment::REVOKED, RoleAssignment::REJECTED], true)
             && ($a->valid_until === null || $a->valid_until > now()));
 
@@ -171,7 +172,7 @@ final class PeopleController extends PortalController
     /** @return Builder<RoleAssignment> */
     private function current(string $organizationId)
     {
-        return RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+        return TransitionGuests::without(RoleAssignment::query(), $organizationId)->where('organization_id', $organizationId)->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()));
     }
 

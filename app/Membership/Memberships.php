@@ -110,7 +110,7 @@ final class Memberships
             $membership->update(['status' => Membership::REJECTED, 'decided_by' => $by?->id, 'decided_at' => now()]);
             [$before] = $this->replaceModuleRoles($membership, []);
             // Zuweisungen enden mit der Zugehörigkeit und gehen an den Sperrstand (#36, Auflage B4)
-            $this->assignments->endMembership($membership->account_id, $membership->organization_id, $by === null ? 'platform' : 'org-admin');
+            $this->assignments->endMembership($membership->account_id, $membership->organization_id, $by === null ? 'platform' : 'org-admin', $wasConfirmed);
             if ($wasConfirmed) {
                 $this->events->membership('removed', $membership);
                 $this->events->rolesChanged($membership, $before, []);
@@ -286,7 +286,7 @@ final class Memberships
             if ($current === null || $current->status !== Membership::PROPOSED) {
                 throw new ProblemException(409, 'membership_not_proposed', 'Dieser Vorschlag ist nicht mehr offen.');
             }
-            $this->assignments->endMembership($current->account_id, $current->organization_id, 'portal');
+            $this->assignments->endMembership($current->account_id, $current->organization_id, 'portal', false);
             $current->delete();
             // ohne jede Zugehörigkeit beginnt die Frist bis zur Löschung des Kontos (VS7, I15)
             if (! Membership::query()->where('account_id', $current->account_id)->exists()) {

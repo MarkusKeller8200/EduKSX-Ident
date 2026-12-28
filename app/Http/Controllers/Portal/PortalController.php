@@ -12,6 +12,7 @@ use App\Portal\PortalDates;
 use App\Portal\PortalMessage;
 use App\Portal\PortalOperators;
 use App\Portal\PortalRoles;
+use EduKSX\Core\Access\ScopeTypes;
 use EduKSX\Core\Eloquent\StaleModel;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\DeadlockException;
@@ -100,7 +101,7 @@ abstract class PortalController
     {
         $labels = PortalRoles::scopeLabels();
 
-        return implode(', ', array_map(fn (string $type, string $id): string => $type === 'organization' ? $labels[$type] : ($labels[$type] ?? $type).' '.$id, array_keys($scopes), $scopes));
+        return implode(', ', array_map(fn (string $type, string $id): string => $type === 'organization' ? $labels[$type] : ($labels[$type] ?? (ScopeTypes::has($type) ? ScopeTypes::label($type) : $type)).' '.$id, array_keys($scopes), $scopes));
     }
 
     /** @var array<string, string> */

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AccessStaffingController;
 use App\Http\Controllers\Api\AccessStateController;
 use App\Http\Controllers\Api\AccountStatusController;
 use App\Http\Controllers\Api\MeModulesController;
+use App\Http\Controllers\Api\TransitionController;
 use App\Http\Controllers\Zitadel\ClaimsController;
 use App\Http\Controllers\Zitadel\EdulogIntentController;
 use App\Http\Controllers\Zitadel\EventsController;
@@ -31,3 +32,9 @@ Route::get('v1/access/assignments/{assignment}', AccessAssignmentController::cla
     ->middleware(['eduksx.service-token:ident:access.assignments', 'ident.instance']);
 Route::post('v1/access/staffing', AccessStaffingController::class)
     ->middleware(['eduksx.service-token:ident:access.staffing', 'ident.instance']);
+
+// Meldung zum Übertritt (#37, Architektur KONZEPT-IDENT §3d, IA11): Dienst-Token einer Instanz der Registry
+Route::middleware(['eduksx.service-token:ident:transitions.report', 'ident.instance'])->group(function () {
+    Route::put('v1/transitions/{transition}', [TransitionController::class, 'update']);
+    Route::get('v1/transitions/{transition}', [TransitionController::class, 'show']);
+});

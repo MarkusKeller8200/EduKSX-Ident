@@ -2,8 +2,8 @@ import { usePage } from '@inertiajs/react';
 import { Alert, Badge, Button, Card, CardContent, CardHeader, EmptyState } from '@eduksx/ui';
 import { School } from '@eduksx/ui/lucide';
 import Layout from '@/components/layout';
-import { PageBand } from '@/components/page-layout';
-import { AssignmentState, MemberState } from '@/components/roles';
+import { PageBand, PageSection } from '@/components/page-layout';
+import { AssignmentState, MemberState, period } from '@/components/roles';
 import { day } from '@/lib/format';
 import { FOCUS_RING } from '@/lib/focus';
 import { useSend } from '@/lib/send';
@@ -22,14 +22,25 @@ type Row = {
     notice: string | null;
 };
 
-export default function Home({ memberships }: { memberships: Row[] }) {
+type Transition = {
+    id: string;
+    organization: string;
+    label: string;
+    state: string;
+    future: boolean;
+    from: string | null;
+    until: string | null;
+    notice: string | null;
+};
+
+export default function Home({ memberships, transitions }: { memberships: Row[]; transitions: Transition[] }) {
     const { auth } = usePage<Shared>().props;
     const { busy, send } = useSend();
 
     return (
         <Layout title="Meine Schulen und Rollen">
             <PageBand title="Meine Schulen und Rollen">Wo Sie dazugehören und welche Rollen Sie haben. Stimmt etwas nicht, wenden Sie sich an die Admin-Person der Schule.</PageBand>
-            {memberships.length === 0 ? (
+            {memberships.length === 0 && transitions.length === 0 ? (
                 <EmptyState
                     icon={<School className="size-6" aria-hidden />}
                     title="Noch keine Schule"
@@ -100,6 +111,32 @@ export default function Home({ memberships }: { memberships: Row[] }) {
                         </li>
                     ))}
                 </ul>
+            ) : null}
+            {transitions.length > 0 ? (
+                <PageSection title="Übertritt" panel={false} columns={1} description="Rollen an einer aufnehmenden Schule, zu der Sie nicht gehören. Sie gelten nur für den Übertritt und enden am angegebenen Tag oder früher.">
+                    <ul className="grid gap-4 lg:grid-cols-2">
+                        {transitions.map((item) => (
+                            <li key={item.id}>
+                                <Card className="h-full">
+                                    <CardHeader
+                                        level={3}
+                                        title={item.organization}
+                                        description={`${item.label}, ${period(item)}`}
+                                        action={<AssignmentState item={{ state: item.state, future: item.future, expired: false }} />}
+                                    />
+                                    {item.notice ? (
+                                        <CardContent>
+                                            <a href={item.notice} target="_blank" rel="noreferrer" className={`w-fit text-sm underline underline-offset-4 ${FOCUS_RING}`}>
+                                                Datenschutzhinweis der Schule
+                                                <span className="sr-only"> {item.organization} (neuer Tab)</span>
+                                            </a>
+                                        </CardContent>
+                                    ) : null}
+                                </Card>
+                            </li>
+                        ))}
+                    </ul>
+                </PageSection>
             ) : null}
         </Layout>
     );

@@ -41,6 +41,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #169 | 0.4.0 | Erledigt 🟢 | Bestandsabgleich je Konto ohne Organisation (BA17), je Instanz mit zweiter Person; Gegenstück Core #488. Issue geschlossen am 25.12.2026 |
 | #168 | 0.4.0 | Erledigt 🟢 | Beginn einer Zuweisung im Token (`valid_from`, MX22), ab Werk aus; einschalten erst, wenn die Module auf einem Core mit diesem Feld laufen. Issue geschlossen am 25.12.2026; Beleg der Anmeldung auf test in #218 |
 | #166 | 0.4.0 | Erledigt 🟢 | Freigegebener Stand der Rechte mit `released=1` am Sperrstand (IA10, §8k); wirkt erst mit Core #468, vor prod für jedes Modul nötig (FS11). Issue geschlossen am 25.12.2026 |
+| #37 | 0.5.0 | In Arbeit | Übertritt: Teile 1 (Meldung der Registry) und 2 (Anmeldung ohne Zugehörigkeit) im PR 210; Teile 3 (IA13) und 4 (`transition_case`, eduksx/core 0.13.0 mit #216) sind baubar, Grenzen für das Schuljahr in #214, [Plan](plan/PLAN-37-uebertritt-2026-12.md), BETRIEB §14b |
 | #146 | 0.7.0 | `triage` | Wahl der Schule durch die Person (Teil B, AN17); Teil A steht in #162 |
 | #183 | 0.5.0 | Offen | Rollen eines Moduls im Modul vergeben, in Ident speichern (RO30): am 23.12.2026 freigegeben; gebaut wird nach der fertigen 0.4.0 und nach EduKSX-Architektur #391, zuerst Plan mit Datenschutzprüfung |
 | #159 | 0.7.0 | `triage` | Lokal geführte Zuweisungen übernehmen (Punkt aus #36, nicht gebaut) |
@@ -57,6 +58,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #194 | 0.6.0 | `triage` | Konten beim Anmeldedienst löschen |
 | #217 | 0.6.0 | `triage` | Portal: nach unvollständiger Abmeldung eine neue Anmeldung verlangen; vor dem Einschalten des Portals (#191) |
 | #201 | 0.4.0 | Erledigt 🟢 | Quellcode der laufenden Version in der Fusszeile, Modulwechsel, Sitemap unter `/portal/sitemap`; offen nur der Baustein `Sitemap`, er fehlt in `@eduksx/ui` 0.13.0. Issue geschlossen am 28.12.2026; Baustein in #193, Erprobung in #191 |
+| #221 | 0.6.0 | `triage` | Lokale Umgebung: Anmeldung am Portal mit echtem Windows Hello prüfen |
 | #203 | 0.4.0 | Erledigt 🟢 | `GET /api/v1/me/modules` nennt auch Module aus Zuweisungen; gemeinsame Regel mit dem Portal in `App\Access\MemberModules`. Issue geschlossen am 25.12.2026; Blick auf den Modulwechsel auf test in #218 |
 | #155 | 0.6.0 | `triage` | Folgenabschätzung und Verzeichnis: Teil Portal nachgeführt; Mail, Entra ID, Google und Fragen an die Fachperson offen |
 | #38 | 0.9.0 | Offen | Stammdaten aus connect; die Oberfläche der Rollenverwaltung ist mit dem Portal vorgezogen |
@@ -109,6 +111,18 @@ Plan der nächsten Versionen (Vorschlag vom 28.12.2026; `triage` bleibt bis zur 
 | 0.7.0 | Zuweisungen und Passkey-Pflicht ausbauen | #135–#138, #146, #159, #160, #182, #193 | Offen |
 | 0.8.0 | Anbindung der Schulen | #141, #153, #154 | Offen |
 | 0.9.0 | Externe und Stammdaten | #22, #38 | Offen |
+
+### Sitzung 24.12.2026 (abends) – Übertritt, Teile 1 und 2 (#37)
+
+| Punkt | Status |
+|---|---|
+| Meldung der Registry annehmen, Zuweisungen beenden und begrenzen, Löschfrist (UT2, UT3, UT7, UT8, UT11, IA11); ab Werk aus | Im Test |
+| Anmeldung ohne Zugehörigkeit und Bestandsabgleich (UT12) | Im Test |
+| Bestandsabgleich im Übertritt (BA18) und Obergrenze für das Schuljahr (UT15) im Architektur-Repository beschlossen | Erledigt 🟢 |
+| Obergrenze für das Schuljahr einbauen (#214) | Offen |
+| Passkey-Pflicht für Personen ohne Zugehörigkeit (EduKSX-Architektur #440) | Offen |
+| Bestätigen aus der Registry (UT5, UT6): Schnittstelle beschlossen (IA13, UT14, UT16), Teil 3 bauen (#37) | Offen |
+| Zuweisung für ein einzelnes Kind (UT7): `transition_case` ist in eduksx/core 0.13.0, Teil 4 bauen nach #216 (#37) | Offen |
 
 ### Sitzung 24.12.2026 – Prüfung der Verwaltung
 

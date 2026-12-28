@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string $organization_id
  * @property string $account_id
+ * @property ?string $sending_organization_id abgebende Schule im Übertritt, wenn Ident sie führt (#37, UT12)
  * @property string $function_role
  * @property array<string, string> $scopes
  * @property CarbonImmutable $valid_from
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property string $operator
  * @property-read Account $account
  * @property-read Organization $organization
+ * @property-read ?Organization $sendingOrganization
  */
 class RoleAssignment extends Model
 {
@@ -77,6 +79,12 @@ class RoleAssignment extends Model
 
     /** @return BelongsTo<Organization, $this> */
     public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function sendingOrganization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
     }

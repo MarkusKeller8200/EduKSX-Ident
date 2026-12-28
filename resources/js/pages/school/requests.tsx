@@ -10,7 +10,7 @@ import { day } from '@/lib/format';
 import { RIGHTS, useRights } from '@/lib/rights';
 import type { Assignment, Effect } from '@/types';
 
-type Request = Assignment & { person: string; membership: string | null; requested_at: string | null; blocked: 'own' | 'nobody' | 'self' | null; effects: Effect[] };
+type Request = Assignment & { person: string; membership: string | null; transition: boolean; sending: string | null; requested_at: string | null; blocked: 'own' | 'nobody' | 'self' | null; effects: Effect[] };
 type Configuration = { id: string; module: string; name: string; version: number; requested_by: string; own: boolean };
 
 const REASONS = { own: 'Diesen Antrag haben Sie gestellt. Genehmigen muss eine andere Person.', nobody: 'An Ihrer Schule kann sonst niemand genehmigen. Geben Sie dem Betrieb einen schriftlichen Auftrag: Er schickt der vorgesetzten Stelle, zum Beispiel dem Schulpräsidium, einen Link und einen Code zum Bestätigen. Diese Stelle darf weder Sie noch die vorgesehene Person sein.', self: 'Der Antrag betrifft Sie selbst. Entscheiden muss eine andere Person.' };
@@ -47,6 +47,9 @@ export default function Requests({ requests, configurations }: { requests: Reque
                                                 <p className="text-sm text-muted-foreground">
                                                     {item.scope}, {period(item)}
                                                 </p>
+                                                {item.transition && item.membership === null ? (
+                                                    <p className="text-sm text-muted-foreground">Gehört nicht zu Ihrer Schule. Abgebende Schule: {item.sending ?? 'nicht in Ident geführt'}</p>
+                                                ) : null}
                                                 <p className="text-sm text-muted-foreground">
                                                     Beantragt von {item.requested_by} am {day(item.requested_at)}
                                                     {item.basis ? `. Grundlage ${item.basis}` : ''}

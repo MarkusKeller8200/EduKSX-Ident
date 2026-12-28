@@ -25,6 +25,9 @@ final class HomeController extends PortalController
         $assignments = RoleAssignment::query()->where('account_id', $account->id)->whereIn('state', [RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED, RoleAssignment::REQUESTED])
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->orderBy('created_at')->get()->groupBy('organization_id');
 
+        $confirmed = $memberships->where('status', Membership::CONFIRMED)->pluck('organization_id')->all();
+        $organizations = Organization::query()->whereKey($assignments->keys()->diff($confirmed)->all())->orderBy('name')->get();
+
         return Inertia::render('home', [
             'memberships' => $memberships->map(function (Membership $m) use ($account, $rights, $assignments, $session): array {
                 /** @var Organization $organization */
@@ -38,6 +41,11 @@ final class HomeController extends PortalController
                     'manages' => $manages, 'enabled' => $organization->portal_enabled_at !== null, 'current' => $session->organizationId() === $organization->id,
                     'notice' => $organization->privacy_notice_url];
             })->all(),
+            // Zuweisungen ohne Zugehörigkeit (#37, UT12): mit aufnehmender Schule und Ende
+            'transitions' => $organizations->flatMap(fn (Organization $o) => $assignments[$o->id]->filter(fn (RoleAssignment $a): bool => isset($a->scopes['transition']))
+                ->map(fn (RoleAssignment $a): array => ['id' => $a->id, 'organization' => $o->name, 'label' => $this->roles->label($a->function_role, (string) $o->id),
+                    'state' => $a->state, 'future' => $a->valid_from > now(), 'from' => PortalDates::show($a->valid_from), 'until' => PortalDates::lastDay($a->valid_until),
+                    'notice' => $o->privacy_notice_url]))->values()->all(),
         ]);
     }
 
