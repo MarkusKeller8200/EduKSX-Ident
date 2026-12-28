@@ -149,14 +149,16 @@ final class ModuleRoles
             ->whereNull('sighted_at')->where('created_at', '<', Carbon::now()->subDays(self::SIGHT_DAYS))->exists();
     }
 
-    public function facts(ModuleScope $scope, string $actorId): GranterFacts
+    /** @param  ?RoleSuspension  $except  dieser Antrag zählt nicht als offener Vorgang: Über ihn wird gerade entschieden */
+    public function facts(ModuleScope $scope, string $actorId, ?RoleSuspension $except = null): GranterFacts
     {
         $key = ['organization_id' => $scope->organization->id, 'module_id' => $scope->module->id];
 
         return new GranterFacts($this->reviewPending($scope),
-            DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereNull('sighted_at')->exists()
+            DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereNull('sighted_at')
+                ->when($except !== null, fn ($q) => $q->whereNot(fn ($own) => $own->where(['kind' => 'suspend_requested', 'account_id' => $except?->account_id, 'role' => $except?->role])))->exists()
                 || ModuleAssignment::query()->where($key)->where('granted_by', $actorId)->where('state', ModuleAssignment::REQUESTED)->exists()
-                || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->exists()
+                || RoleSuspension::query()->where($key)->where('suspended_by', $actorId)->where('state', RoleSuspension::REQUESTED)->when($except !== null, fn ($q) => $q->whereKeyNot($except?->id))->exists()
                 || array_any(app(AssignmentReview::class)->due($scope->organization->id), fn (RoleAssignment $a): bool => strtolower($a->account_id) === strtolower($actorId)),   // ihre eigene Funktion wird gerade überprüft (VS9)
             DB::table('module_role_acts')->where($key)->where('actor_id', $actorId)->whereIn('kind', ['suspended', 'suspend_requested'])
                 ->where('created_at', '>=', Carbon::now(AssignmentReview::ZONE)->startOfDay()->utc())->count());
@@ -178,10 +180,21 @@ final class ModuleRoles
     /**
      * Antrag als zweite Person bestätigen (VM5, VM10) oder eine ruhende Zuweisung wieder freigeben (VM3). Die Bestätigende
      * gehört zur Rechteverwaltung der Schule, hat das Recht zu vergeben nicht selbst und ist unabhängig.
+     *
+     * @param  ?string  $seen  Rechte, die die bestätigende Person vor sich hatte ({@see ModuleScope::seen()}); null = ohne Anzeige (Befehl)
      */
-    public function approve(ModuleAssignment|RoleSuspension $request, Account $by, string $order, string $operator): void
+    public function approve(ModuleAssignment|RoleSuspension $request, Account $by, string $order, string $operator, ?string $seen = null): void
     {
-        $this->managed($request, $by, $order, $operator, function (ModuleScope $scope, ModulePerson $approver, ModulePerson $person, ModuleAssignment|RoleSuspension $row) use ($by): string {
+        $this->managed($request, $by, $order, $operator, function (ModuleScope $scope, ModulePerson $approver, ModulePerson $person, ModuleAssignment|RoleSuspension $row) use ($by, $seen): string {
+            if (! in_array($row->state, [ModuleAssignment::REQUESTED, ModuleAssignment::RESTING], true)) {
+                self::changed('Hier ist nichts mehr zu bestätigen: Jemand hat schon entschieden.');
+            }
+            if ($row instanceof ModuleAssignment && ! AssignableRoles::enabled()) {
+                self::no('switched_off', 'Die Vergabe im Modul ist ausgeschaltet. Bestätigen lässt sich erst wieder, wenn sie eingeschaltet ist.');
+            }
+            if ($row instanceof ModuleAssignment && $seen !== null && $seen !== $scope->seen($row->role)) {
+                self::changed('Die Rechte dieser Rolle haben sich geändert. Bitte die Seite neu laden und nochmals prüfen.');
+            }
             if (! $approver->decides($scope, self::WAITING_DAYS)) {
                 self::no('no_authority', 'Bestätigen kann nur eine genehmigende Stelle der Schule (org_admin, governance.data_owner, board.president), die es seit mindestens 7 Tagen ist (VM5, MX22).');
             }
@@ -215,8 +228,10 @@ final class ModuleRoles
                 return 'assigned';
             }
             self::assertSuspending();
-            if (! $scope->suspendable($row->role) || isset($person->suspensions[$row->role])) {
-                self::no('not_suspendable', 'Diese Rolle lässt sich nicht (mehr) aussetzen (VM11).');
+            // dieselben Grenzen wie beim Anstossen: Seither kann sich alles geändert haben (VM7, VM11)
+            $this->assertSuspendable($scope, $person, $row->role, $this->facts($scope, $requester, $row));
+            if (isset($person->suspensions[$row->role])) {
+                self::changed('Diese Rolle ist schon ausgesetzt.');
             }
             $row->forceFill(['state' => RoleSuspension::ACTIVE, 'since' => Carbon::now(), 'approved_by' => $by->id])->save();
             $this->takeEffect($scope, $person, $row->role);
@@ -343,6 +358,25 @@ final class ModuleRoles
     private function decideSuspend(ModuleScope $scope, GranterFacts $facts, ModulePerson $person, string $role, ?string $until, ?string $reason): string
     {
         self::assertSuspending();
+        $this->assertSuspendable($scope, $person, $role, $facts);
+        if (isset($person->suspensions[$role]) || isset($person->suspensionRequests[$role])) {
+            self::changed('Diese Rolle ist schon ausgesetzt, oder es ist ein Antrag offen.');
+        }
+        $this->assertDay($until, self::limits()['suspend_until']);
+        if (! isset(RoleSuspension::REASONS[(string) $reason])) {
+            self::no('reason', 'Der Grund steht nicht in der Liste (VM10).');
+        }
+        if ($facts->suspendedToday >= max(1, (int) config('ident.module_roles.suspensions_per_day', 5))) {
+            throw new ModuleRoleRefused(ModuleRoleRefused::LIMIT_REACHED, 'limit_reached', 'Die Höchstzahl der Aussetzungen für heute ist erreicht (VM10).');
+        }
+        $alone = (string) $until <= self::limits()['suspend_alone_until'] && ! isset($person->traces[ModulePeople::suspended($scope->organization->id, $scope->module->id, $role)]);
+
+        return $alone ? 'suspended' : 'requested';
+    }
+
+    /** Grenzen des Aussetzens, die beim Anstossen und beim Bestätigen gleich gelten (VM11). */
+    private function assertSuspendable(ModuleScope $scope, ModulePerson $person, string $role, GranterFacts $facts): void
+    {
         if (! $scope->suspendable($role)) {
             self::no('not_suspendable', 'Diese Rolle lässt sich nicht aussetzen (VM11).');
         }
@@ -354,22 +388,9 @@ final class ModuleRoles
             // auch, wenn erst die Schule die Rolle dieser Funktion zugeordnet hat: Die Verwaltung eines Moduls schränkt die Aufsicht nie ein
             self::no('governance', 'Diese Rolle stammt aus einer Funktion der Governance und lässt sich nicht im Modul aussetzen (VM11).');
         }
-        if (isset($person->suspensions[$role]) || isset($person->suspensionRequests[$role])) {
-            self::changed('Diese Rolle ist schon ausgesetzt, oder es ist ein Antrag offen.');
-        }
-        $this->assertDay($until, self::limits()['suspend_until']);
-        if (! isset(RoleSuspension::REASONS[(string) $reason])) {
-            self::no('reason', 'Der Grund steht nicht in der Liste (VM10).');
-        }
         if (($person->decides($scope) || $person->sights($scope)) && $facts->openMatters) {
             self::no('involved', 'Diese Person kann über einen offenen Schritt der handelnden Person entscheiden oder ihn sichten (VM11 d).');
         }
-        if ($facts->suspendedToday >= max(1, (int) config('ident.module_roles.suspensions_per_day', 5))) {
-            throw new ModuleRoleRefused(ModuleRoleRefused::LIMIT_REACHED, 'limit_reached', 'Die Höchstzahl der Aussetzungen für heute ist erreicht (VM10).');
-        }
-        $alone = (string) $until <= self::limits()['suspend_alone_until'] && ! isset($person->traces[ModulePeople::suspended($scope->organization->id, $scope->module->id, $role)]);
-
-        return $alone ? 'suspended' : 'requested';
     }
 
     /** Darf die Person diese Rolle als Modulzuweisung haben (VM3, VM4)? */
@@ -499,7 +520,8 @@ final class ModuleRoles
     }
 
     /**
-     * Stand sperren und lesen: zuerst das Manifest (wie jede Vergabe), dann der Sperrstand des Moduls an der Schule.
+     * Stand sperren und lesen: zuerst das Manifest (wie jede Vergabe), dann die Konten, dann der Sperrstand des Moduls an der
+     * Schule. Sperre und Löschung eines Kontos nehmen Konto und Sperrstand in derselben Reihenfolge ({@see AccountAccess::lock()}).
      *
      * @param  list<string>  $accountIds
      * @return array{0: ModuleScope, 1: array<string, ModulePerson>}
@@ -507,6 +529,7 @@ final class ModuleRoles
     private function open(ConnectedModule $module, Organization $organization, array $accountIds): array
     {
         ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->sharedLock()->get(['id']);
+        Account::query()->whereKey(array_values(array_unique($accountIds)))->orderBy('id')->sharedLock()->get(['id']);
         $this->changes->hold(strtolower($organization->id), $module->module_key);
         $scope = $this->people->scope($module->refresh(), $organization)
             ?? throw self::unavailable();

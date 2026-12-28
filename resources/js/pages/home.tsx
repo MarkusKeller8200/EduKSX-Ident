@@ -19,7 +19,7 @@ type Row = {
     roles: { id: string; label: string; state: string; future: boolean; from: string | null; until: string | null }[];
     module_roles: { id: string; module: string; role: string; state: string; from: string | null; until: string | null }[];
     /** bisherige Rollen aus einem Modul (UE9) */
-    proposals: { id: string; module: string; role: string; state: 'open' | 'confirmed' | 'rejected'; until: string | null }[];
+    proposals: { id: string; module: string; role: string; state: 'open' | 'requested' | 'confirmed' | 'rejected'; until: string | null }[];
     manages: boolean;
     enabled: boolean;
     current: boolean;
@@ -39,7 +39,7 @@ type Transition = {
 
 type Claim = { id: string; organization: string; until: string | null; mark: string; notice: string | null };
 
-const PROPOSAL = { open: 'Vorgeschlagen', confirmed: 'Übernommen', rejected: 'Nicht übernommen' } as const;
+const PROPOSAL = { open: 'Vorgeschlagen', requested: 'Beantragt', confirmed: 'Übernommen', rejected: 'Nicht übernommen' } as const;
 
 export default function Home({ memberships, transitions, claims }: { memberships: Row[]; transitions: Transition[]; claims: Claim[] }) {
     const { auth } = usePage<Shared>().props;
@@ -110,7 +110,7 @@ export default function Home({ memberships, transitions, claims }: { memberships
                                                             {item.role} in {item.module}
                                                             {item.until ? <span className="block text-sm text-muted-foreground">Vorschlag offen bis {day(item.until)}</span> : null}
                                                         </span>
-                                                        <Badge variant={item.state === 'confirmed' ? 'success' : item.state === 'open' ? 'info' : 'outline'}>{PROPOSAL[item.state]}</Badge>
+                                                        <Badge variant={item.state === 'confirmed' ? 'success' : item.state === 'open' || item.state === 'requested' ? 'info' : 'outline'}>{PROPOSAL[item.state]}</Badge>
                                                     </li>
                                                 ))}
                                             </ul>

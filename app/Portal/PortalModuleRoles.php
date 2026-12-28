@@ -62,13 +62,22 @@ final class PortalModuleRoles
         /** @var list<ModuleAssignment|RoleSuspension> $rows */
         $rows = [...$mine(self::current(ModuleAssignment::query(), [ModuleAssignment::REQUESTED, ...ModuleAssignment::RUNNING], 'valid_until'))->get()->all(),
             ...$mine(self::current(RoleSuspension::query(), [RoleSuspension::REQUESTED, RoleSuspension::ACTIVE], 'until'))->get()->all()];
+        // einen offenen Antrag auf Aussetzen sieht die betroffene Person nicht, wie in ihrem eigenen Bereich
+        $me = $this->context->account()->id;
+        $rows = array_values(array_filter($rows, fn (ModuleAssignment|RoleSuspension $r): bool => $r->account_id !== $me || ! $r instanceof RoleSuspension || $r->state !== RoleSuspension::REQUESTED));
+        $paused = [];
+        foreach ($rows as $row) {
+            if ($row instanceof RoleSuspension && $row->state === RoleSuspension::ACTIVE) {
+                $paused["{$row->account_id}|{$row->module_id}|{$row->role}"] = true;
+            }
+        }
         if (! $this->context->can(AccessAdministration::ASSIGNMENTS_READ)) {
             $rows = array_values(array_filter($rows, fn (ModuleAssignment|RoleSuspension $r): bool => in_array($r->state, [ModuleAssignment::REQUESTED, ModuleAssignment::RESTING], true)));
         }
         $members = Membership::query()->where('organization_id', $id)->where('status', Membership::CONFIRMED)
             ->whereIn('account_id', array_map(fn (ModuleAssignment|RoleSuspension $r): string => $r->account_id, $rows))->pluck('id', 'account_id');
 
-        return array_map(function (ModuleAssignment|RoleSuspension $row) use ($actor, $members): array {
+        return array_map(function (ModuleAssignment|RoleSuspension $row) use ($actor, $members, $me, $paused): array {
             $suspension = $row instanceof RoleSuspension;
             $viewer = $this->viewer($row->module);
             [$steps, $hint] = $this->steps($row, $viewer);
@@ -76,8 +85,10 @@ final class PortalModuleRoles
 
             return ['id' => $row->id, 'kind' => $suspension ? 'aussetzung' : 'zuweisung', 'module' => PortalRoles::moduleName($row->module), 'role' => $row->role,
                 'rights' => $viewer === null ? [] : $viewer[0]->labels($row->role), 'person' => PortalController::name($row->account), 'membership' => $members[$row->account_id] ?? null,
-                'state' => $row->state, 'from' => PortalDates::show($suspension ? $row->since : $row->valid_from), 'until' => PortalDates::lastDay($suspension ? $row->until : $row->valid_until),
-                'by' => $actor($by), 'approved_by' => $row->approved_by === null ? null : $actor($row->approved_by),
+                'state' => $row->state, 'shown' => $suspension ? 'suspended' : self::shown($row, isset($paused["{$row->account_id}|{$row->module_id}|{$row->role}"]), $viewer !== null),
+                'seen' => $suspension || $viewer === null ? null : $viewer[0]->seen($row->role), 'from' => PortalDates::show($suspension ? $row->since : $row->valid_from), 'until' => PortalDates::lastDay($suspension ? $row->until : $row->valid_until),
+                // wer gehandelt hat, erfährt die betroffene Person nie (VM12, VM14)
+                'by' => $row->account_id === $me ? null : $actor($by), 'approved_by' => $row->approved_by === null || $row->account_id === $me ? null : $actor($row->approved_by),
                 // den Grund nur, wer entscheidet: Er steht für niemanden sonst zur Verfügung (VM10)
                 'reason' => $suspension && $viewer !== null && $viewer[1]->decides($viewer[0]) && $row->account_id !== $this->context->account()->id ? (RoleSuspension::REASONS[$row->reason] ?? null) : null,
                 'steps' => $steps, 'hint' => $hint];
@@ -99,12 +110,17 @@ final class PortalModuleRoles
             $viewer = $this->viewer($module);
             $open = $rows[$module->id];
             $mine = $open->filter(fn (object $r): bool => in_array($me, [$r->account_id, $r->actor_id], true))->count();
+            $listed = $open->reject(fn (object $r): bool => $r->account_id === $me && $r->kind === 'suspend_requested');
             $sights = $viewer !== null && $viewer[1]->sights($viewer[0]);
             $out[] = ['module' => $module->module_key, 'name' => PortalRoles::moduleName($module), 'count' => $open->count(), 'may' => $sights && $mine < $open->count(),
                 'hint' => $sights ? ($mine > 0 ? 'Schritte, die Sie selbst betreffen, sichtet eine andere Person.' : null)
                     : ($viewer === null ? 'Das Modul ist zurzeit nicht verfügbar.' : 'Sichten kann eine genehmigende Stelle, die Informationssicherheit oder der Datenschutz der Schule, sofern sie im Modul nicht selbst Rollen vergeben darf.'),
-                'steps' => $open->take(self::SHOWN)->map(fn (object $r): array => ['id' => $r->id, 'at' => PortalDates::show(new \DateTimeImmutable($r->created_at, new \DateTimeZone('UTC'))), 'kind' => $r->kind, 'role' => $r->role,
-                    'person' => $r->account_id === null ? 'Nach Frist gelöscht' : $actor($r->account_id), 'by' => $r->actor_id === null ? 'Nicht mehr bekannt' : $actor($r->actor_id)])->values()->all()];
+                'steps' => $listed->take(self::SHOWN)->map(fn (object $r): array => ['id' => $r->id, 'at' => PortalDates::show(new \DateTimeImmutable($r->created_at, new \DateTimeZone('UTC'))), 'kind' => $r->kind, 'role' => $r->role,
+                    'person' => $r->account_id === null ? 'Nach Frist gelöscht' : $actor($r->account_id), 'by' => match (true) {
+                        $r->account_id === $me => 'Wird Ihnen nicht gezeigt',
+                        $r->actor_id === null => 'Nicht mehr bekannt',
+                        default => $actor($r->actor_id),
+                    }])->values()->all()];
         }
 
         return $out;
@@ -119,14 +135,28 @@ final class PortalModuleRoles
     public static function own(Account $account): array
     {
         $out = [];
-        foreach ([...self::current(ModuleAssignment::query(), ModuleAssignment::RUNNING, 'valid_until')->where('account_id', $account->id)->with('module')->orderBy('id')->get(),
-            ...self::current(RoleSuspension::query(), [RoleSuspension::ACTIVE], 'until')->where('account_id', $account->id)->with('module')->orderBy('id')->get()] as $row) {
+        $suspensions = self::current(RoleSuspension::query(), [RoleSuspension::ACTIVE], 'until')->where('account_id', $account->id)->with('module')->orderBy('id')->get();
+        $paused = $suspensions->keyBy(fn (RoleSuspension $s): string => "{$s->organization_id}|{$s->module_id}|{$s->role}");
+        foreach ([...self::current(ModuleAssignment::query(), ModuleAssignment::RUNNING, 'valid_until')->where('account_id', $account->id)->with('module')->orderBy('id')->get(), ...$suspensions] as $row) {
             $suspension = $row instanceof RoleSuspension;
-            $out[$row->organization_id][] = ['id' => $row->id, 'module' => PortalRoles::moduleName($row->module), 'role' => $row->role, 'state' => $suspension ? 'suspended' : $row->state,
+            if (! $suspension && $paused->has("{$row->organization_id}|{$row->module_id}|{$row->role}")) {
+                continue;   // sie steht schon als ausgesetzt da
+            }
+            $out[$row->organization_id][] = ['id' => $row->id, 'module' => PortalRoles::moduleName($row->module), 'role' => $row->role, 'state' => $suspension ? 'suspended' : self::shown($row, false, $row->module->active),
                 'from' => PortalDates::show($suspension ? $row->since : $row->valid_from), 'until' => PortalDates::lastDay($suspension ? $row->until : $row->valid_until)];
         }
 
         return $out;
+    }
+
+    /** Zustand, wie er wirkt: eine ausgesetzte Rolle gilt nicht, und ohne eingeschaltete Vergabe steht keine im Token. */
+    private static function shown(ModuleAssignment $row, bool $paused, bool $available): string
+    {
+        return match (true) {
+            $paused => 'suspended',
+            $row->state === ModuleAssignment::ACTIVE && (! $available || ! AssignableRoles::enabled()) => 'off',
+            default => $row->state,
+        };
     }
 
     /**
@@ -176,11 +206,13 @@ final class PortalModuleRoles
             return [[], 'Das betrifft Sie selbst. Entscheiden muss eine andere Person.'];
         }
         $end = $row->state === ModuleAssignment::REQUESTED ? 'reject' : 'withdraw';
+        $end = $end === 'reject' || $this->mayWithdraw($row) ? [$end] : [];
         if (! in_array($row->state, [ModuleAssignment::REQUESTED, ModuleAssignment::RESTING], true)) {
-            return [[$end], null];
+            return [$end, null];
         }
         $by = $row instanceof RoleSuspension ? $row->suspended_by : $row->granted_by;
         $hint = match (true) {
+            $row instanceof ModuleAssignment && ! AssignableRoles::enabled() => 'Die Vergabe im Modul ist ausgeschaltet. Bestätigen lässt sich erst wieder, wenn sie eingeschaltet ist.',
             $me->granting($scope) !== null => 'Sie dürfen in diesem Modul selbst Rollen vergeben. Bestätigen muss eine andere Person.',
             ! $me->decides($scope, ModuleRoles::WAITING_DAYS) => 'Bestätigen kann nur, wer seine genehmigende Rolle seit mindestens '.ModuleRoles::WAITING_DAYS.' Tagen hat.',
             $by === null && $row->state === ModuleAssignment::REQUESTED => 'Das antragstellende Konto gibt es nicht mehr. Der Antrag muss neu gestellt werden.',
@@ -188,6 +220,15 @@ final class PortalModuleRoles
             default => null,
         };
 
-        return [$hint === null ? ['approve', $end] : [$end], $hint];
+        return [$hint === null ? ['approve', ...$end] : $end, $hint];
+    }
+
+    /**
+     * Laufendes beenden ist Sache der Rechteverwaltung der Schule (VM9): eine Rolle entziehen, wer Rollen entziehen darf; eine
+     * Aussetzung aufheben, wer Rollen vergeben darf. Das Recht zu genehmigen allein genügt nicht.
+     */
+    public function mayWithdraw(ModuleAssignment|RoleSuspension $row): bool
+    {
+        return $this->context->can($row instanceof RoleSuspension ? AccessAdministration::ASSIGNMENTS_CREATE : AccessAdministration::ASSIGNMENTS_REVOKE);
     }
 }

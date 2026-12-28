@@ -33,8 +33,9 @@ final class EventsController
         if (! is_string($verb) || $userId === '') {
             return response()->noContent();
         }
-        $accounts = Account::query()->where('issuer', config('ident.issuer'))->where('subject', $userId)->get();
-        DB::transaction(function () use ($accounts, $events, $verb, $erasure, $access, $type) {
+        // dreimal versuchen: Ob der Anmeldedienst eine gescheiterte Meldung wiederholt, ist nicht belegt, und eine Sperre darf nicht verloren gehen
+        $count = DB::transaction(function () use ($userId, $events, $verb, $erasure, $access, $type): int {
+            $accounts = Account::query()->where('issuer', config('ident.issuer'))->where('subject', $userId)->get();
             foreach ($accounts as $account) {
                 $events->user($verb, $account);
                 if ($verb === 'deleted') {
@@ -45,8 +46,10 @@ final class EventsController
                     $access->unlock($account, self::UNLOCKING[$type]);
                 }
             }
-        });
-        Log::info('ident.zitadel.event', ['type' => $type, 'subject_hash' => hash('sha256', $userId), 'accounts' => $accounts->count()]);
+
+            return $accounts->count();
+        }, 3);
+        Log::info('ident.zitadel.event', ['type' => $type, 'subject_hash' => hash('sha256', $userId), 'accounts' => $count]);
 
         return response()->noContent();
     }

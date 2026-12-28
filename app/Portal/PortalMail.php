@@ -3,6 +3,7 @@
 namespace App\Portal;
 
 use App\Mail\PortalMessageMail;
+use App\Models\AccessProposal;
 use App\Models\Account;
 use App\Models\Organization;
 use EduKSX\Core\Mail\MailLog;
@@ -100,11 +101,13 @@ final class PortalMail
     }
 
     /** Vorschlag aus einem Modul entschieden (#159, UE9), ohne Grund. */
-    public static function proposalDecided(Organization $organization, ?Account $account, string $module, bool $confirmed): void
+    public static function proposalDecided(Organization $organization, ?Account $account, string $module, string $outcome): void
     {
-        self::notify($organization, $account, 'Bisherige Rolle in einem Modul', $confirmed
-            ? "{$organization->name} hat Ihre bisherige Rolle in {$module} übernommen. Welche Rolle Sie haben, sehen Sie in Ihrem Bereich."
-            : "{$organization->name} hat Ihre bisherige Rolle in {$module} nicht übernommen.");
+        self::notify($organization, $account, 'Bisherige Rolle in einem Modul', match ($outcome) {
+            AccessProposal::CONFIRMED => "{$organization->name} hat Ihre bisherige Rolle in {$module} übernommen. Welche Rolle Sie haben, sehen Sie in Ihrem Bereich.",
+            AccessProposal::REQUESTED => "{$organization->name} möchte Ihre bisherige Rolle in {$module} übernehmen. Eine zweite Person muss noch zustimmen. Das Ergebnis sehen Sie in Ihrem Bereich.",
+            default => "{$organization->name} hat Ihre bisherige Rolle in {$module} nicht übernommen.",
+        });
     }
 
     private static function notify(Organization $organization, ?Account $account, string $subject, string $text): void

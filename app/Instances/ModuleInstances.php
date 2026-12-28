@@ -2,6 +2,7 @@
 
 namespace App\Instances;
 
+use App\Access\AccessProposals;
 use App\Access\Transitions;
 use App\Access\TransitionTransfers;
 use App\Models\ClientBinding;
@@ -175,6 +176,7 @@ final class ModuleInstances
         $instanceId = ModuleInstance::query()->where('service_account_id', $token->service_account_id)->value('id');
         if (is_string($instanceId)) {
             TransitionTransfers::dropInstance($instanceId);   // offene Übergaben enden mit dem Token (IA13)
+            AccessProposals::dropInstance($instanceId);
         }
     }
 
@@ -184,6 +186,7 @@ final class ModuleInstances
         $this->accounts->setStatus($actor, $instance->serviceAccount, $active);
         if (! $active) {
             TransitionTransfers::dropInstance($instance->id);
+            AccessProposals::dropInstance($instance->id);
         }
     }
 

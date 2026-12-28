@@ -34,6 +34,7 @@ const CAUSES: Record<string, string> = {
     unknown_scope: 'Die Rolle galt nur für einen Teil der Schule, zum Beispiel eine Klasse. Bitte vergeben Sie sie unter «Personen».',
     expired: 'Die Rolle ist schon abgelaufen.',
     already_open: 'Dafür ist schon ein Vorschlag offen.',
+    requested: 'Diese Rolle ist schon beantragt. Eine zweite Person muss noch zustimmen.',
     confirmed: 'Diese Rolle haben Sie schon übernommen.',
     rejected: 'Diesen Vorschlag haben Sie schon abgelehnt.',
     lapsed: 'Dieser Vorschlag ist schon zweimal verfallen.',

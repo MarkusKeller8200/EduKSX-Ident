@@ -6,6 +6,8 @@ use App\Access\AccessConfigurations;
 use App\Access\AccessProposals;
 use App\Access\AccessRegister;
 use App\Access\RoleAssignments;
+use App\Instances\ModuleInstances;
+use App\Instances\OperatorActor;
 use App\Models\AccessProposal;
 use App\Models\AccessProposalTransfer;
 use App\Models\Account;
@@ -149,7 +151,7 @@ class AccessProposalsTest extends TestCase
         $this->assertSame(0, RoleAssignment::query()->where('account_id', $this->lena->id)->count());
 
         $row = $this->row($proposal);
-        $this->assertSame([['key' => 'pedagogy.teacher', 'label' => $row['roles'][0]['label'], 'second_person' => false]], $row['roles']);
+        $this->assertSame([['key' => 'pedagogy.teacher', 'label' => $row['roles'][0]['label'], 'second_person' => false, 'basis' => false]], $row['roles']);
         $this->assertFalse($row['alone']);
         $this->assertStringContainsString('nicht nach dem bisherigen Ende', $this->decide($proposal, data: ['role' => 'pedagogy.teacher']));
         $this->assertStringContainsString('nicht nach dem bisherigen Ende', $this->decide($proposal, data: ['role' => 'pedagogy.teacher', 'until' => '2099-08-01']));
@@ -222,11 +224,60 @@ class AccessProposalsTest extends TestCase
         $this->assertSame([], $this->roles($this->lena));
         $request = RoleAssignment::query()->where('account_id', $this->lena->id)->sole();
         $this->assertSame(RoleAssignment::REQUESTED, $request->state);
+        // beantragt ist nicht übernommen, abgelehnt auch nicht
+        $shown = function (): array {
+            $this->flushSession();
+            $this->login('lena');
+
+            return array_column($this->get('/portal')->inertiaProps('memberships.0.proposals'), 'state');
+        };
+        $this->assertSame(['requested'], $shown());
+        $this->signIn($this->anna);
         $this->post("/portal/schule/zuweisungen/{$request->id}/approve")->assertRedirect();
         $this->assertSame(RoleAssignment::REQUESTED, $request->refresh()->state, 'nie dieselbe Person');
         $this->signIn($this->beat);
         $this->post("/portal/schule/zuweisungen/{$request->id}/approve")->assertRedirect();
         $this->assertSame(['exporter'], $this->roles($this->lena));
+        $this->assertSame(['confirmed'], $shown());
+        RoleAssignment::query()->whereKey($request->id)->update(['state' => RoleAssignment::REJECTED]);
+        $this->assertSame(['rejected'], $shown());
+        $this->handOver([$this->entry(['role' => 'exporter'])], 'einmalwert-nummer-2');
+        $this->assertSame('rejected', app(AccessProposals::class)->rows(AccessProposalTransfer::query()->sole())[0]['cause']);
+    }
+
+    public function test_the_right_to_grant_in_the_module_counts_as_a_right(): void
+    {
+        // Die Schule gibt der Lehrperson zusätzlich das Vergeben im Modul: das hatte bisher niemand
+        $this->publish(app(AccessConfigurations::class)->draft($this->schuleA, $this->glossary, ['pedagogy.teacher' => ['editor']], true, $this->admin, self::ORDER, 'test-op', null,
+            ['roles' => ['editor'], 'granters' => ['pedagogy.teacher'], 'task' => 'Fachbegriffe pflegen', 'confirmed' => true]));
+        $this->propose([$this->entry()]);
+        $row = $this->row($this->proposal());
+        $this->assertSame([], $row['roles']);
+        $this->assertStringContainsString('Rollen im Modul vergeben', implode(' ', $row['more'][0]['rights']));
+    }
+
+    public function test_a_role_with_a_basis_asks_for_it(): void
+    {
+        $this->map(['external.specialist' => ['editor']]);
+        $this->propose([$this->entry()]);
+        $role = collect($this->row($this->proposal())['roles'])->firstWhere('key', 'external.specialist');
+        $this->assertTrue($role['basis'] ?? null);
+        $data = ['role' => 'external.specialist', 'until' => now()->addMonths(2)->toDateString()];
+        $this->assertStringContainsString('Grundlage', $this->decide($this->proposal(), data: $data));
+        $this->assertSame(AccessProposal::OPEN, $this->proposal()->state);
+        $this->decide($this->proposal(), data: [...$data, 'basis' => 'V-2027-14']);
+        $this->assertSame('V-2027-14', RoleAssignment::query()->where('account_id', $this->lena->id)->sole()->basis);
+    }
+
+    public function test_switching_on_again_names_the_new_order_and_revoking_drops_transfers(): void
+    {
+        $this->artisan('ident:proposals', ['action' => 'enable', '--org' => $this->schuleA->id, '--module' => 'glossary', '--order' => 'SCH-2027-9', '--operator' => 'zweite-op'])->assertSuccessful();
+        $this->assertSame(['SCH-2027-9'], DB::table('access_proposal_openings')->pluck('order_reference')->all());
+
+        $this->handOver([$this->entry()])->assertStatus(202);
+        $instance = AccessProposalTransfer::query()->sole()->instance;
+        app(ModuleInstances::class)->setActive(new OperatorActor('test-op'), $instance, false);
+        $this->assertSame(0, AccessProposalTransfer::query()->count());
     }
 
     /** @param  array<string, mixed>  $override */
@@ -360,6 +411,7 @@ class AccessProposalsTest extends TestCase
     {
         $first = $this->handOver([$this->entry()])->json();
         $this->assertSame($first, $this->handOver([$this->entry()])->assertStatus(202)->json());
+        $this->handOver([array_reverse($this->entry(), true)])->assertStatus(202);   // andere Reihenfolge der Felder
         $this->handOver([$this->entry(['role' => 'reader'])])->assertStatus(409);
         $second = $this->handOver([$this->entry()], 'einmalwert-nummer-2')->assertStatus(202)->json('transfer_id');
         $this->assertSame([$second], AccessProposalTransfer::query()->pluck('id')->all(), 'höchstens eine offene je Instanz und Schule');

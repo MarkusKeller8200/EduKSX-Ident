@@ -610,7 +610,8 @@ final class RoleAssignments
             }
             $modules = $this->modulesOf($assignment);
             foreach ($modules as $module) {
-                // je Modul die Kennung, die dort im Token steht (#183)
+                // je Modul die Kennung, die dort im Token steht (#183); zuerst sperren, sonst wechselt sie zwischen Lesen und Festhalten
+                $this->changes->hold(strtolower((string) $assignment->organization_id), $module);
                 $this->changes->record((string) $assignment->organization_id, 'assignment', $effect, AssignmentTokenIds::of($assignment->id, $module), [$module]);
             }
 

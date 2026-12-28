@@ -55,8 +55,10 @@ final class ManageProposals extends Command
             return $this->reject('Organisation oder Modul nicht gefunden.');
         }
         if ($enable) {
+            $key = ['organization_id' => $organization->id, 'module_id' => $module->id];
             DB::table('access_proposal_openings')->insertOrIgnore(['id' => (string) Str::uuid7(), 'organization_id' => $organization->id, 'module_id' => $module->id,
                 'order_reference' => $order, 'operator' => (string) $this->operatorId, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('access_proposal_openings')->where($key)->update(['order_reference' => $order, 'operator' => (string) $this->operatorId, 'updated_at' => now()]);   // schon eingeschaltet: Es zählt der neue Auftrag
         } else {
             AccessProposals::shut((string) $organization->id, (string) $module->id);
         }

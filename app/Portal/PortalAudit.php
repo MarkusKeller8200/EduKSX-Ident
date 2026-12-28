@@ -12,7 +12,8 @@ final class PortalAudit
         'eigene' => ['Eigene Rollen', 'ident.portal.role.'],
         'module' => ['Zuordnung je Modul', 'ident.portal.config.'],
         'modulrollen' => ['Rollen im Modul', 'ident.module_role'],
-        'vorschlaege' => ['Vorschläge aus Modulen', 'ident.proposal'],
+        'vorschlaege' => ['Vorschläge aus Modulen: Übergabe', 'ident.proposal'],
+        'vorschlagsentscheide' => ['Vorschläge aus Modulen: Entscheide', 'ident.portal.proposal.'],
         'einladungen' => ['Einladungen', 'ident.portal.invitation.'],
         'abgewiesen' => ['Abgewiesene Schritte', 'ident.portal.refused'],
     ];

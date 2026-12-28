@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Access\AccessProposals;
+use App\Access\OrganizationAccess;
+use App\Access\RoleAssignments;
 use App\Models\AccessProposal;
 use App\Models\AccessProposalTransfer;
+use App\Models\Membership;
 use App\Portal\PortalDates;
 use App\Portal\PortalMail;
 use App\Portal\PortalProposals;
@@ -26,7 +29,7 @@ use Inertia\Response;
  */
 final class ProposalsController extends PortalController
 {
-    private const SHOWN = 200;
+    private const SHOWN = 50;
 
     /** Die Kennung der Übergabe geht aus der Adresse sofort in die Sitzung und bleibt dort über die Anmeldung hinweg. */
     public function takeover(Request $request, AccessProposals $proposals, PortalRights $rights): Response|RedirectResponse
@@ -98,28 +101,30 @@ final class ProposalsController extends PortalController
         return redirect()->route('portal.home', [], 303)->with('success', 'Abgebrochen. Es ist nichts entstanden.');
     }
 
-    public function index(AccessProposals $proposals): Response
+    public function index(AccessProposals $proposals, OrganizationAccess $access): Response
     {
-        $query = AccessProposal::pending()->where('organization_id', $this->context->organizationId());
+        $query = AccessProposal::pending()->where('organization_id', $this->context->organizationId())
+            ->whereIn('account_id', Membership::query()->where('organization_id', $this->context->organizationId())->where('status', Membership::CONFIRMED)->select('account_id'));
         $actor = (string) $this->context->account()->id;
 
         return Inertia::render('school/proposals', [
             'total' => (clone $query)->count(),
-            'rows' => $query->with(['module', 'organization', 'account'])->orderBy('expires_at')->orderBy('id')->limit(self::SHOWN)->get()
+            'rows' => $access->remembering(fn (): array => $query->with(['module', 'organization', 'account'])->orderBy('expires_at')->orderBy('id')->limit(self::SHOWN)->get()
                 ->map(fn (AccessProposal $p): array => ['id' => $p->id, 'person' => self::name($p->account), 'login' => self::login($p->account), 'module' => PortalRoles::moduleName($p->module), 'role' => $p->role,
-                    'limit' => $p->valid_until, 'open_until' => PortalDates::lastDay($p->expires_at), 'own' => $p->account_id === $actor, ...$proposals->choices($p, $actor)])->all(),
+                    'limit' => $p->valid_until, 'open_until' => PortalDates::lastDay($p->expires_at), 'own' => $p->account_id === $actor, ...$proposals->choices($p, $actor)])->all()),
         ]);
     }
 
     public function confirm(Request $request, string $proposal, PortalProposals $decide): RedirectResponse
     {
-        /** @var array{role?: ?string, until?: ?string} $data */
-        $data = $request->validate(['role' => ['nullable', 'string', 'max:120'], 'until' => ['nullable', 'date_format:Y-m-d']], ['until.date_format' => 'Bitte ein gültiges Datum angeben.']);
+        /** @var array{role?: ?string, until?: ?string, basis?: ?string} $data */
+        $data = $request->validate(['role' => ['nullable', 'string', 'max:120'], 'until' => ['nullable', 'date_format:Y-m-d'],
+            'basis' => ['nullable', 'string', 'max:100', 'regex:'.RoleAssignments::REFERENCE]], ['basis.regex' => 'Bitte eine Referenz ohne Leerzeichen angeben.', 'until.date_format' => 'Bitte ein gültiges Datum angeben.']);
         $current = $this->own(AccessProposal::class, $proposal);
 
         return $this->attempt('proposal.confirm', function () use ($current, $data, $decide): string {
-            $active = $decide->confirm($current, ($data['role'] ?? '') ?: null, $data['until'] ?? null);
-            PortalMail::proposalDecided($this->context->organization(), $current->account, PortalRoles::moduleName($current->module), true);
+            $active = $decide->confirm($current, ($data['role'] ?? '') ?: null, $data['until'] ?? null, $data['basis'] ?? null);
+            PortalMail::proposalDecided($this->context->organization(), $current->account, PortalRoles::moduleName($current->module), $active ? AccessProposal::CONFIRMED : AccessProposal::REQUESTED);
 
             return $active ? 'Übernommen. Die Rolle gilt ab der nächsten Anmeldung der Person.' : 'Beantragt. Die Rolle gilt, sobald eine zweite Person sie genehmigt.';
         });
@@ -131,7 +136,7 @@ final class ProposalsController extends PortalController
 
         return $this->attempt('proposal.reject', function () use ($current, $decide): string {
             $decide->reject($current);
-            PortalMail::proposalDecided($this->context->organization(), $current->account, PortalRoles::moduleName($current->module), false);
+            PortalMail::proposalDecided($this->context->organization(), $current->account, PortalRoles::moduleName($current->module), AccessProposal::REJECTED);
 
             return 'Vorschlag abgelehnt.';
         });

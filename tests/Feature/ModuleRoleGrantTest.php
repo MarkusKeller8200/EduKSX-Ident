@@ -356,6 +356,7 @@ final class ModuleRoleGrantTest extends TestCase
         $id = $this->token($this->teacher)['modules']['glossary'][0]['assignment'];
         $assignment = RoleAssignment::query()->where('account_id', $this->teacher->id)->sole();
         $this->assertNotSame($assignment->id, $id);
+        $this->assertSame((string) $assignment->created_at, (string) DB::table('assignment_token_ids')->where('token_id', $id)->value('created_at'), 'verrät nie, wann ausgesetzt wurde');
         app(RoleAssignments::class)->revoke($assignment, self::ORDER, 'test-op');
         $this->assertContains($id, array_column($this->state()['entries'], 'id'));
         $this->assertSame([], $this->token($this->teacher), 'eine Aussetzung allein ist keine Zuweisung');

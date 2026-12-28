@@ -149,6 +149,8 @@ return [
             'ident.portal.member' => 'roles',
             'ident.portal.assignment' => 'roles',
             'ident.portal.import' => 'roles',
+            'ident.portal.proposal.confirmed' => 'roles',   // Entscheide über Vorschläge aus Modulen (#159)
+            'ident.portal.proposal.rejected' => 'roles',
             'ident.portal.role' => 'roles',
             'ident.portal.config' => 'roles',
             'ident.portal.invitation.accepted' => 'roles',
