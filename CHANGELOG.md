@@ -72,6 +72,8 @@ Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 
   gesperrte Servicekonten entfernter Instanzen und lässt alte Anträge verfallen.
 - **Störung beim Anmeldedienst (#243):** Das Portal nennt die Störung und die zuständige Stelle, wenn `EDUKSX_SIGN_IN_SUPPORT` gesetzt ist.
   Die Prüfungen der Anmeldung am Portal macht neu der Core.
+- **Sicherheitsupdates:** `egulias/email-validator` 4.0.7, `nesbot/carbon` 3.17.0, `league/commonmark` 2.13.2 und `nette/utils` 4.1.7 schliessen
+  bekannte Lücken, zwei davon mit hoher Einstufung.
 - **`eduksx/core` 0.13.0 (#216):** Ident nimmt Steckbriefe mit den freiwilligen Schlüsseln `overview_roles` (Rechteübersicht) und
   `assignable_roles` (Rollen im Modul vergeben) an. Module ergänzen sie erst, wenn diese Fassung auf der Umgebung läuft. Keine Migration.
 - **Schalter mit `off` oder `no` gelten als aus (#216):** Bisher schaltete jeder nicht leere Wert ausser `false` und `0` ein. Das gilt für
