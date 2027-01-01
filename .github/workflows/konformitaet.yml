@@ -63,7 +63,20 @@ jobs:
           mkdir -p .github/blueprint
           cp "$RUNNER_TEMP"/blueprint-referenz/.github/blueprint/*.py .github/blueprint/
       - name: Pflichtregeln prüfen
+        id: pruefen
         env:
           GH_TOKEN: ${{ github.token }}
           BLUEPRINT_MELDE_TOKEN: ${{ secrets.BLUEPRINT_MELDE_TOKEN || secrets.BLUEPRINT_ADMIN_TOKEN }}
+          BLUEPRINT_ADMIN_TOKEN: ${{ secrets.BLUEPRINT_ADMIN_TOKEN }} # nur für das Ablaufdatum
         run: python3 .github/blueprint/konformitaet.py --issue --melden
+      # Die Projekte-Übersicht im Blueprint liest die Befunde an diesen Schritten ab (#265, #267): ausgeführt = Befund.
+      # Namen nicht ändern (konformitaet.py → SCHRITT_MELDUNG, SCHRITT_TOKEN).
+      - name: Meldung an den Blueprint gescheitert
+        if: ${{ steps.pruefen.outputs.meldung == 'gescheitert' }}
+        run: echo "::warning title=Meldung an den Blueprint::Nicht angekommen – Grund im Schritt «Pflichtregeln prüfen»."
+      - name: Token bald ersetzen – BLUEPRINT_MELDE_TOKEN
+        if: ${{ contains(steps.pruefen.outputs.token, 'BLUEPRINT_MELDE_TOKEN') }}
+        run: echo "::warning title=BLUEPRINT_MELDE_TOKEN::Läuft bald ab oder gilt nicht mehr – erneuern und das Secret ersetzen."
+      - name: Token bald ersetzen – BLUEPRINT_ADMIN_TOKEN
+        if: ${{ contains(steps.pruefen.outputs.token, 'BLUEPRINT_ADMIN_TOKEN') }}
+        run: echo "::warning title=BLUEPRINT_ADMIN_TOKEN::Läuft bald ab oder gilt nicht mehr – erneuern und das Secret ersetzen."

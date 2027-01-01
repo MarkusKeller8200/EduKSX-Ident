@@ -61,7 +61,8 @@ aktualisieren» neue Stände als PR vor.
 ## Branches
 
 Branches werden nach dem Merge gelöscht (Einstellung «Automatically delete head branches» und Workflow
-`branch-aufraeumen.yml`). Für einen Folge-PR einen neuen Branch anlegen.
+`branch-aufraeumen.yml`). Ohne Merge geschlossene PRs: Der Branch verschwindet nach 7 Tagen, sofern er keinen neuen Commit
+hat; «Restore branch» im PR holt ihn zurück. Für einen Folge-PR einen neuen Branch anlegen.
 
 ## Abschluss eines Chats oder Threads
 
