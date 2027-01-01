@@ -1,6 +1,6 @@
 ---
 name: user-story
-description: Macht aus Wünschen und Meldungen für EduKSX-Registry klare Issues, also User Stories mit Akzeptanzkriterien und der Testliste «Zum Testen abhaken:». Verwenden, bevor eine neue Funktion, Verbesserung oder Fehlerbehebung geplant oder als Issue angelegt wird.
+description: Macht aus Wünschen und Meldungen für EduKSX-Ident klare Issues, also User Stories mit Akzeptanzkriterien und der Testliste «Zum Testen abhaken:». Verwenden, bevor eine neue Funktion, Verbesserung oder Fehlerbehebung geplant oder als Issue angelegt wird.
 ---
 
 # Anforderungen als User Story

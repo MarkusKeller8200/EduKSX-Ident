@@ -33,6 +33,9 @@ Versionsnummer für einen bewusst freigegebenen Stand steht.
 - Der Workflow `issue-milestone.yml` ordnet neue Issues ohne Meilenstein nach ihrem Label der passenden Sammlung zu.
 - Release-Meilensteine heissen z. B. «0.2.0 – Thema». Jede offizielle Version hat einen gleichlautenden
   Meilenstein. Es gibt kein eigenes Planungs-Issue; die Issues im Meilenstein genügen.
+- Hat ein Projekt mehrere einzeln versionierte Module, sind auch Meilensteine je Modul erlaubt: «Escola-API 1.20.0»,
+  auf Wunsch mit «– Thema». Der Modulname ist ein Wort ohne Leerzeichen. Für das Release des Projekts selbst zählt nur
+  der Meilenstein ohne Modulnamen.
 - Meilensteine lassen sich mit Kommentaren `/milestone list|create|close|reopen|move` auf dem Admin-Issue verwalten
   (`.github/blueprint/MILESTONE-ADMIN.md`).
 
@@ -254,6 +257,18 @@ Wartefrist `cooldown_tage` gilt nur für gewöhnliche Updates). Den Pull Request
 bzw. Patch-Version ausrollen; nicht auf den Wochenlauf warten. Meldet «Abhängigkeiten prüfen» einen Fund ohne
 Dependabot-PR, das Paket von Hand aktualisieren. Einzelheiten zu Funden gehören nicht in öffentliche Issues.
 
+**Baustein – Composer in der CI (#245):** GitHub drosselt Downloads von Paketen gelegentlich kurz (HTTP 429). Die Action
+des Blueprints wiederholt den Befehl dann höchstens dreimal; jeder andere Fehler bricht sofort ab. Aufruf nach dem Einrichten
+von PHP, gepinnt auf den Commit einer Blueprint-Version; neue Stände bringt Dependabot:
+
+```yaml
+- uses: MarkusKeller8200/my-github-blueprint/.github/actions/composer@<Commit> # vX.Y.Z
+  with:
+    speicher: tests # Zwischenspeicher für Downloads; in Jobs mit Zugangsdaten weglassen
+```
+
+Weitere Angaben: `befehle` (einer je Zeile, Vorgabe `install --no-interaction --no-progress`) und `verzeichnis`.
+
 **Regel – geschützte Pfade (#219), Vorgabe aus:** Ein Agent nennt vor dem Merge jede geänderte geschützte Datei einzeln.
 Zusätzlich lässt sich mit `[geschuetzte_pfade] aktiv = true` eine Bestätigung auf GitHub verlangen: Ändert ein Pull Request auf den Hauptzweig Dateien, die Workflows, KI-Agenten oder
 Werkzeuge steuern, listet ein Kommentar sie auf, und die Prüfung «Geschützte Pfade» wartet. Die verantwortliche Person
@@ -270,6 +285,8 @@ zählen nicht. Das gilt auch für Update-PRs des Blueprints und Dependabot-PRs f
   sichtbar.
 - Grenzen: Ein persönliches Token (PAT) in der Hand eines Agenten ist nicht erkennbar. Wer Schreibrecht hat, könnte im
   eigenen Branch einen Workflow anlegen, der dieselbe Prüfung grün setzt. Deshalb vor dem Merge immer die Dateiliste ansehen.
+- Ausgelöst wird die Prüfung über den Workflow «geschuetzte-pfade-start»; ein Pull Request aus einem Fork braucht dafür
+  zuerst die Freigabe der Workflows.
 - Störung (die Prüfung erscheint nicht): Workflow «geschuetzte-pfade» von Hand starten, er prüft alle offenen Pull Requests.
 
 **Regel – Werkzeuge Dritter (#219):** MCP-Server im Repository (`.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`) stehen
@@ -302,6 +319,21 @@ Zeitplan und «Run workflow» prüfen immer alles. Fehlt der Schritt, meldet «K
 «Konformität prüfen» nennt Workflows mit Push auf allen Branches bzw. Pull-Request-Workflows ohne `concurrency` als
 Hinweis. `pruefungen` hält sich selbst an die Regeln: Im Entwurf läuft nur das erste Betriebssystem, mit
 `[ci] befehl_entwurf` ein schnellerer Befehl; Schalter `[ci] entwurf_schnell`.
+
+**Lokal in Docker (#246):** Hat das Projekt einen Container, gibt es für den eigenen Rechner überall denselben Einstieg
+`docker/lokal.sh` (Abschnitt `[lokal]`, unter Windows in der Git Bash). Nur mit erfundenen Daten; dev, test und prod
+behalten ihren Weg mit allen Prüfungen. Eigene Skripte für den Doppelklick rufen diesen Einstieg nur auf.
+
+| Punkt         | Vertrag                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `--ohne-pull` | Baut den ausgecheckten Stand und ersetzt danach den Container. Holt nichts von GitHub.                    |
+| `--nur-bauen` | Baut nur das Image, der laufende Container bleibt unberührt.                                              |
+| Ablauf        | Keine Rückfrage, keine Tests und Prüfungen. Schlägt das Bauen fehl, läuft der bisherige Container weiter. |
+| Daten         | Volumes bleiben erhalten.                                                                                 |
+| Rückgabewert  | 0 nur, wenn der Container gesund läuft (bei `--nur-bauen`: wenn das Image gebaut ist).                    |
+| Letzte Zeile  | `Bereit: <Adresse> (Stand <Commit>)`                                                                      |
+
+Fehlt der Einstieg, meldet «Konformität prüfen» einen Hinweis. Bibliotheken ohne Container setzen `[lokal] aktiv = false`.
 
 **Regel – Zeitlimit je Job:** Jeder Job hat `timeout-minutes` (z. B. 15 für Tests, 5 für kleine Aufgaben). Ohne
 Zeitlimit bricht GitHub einen hängenden Schritt erst nach 6 Stunden ab und blockiert so Runner und Merge. «Konformität
@@ -414,12 +446,12 @@ Bedingungen für den Pull Request «Version X.Y.Z»:
 
 ### Issue schliessen
 
-| Nr. | Regel                                                                                                                                                                            |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                          |
-| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                          |
-| I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
-| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                                  |
+| Nr. | Regel                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                                                                              |
+| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                                                                              |
+| I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein («1.2.0 – Thema» oder je Modul «Escola-API 1.20.0»). Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
+| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                                                                                      |
 
 ### Chat oder Thread abschliessen
 
@@ -438,7 +470,7 @@ Bedingungen für den Pull Request «Version X.Y.Z»:
 | M1     | Release-Workflow: kein Release, solange ein Issue offen ist oder auf `_3 Beta-Test` steht.                                                                                        |
 | M2, M7 | «Konformität prüfen» meldet offene Release-Meilensteine ohne Kurztext; der Release-Workflow erinnert beim Anlegen des Nachfolgers daran.                                          |
 | M8, M9 | Release-Workflow bzw. `release.py regel-pruefen`: Hinweis auf offene Pull Requests ohne Nachfolge-Meilenstein und nicht gemergte Branches ohne Pull Request (kein Abbruch).       |
-| M10    | Release-Workflow startet `pages.yml` nach jeder finalen Version.                                                                                                                  |
+| M10    | Release-Workflow startet `pages.yml` nach jeder finalen Version; die Startseite erhält Version und Neuerungen.                                                                    |
 | I1, I2 | `issue-status.yml`: offene Kästchen öffnen das Issue wieder; Status-Labels werden entfernt. Alte Fälle einmalig: `issue_status.py --bereinigen` (Probelauf), dann `--ausfuehren`. |
 | I3     | `issue-status.yml`: als erledigt geschlossen ohne Versions-Meilenstein → wieder geöffnet, mit Kommentar.                                                                          |
 | Modul  | Profil `eduksx-modul`: «Konformität prüfen» nennt fehlende Pflichtseiten W1–W8 als Hinweis (EduKSX-Architektur `docs/KONZEPT-MODULVORLAGE.md` §4.7).                              |

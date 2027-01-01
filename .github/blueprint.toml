@@ -294,6 +294,10 @@ ordner = "site"
 # Ausnahmen und offene Abweichungen; pages.yml erzeugt sie bei jedem Deploy, nach Änderungen an dieser Datei bzw. einem
 # Update und monatlich. Die Seite ist öffentlich, auch bei privaten Repositorys. false = keine Seite.
 einstellungen = true
+# Neueste Version mit Datum und Neuerungen aus dem CHANGELOG auf der Startseite (#261), eingesetzt beim Veröffentlichen;
+# bei privaten Repositorys nur Version und Datum, bei vertraulichen nichts. Eigene Startseite: Marken
+# <!-- blueprint:neuerungen --><!-- /blueprint:neuerungen --> an der gewünschten Stelle einfügen
+neuerungen = true
 
 [sicherheit]
 dependabot_warnungen = true
@@ -316,6 +320,9 @@ commit_praefix = ""               # Präfix der Commit-Nachrichten, z. B. "CI" o
 # Eigene Pakete aus einem Paketregister (#227): ohne diese Wartezeit und je als eigener Pull Request statt in der Gruppe,
 # z. B. ["eduksx/core"] (Composer) oder ["@eduksx/ui"] (npm). Vor dem Merge die Versionshinweise auf Brüche prüfen
 eigene_pakete = []
+# Kleine Updates (keine Hauptversionen) täglich selbst mergen, wenn alle Prüfungen grün sind (#263). Nicht dabei: eigene
+# Pakete, 0.x-Sprünge und neue Docker-Versionen. Braucht das Secret BLUEPRINT_ADMIN_TOKEN; zuerst von Hand als Probelauf
+auto_merge = false
 
 [copilot]
 aktiv = false                     # Copilot-Lizenz vorhanden? Dann Code Review und Coding Agent einrichten
@@ -508,6 +515,9 @@ eigene_dateien = []               # z. B. [".github/workflows/pruefungen.yml"]
 # der die Skripte aus demselben Blueprint-Commit holt. Der Update-PR setzt nur noch den Commit. Ausgenommen sind
 # pruefungen.yml und blueprint-aktualisieren.yml (bleiben Kopien). Zuerst in einem Projekt ausprobieren.
 workflows_als = "kopie"
+# Update-PR selbst mergen (#269): nur finale Versionen, alle Prüfungen grün, nichts von Hand zu klären. Ohne eigene
+# Prüfungen des Projekts (z. B. [ci] aktiv = true) bleibt er offen. Abschalten: false
+auto_merge = true
 
 [paket_releases]
 # Pakete, die das Projekt als Datei aus einem GitHub-Release bezieht (Adresse …/releases/download/vX.Y.Z/…tgz in
