@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversion 0.5.0-beta.1 für test veröffentlicht am 28.12.2026; dort läuft bis zum Ausrollen 0.4.0-beta.12.
+Stand: **01.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversionen für test: 0.5.0-beta.1 (28.12.2026) und 0.5.0-beta.2 mit eduksx/core 0.19.0 (01.01.2027), noch nicht ausgerollt; dort läuft bis zum Ausrollen 0.4.0-beta.12.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -14,7 +14,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
   enthält auch 0.3.0. Weitere Vorabversionen und das Release nur auf ausdrückliche Freigabe.
 - Im Meilenstein 0.4.0 ist kein Issue mehr offen. Die fehlenden Belege zu #174 (BETRIEB §9c) stehen in #218. Der Notzugang (KONZEPT-ANMELDUNG PP16) wird im Januar 2027 erprobt.
   Die fertige 0.4.0 erscheint ohne diese Belege (Entscheid 28.12.2026, ersetzt jenen vom 25.12.2026). **Vor dem Ausrollen von
-  0.4.0 oder 0.5.0-beta.1** zuerst die Belege: Beide weisen Anwendungen ohne Eintrag immer ab. Status: Offen.
+  0.4.0 oder einer 0.5.0-beta** zuerst die Belege: Alle weisen Anwendungen ohne Eintrag immer ab. Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
 - `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.19.0) plus `'ident.hold_' => 'holds'`
   (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.19.0 (01.01.2027, ohne Abweichung).
@@ -49,7 +49,7 @@ Stand: **28.12.2026** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #160 | 0.7.0 | `triage` | Rolle aus Edulog als Vorschlag mit Geltungsbereich (E29, Punkt aus #36, nicht gebaut) |
 | #238 | 0.6.0 | `triage` | Stellvertretung bei sensibler Rolle: die vertretene Person darf nicht genehmigen (Ident kennt sie nicht) |
 | #216 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.13.0: Manifest-Schlüssel `overview_roles`, `assignable_roles`; Schalter `IDENT_…` mit `off`/`no` gelten als aus. Offen: Werte auf test und prod vergleichen, ausrollen, danach Glossary und Registry melden |
-| #243 | 0.6.0 | Im Test | Umstieg auf eduksx/core 0.19.0: Herkunft beendeter Zuweisungen gekürzt, Protokoll der Schule mit Zweck, Protokoll der Servicekonten nach Fristen des Core, Störungsmeldung. Lokal mit echtem Zitadel und Passkey geprüft. Offen: Testliste auf test, `EDUKSX_COMMAND_CONTACT` und Reihenfolge (BETRIEB §15a), Fristen durch die Fachperson. Danach folgen die Module |
+| #243 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.19.0: Herkunft beendeter Zuweisungen gekürzt, Protokoll der Schule mit Zweck, Protokoll der Servicekonten nach Fristen des Core, Störungsmeldung. Lokal mit echtem Zitadel und Passkey geprüft. Offen: Testliste auf test, `EDUKSX_COMMAND_CONTACT` und Reihenfolge (BETRIEB §15a), Fristen durch die Fachperson. Danach folgen die Module |
 | #250 | 0.6.0 | `triage` | Protokoll im Portal: Namen bei «Schritte des Betriebs» und Anmeldezeiten einschränken (aus der Datenschutzprüfung zu #243) |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
 | #222 | 0.4.0 | Erledigt 🟢 | Einheitlicher Einstieg `docker/lokal.sh` für lokales Docker (README «Lokal in Docker»), am 26.12.2026 auf dem Entwicklungsrechner ausgerollt. Nur unter Linux mit Platzhalter-Images geprüft: `--nur-bauen` und fehlgeschlagener Build. Issue geschlossen am 26.12.2026 |
