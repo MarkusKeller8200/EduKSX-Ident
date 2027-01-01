@@ -32,7 +32,7 @@ use InvalidArgumentException;
  *     php artisan ident:instance disable|enable|remove <name>
  *     php artisan ident:instance form <name> --form=account|organization --by=<Konto> --order=<Referenz>   (#169, BA17: beantragen)
  *     php artisan ident:instance approve-form|reject-form <name> --by=<Konto> --order=<Referenz>   (zweite Person)
- *     php artisan ident:instance prune-audit                            (täglich: Audit nach 365 Tagen löschen, alte Anträge schliessen)
+ *     php artisan ident:instance prune-audit                            (täglich: Servicekonten entfernter Instanzen nach 365 Tagen löschen, alte Anträge schliessen)
  *
  * Ändernde Aktionen verlangen das Kürzel der Betreiberperson (#77) und stehen im Sicherheitsprotokoll und im Audit
  * der Servicekonten. Namen und Bezeichnungen nur technisch, keine Namen von Personen.
@@ -64,7 +64,7 @@ final class ManageInstances extends Command
             return $action === 'list' ? $this->listInstances() : $this->show();
         }
         if ($action === 'prune-audit') {
-            $this->line($instances->pruneAudit((int) config('ident.instances.audit_retention_days', 365)).' Eintrag/Einträge im Audit gelöscht.');
+            $this->line($instances->pruneAccounts((int) config('ident.instances.audit_retention_days', 365)).' Servicekonto/Servicekonten entfernter Instanzen gelöscht.');
             $this->line(app(AccountForms::class)->expire('planer').' Antrag/Anträge zur Form verfallen.');
             app(ClientPermits::class)->expire();
 

@@ -102,7 +102,10 @@ Route::prefix('schule')->group(function () use ($module, $right) {
         Route::post('modulrollen/{module}/sichten', [ModuleRolesController::class, 'sight'])->where('module', $module)->name('module-roles.sight');
     });
     Route::get('ueberpruefung', [AssignmentsController::class, 'reviews'])->middleware($right(AccessAdministration::REVIEWS_MANAGE))->name('reviews');
-    Route::get('protokoll', [AuditController::class, 'index'])->middleware($right(AccessAdministration::AUDIT_READ))->name('audit');
+    Route::middleware($right(AccessAdministration::AUDIT_READ))->group(function () {
+        Route::get('protokoll', [AuditController::class, 'index'])->name('audit');
+        Route::post('protokoll/zweck', [AuditController::class, 'purpose'])->name('audit.purpose');
+    });
 
     Route::middleware($right(AccessAdministration::ASSIGNMENTS_CREATE))->group(function () {
         Route::post('personen/{membership}/bestaetigen', [PeopleController::class, 'confirm'])->whereUuid('membership')->name('people.confirm');

@@ -58,13 +58,13 @@ final class LoginController extends PortalController
 
             return redirect()->route($this->context->known() ? 'portal.home' : 'portal.login')->with('error', PortalLogin::message($e));
         }
-        $account = Account::query()->where('issuer', $result['identity']->issuer)->where('subject', $result['identity']->subject)->first();
+        $account = Account::query()->where('issuer', $result->identity->issuer)->where('subject', $result->identity->subject)->first();
         if ($account !== null && PortalRights::locked($account)) {
             $account = null;
             $locked = true;
         }
-        if ($result['confirm']) {
-            return $this->confirmed($request, $session, $account, $result['passkey'], $result['authenticated_at']);
+        if ($result->confirmed) {
+            return $this->confirmed($request, $session, $account, $result->passkey, $result->authenticatedAt);
         }
         $invitation = isset($locked) ? null : PortalInvitations::pending($request->session());
         if ($invitation !== null) {
@@ -78,10 +78,10 @@ final class LoginController extends PortalController
 
             return redirect()->route('portal.login')->with('error', 'Mit dieser Anmeldung gibt es im Portal noch keinen Zugang. Gehören Sie zu einer Schule, hilft deren Admin-Person weiter.');
         }
-        $next = PortalReturn::carry($request->session(), fn () => $session->start((string) $account->id, $result['passkey'], $result['authenticated_at'], $result['id_token']));
+        $next = PortalReturn::carry($request->session(), fn () => $session->start((string) $account->id, $result->passkey, $result->authenticatedAt, $result->idToken));
         Inertia::clearHistory();
         $this->context->identify($account);
-        $this->context->record('login', null, ['passkey' => $result['passkey']]);
+        $this->context->record('login', null, ['passkey' => $result->passkey]);
 
         return redirect()->route($next);
     }

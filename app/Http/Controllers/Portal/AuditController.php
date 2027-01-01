@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Models\RoleAssignment;
+use App\Portal\AuditReading;
 use App\Portal\PortalAudit;
 use App\Portal\PortalDates;
 use EduKSX\Core\Access\AccessAdministration;
+use EduKSX\Core\Security\AuditPurpose;
 use EduKSX\Core\Security\SecurityLogReader;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -14,9 +17,25 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Sicherheitsprotokoll der eigenen Schule (#189, VS11, VS12): auch die Schritte des Betriebs. Das Lesen steht selbst im Protokoll. */
+/**
+ * Sicherheitsprotokoll der eigenen Schule (#189, VS11, VS12): auch die Schritte des Betriebs. Zuerst nennt die Person Zweck und
+ * Geschäftsnummer (AI3, #243); ohne beides zeigt die Seite keine Einträge. Das Lesen steht selbst im Protokoll.
+ */
 final class AuditController extends PortalController
 {
+    public function purpose(Request $request): RedirectResponse
+    {
+        $category = $request->input('purpose');
+        $case = is_string($request->input('case')) ? trim($request->input('case')) : '';
+        if (! is_string($category) || AuditPurpose::problems($category, $case) !== []) {
+            // Eingabe weder merken noch wiederholen: Dort könnte ein Name stehen
+            return back(303)->withErrors(['purpose' => 'Bitte einen Zweck wählen und die Geschäftsnummer ohne Leerzeichen und ohne Namen angeben (mindestens eine Ziffer, höchstens 50 Zeichen).']);
+        }
+        (new AuditReading($request->session(), $this->context))->choose(new AuditPurpose($category, $case));
+
+        return redirect()->route('portal.audit', [], 303);
+    }
+
     public function index(Request $request): Response
     {
         $filter = $request->validate(['art' => ['nullable', 'in:'.implode(',', array_keys(PortalAudit::GROUPS))], 'von' => ['nullable', 'date_format:Y-m-d'], 'bis' => ['nullable', 'date_format:Y-m-d'],
@@ -31,9 +50,13 @@ final class AuditController extends PortalController
         if (isset($filter['bis'])) {
             $query['to'] = Carbon::parse($filter['bis'], PortalDates::ZONE)->endOfDay()->utc();
         }
-        $page = SecurityLogReader::page($this->context->organizationId(), $query, (int) ($filter['seite'] ?? 1));
+        $purpose = (new AuditReading($request->session(), $this->context))->current();
+        $page = ['entries' => [], 'page' => 1, 'more' => false];
+        if ($purpose !== null) {
+            $page = SecurityLogReader::page($this->context->organizationId(), $purpose, $query, (int) ($filter['seite'] ?? 1));
+            $this->context->record('audit.viewed', null, ['page' => $page['page'], 'filtered' => $query !== []] + $purpose->details());
+        }
         $hidden = $this->singleCases($page['entries']);
-        $this->context->record('audit.viewed', null, ['page' => $page['page'], 'filtered' => $query !== []]);
 
         return Inertia::render('school/audit', [
             'entries' => array_map(fn (array $e): array => isset($hidden[$e['event_id']]) ? [...$this->entry($e), 'person' => null, 'role' => null] : $this->entry($e), $page['entries']),
@@ -41,13 +64,16 @@ final class AuditController extends PortalController
             'more' => $page['more'],
             'filter' => ['art' => $filter['art'] ?? '', 'von' => $filter['von'] ?? '', 'bis' => $filter['bis'] ?? ''],
             'groups' => PortalAudit::filters(),
+            'purpose' => $purpose === null ? null : ['label' => AuditReading::LABELS[$purpose->category], 'case' => $purpose->case],
+            'purposes' => array_map(fn (string $value): array => ['value' => $value, 'label' => AuditReading::LABELS[$value]], AuditPurpose::CATEGORIES),
         ]);
     }
 
     /**
      * Schritte des Betriebs im Bereich dieser Schule mit Datum, Art und Auftrag (VS12), auch ohne das Recht auf das ganze
-     * Protokoll. Der Leser des Core filtert nicht nach Art der handelnden Stelle, darum die eigene Abfrage: nur Organisation
-     * der Sitzung, nur diese Felder.
+     * Protokoll. Der Leser des Core verlangt dafür Zweck und Geschäftsnummer (AI3); diese Seite liest aber niemandem nach, sie
+     * legt der Schule offen, was der Betrieb bei ihr getan hat. Darum die eigene Abfrage: nur Organisation der Sitzung, nur der
+     * Betrieb, nur diese Felder.
      */
     public function operator(Request $request): Response
     {

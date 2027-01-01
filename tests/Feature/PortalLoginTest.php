@@ -181,6 +181,25 @@ class PortalLoginTest extends TestCase
         $this->assertTrue($this->audited('ident.portal.login_failed', 'failed'));
     }
 
+    public function test_an_outage_names_the_office_of_the_school(): void
+    {
+        config(['app.locale' => 'en']);
+        $outage = fn () => $this->get('/portal/anmelden/rueckkehr?error=temporarily_unavailable&state='.$this->startedState())->assertRedirect(route('portal.login'));
+        $outage()->assertSessionHas('error', fn (string $text): bool => str_contains($text, 'zurzeit gestört') && str_contains($text, 'zuständige Stelle Ihrer Schule'));
+        config(['eduksx.federation.support' => 'Informatik der Schule, Telefon 000']);
+        $outage()->assertSessionHas('error', fn (string $text): bool => str_ends_with($text, 'Informatik der Schule, Telefon 000'));
+
+        $this->get('/portal/anmelden/rueckkehr?error=access_denied&state='.$this->startedState())->assertSessionHas('error', 'Die Anmeldung wurde abgebrochen. Bitte nochmals versuchen.');
+    }
+
+    /** `state` einer begonnenen Anmeldung, wie ihn der Anbieter zurückgibt. */
+    private function startedState(): string
+    {
+        parse_str((string) parse_url((string) $this->get('/portal/anmelden/start')->assertRedirect()->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        return (string) $query['state'];
+    }
+
     /** @param  list<string>  $amr */
     private function confirm(string $subject, array $amr, string $return = '/portal/schule')
     {

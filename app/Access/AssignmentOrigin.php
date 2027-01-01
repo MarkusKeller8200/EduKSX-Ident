@@ -19,11 +19,17 @@ use Illuminate\Support\Facades\Log;
  * nicht gibt, sie nie wirksam war (Antrag, Ablehnung, Beginn in der Zukunft), das Konto keine Kennung hat oder das Modul
  * daraus keine Modulrolle erhält. Keine Namen, keine Grundlage, keine Auftragsreferenz (Auflage A3).
  *
+ * Beendete Zuweisungen (KONZEPT-IDENT IA16, #243): nur Zustand und Ende, 30 Tage lang, danach null. Das gilt auch bei einem gesperrten
+ * Konto und gleich wie im lokalen Betrieb des Core. Nach einem Ablauf ändert ein späterer Entzug nichts mehr.
+ *
  * Im Modul vergebene Rollen (#183, KONZEPT-ROLLEN §8m VM23 a) stehen mit `origin` = `module` und ohne Funktionsrolle, nur für
  * Module mit dem Schlüssel im Manifest. Eine ausgesetzte Rolle sieht aus wie eine unbekannte Zuweisung.
  */
 final class AssignmentOrigin
 {
+    /** So lange nach dem Ende nennt Ident noch Zustand und Enddatum (IA16; Frist ZU PRÜFEN, EduKSX-Architektur #22). */
+    public const ENDED_DAYS = 30;
+
     public function __construct(private readonly RoleAssignments $assignments, private readonly OrganizationAccess $access) {}
 
     /** @return array<string, mixed>|null */
@@ -51,6 +57,10 @@ final class AssignmentOrigin
         if ($entries === []) {
             return null;
         }
+        $revoked = $assignment->state === RoleAssignment::REVOKED;
+        if ($revoked || ($assignment->valid_until !== null && $assignment->valid_until <= $now)) {
+            return self::ended($module, $organizationId, $assignmentId, $assignment->valid_from, $assignment->valid_until, $revoked ? $assignment->ended_at : null);
+        }
         $origin = [
             'organization_id' => $organizationId,
             'module' => $module->module_key,
@@ -59,13 +69,7 @@ final class AssignmentOrigin
             'function_role' => $assignment->function_role,
             'scopes' => $assignment->scopes,
             'valid_from' => self::utc($assignment->valid_from),
-            'state' => match (true) {
-                $assignment->state === RoleAssignment::REVOKED => 'revoked',
-                $assignment->state === RoleAssignment::SUSPENDED
-                    || self::locked($assignment->account_id) => 'locked',
-                $assignment->valid_until !== null && $assignment->valid_until <= $now => 'expired',
-                default => 'active',
-            },
+            'state' => $assignment->state === RoleAssignment::SUSPENDED || self::locked($assignment->account_id) ? 'locked' : 'active',
             'configuration_version' => $current['version'],
             'security_version' => $version,
             'entries' => array_map(fn (array $e): array => ['role' => $e['role'], 'inherited' => $e['inherited'], 'source_role' => $e['source_role']], $entries),
@@ -77,7 +81,25 @@ final class AssignmentOrigin
             $origin['approval'] = ['reference' => $assignmentId, 'approved_at' => self::utc($assignment->decided_at)];
         }
 
-        return self::valid($origin, $origin, $module);
+        return self::valid($origin, $module);
+    }
+
+    /**
+     * Es zählt das frühere Ende: Ein Entzug nach dem Ablauf, zum Beispiel beim Austritt aus der Schule, beginnt die Frist nicht neu.
+     *
+     * @return array<string, mixed>|null verkürzte Form (SP26): nie Person, Rolle, Geltungsbereich oder Freigabe
+     */
+    private static function ended(ConnectedModule $module, string $organizationId, string $assignmentId, DateTimeInterface $from, ?DateTimeInterface $until, ?DateTimeInterface $revokedAt): ?array
+    {
+        $state = $revokedAt === null || ($until !== null && $until <= $revokedAt) ? 'expired' : 'revoked';
+        $at = $state === 'expired' ? $until : $revokedAt;
+        // `$at < $from`: vor dem Beginn entzogen, also nie wirksam
+        if ($at === null || $at < $from || $at < Carbon::now()->subDays(self::ENDED_DAYS)) {
+            return null;
+        }
+
+        return self::valid(['organization_id' => strtolower($organizationId), 'module' => $module->module_key, 'assignment' => strtolower($assignmentId),
+            'state' => $state, 'ended_at' => self::utc($at)], $module);
     }
 
     /**
@@ -96,6 +118,10 @@ final class AssignmentOrigin
             || in_array($assignment->role, self::paused($module, $assignment->organization_id, $assignment->account_id), true)) {
             return null;
         }
+        if (! $active || $assignment->valid_until <= $now) {
+            return self::ended($module, $assignment->organization_id, $assignment->token_id, $assignment->valid_from, $assignment->valid_until,
+                $active || $assignment->end_reason === 'expired' ? null : $assignment->ended_at);
+        }
         $origin = [
             'organization_id' => strtolower($assignment->organization_id),
             'module' => $module->module_key,
@@ -105,30 +131,22 @@ final class AssignmentOrigin
             'scopes' => ['organization' => strtolower($assignment->organization_id)],
             'valid_from' => self::utc($assignment->valid_from),
             'valid_until' => self::utc($assignment->valid_until),
-            'state' => match (true) {
-                ! $active && $assignment->end_reason !== 'expired' => 'revoked',
-                ! $active || $assignment->valid_until <= $now => 'expired',
-                self::locked($assignment->account_id) => 'locked',
-                default => 'active',
-            },
+            'state' => self::locked($assignment->account_id) ? 'locked' : 'active',
             'configuration_version' => $current['version'],
             'security_version' => $version,
             'entries' => [['role' => $assignment->role, 'inherited' => false]],
         ];
-        // der eingebundene Core kennt `origin` noch nicht: Gegenprüfung in seiner Form, die neue prüfen die Tests gegen das Schema der Architektur
-        $readable = [...array_diff_key($origin, ['origin' => true]), 'function_role' => 'org_admin', 'entries' => [[...$origin['entries'][0], 'source_role' => 'org_admin']]];
 
-        return self::valid($readable, $origin, $module);
+        return self::valid($origin, $module);
     }
 
     /**
-     * @param  array<string, mixed>  $checked
      * @param  array<string, mixed>  $origin
      * @return array<string, mixed>|null
      */
-    private static function valid(array $checked, array $origin, ConnectedModule $module): ?array
+    private static function valid(array $origin, ConnectedModule $module): ?array
     {
-        if (Schemas::errors('access-assignment', $checked, 'v2') !== []) {
+        if (Schemas::errors('access-assignment', $origin, 'v2') !== []) {
             Log::error('ident.access_assignment.invalid', ['module' => $module->module_key]);   // lieber keine als eine falsche Herkunft
 
             return null;

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use EduKSX\Core\Service\ServiceAccessLog;
 use EduKSX\Core\Testing\AssertsConformance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -49,6 +50,15 @@ final class ConformanceTest extends TestCase
     public function test_platform(): void
     {
         $this->assertPlatformEndpointsConform();
+    }
+
+    /** Alle Scopes sind technisch (#243): Kein Abruf verlangt die Angabe der Datensätze nach EduKSX-Core #558. */
+    public function test_service_accounts(): void
+    {
+        $this->assertServiceAccountsConform();
+        foreach (array_keys((array) config('eduksx.service_accounts.scopes')) as $scope) {
+            $this->assertTrue(ServiceAccessLog::isTechnical((string) $scope), (string) $scope);
+        }
     }
 
     public function test_logging(): void
