@@ -48,6 +48,9 @@ return [
         'technical_scopes' => ['ident:accounts.status', 'ident:access.state', 'ident:access.assignments', 'ident:access.staffing', 'ident:transitions.report', 'ident:transitions.assign',
             'ident:access.proposals',   // gibt nie ein Recht: Das verlangt die Bestätigung im Portal; jede Übergabe steht im Sicherheitsprotokoll (#159)
             'ident:access.module_roles'],   // ändert selbst nie eine Zuweisung: Das verlangt den Passkey der Person; nur das Abholen eines Ausgangs steht nicht eigens im Protokoll, der Schritt selbst schon (#183)
+        // Frist eigener Einträge in Monaten (#243); alles andere regelt der Core (ServiceAccessLog): Zugriffe 12 Monate, Verwaltung der
+        // Servicekonten und Tokens wie Rollenentscheide 5 Jahre ab deren Ende
+        'audit_months' => ['instance.used' => 12, 'instance.assigned' => 12, 'instance.unassigned' => 12],
         'ability' => 'ident.operate',
         'manage_all_ability' => 'ident.operate',
         'legacy_prefixes' => [],
@@ -129,7 +132,7 @@ return [
 
     /*
     | Sicherheitsprotokoll (Core-Baustein). `mergeConfigFrom` mischt nur die oberste Ebene: Darum steht hier der ganze
-    | Block mit den Vorgaben des Core (Stand eduksx/core v0.13.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
+    | Block mit den Vorgaben des Core (Stand eduksx/core v0.19.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
     | zur Kategorie `holds` und bleiben, solange ihr Halt läuft, danach die Frist (DB-Standard A7a Regel 8, DB-E25).
     */
     'security_log' => [

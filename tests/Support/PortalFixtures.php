@@ -100,6 +100,12 @@ trait PortalFixtures
         });
     }
 
+    /** Zweck und Geschäftsnummer nennen, sonst zeigt das Protokoll der Schule nichts (#243). */
+    private function readAudit(): void
+    {
+        $this->post('/portal/schule/protokoll/zweck', ['purpose' => 'incident', 'case' => 'ISV-2027-0042'])->assertRedirect(route('portal.audit'));
+    }
+
     private function operators(string $value): void
     {
         config(['ident.portal.operators' => $value]);

@@ -60,6 +60,20 @@ Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 
   Rolle hat.
 
 ### Geändert
+- **`eduksx/core` 0.19.0 (#243):** Ident läuft mit dem neusten Core; damit können die Module folgen. Vor dem Ausrollen
+  `EDUKSX_COMMAND_CONTACT` setzen (BETRIEB §15a). Drei Migrationen `2027_01_01_…`: zwei neue Tabellen, neue leere Spalte und neue Tabelle
+  beim Protokoll der Servicekonten.
+- **Protokoll der Schule nur mit Zweck (#243):** Wer das Protokoll im Portal öffnet, wählt zuerst einen Zweck und gibt die
+  Geschäftsnummer an. Beides gilt eine Stunde und steht bei jeder Abfrage im Protokoll. «Schritte des Betriebs» bleibt ohne Zweck offen.
+- **Herkunft einer beendeten Zuweisung (#243, Architektur KONZEPT-IDENT IA16):** Das Modul erfährt nur noch «abgelaufen» oder «entzogen»
+  mit Zeitpunkt, ohne Person, Rolle und Geltungsbereich, und nur 30 Tage lang. Danach ist die Zuweisung für das Modul unbekannt.
+- **Protokoll der Servicekonten (#243):** Der Core löscht es selbst: Zugriffe nach 12 Monaten, Schritte der
+  Verwaltung 5 Jahre nach dem Ende des Kontos oder Tokens (bisher alles nach 365 Tagen). `ident:instance prune-audit` löscht nur noch
+  gesperrte Servicekonten entfernter Instanzen und lässt alte Anträge verfallen.
+- **Störung beim Anmeldedienst (#243):** Das Portal nennt die Störung und die zuständige Stelle, wenn `EDUKSX_SIGN_IN_SUPPORT` gesetzt ist.
+  Die Prüfungen der Anmeldung am Portal macht neu der Core.
+- **Sicherheitsupdates:** `egulias/email-validator` 4.0.7, `nesbot/carbon` 3.17.0, `league/commonmark` 2.13.2 und `nette/utils` 4.1.7 schliessen
+  bekannte Lücken, zwei davon mit hoher Einstufung.
 - **`eduksx/core` 0.13.0 (#216):** Ident nimmt Steckbriefe mit den freiwilligen Schlüsseln `overview_roles` (Rechteübersicht) und
   `assignable_roles` (Rollen im Modul vergeben) an. Module ergänzen sie erst, wenn diese Fassung auf der Umgebung läuft. Keine Migration.
 - **Schalter mit `off` oder `no` gelten als aus (#216):** Bisher schaltete jeder nicht leere Wert ausser `false` und `0` ein. Das gilt für

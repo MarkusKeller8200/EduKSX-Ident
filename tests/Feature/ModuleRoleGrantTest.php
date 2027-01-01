@@ -711,6 +711,9 @@ final class ModuleRoleGrantTest extends TestCase
         $ended = $get($row->token_id)->assertOk()->json();
         $this->assertMatchesSpec($ended, 'access-assignment');
         $this->assertSame('revoked', $ended['state']);
+        $this->assertEqualsCanonicalizing(['organization_id', 'module', 'assignment', 'state', 'ended_at'], array_keys($ended), 'nie Person oder Rolle (IA16)');
+        $this->travel(31)->days();
+        $get($row->token_id)->assertNotFound();
     }
 
     public function test_module_appears_among_the_own_modules_with_a_role_granted_there(): void

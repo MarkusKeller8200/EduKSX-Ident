@@ -8,6 +8,7 @@ use App\Instances\OperatorActor;
 use App\Models\Account;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
+use EduKSX\Core\Service\ServiceAccessLog;
 use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccountToken;
@@ -187,15 +188,24 @@ final class ModuleInstancesTest extends TestCase
         $this->artisan('ident:instance', ['action' => 'revoke-token', 'instance' => 'keine-uuid'])->assertFailed();
     }
 
-    public function test_prune_audit_after_retention(): void
+    public function test_old_accounts_go_daily_and_the_log_only_by_the_core(): void
     {
         $this->instanceWithToken('core-a');
         $this->instanceWithToken('core-b');
         $this->artisan('ident:instance', ['action' => 'remove', 'instance' => 'core-b'])
             ->expectsConfirmation('Instanz «core-b» entfernen und alle Tokens widerrufen?', 'yes')->assertSuccessful();
+        app(ModuleInstances::class)->assign(new OperatorActor('test-op'), ModuleInstance::query()->where('name', 'core-a')->sole(), $this->schuleB);
+        $entries = ServiceAccountAudit::query()->count();
         $this->travel(366)->days();
         $this->artisan('ident:instance', ['action' => 'prune-audit'])->assertSuccessful();
-        $this->assertSame(0, ServiceAccountAudit::query()->count());
         $this->assertSame(1, ServiceAccount::query()->count());   // nur noch das Servicekonto der bestehenden Instanz
+        $this->assertSame($entries, ServiceAccountAudit::query()->count(), 'das Protokoll löscht nur der Core (#243)');
+
+        ServiceAccessLog::prune();
+        $this->assertSame(0, ServiceAccountAudit::query()->where('action', 'like', 'instance.%')->count(), 'eigene Einträge nach 12 Monaten');
+        $this->assertGreaterThan(0, ServiceAccountAudit::query()->where('action', 'token.created')->count(), 'Verwaltung wie Rollenentscheide');
+        $this->travel(6)->years();
+        ServiceAccessLog::prune();
+        $this->assertSame(0, ServiceAccountAudit::query()->where('action', 'token.created')->count());
     }
 }

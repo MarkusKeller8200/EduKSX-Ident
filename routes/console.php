@@ -28,7 +28,7 @@ Schedule::command('ident:events', ['report'])->timezone('Europe/Zurich')->dailyA
 // Konten ohne abgeschlossene Anmeldung nach der Frist löschen (#81, I13)
 Schedule::command('ident:accounts', ['prune-unlinked'])->dailyAt('03:45')->when($applied)->name('ident-accounts-prune-unlinked')->withoutOverlapping();
 
-// Audit der Servicekonten der Modulinstanzen nach der Frist löschen (#91)
+// Servicekonten entfernter Instanzen nach der Frist löschen, alte Anträge verfallen lassen (#91); das Protokoll dazu löscht der Core (#243)
 Schedule::command('ident:instance', ['prune-audit'])->dailyAt('03:50')->when($applied)->name('ident-instances-prune-audit')->withoutOverlapping();
 
 // Sperrstand (#36, IA6): aufgehobene Sperren und Entzüge nach Ablauf aller Tokens aus dem Verlauf; beendete

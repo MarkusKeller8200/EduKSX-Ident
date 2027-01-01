@@ -125,7 +125,7 @@ final class ModuleInstances
     private function log(OperatorActor $actor, ModuleInstance $instance, string $action, Organization $organization): void
     {
         ServiceAccountAudit::query()->create(['service_account_id' => $instance->service_account_id,
-            'actor_id' => $actor->getAuthIdentifier(), 'action' => $action,
+            'actor_id' => $actor->getAuthIdentifier(), 'action' => $action, 'organization_id' => strtolower((string) $organization->id),
             'details' => ['organization_id' => $organization->id], 'result' => 'ok']);
     }
 
@@ -221,14 +221,15 @@ final class ModuleInstances
         });
     }
 
-    /** Audit der Servicekonten nach der Frist löschen (Auflage Datenschutz 4, Vorgabe 365 Tage wie das Sicherheitsprotokoll). */
-    public function pruneAudit(int $days): int
+    /**
+     * Gesperrte Servicekonten entfernter Instanzen nach der Frist löschen, ihre Tokens fallen mit. Das Protokoll der Servicekonten löscht
+     * nur der Core, nach festen Fristen und nie unter einem Halt (#243, EduKSX-Core #301; eigene Aktionen: `service_accounts.audit_months`).
+     */
+    public function pruneAccounts(int $days): int
     {
         $cutoff = Carbon::now()->subDays(max(30, $days));
-        // gesperrte Servicekonten entfernter Instanzen nach derselben Frist mitlöschen (Tokens fallen mit)
-        ServiceAccount::query()->where('status', 'disabled')->where('updated_at', '<', $cutoff)
-            ->whereNotIn('id', ModuleInstance::query()->select('service_account_id'))->delete();
 
-        return (int) ServiceAccountAudit::query()->where('created_at', '<', $cutoff)->delete();
+        return (int) ServiceAccount::query()->where('status', 'disabled')->where('updated_at', '<', $cutoff)
+            ->whereNotIn('id', ModuleInstance::query()->select('service_account_id'))->delete();
     }
 }

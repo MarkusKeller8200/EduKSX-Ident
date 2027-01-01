@@ -4,21 +4,17 @@ namespace App\Portal;
 
 use EduKSX\Core\Federation\AuthorizationRequest;
 use EduKSX\Core\Federation\Discovery;
+use EduKSX\Core\Federation\Federation;
 use EduKSX\Core\Federation\FederationFailed;
-use EduKSX\Core\Federation\Identity;
-use EduKSX\Core\Federation\IdTokenVerifier;
 use EduKSX\Core\Federation\Provider;
-use EduKSX\Core\Federation\ProviderFactor;
+use EduKSX\Core\Federation\ProviderLogin;
 use EduKSX\Core\Federation\TokenClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
  * Anmeldung am Portal über den Anbieter der Anmeldung (#150, VS4, VS5), gebaut aus den Bausteinen des Core: Authorization
- * Code mit PKCE, `state`, `nonce`, geprüftes ID-Token. Der fertige Ablauf des Core (`Federation::complete`) passt nicht:
- * Er verlangt ein lokales Konto mit Verknüpfung und gibt den Passkey-Beleg nicht heraus. Darum hier nur das Nötige, mit
- * denselben Prüfungen wie `FederationController::callback()`.
+ * Code mit PKCE, `state`, `nonce`, geprüftes ID-Token. Konto, Sitzung, Sperren und Protokoll sind Sache des Portals.
  */
 final class PortalLogin
 {
@@ -48,50 +44,10 @@ final class PortalLogin
         return AuthorizationRequest::start($request, $provider, Discovery::metadata($provider), route('portal.callback'), stepUp: $confirm, freshLogin: $fresh);
     }
 
-    /**
-     * Rücksprung auswerten. Das Refresh-Token braucht das Portal nicht und widerruft es sofort.
-     *
-     * @return array{identity: Identity, claims: array<string, mixed>, passkey: bool, authenticated_at: int, confirm: bool, id_token: string}
-     */
-    public function finish(Request $request): array
+    /** Rücksprung auswerten: alle Prüfungen macht der Core (EduKSX-Core #514); das Refresh-Token widerruft er sofort. */
+    public function finish(Request $request): ProviderLogin
     {
-        $query = $request->query->all();
-        // `code` und `state` nicht weitertragen: weder in die «vorherige Adresse» der Sitzung noch in Meldungen
-        $request->query->replace([]);
-        $request->server->set('QUERY_STRING', '');
-        $provider = self::provider();
-        $pending = AuthorizationRequest::pull($request, is_string($query['state'] ?? null) ? $query['state'] : '');
-        if ($pending === null || ! hash_equals($pending['provider'], $provider->key)) {
-            throw FederationFailed::because('state');
-        }
-        if (! hash_equals($pending['redirect_uri'], $request->url())) {
-            throw FederationFailed::because('redirect_uri');
-        }
-        if (array_key_exists('error', $query)) {
-            throw FederationFailed::because('denied');
-        }
-        $iss = $query['iss'] ?? null;
-        if ($iss !== null && $iss !== $provider->issuer) {
-            throw FederationFailed::because('issuer');   // RFC 9207: Antwort eines anderen Anbieters
-        }
-        $code = $query['code'] ?? null;
-        if (! is_string($code) || $code === '' || strlen($code) > 4096) {
-            throw FederationFailed::because('malformed');
-        }
-        $tokens = TokenClient::exchangeTokens($provider, Discovery::metadata($provider), $code, $pending['verifier'], $pending['redirect_uri']);
-        if ($tokens->refreshToken !== null) {
-            TokenClient::revoke($provider, $tokens->refreshToken);
-        }
-        $fresh = $pending['step_up'] || $pending['fresh_login'];
-        [$identity, , $claims] = IdTokenVerifier::verifyWithClaims($provider, $tokens->idToken, $pending['nonce'], null, $fresh ? $pending['at'] : null);
-        if ($fresh && ! $identity->freshFactor) {
-            throw FederationFailed::because('login_not_fresh');   // offene Sitzung beim Anbieter statt neuer Anmeldung
-        }
-        $at = is_numeric($claims['auth_time'] ?? null) ? (int) $claims['auth_time'] : 0;
-
-        return ['identity' => $identity, 'claims' => $claims, 'passkey' => ProviderFactor::passkey($provider, $claims),
-            // eine vorgehende Uhr des Anbieters verlängert die Frist nicht
-            'authenticated_at' => min($at, Carbon::now()->getTimestamp()), 'confirm' => $pending['step_up'], 'id_token' => $tokens->idToken];
+        return Federation::receive($request, self::provider());
     }
 
     /** Auch beim Anbieter abmelden (KONZEPT-ANMELDUNG §4c); scheitert das, ist die Sitzung im Portal trotzdem beendet. */
@@ -110,6 +66,13 @@ final class PortalLogin
     /** Meldung an die Person: was geschehen ist und was sie tun kann, nie der technische Grund. */
     public static function message(FederationFailed $e): string
     {
+        if ($e->outage) {
+            // Störung beim Anmeldedienst: Text des Core (EduKSX-Core #627), immer deutsch wie das ganze Portal
+            $contact = trim((string) config('eduksx.federation.support'));
+
+            return (string) ($contact === '' ? __('eduksx::auth.federation_outage', [], 'de') : __('eduksx::auth.federation_outage_contact', ['contact' => $contact], 'de'));
+        }
+
         return match ($e->reason) {
             'denied' => 'Die Anmeldung wurde abgebrochen. Bitte nochmals versuchen.',
             'state', 'nonce', 'redirect_uri' => 'Die Anmeldung ist abgelaufen oder wurde in einem anderen Fenster begonnen. Bitte nochmals versuchen.',

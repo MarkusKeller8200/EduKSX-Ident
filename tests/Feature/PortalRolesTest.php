@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\OrganizationRole;
 use App\Models\RoleAssignment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
 use Tests\TestCase;
@@ -160,6 +161,7 @@ class PortalRolesTest extends TestCase
         $auditor = $this->staff('rita', 'Rita Revision', $this->schuleA);
         $this->install($auditor, 'governance.auditor');
         $this->signIn($auditor);
+        $this->readAudit();
         $entries = $this->page('/portal/schule/protokoll', 'school/audit')->inertiaProps('entries');
         $found = collect($entries)->mapWithKeys(fn ($e) => [$e['action'] => $e['by']]);
         $this->assertSame('Anna Admin', $found['Eigene Rolle erstellt']);
@@ -167,6 +169,33 @@ class PortalRolesTest extends TestCase
         $this->page('/portal/schule/protokoll?art=eigene', 'school/audit', fn (AssertableInertia $p) => $p->has('entries', 1));
         $this->page('/portal/schule/protokoll?bis=2020-01-01', 'school/audit', fn (AssertableInertia $p) => $p->has('entries', 0));
         $this->assertTrue($this->audited('ident.portal.audit.viewed'));
+    }
+
+    public function test_audit_needs_purpose_and_case(): void
+    {
+        $auditor = $this->staff('rita', 'Rita Revision', $this->schuleA);
+        $this->install($auditor, 'governance.auditor');
+        $this->signIn($auditor);
+        $empty = fn (AssertableInertia $p) => $p->where('purpose', null)->has('entries', 0)->has('purposes', 3);
+        $this->page('/portal/schule/protokoll', 'school/audit', $empty);
+        $this->assertFalse($this->audited('ident.portal.audit.viewed'), 'nichts gelesen');
+
+        foreach ([['purpose' => 'neugier', 'case' => 'ISV-2027-1'], ['purpose' => 'incident', 'case' => 'Anna Admin'], ['purpose' => 'incident'], ['purpose' => ['incident'], 'case' => ['1']]] as $bad) {
+            $this->post('/portal/schule/protokoll/zweck', $bad)->assertSessionHasErrors('purpose')->assertSessionMissing('_old_input');
+        }
+        $this->page('/portal/schule/protokoll', 'school/audit', $empty);
+
+        $this->travel(11)->minutes();   // ändert nichts, darum ohne frische Bestätigung
+        $this->readAudit();
+        $this->page('/portal/schule/protokoll', 'school/audit', fn (AssertableInertia $p) => $p->where('purpose.case', 'ISV-2027-0042')->where('purpose.label', 'Vorfall oder Missbrauch erkennen und aufklären')->etc());
+        $details = (array) json_decode((string) DB::table('security_events')->where('action', 'ident.portal.audit.viewed')->sole()->details, true);
+        $this->assertSame(['incident', 'ISV-2027-0042'], [$details['purpose'], $details['case']]);
+
+        $this->travel(60)->minutes();
+        $this->page('/portal/schule/protokoll', 'school/audit', $empty);
+
+        $this->signIn($this->anna);
+        $this->post('/portal/schule/protokoll/zweck', ['purpose' => 'incident', 'case' => 'ISV-2027-0042'])->assertForbidden();
     }
 
     /** Die Zuordnung ändert nach der Vorlage des Core nicht der Organisations-Admin, sondern die verantwortliche Stelle. */

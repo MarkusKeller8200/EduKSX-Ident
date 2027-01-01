@@ -10,7 +10,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Data\Actor;
-use EduKSX\Core\Federation\Identity;
+use EduKSX\Core\Federation\ProviderLogin;
 use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Security\PseudonymousKey;
 use EduKSX\Core\Security\SecurityLog;
@@ -200,13 +200,12 @@ final class PortalInvitations
             ->whereHas('organization', self::released(...))->with('organization')->first();
     }
 
-    /** @param  array{identity: Identity, claims: array<string, mixed>, passkey: bool, authenticated_at: int, confirm: bool, id_token: string}  $login */
-    public static function remember(Session $session, #[\SensitiveParameter] array $login): void
+    public static function remember(Session $session, #[\SensitiveParameter] ProviderLogin $login): void
     {
         $session->regenerate();
-        $text = fn (string $key, int $max): ?string => is_string($login['claims'][$key] ?? null) && trim($login['claims'][$key]) !== '' ? mb_substr(trim($login['claims'][$key]), 0, $max) : null;
-        $session->put(self::IDENTITY, ['issuer' => $login['identity']->issuer, 'subject' => $login['identity']->subject, 'name' => $text('name', 200), 'email' => $text('email', 254),
-            'verified' => ($login['claims']['email_verified'] ?? false) === true, 'passkey' => $login['passkey'], 'at' => $login['authenticated_at'], 'id_token' => $login['id_token'], 'seen' => Carbon::now()->getTimestamp()]);
+        $text = fn (string $key, int $max): ?string => is_string($login->claims[$key] ?? null) && trim($login->claims[$key]) !== '' ? mb_substr(trim($login->claims[$key]), 0, $max) : null;
+        $session->put(self::IDENTITY, ['issuer' => $login->identity->issuer, 'subject' => $login->identity->subject, 'name' => $text('name', 200), 'email' => $text('email', 254),
+            'verified' => ($login->claims['email_verified'] ?? false) === true, 'passkey' => $login->passkey, 'at' => $login->authenticatedAt, 'id_token' => $login->idToken, 'seen' => Carbon::now()->getTimestamp()]);
     }
 
     /** @return array{issuer: string, subject: string, name: ?string, email: ?string, verified: bool, passkey: bool, at: int, id_token: string, seen: int}|null */

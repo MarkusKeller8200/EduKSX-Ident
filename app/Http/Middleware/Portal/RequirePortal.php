@@ -17,8 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RequirePortal
 {
-    /** @var list<string> Suchen: POST, damit Name und E-Mail-Adresse nie in einer Adresse stehen; sie ändern nichts */
-    private const SEARCHES = ['portal.people.search', 'portal.operator.accounts.search'];
+    /** @var list<string> Abfragen: POST, damit Name, E-Mail-Adresse und Geschäftsnummer nie in einer Adresse stehen; sie ändern nichts */
+    private const SEARCHES = ['portal.people.search', 'portal.operator.accounts.search', 'portal.audit.purpose'];
 
     public function __construct(private readonly PortalContext $context) {}
 

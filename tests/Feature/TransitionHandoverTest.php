@@ -249,6 +249,7 @@ final class TransitionHandoverTest extends TestCase
             $this->assertNotContains('transition.teacher', array_column($this->get('/portal/schule/personen')->inertiaProps('roleOptions'), 'value'));
             if ($role === 'governance.auditor') {
                 // auch das Protokoll nennt dazu weder Person noch Rolle
+                $this->readAudit();
                 $entries = collect($this->get('/portal/schule/protokoll')->assertOk()->inertiaProps('entries'));
                 $this->assertStringNotContainsString('transition.teacher', (string) $entries->toJson());
                 $this->assertStringNotContainsString('transition_case', (string) $entries->toJson());

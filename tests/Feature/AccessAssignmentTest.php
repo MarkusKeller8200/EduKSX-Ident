@@ -59,7 +59,8 @@ final class AccessAssignmentTest extends TestCase
         $by = $this->person('310', $this->schuleA);
         $teacher = $this->person('311', $this->schuleA);
         $assignment = $this->grant($teacher, 'pedagogy.teacher', $by, null, null, new DateTimeImmutable('+1 day'));
-        $state = fn () => $this->getJson($this->url($assignment->id), ['Authorization' => "Bearer {$token}"])->assertOk()->json('state');
+        $get = fn () => $this->getJson($this->url($assignment->id), ['Authorization' => "Bearer {$token}"]);
+        $state = fn () => $get()->assertOk()->json('state');
         $assignments = app(RoleAssignments::class);
 
         $this->assertSame('active', $state());
@@ -68,12 +69,29 @@ final class AccessAssignmentTest extends TestCase
         $assignments->resume($assignment, 'SCH-2026-21', 'test-op');
         DB::transaction(fn () => app(AccountAccess::class)->lock($teacher, 'deactivated'));
         $this->assertSame('locked', $state(), 'gesperrtes Konto');
-        Carbon::setTestNow(Carbon::now()->addDays(2));
-        $this->assertSame('locked', $state(), 'gesperrt geht vor abgelaufen, wie im Core (R44)');
-        DB::table('account_locks')->delete();
-        $this->assertSame('expired', $state());
+        Carbon::setTestNow(Carbon::now()->addDays(2)->startOfSecond());
+        // beendet geht vor gesperrt, wie im Core (IA16): nur Zustand und Ende, nie Person, Rolle oder Geltungsbereich
+        $short = ['organization_id' => strtolower((string) $this->schuleA->id), 'module' => 'glossary', 'assignment' => strtolower((string) $assignment->id)];
+        $this->assertSame([...$short, 'state' => 'expired', 'ended_at' => $assignment->refresh()->valid_until?->utc()->format('Y-m-d\TH:i:s\Z')], $get()->assertOk()->json());
+        $until = $assignment->valid_until;
         $assignments->revoke($assignment, 'SCH-2026-21', 'test-op');
+        $this->assertSame('expired', $state(), 'ein Entzug nach dem Ablauf ändert nichts');
+        Carbon::setTestNow($until?->copy()->addDays(30)->addSecond());
+        $get()->assertNotFound();   // die Frist beginnt nicht neu
+
+        // vor dem Ablauf entzogen
+        $now = Carbon::now()->startOfSecond();
+        $assignment->forceFill(['valid_until' => $now->copy()->addDay(), 'ended_at' => $now])->save();
+        $this->assertSame([...$short, 'state' => 'revoked', 'ended_at' => $now->copy()->utc()->format('Y-m-d\TH:i:s\Z')], $get()->assertOk()->json());
+
+        // höchstens 30 Tage lang, danach wie unbekannt
+        Carbon::setTestNow($now->copy()->addDays(30));
         $this->assertSame('revoked', $state());
+        Carbon::setTestNow($now->copy()->addDays(30)->addSecond());
+        $get()->assertNotFound();
+        Carbon::setTestNow($now->copy()->addDays(3));
+        $assignment->forceFill(['valid_from' => $now->copy()->addDay(), 'valid_until' => $now->copy()->addDays(9)])->save();
+        $get()->assertNotFound();   // vor dem Beginn entzogen: nie wirksam
         Carbon::setTestNow();
     }
 
