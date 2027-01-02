@@ -75,6 +75,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   `2026_12_28_010000`: neue Tabellen, eine leere Spalte, zwei weitere Arten von Meldeaufträgen.
 
 ### Behoben
+- **Modulliste mit Token einer Person (#268):** `GET /api/v1/me/modules` wies jedes Token mit 401 ab, wenn die Kennungen der Schlüssel in
+  Zitadel nur aus Ziffern bestehen, wie auf test. Jetzt gelten auch diese Schlüssel.
+
 Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 und #183:
 - **Rollen im Modul (#183):** Ein Antrag lässt sich nur einmal, nur mit den gezeigten Rechten und nur bei eingeschalteter Vergabe
   bestätigen; beim Bestätigen einer Aussetzung gelten alle Grenzen nochmals. Laufendes beendet nur, wer Rollen entziehen bzw. vergeben
