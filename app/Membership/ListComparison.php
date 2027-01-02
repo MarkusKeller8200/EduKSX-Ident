@@ -45,18 +45,19 @@ final class ListComparison
         $missing = [];
         $incomparable = [];
         $matched = 0;
+        $found = [];   // zwei Konten können dieselbe Adresse tragen: beide stehen dann auf der Liste
         foreach (Membership::query()->where('organization_id', $organization->id)->where('status', Membership::CONFIRMED)->with('account')->get() as $membership) {
             if (! self::comparable($membership)) {
                 $incomparable[] = $membership;
             } elseif (isset($list[$address = mb_strtolower((string) $membership->account?->email)])) {
                 $matched++;
-                unset($list[$address]);
+                $found[$address] = true;
             } else {
                 $missing[] = $membership;
             }
         }
 
-        return ['matched' => $matched, 'unknown' => count($list), 'invalid' => $invalid, 'missing' => $missing, 'incomparable' => $incomparable];
+        return ['matched' => $matched, 'unknown' => count(array_diff_key($list, $found)), 'invalid' => $invalid, 'missing' => $missing, 'incomparable' => $incomparable];
     }
 
     /** Nur mit einer vom Anbieter bestätigten Adresse; nie Zugehörigkeiten aus Edulog oder aus einem Abgleich. */
@@ -105,6 +106,8 @@ final class ListComparison
     public function approve(MembershipRemoval $removal, Account $by): array
     {
         return DB::transaction(function () use ($removal, $by): array {
+            // gleiche Sperre wie in remove(): Zwei Schritte gleichzeitig dürfen nicht beide letzten Admin-Personen treffen (E48)
+            Organization::query()->whereKey($removal->organization_id)->lockForUpdate()->first();
             $current = $this->open($removal);
             if ($current->requested_by === null || $current->requested_by === $by->id) {
                 throw new ProblemException(403, 'second_person', $current->requested_by === null ? 'Das beantragende Konto gibt es nicht mehr. Bitte den Antrag ablehnen und neu stellen.' : 'Den eigenen Antrag bestätigt eine andere Person.');

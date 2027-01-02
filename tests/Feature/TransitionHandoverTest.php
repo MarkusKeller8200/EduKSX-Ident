@@ -12,6 +12,7 @@ use App\Instances\OperatorActor;
 use App\Mail\PortalMessageMail;
 use App\Models\Account;
 use App\Models\ConnectedModule;
+use App\Models\Membership;
 use App\Models\ModuleInstance;
 use App\Models\RoleAssignment;
 use App\Models\Transition;
@@ -548,6 +549,19 @@ final class TransitionHandoverTest extends TestCase
         $this->api('DELETE', "/assignments/{$assignment->id}", null, app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), $this->installation(), 'test')['plain'])->assertNoContent();
         $this->assertSame(RoleAssignment::REVOKED, $assignment->refresh()->state);
         $this->post($url, ['confirmed' => true])->assertSessionHas('error');
+    }
+
+    public function test_a_member_without_a_bond_is_offered_the_renewal_too(): void
+    {
+        $this->redeemed();
+        $this->confirm($this->openPage([$this->byCode()]))->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        Membership::query()->updateOrCreate(['account_id' => $assignment->account_id, 'organization_id' => $this->schuleA->id], ['status' => Membership::CONFIRMED, 'org_role' => 'member', 'source' => 'manual']);
+        $this->travelTo(Carbon::parse('2027-04-20T10:00:00Z'));
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->has('guests', 1)->where('guests.0.renew.until', '2027-07-18'));
+        $this->post("/portal/schule/zuweisungen/{$assignment->id}/renew", ['confirmed' => true])->assertSessionHas('success');
     }
 
     public function test_a_bound_assignment_keeps_its_end_and_cannot_be_renewed(): void

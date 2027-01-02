@@ -20,7 +20,7 @@ const LABELS: Record<State, string> = {
 
 export default function Passkeys({ active, since, instances }: { active: boolean; since: string | null; instances: Instance[] }) {
     const { may } = useRights();
-    const open = instances.filter((instance) => instance.state !== 'on');
+    const open = instances.filter((instance) => instance.state !== 'on' || instance.unreachable || instance.alert);
 
     return (
         <Layout title="Passkey-Pflicht">
@@ -44,8 +44,8 @@ export default function Passkeys({ active, since, instances }: { active: boolean
             ) : (
                 <>
                     {open.length > 0 ? (
-                        <Alert variant="warning" title={active ? 'Die Pflicht wirkt nicht in allen Modulen' : 'Die Pflicht würde nicht in allen Modulen wirken'}>
-                            <p>Nicht durchgesetzt wird sie in:</p>
+                        <Alert variant="warning" title={active ? 'Die Pflicht wirkt nicht sicher in allen Modulen' : 'Die Pflicht würde nicht sicher in allen Modulen wirken'}>
+                            <p>Nicht durchgesetzt oder nicht sicher bekannt ist es bei:</p>
                             <ul className="list-disc pl-5">
                                 {open.map((instance) => (
                                     <li key={instance.id}>
@@ -53,7 +53,7 @@ export default function Passkeys({ active, since, instances }: { active: boolean
                                     </li>
                                 ))}
                             </ul>
-                            <p>{active ? 'Dort genügt weiterhin die bisherige Anmeldung.' : 'Einschalten geht trotzdem. Bestätigen Sie dann im Auftrag an den Betrieb, dass die Pflicht in diesen Modulen nicht wirkt.'}</p>
+                            <p>{active ? 'Dort genügt möglicherweise weiterhin die bisherige Anmeldung.' : 'Einschalten geht trotzdem. Bestätigen Sie dann im Auftrag an den Betrieb, dass die Pflicht in diesen Modulen nicht sicher wirkt.'}</p>
                         </Alert>
                     ) : (
                         <Alert variant="success">Alle Module Ihrer Schule melden, dass sie die Pflicht durchsetzen.</Alert>

@@ -107,7 +107,7 @@ final class AssignmentsController extends PortalController
                 'self' => $a->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
             'members' => MembershipTerms::due($id)->with('account')->get()->map(fn (Membership $m): array => ['id' => $m->id, 'person' => self::name($m->account), 'login' => self::login($m->account),
                 'until' => PortalDates::lastDay($m->valid_until), 'self' => $m->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
-            'guests' => array_map(fn (RoleAssignment $a): array => [...$this->guest($a), 'renew' => $this->renewable($a, $assignments)], $guests->open($id)),
+            'guests' => array_map(fn (RoleAssignment $a): array => [...$this->guest($a), 'renew' => $this->renewable($a, $assignments)], [...$guests->open($id), ...$guests->unboundMembers($id)]),
             'deadline' => PortalDates::lastDay($cycle->deadline),
         ]);
     }

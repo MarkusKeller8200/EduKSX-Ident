@@ -132,13 +132,13 @@ final class PeopleController extends PortalController
                 // immer als Mitglied: Die Admin-Rolle entsteht nur als Antrag mit zweiter Person (VS8)
                 $memberships->confirm($current, $this->context->account(), [], 'member');
                 $this->context->record($again ? 'member.readmitted' : 'member.confirmed', ['type' => 'membership', 'id' => (string) $current->id], ['account_id' => $current->account_id, 'staff_declared' => true]);
-                $noted = ($data['noted'] ?? false) && $current->account !== null ? PortalInvitations::noted((string) $current->organization_id, $current->account_id) : null;
+                $noted = $current->account !== null ? PortalInvitations::noted((string) $current->organization_id, $current->account_id) : null;
                 $extra = '';
-                if ($noted !== null && $noted->noted_role !== null) {
+                if ($noted !== null && $noted->noted_role !== null && ($data['noted'] ?? false)) {
                     $assignment = $assignments->grant($current->account, ['role' => $noted->noted_role], ! $this->roles->isNotable($noted->noted_role, (string) $current->organization_id));
-                    $noted->forceFill(['noted_role' => null])->save();
                     $extra = ' Die vorgemerkte Rolle ist '.($assignment->state === RoleAssignment::REQUESTED ? 'beantragt; eine zweite Person muss sie noch genehmigen.' : 'vergeben.');
                 }
+                $noted?->forceFill(['noted_role' => null])->save();   // entschieden, auch ohne Vergabe: Ein späteres Wiederaufnehmen bietet sie nicht mehr an
                 if (($data['admin'] ?? false) && $current->account !== null) {
                     $assignments->grant($current->account, ['role' => 'org_admin']);
 

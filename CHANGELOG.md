@@ -9,7 +9,7 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ### Neu
 - **Austritte erkennen (#260, KONZEPT-IDENT ZK9, SL4):** Zugehörigkeiten aus Einladungen ohne Edulog enden mit dem Schuljahr (31. Juli), ausser
   die Schule bestätigt sie ab dem 1. Juni in der «Überprüfung». **Gilt auch für bestehende:** Der erste Lauf befristet sie. Die letzte
-  Admin-Person bleibt und wird gemeldet. Unter «Austritte» vergleicht die Schule eine neue Liste mit ihren Personen; entzogen wird nur
+  Admin-Person bleibt und wird gemeldet; gibt es später eine andere, bleiben 30 Tage für die Bestätigung. Unter «Austritte» vergleicht die Schule eine neue Liste mit ihren Personen; entzogen wird nur
   nach Bestätigung, bei mehr als 5 Personen in 24 Stunden mit zweiter Person. Die Liste wird nicht gespeichert. Neuer Befehl
   `ident:membership-terms`, alle fünf Minuten. Migration `2027_01_02_000300`: neue leere Spalten an `memberships` und `accounts`,
   Tabelle `membership_removals`.

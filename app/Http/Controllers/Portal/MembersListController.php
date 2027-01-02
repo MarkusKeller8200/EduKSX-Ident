@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Membership\ListComparison;
+use App\Models\Account;
 use App\Models\Membership;
 use App\Models\MembershipRemoval;
 use App\Portal\PortalDates;
 use App\Portal\PortalMail;
+use Closure;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,7 +44,7 @@ final class MembersListController extends PortalController
         $data = $request->validate(['members' => ['required', 'array', 'min:1', 'max:'.self::MAX], 'members.*' => ['uuid']], ['members.required' => 'Bitte mindestens eine Person wählen.']);
 
         return $this->attempt('members_list.remove', function () use ($data, $comparison): string {
-            $result = $comparison->remove($this->context->organization(), $this->context->account(), array_values($data['members']));
+            $result = $this->recorded(fn (): array => $comparison->remove($this->context->organization(), $this->context->account(), array_values($data['members'])));
             if ($result['removal']->state === MembershipRemoval::REQUESTED) {
                 $this->context->record('members_list.requested', $this->target($result['removal']), ['people' => $result['removal']->people]);
 
@@ -68,23 +71,37 @@ final class MembersListController extends PortalController
                 return 'Antrag abgelehnt bzw. zurückgezogen. Niemand wurde entzogen.';
             }
 
-            return $this->done($comparison->approve($current, $account));
+            return $this->done($this->recorded(fn (): array => $comparison->approve($current, $account)));
+        });
+    }
+
+    /**
+     * Entzug und Eintrag je Person im Protokoll gehören zusammen.
+     *
+     * @param  Closure(): array{removal: MembershipRemoval, removed: list<Membership>, kept: int}  $step
+     * @return array{removal: MembershipRemoval, removed: list<Membership>, kept: int}
+     */
+    private function recorded(Closure $step): array
+    {
+        return DB::transaction(function () use ($step): array {
+            $result = $step();
+            foreach ($result['removed'] as $membership) {
+                $this->context->record('member.revoked', ['type' => 'membership', 'id' => (string) $membership->id], ['account_id' => $membership->account_id, 'removal_id' => $result['removal']->id]);
+            }
+
+            return $result;
         });
     }
 
     /** @param  array{removal: MembershipRemoval, removed: list<Membership>, kept: int}  $result */
     private function done(array $result): string
     {
-        foreach ($result['removed'] as $membership) {
-            $this->context->record('member.revoked', ['type' => 'membership', 'id' => (string) $membership->id], ['account_id' => $membership->account_id, 'removal_id' => $result['removal']->id]);
-        }
-        foreach ($result['removed'] as $membership) {
-            PortalMail::membership($this->context->organization(), $membership->account, PortalMail::REVOKED);
-        }
+        $missed = PortalMail::revoked($this->context->organization(), array_map(fn (Membership $m): ?Account => $m->account, $result['removed']));
         $count = count($result['removed']);
 
         return ($count === 1 ? 'Eine Zugehörigkeit ist entzogen.' : "{$count} Zugehörigkeiten sind entzogen.")
-            .($result['kept'] > 0 ? ' Die letzte Admin-Person oder genehmigende Stelle bleibt.' : '');
+            .($result['kept'] > 0 ? ' Die letzte Admin-Person oder genehmigende Stelle bleibt.' : '')
+            .($missed > 0 ? " {$missed} Mitteilungen per Mail gingen nicht weg. Bitte informieren Sie diese Personen selbst." : '');
     }
 
     /** @return array{type: string, id: string} */

@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $confirmed_at erste Bestätigung (#118); bleibt bei erneuter Bestätigung
  * @property ?Carbon $admin_since
  * @property ?Carbon $valid_until Ende einer befristeten Zugehörigkeit, exklusiv (#260); leer = nicht befristet
+ * @property ?Carbon $kept_at nach dem Ablauf geblieben, weil sonst niemand die Schule verwaltet (E48, #260)
  */
 class Membership extends Model
 {
@@ -40,7 +41,7 @@ class Membership extends Model
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime', 'confirmed_at' => 'datetime', 'admin_since' => 'datetime', 'valid_until' => 'datetime'];
+        return ['decided_at' => 'datetime', 'confirmed_at' => 'datetime', 'admin_since' => 'datetime', 'valid_until' => 'datetime', 'kept_at' => 'datetime'];
     }
 
     /** Beginn der bestätigten Zugehörigkeit für Fristen (#118). */

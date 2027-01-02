@@ -83,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
             'invitations' => ['id' => $i, 'organization_id' => $i, 'email' => DataClass::Personal, 'email_hash' => DataClass::Personal, 'token_hash' => DataClass::Secret,
                 'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'noted_role' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
-                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'valid_until' => $i, 'lock_version' => $i,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'valid_until' => $i, 'kept_at' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
                 'module_roles' => $i] + $timestamps,
             'membership_removals' => ['id' => $i, 'organization_id' => $i, 'state' => $i, 'membership_ids' => $i, 'people' => $i, 'requested_by' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,

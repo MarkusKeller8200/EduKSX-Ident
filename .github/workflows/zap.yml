@@ -46,6 +46,13 @@ jobs:
           fi
           case "$ART" in passiv|aktiv) ;; *) echo "::error::Unbekannte Art"; exit 1 ;; esac
 
+      # Wartungsseite, Zugangssperre oder falsche Anwendung: kein bestandener Lauf
+      - name: Antwortet Ident?
+        run: |
+          set -eu
+          curl -fsS --max-time 30 -H 'Accept: text/html' "$ZIEL/portal/anmelden" 2>/dev/null | grep -qE '(&quot;|")component(&quot;|"):(&quot;|")login(&quot;|")' \
+            || { echo "::error::Das Ziel zeigt die Anmeldeseite von Ident nicht"; exit 1; }
+
       - name: Scan
         run: |
           set -u

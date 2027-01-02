@@ -8,11 +8,13 @@ use App\Access\ModuleRoleUpkeep;
 use App\Audit\OperatorLog;
 use App\Models\Account;
 use App\Models\Membership;
+use App\Models\Organization;
 use App\Portal\PortalMail;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Befristete Zugehörigkeiten (#260, KONZEPT-IDENT ZK9): Ident erfährt nicht, wenn jemand mit einem Schulkonto die Schule verlässt.
@@ -21,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class MembershipTerms
 {
+    /** War jemand nur als letzte Admin-Person geblieben (E48) und gibt es nun eine andere, bleibt so viel Zeit für die Bestätigung. */
+    public const GRACE_DAYS = 30;
+
     public function __construct(private readonly Memberships $memberships, private readonly AccessNotices $notices) {}
 
     /** Ende des Schuljahres, exklusiv. Ab dem 1. Juni zählt eine Bestätigung schon für das nächste, wie bei den Rollen (E28). */
@@ -86,7 +91,13 @@ final class MembershipTerms
             $result['limited']++;
         }
         foreach (self::query()->where('valid_until', '<=', Carbon::now())->orderBy('id')->pluck('id') as $id) {
-            $ended = DB::transaction(fn (): Membership|bool => $this->finish((string) $id, $operator), 3);
+            try {
+                $ended = DB::transaction(fn (): Membership|bool => $this->finish((string) $id, $operator), 3);
+            } catch (Throwable $e) {
+                report($e);   // eine Zugehörigkeit hält die übrigen Schulen nicht auf; der nächste Lauf versucht es wieder
+
+                continue;
+            }
             if ($ended instanceof Membership) {
                 $result['ended']++;
                 if ($ended->organization !== null) {
@@ -107,6 +118,7 @@ final class MembershipTerms
         if ($organizationId === null) {
             return false;
         }
+        Organization::query()->whereKey($organizationId)->lockForUpdate()->first();   // gleiche Sperre wie beim Entzug über die Liste
         app(ModuleRoleUpkeep::class)->holdSchool((string) $organizationId);
         // alle abgelaufenen dieser Schule sperren: Zwei Admin-Personen, die gleichzeitig ablaufen, kommen nacheinander dran
         $membership = self::query((string) $organizationId)->where('valid_until', '<=', Carbon::now())->orderBy('id')->lockForUpdate()->get()->first(fn (Membership $m): bool => $m->id === $id);
@@ -115,14 +127,24 @@ final class MembershipTerms
         }
         $last = $this->memberships->lastAuthorityOf($membership);
         if ($last !== null) {
-            if ($last->review_reported_at !== null && $last->review_reported_at >= $membership->valid_until) {
+            if ($membership->kept_at !== null) {
                 return false;
             }
-            $last->forceFill(['review_reported_at' => Carbon::now()])->save();
-            $this->notices->forAssignment($last, 'review_overdue');
+            $membership->forceFill(['kept_at' => Carbon::now()])->save();
+            if ($last->review_reported_at === null || $last->review_reported_at < $membership->valid_until) {
+                $last->forceFill(['review_reported_at' => Carbon::now()])->save();
+                $this->notices->forAssignment($last, 'review_overdue');
+            }
             OperatorLog::record($operator, 'membership.expiry_kept', (string) $organizationId, ['membership_id' => $id]);
 
             return true;
+        }
+        if ($membership->kept_at !== null) {
+            // niemand konnte sie bisher bestätigen: Die neue Admin-Person erhält Zeit dafür
+            $this->memberships->setEnd($membership, Carbon::now()->addDays(self::GRACE_DAYS), null);
+            OperatorLog::record($operator, 'membership.expiry_deferred', (string) $organizationId, ['membership_id' => $id]);
+
+            return false;
         }
         $this->memberships->revoke($membership, null);
         OperatorLog::record($operator, 'membership.expired', (string) $organizationId, ['membership_id' => $id]);

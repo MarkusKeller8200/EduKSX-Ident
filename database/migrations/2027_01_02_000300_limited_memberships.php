@@ -18,6 +18,11 @@ return new class extends Migration
                 $t->timestamp('valid_until')->nullable();
             });
         }
+        if (! Schema::hasColumn('memberships', 'kept_at')) {
+            StrictSchema::addColumns('memberships', function (Blueprint $t) {
+                $t->timestamp('kept_at')->nullable();   // nach dem Ablauf geblieben, weil sonst niemand die Schule verwaltet (E48)
+            });
+        }
         if (! Schema::hasColumn('accounts', 'email_confirmed_at')) {
             StrictSchema::addColumns('accounts', function (Blueprint $t) {
                 $t->timestamp('email_confirmed_at')->nullable();

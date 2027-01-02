@@ -90,6 +90,7 @@ final class Memberships
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,
                 'decided_at' => now(),
+                'kept_at' => null,
                 // aus einer Einladung über ein Schulkonto: bis Ende des Schuljahres, verlängert nur in der Überprüfung (#260, ZK9)
                 'valid_until' => ! MembershipTerms::limited($membership) ? null : ($wasConfirmed && $membership->valid_until !== null ? $membership->valid_until : MembershipTerms::end()),
             ]);
@@ -106,7 +107,7 @@ final class Memberships
     /** Ende einer befristeten Zugehörigkeit setzen; die Bestätigung selbst bleibt, wie sie ist (#260). */
     public function setEnd(Membership $membership, Carbon $end, ?Account $by): void
     {
-        $this->decidedBy($by, fn () => $membership->update(['valid_until' => $end]));
+        $this->decidedBy($by, fn () => $membership->forceFill(['valid_until' => $end, 'kept_at' => null])->save());
     }
 
     /** Wirft, wenn dieses Konto die Zugehörigkeit nicht verwalten darf oder es die eigene ist. */

@@ -12,6 +12,7 @@ use App\Models\RoleAssignment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\PortalFixtures;
 use Tests\TestCase;
@@ -120,6 +121,56 @@ final class MembershipTermsTest extends TestCase
             $this->assertSame(1, Membership::query()->whereIn('account_id', [$this->anna->id, $this->beat->id])->where('status', Membership::CONFIRMED)->count());
             $this->assertSame(1, DB::table('access_notices')->where('kind', 'review_overdue')->count());
         }
+    }
+
+    public function test_a_kept_admin_gets_time_once_someone_else_can_confirm(): void
+    {
+        $kept = Membership::query()->where('account_id', $this->anna->id)->sole();
+        $kept->forceFill(['source' => 'invitation', 'valid_until' => '2027-07-31T22:00:00Z'])->save();
+        RoleAssignment::query()->where('account_id', $this->beat->id)->delete();
+        Carbon::setTestNow('2027-08-01T10:00:00Z');
+        $this->artisan('ident:membership-terms')->assertSuccessful();
+        $this->assertNotNull($kept->refresh()->kept_at);
+
+        Carbon::setTestNow('2027-09-10T10:00:00Z');
+        $this->install($this->beat, 'org_admin');
+        $this->artisan('ident:membership-terms')->assertSuccessful();
+        $this->assertSame([Membership::CONFIRMED, null, '2027-10-10'], [$this->stateOf($kept), $kept->kept_at, $kept->valid_until?->toDateString()]);
+        $this->signInAt($this->beat);
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->where('members.0.id', $kept->id));
+
+        Carbon::setTestNow('2027-10-10T10:01:00Z');   // niemand hat bestätigt
+        $this->artisan('ident:membership-terms')->assertSuccessful();
+        $this->assertSame(Membership::REJECTED, $this->stateOf($kept));
+    }
+
+    public function test_an_overdue_role_alone_gives_no_extra_time(): void
+    {
+        $member = $this->invitedMember('lea');
+        $role = $this->install(Account::query()->findOrFail($member->account_id), 'pedagogy.teacher');
+        Carbon::setTestNow('2027-07-31T22:00:00Z');
+        $role->forceFill(['review_reported_at' => now()])->save();   // die Überprüfung lief zuerst
+        $this->artisan('ident:membership-terms')->assertSuccessful();
+        $this->assertSame(Membership::REJECTED, $this->stateOf($member));
+    }
+
+    public function test_two_accounts_with_the_same_address_are_both_on_the_list(): void
+    {
+        $this->invitedMember('eins', ['email' => 'gleich@schule.example']);
+        $this->invitedMember('zwei', ['email' => 'Gleich@schule.example']);
+        $this->signIn($this->anna);
+        $result = $this->post(self::PAGE, ['addresses' => ['gleich@schule.example', 'neu@schule.example']])->assertOk()->inertiaProps('result');
+        $this->assertSame([2, 1, []], [$result['matched'], $result['unknown'], $result['missing']]);
+    }
+
+    public function test_mails_that_did_not_leave_are_named(): void
+    {
+        config(['ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.from.address' => 'ident@schule.example.ch', 'app.url' => 'https://ident.example']);
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Server nicht erreichbar'));
+        $ids = [$this->invitedMember('weg')->id, $this->invitedMember('fort')->id];
+        $this->signIn($this->anna);
+        $this->post(self::PAGE.'/entziehen', ['members' => $ids])->assertSessionHas('success', fn (string $text): bool => str_contains($text, '2 Mitteilungen per Mail gingen nicht weg'));
+        $this->assertSame(2, Membership::query()->whereIn('id', $ids)->where('status', Membership::REJECTED)->count());
     }
 
     public function test_a_new_list_shows_who_is_missing_and_removes_nobody(): void

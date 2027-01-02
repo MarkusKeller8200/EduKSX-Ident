@@ -6,6 +6,7 @@ use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
 use App\Models\AccessConfiguration;
 use App\Models\AccessProposal;
+use App\Models\ConnectedModule;
 use App\Models\Invitation;
 use App\Models\LoginServiceClient;
 use App\Models\Membership;
@@ -21,6 +22,7 @@ use App\Models\TransitionClaim;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -201,6 +203,10 @@ final class RouteMatrixTest extends TestCase
         LoginServiceClient::query()->create(['client_id' => 'bestaetigung', 'label' => 'Bestätigung', 'purpose' => 'Rollen im Modul bestätigen', 'state' => LoginServiceClient::ACTIVE, 'order_reference' => 'SCH-2027-1', 'operator' => 'test-op']);
     }
 
+    /** Brauchen ein Steckbrief-Modul mit Freigabe der Schule; fremde Schule mit Gegenprobe: ModuleRoleStepTest; das Beenden einer Zuweisung: TransitionHandoverTest */
+    private const NO_COUNTER_CHECK = ['POST api/v1/access/module-roles/people', 'POST api/v1/access/module-roles/steps', 'GET api/v1/access/module-roles/steps/{step}',
+        'DELETE api/v1/transitions/{transition}/assignments/{assignment}'];
+
     public function test_every_route_is_in_the_matrix(): void
     {
         $routes = [];
@@ -287,7 +293,12 @@ final class RouteMatrixTest extends TestCase
         if ($entry[0] === 'service') {
             Transition::query()->create(['id' => self::T, 'organization_id' => $this->schuleB->id, 'school_year' => now()->year + 1, 'state' => 'open', 'sequence' => 1,
                 'sending_organizations' => [self::ID], 'classes' => [], 'single_cases' => []]);
-            $foreign = $this->send($key, ['token' => $this->issue($entry[1], $this->schuleA), 'organization' => $this->schuleB]);
+            $rows = $this->foreign();
+            unset($rows['claim']);   // die Adresse nennt hier die Kennung der Registry, nicht den Datensatz
+            TransitionClaim::query()->update(['state' => TransitionClaim::OPEN, 'account_id' => null]);
+            $this->schuleB->forceFill(['portal_enabled_at' => now()])->save();
+            DB::table('access_proposal_openings')->insert(['id' => self::ID, 'organization_id' => $this->schuleB->id, 'module_id' => $this->glossary->id, 'order_reference' => 'SCH-2027-1', 'operator' => 'test-op']);
+            $foreign = $this->send($key, ['token' => $this->issue($entry[1], $this->schuleA), 'organization' => $this->schuleB, 'rows' => $rows]);
             if ($key === 'POST api/v1/accounts/status') {
                 // beantwortet jede Kennung; an einer fremden Schule ist auch ein bestätigtes Mitglied «nicht (mehr) da»
                 $this->assertSame([['subject' => 'beat', 'organization_id' => (string) $this->schuleB->id, 'status' => 'removed']], $foreign->assertOk()->json('accounts'));
@@ -302,6 +313,11 @@ final class RouteMatrixTest extends TestCase
             }
             $foreign->assertNotFound();
             $this->assertStringNotContainsString($this->schuleB->name, (string) $foreign->getContent());
+            // Gegenprobe: Mit dem Schlüssel der eigenen Schule findet dieselbe Anfrage etwas; sonst bewiese die Abweisung oben nichts
+            if (! in_array($key, self::NO_COUNTER_CHECK, true)) {
+                $own = $this->send($key, ['token' => $this->issue($entry[1], $this->schuleB, 'eigene'), 'organization' => $this->schuleB, 'rows' => $rows]);
+                $this->assertNotContains($own->getStatusCode(), [401, 403, 404, 500], "{$key}: ".$own->getContent());
+            }
 
             return;
         }
@@ -327,6 +343,14 @@ final class RouteMatrixTest extends TestCase
         }
         $this->assertStringNotContainsString($this->schuleB->name, (string) $response->getContent(), $key);
         $this->assertSame($before, array_map(fn (object $row): array => $row->refresh()->getAttributes(), $rows), "{$key} ändert fremde Daten");
+    }
+
+    /** Der ZAP-Lauf beginnt nur, wenn das Ziel diese Seite zeigt (#245); sonst bestünde er auch gegen eine Wartungsseite. */
+    public function test_the_scan_recognises_the_login_page(): void
+    {
+        $workflow = (string) file_get_contents(base_path('.github/workflows/zap.yml'));
+        $this->assertSame(1, preg_match("/grep -qE '([^']+)'/", $workflow, $m));
+        $this->assertMatchesRegularExpression('~'.$m[1].'~', (string) $this->get('/portal/anmelden')->assertOk()->getContent());
     }
 
     /** Aktionen mit eigener Prüfung des Rechts: Wer nur lesen darf, ändert nichts. */
@@ -356,16 +380,16 @@ final class RouteMatrixTest extends TestCase
         return array_values(array_diff($route->methods(), ['HEAD']))[0].' '.($route->uri() === '/' ? '/' : ltrim($route->uri(), '/'));
     }
 
-    private function issue(string $scope, Organization $organization): string
+    private function issue(string $scope, Organization $organization, string $name = 'matrix'): string
     {
         $registry = str_starts_with($scope, 'ident:transitions.');
-        if ($registry) {
+        if ($registry && ConnectedModule::query()->where('module_key', 'registry')->doesntExist()) {
             $this->connectModule('registry', ['sender']);
         }
-        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'matrix', '--module' => $registry ? 'registry' : 'glossary', '--operator' => 'test-op',
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => $name, '--module' => $registry ? 'registry' : 'glossary', '--operator' => 'test-op',
             '--scope' => [$scope], '--organization' => [$organization->name]])->assertSuccessful();
 
-        return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), ModuleInstance::query()->where('name', 'matrix')->sole(), 'test')['plain'];
+        return app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), ModuleInstance::query()->where('name', $name)->sole(), 'test')['plain'];
     }
 
     /**

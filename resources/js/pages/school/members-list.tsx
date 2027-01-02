@@ -143,7 +143,7 @@ function Found({ result, alone }: { result: Result; alone: number }) {
                 {result.unknown > 0 ? <p className="text-sm text-muted-foreground">{count(result.unknown, 'Adresse', 'Adressen')} auf der Liste {result.unknown === 1 ? 'passt' : 'passen'} zu keiner vergleichbaren Person. Neue Personen laden Sie unter «Einladungen» ein.</p> : null}
             </PageSection>
             {result.incomparable.length > 0 ? (
-                <PageSection title="Nicht vergleichbar" columns={1} description={<p>Diese Personen melden sich über Edulog an, oder ihre Adresse ist nicht bestätigt. Prüfen Sie sie unter «Personen».</p>}>
+                <PageSection title="Nicht vergleichbar" columns={1} description={<p>Diese Personen melden sich über Edulog an, oder ihre Adresse ist nicht bestätigt. Das gilt auch für alle, die vor Januar 2027 eingeladen wurden. Prüfen Sie sie unter «Personen».</p>}>
                     <Names people={result.incomparable} />
                 </PageSection>
             ) : null}

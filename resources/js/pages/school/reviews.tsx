@@ -135,10 +135,10 @@ export default function Reviews({ due, members, guests, deadline }: { due: Due[]
             ) : null}
             {guests.length > 0 ? (
                 <PageSection
-                    title="Übertritt: Personen anderer Schulen"
+                    title="Rollen im Übertritt"
                     panel={false}
                     columns={1}
-                    description="Diese Personen gehören nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; danach erneuern Sie sie oder lassen sie enden."
+                    description="Diese Personen gehören in der Regel nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; danach erneuern Sie sie oder lassen sie enden."
                 >
                     <TablePanel>
                         <Table scrollLabel="Tabelle der Rollen im Übertritt">

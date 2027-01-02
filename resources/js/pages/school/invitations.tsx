@@ -149,7 +149,7 @@ export default function Invitations({ open, roles, ended, issued: latest, limit,
                         {addresses.length > 1 ? (
                             <p className="text-sm text-muted-foreground">Eine Rolle vormerken geht nur bei einer einzelnen Adresse.</p>
                         ) : (
-                            <Field label="Rolle vormerken" hint="Freiwillig. Sie gilt für die ganze Schule, sobald die Person angenommen hat und ihre Zugehörigkeit bestätigt ist. Rollen, die eine zweite Person genehmigt, beantragen Sie danach unter «Personen».">
+                            <Field label="Rolle vormerken" hint="Freiwillig. Sie gilt für die ganze Schule, sobald die Person angenommen hat und ihre Zugehörigkeit bestätigt ist. 30 Tage nach der Annahme verfällt der Vermerk. Rollen, die eine zweite Person genehmigt, beantragen Sie danach unter «Personen».">
                                 <Combobox options={roles.map((r) => ({ value: r.key, label: r.label, hint: r.area }))} value={role} onChange={setRole} placeholder="Keine Rolle" emptyText="Keine passende Rolle" />
                             </Field>
                         )}
