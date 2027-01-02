@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  *   Moduls wird nicht gesperrt, sondern gemeldet, und lässt sich nicht entziehen.
  * - Nur Personenkonten (E64). Die Rolle «Informationssicherheit der Plattform» des Core ist gesperrt, bis Aufgabe und
  *   Grundlage geklärt sind (RO16, PP12).
+ * - Funktionstrennung (PP5, PP10; #253): Betriebsrolle und Informationssicherheit der Plattform nie zusammen und nie innert
+ *   12 Monaten nacheinander, in keinem Modul. Grenze wie im Core: geprüft je Konto, zwei Konten derselben Person erkennt Ident nicht.
  *
  * Sperrreihenfolge: Manifeste, beteiligte Konten, dann die Sicherheitsversion der Plattform des Moduls.
  */
@@ -80,6 +82,7 @@ final class PlatformAssignments
             if ($a->valid_until <= Carbon::now()) {
                 $this->refuse('Die beantragte Gültigkeit ist abgelaufen. Bitte den Antrag neu stellen.');
             }
+            $this->assertSeparation($access, $a->account_id, $a->role);
             $this->assertRole($access, $a->role);
             $this->assertUnlocked($a->account_id);
             $now = Carbon::now();
@@ -131,6 +134,7 @@ final class PlatformAssignments
     {
         return $this->change($assignment, [RoleAssignment::SUSPENDED], $by, function (PlatformAssignment $a, array $access) use ($by, $order, $operator): void {
             $this->assertReviewer($a, $by, $operator);
+            $this->assertSeparation($access, $a->account_id, $a->role);
             $this->assertRole($access, $a->role);
             $a->forceFill(['state' => RoleAssignment::ACTIVE, 'resumed_at' => Carbon::now(), 'reviewed_by' => $by->id, 'reviewed_at' => Carbon::now(),
                 'order_reference' => $order, 'operator' => $operator])->save();
@@ -269,6 +273,7 @@ final class PlatformAssignments
     {
         $now = Carbon::now();
         $this->assertActing($by);
+        $this->assertSeparation($access, $account->id, $role);
         $this->assertRole($access, $role);
         if ($by->id === $account->id) {
             $this->refuse('Niemand beantragt oder vergibt eine Plattformrolle für sich selbst (R6).');
@@ -357,11 +362,38 @@ final class PlatformAssignments
     {
         return DB::transaction(function () use ($module, $accountIds, $step): mixed {
             ModuleAccessManifest::query()->where('module_id', $module->id)->orderBy('id')->sharedLock()->get(['id']);
-            Account::query()->whereKey($accountIds)->orderBy('id')->sharedLock()->get(['id']);
+            Account::query()->whereKey($accountIds)->orderBy('id')->lockForUpdate()->get(['id']);   // allein: die Trennung gilt über alle Module (PP5)
             $this->changes->hold(null, $module->module_key);
 
             return $step($this->register->current($module)->access ?? []);
         });
+    }
+
+    /**
+     * Funktionstrennung (PP5, PP10) über alle Module: beantragt, wirksam, gesperrt oder vor weniger als 12 Monaten beendet.
+     * Ein abgelehnter Antrag war nie eine Rolle. Die Aufrufer protokollieren die Abweisung mit dem eigenen Grund.
+     *
+     * @param  array<string, mixed>  $access
+     */
+    private function assertSeparation(array $access, string $accountId, string $role): void
+    {
+        $audit = $role === PlatformAudit::ROLE;
+        if (! $audit && PlatformManifest::operatorRole($access) !== $role) {
+            return;
+        }
+        $since = Carbon::now()->subMonths(PlatformAudit::KARENZ_MONTHS);
+        $held = PlatformAssignment::query()->where('account_id', $accountId)->where('state', '!=', RoleAssignment::REJECTED)
+            ->where('valid_until', '>', $since)->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $since))->get(['module_id', 'role']);
+        $conflict = $audit
+            // auch frühere Fassungen: ein Modul, das seine Betriebsrolle umbenennt, hebt die Karenz nicht auf
+            ? $held->contains(fn (PlatformAssignment $a): bool => ModuleAccessManifest::query()->where('module_id', $a->module_id)->whereNotNull('approved_at')->get(['access'])
+                ->contains(fn (ModuleAccessManifest $m): bool => PlatformManifest::operatorRole($m->access) === $a->role))
+            : $held->contains('role', PlatformAudit::ROLE);
+        if ($conflict) {
+            throw new ProblemException(422, 'separation_of_duties', $audit
+                ? 'Wer eine Betriebsrolle hat oder in den letzten '.PlatformAudit::KARENZ_MONTHS.' Monaten hatte, erhält die Rolle «'.PlatformAudit::ROLE_LABEL.'» nicht (PP5).'
+                : 'Wer die Rolle «'.PlatformAudit::ROLE_LABEL.'» hat oder in den letzten '.PlatformAudit::KARENZ_MONTHS.' Monaten hatte, erhält die Betriebsrolle nicht (PP5).');
+        }
     }
 
     /** @param  array<string, mixed>  $access */

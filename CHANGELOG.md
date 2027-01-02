@@ -7,6 +7,9 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Trennung von Betrieb und Kontrolle der Plattform (#253, KONZEPT-ROLLEN PP5, PP10):** Wer eine Betriebsrolle hat oder in den letzten 12
+  Monaten hatte, erhält die Rolle «Informationssicherheit der Plattform» nicht, und umgekehrt, über alle Module. Die Abweisung steht mit
+  dem Grund im Protokoll. Die Rolle selbst bleibt bis zur Klärung (PP12) gesperrt.
 - **Angriffstests (#245, KONZEPT-API-GUIDELINE C10 Nr. 5):** Ein Test prüft jede Route ohne Anmeldung, mit fremder Kennung und mit zu tiefer
   Rolle; eine neue Route ohne Eintrag lässt ihn scheitern. Dazu der Workflow «ZAP»: passiv jede Woche, aktiv nur von Hand, nur gegen
   test. Öffentlich steht nur das Ergebnis. Er läuft erst mit der Variable `ZAP_ZIEL` (BETRIEB §17b). Die nie benutzte Auslieferung von
