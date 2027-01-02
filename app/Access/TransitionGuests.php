@@ -59,6 +59,19 @@ final class TransitionGuests
     }
 
     /**
+     * Angehörige dieser Schule mit einer Zuweisung ohne Bindung (UT17): Auch sie läuft nach 90 Tagen ab und lässt sich erneuern.
+     *
+     * @return list<RoleAssignment>
+     */
+    public function unboundMembers(string $organizationId): array
+    {
+        return array_values(RoleAssignment::query()->where('organization_id', strtolower($organizationId))->where('state', RoleAssignment::ACTIVE)->whereNotNull('unbound_confirmed_at')
+            ->where('valid_until', '>', Carbon::now())
+            ->whereIn('account_id', Membership::query()->where('organization_id', strtolower($organizationId))->where('status', Membership::CONFIRMED)->select('account_id'))
+            ->with(['account', 'sendingOrganization'])->orderBy('valid_until')->orderBy('id')->get()->all());
+    }
+
+    /**
      * Ohne Zuweisungen im Übertritt an Personen, die der Schule nicht bestätigt angehören: für alles, was die Angehörigen zeigt. Auch wer
      * nur vorgeschlagen oder entzogen ist, trägt dort keine Rolle aus dem Übertritt.
      *

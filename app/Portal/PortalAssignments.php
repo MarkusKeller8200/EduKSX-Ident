@@ -3,6 +3,7 @@
 namespace App\Portal;
 
 use App\Access\RoleAssignments;
+use App\Access\TransitionTransfers;
 use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Membership;
@@ -22,8 +23,11 @@ final class PortalAssignments
     public function __construct(private readonly PortalContext $context, private readonly RoleAssignments $assignments,
         private readonly PortalRoles $roles, private readonly Memberships $memberships) {}
 
-    /** @param  array{role: string, scope?: ?string, scope_id?: ?string, from?: ?string, until?: ?string, basis?: ?string}  $input */
-    public function grant(Account $account, array $input): RoleAssignment
+    /**
+     * @param  bool  $secondPerson  immer als Antrag, auch wenn die Rolle sonst sofort gälte (vorgemerkte Rolle, EL2)
+     * @param  array{role: string, scope?: ?string, scope_id?: ?string, from?: ?string, until?: ?string, basis?: ?string}  $input
+     */
+    public function grant(Account $account, array $input, bool $secondPerson = false): RoleAssignment
     {
         $this->assertMay(AccessAdministration::ASSIGNMENTS_CREATE);
         $this->assertOther((string) $account->id, 'Eine Rolle für das eigene Konto vergibt eine andere Person.');
@@ -39,7 +43,7 @@ final class PortalAssignments
         $scopes = $type === 'organization' ? ['organization' => (string) $organization->id] : [$type => trim((string) ($input['scope_id'] ?? ''))];
         $basis = trim((string) ($input['basis'] ?? ''));
 
-        return DB::transaction(function () use ($organization, $account, $role, $scopes, $input, $basis): RoleAssignment {
+        return DB::transaction(function () use ($organization, $account, $role, $scopes, $input, $basis, $secondPerson): RoleAssignment {
             // gegen doppelte Vergabe durch zwei Personen gleichzeitig
             Membership::query()->where('organization_id', $organization->id)->where('account_id', $account->id)->lockForUpdate()->get();
             $from = PortalDates::from($input['from'] ?? null);
@@ -49,7 +53,7 @@ final class PortalAssignments
             }
             $assignment = $this->assignments->request($organization, $account, $role, $scopes, $from, $until,
                 $basis === '' ? null : $basis, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL,
-                $this->assignments->needsSecondPerson($role, (string) $organization->id));
+                $secondPerson || $this->assignments->needsSecondPerson($role, (string) $organization->id));
             $this->context->record($assignment->state === RoleAssignment::REQUESTED ? 'assignment.requested' : 'assignment.granted', $this->target($assignment),
                 ['role' => $role, 'account_id' => $account->id, 'scopes' => array_keys($scopes)]);
 
@@ -120,14 +124,28 @@ final class PortalAssignments
         $this->step($assignment, 'assignment.reviewed', fn () => $this->assignments->review($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL));
     }
 
-    private function step(RoleAssignment $assignment, string $name, callable $change): void
+    /** Zuweisung im Übertritt ohne Bindung erneuern (#244, UT17); verlangt wie jeder Schritt hier den frischen Passkey. */
+    public function renew(RoleAssignment $assignment, bool $confirmed): void
     {
-        DB::transaction(function () use ($assignment, $name, $change): void {
+        $this->assertMay(AccessAdministration::ASSIGNMENTS_CREATE);
+        $this->assertOther($assignment->account_id);
+        if (! $confirmed) {
+            throw new ProblemException(422, 'not_confirmed', 'Bitte zuerst bestätigen, dass die Person noch an der abgebenden Schule arbeitet.');
+        }
+        $this->step($assignment, 'assignment.renewed', fn () => app(TransitionTransfers::class)->renew($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL),
+            // was die Person ausdrücklich bestätigt hat, ohne Freitext (UT17)
+            ['inquiry' => $assignment->function_role === TransitionTransfers::LEAD ? 'second_channel' : 'sending_school']);
+    }
+
+    /** @param  array<string, string>  $details */
+    private function step(RoleAssignment $assignment, string $name, callable $change, array $details = []): void
+    {
+        DB::transaction(function () use ($assignment, $name, $change, $details): void {
             $change();
             if ($assignment->function_role === 'org_admin') {
                 $this->memberships->syncOrgRole($assignment->account_id, $assignment->organization_id, $this->context->account());
             }
-            $this->context->record($name, $this->target($assignment), ['role' => $assignment->function_role, 'account_id' => $assignment->account_id]);
+            $this->context->record($name, $this->target($assignment), ['role' => $assignment->function_role, 'account_id' => $assignment->account_id, ...$details]);
         });
     }
 

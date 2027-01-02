@@ -7,6 +7,33 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Austritte erkennen (#260, KONZEPT-IDENT ZK9, SL4):** Zugehörigkeiten aus Einladungen ohne Edulog enden mit dem Schuljahr (31. Juli), ausser
+  die Schule bestätigt sie ab dem 1. Juni in der «Überprüfung». **Gilt auch für bestehende:** Der erste Lauf befristet sie. Die letzte
+  Admin-Person bleibt und wird gemeldet; gibt es später eine andere, bleiben 30 Tage für die Bestätigung. Unter «Austritte» vergleicht die Schule eine neue Liste mit ihren Personen; entzogen wird nur
+  nach Bestätigung, bei mehr als 5 Personen in 24 Stunden mit zweiter Person. Die Liste wird nicht gespeichert. Neuer Befehl
+  `ident:membership-terms`, alle fünf Minuten. Migration `2027_01_02_000300`: neue leere Spalten an `memberships` und `accounts`,
+  Tabelle `membership_removals`.
+- **Rolle bei der Einladung vormerken (#257, KONZEPT-IDENT EL2):** Bei einer einzelnen Einladung lässt sich eine Rolle mitgeben, die weder
+  privilegiert noch sensibel ist und keine zweite Person verlangt. Sie gilt erst nach der Annahme und der bestätigten Zugehörigkeit und
+  verfällt mit der Einladung. Migration `2027_01_02_000200`: neue leere Spalte an `invitations`.
+- **Übertritt ohne Bindung an die abgebende Schule höchstens 90 Tage (#244, KONZEPT-IDENT UT17):** Führt Ident die abgebende Schule nicht,
+  endet eine Rolle im Übertritt 90 Tage nach der Bestätigung, auch wenn ein späteres Ende gewählt war. Die Schule erneuert sie je Person
+  in der «Überprüfung», nach Rückfrage bei der abgebenden Schule, mit denselben Prüfungen wie bei der Bestätigung und mit
+  Prüfkennzeichen. Die Person erfährt das neue Ende. Migration `2027_01_02_000000`: neue leere Spalte an
+  `role_assignments`. Bestehende Zuweisungen bleiben unverändert.
+- **Liste der Schulgemeinden für die Registry (#244, KONZEPT-IDENT IA17):** Neuer Pfad `GET /api/v1/transition-organizations`, Scope
+  `ident:transitions.organizations`: nur Name und Kennung der Schulgemeinden, die zugestimmt haben. Eine Admin-Person erteilt und widerruft
+  die Zustimmung im Portal unter «Liste für den Übertritt», ab Werk aus. Die Art «Schulgemeinde» setzt der Betrieb. Migration
+  `2027_01_02_000100`: zwei neue leere Spalten an `organizations`.
+- **Passkey-Pflicht im Portal (#262, KONZEPT-ANMELDUNG PD4, PD5):** Die Schule sieht je Modul, ob es die Pflicht durchsetzt, und liest den Stand
+  mit Admin-Recht neu. Ein- und Ausschalten bleibt beim Betrieb, mit der Bestätigung nach PD5. Die Seite nennt keine Personen.
+- **Trennung von Betrieb und Kontrolle der Plattform (#253, KONZEPT-ROLLEN PP5, PP10):** Wer eine Betriebsrolle hat oder in den letzten 12
+  Monaten hatte, erhält die Rolle «Informationssicherheit der Plattform» nicht, und umgekehrt, über alle Module. Die Abweisung steht mit
+  dem Grund im Protokoll. Die Rolle selbst bleibt bis zur Klärung (PP12) gesperrt.
+- **Angriffstests (#245, KONZEPT-API-GUIDELINE C10 Nr. 5):** Ein Test prüft jede Route ohne Anmeldung, mit fremder Kennung und mit zu tiefer
+  Rolle; eine neue Route ohne Eintrag lässt ihn scheitern. Dazu der Workflow «ZAP»: passiv jede Woche, aktiv nur von Hand, nur gegen
+  test. Öffentlich steht nur das Ergebnis. Er läuft erst mit der Variable `ZAP_ZIEL` (BETRIEB §17b). Die nie benutzte Auslieferung von
+  Dateien unter `/storage` ist aus.
 - **Übertritt, erster Teil (#37, Architektur KONZEPT-IDENT §3d):** Die Registry meldet Eröffnen, geänderten Stand und Abschluss
   über `PUT /api/v1/transitions/{id}`. Der Abschluss beendet sofort alle Zuweisungen des Übertritts, eine weggefallene Klasse
   oder Schulgemeinde die ihren. Rollen im Übertritt gibt es nur noch zu einem gemeldeten, offenen Übertritt und längstens bis
@@ -60,6 +87,8 @@ Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 
   Rolle hat.
 
 ### Geändert
+- **Rollenübergabe nur aus Modulen mit Schule beim Konto (#246, KONZEPT-ROLLEN UE5):** Module, die zum Konto keine Schule führen (heute das
+  Glossary), können keine Rollen als Vorschläge übergeben. Die Freischaltung wird verweigert, offene Übergaben werden beim Wechsel geschlossen.
 - **`eduksx/core` 0.19.0 (#243):** Ident läuft mit dem neusten Core; damit können die Module folgen. Vor dem Ausrollen
   `EDUKSX_COMMAND_CONTACT` setzen (BETRIEB §15a). Drei Migrationen `2027_01_01_…`: zwei neue Tabellen, neue leere Spalte und neue Tabelle
   beim Protokoll der Servicekonten.

@@ -103,6 +103,19 @@ final class Transitions
     }
 
     /**
+     * Spätestes Ende nach UT8, solange der Übertritt offen ist; sonst null.
+     *
+     * @param  array<string, string>  $scopes
+     */
+    public function openUntil(string $organizationId, array $scopes): ?DateTimeImmutable
+    {
+        $transition = Str::isUuid($scopes['transition'] ?? '') ? Transition::query()->whereKey($scopes['transition'])
+            ->where('organization_id', strtolower($organizationId))->where('state', Transition::OPEN)->sharedLock()->first() : null;
+
+        return $transition?->latestEnd();
+    }
+
+    /**
      * Darf es diese Zuweisung geben? Innerhalb der Transaktion der Vergabe aufrufen: Die Zeile bleibt bis zu ihrem Ende
      * gesperrt, ein gleichzeitiger Abschluss wartet und beendet die neue Zuweisung dann mit. Meldungen nennen nie Kennungen (UT7).
      *

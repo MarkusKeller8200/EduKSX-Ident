@@ -102,7 +102,7 @@ export default function Confirm({ state, transfer = '', receiving, transition, e
                                         {entry.lead ? <p className="text-sm font-medium">Leitung, ganze abgebende Schulgemeinde</p> : null}
                                         {entry.single ? <p className="text-sm font-medium">Nur für einen einzelnen Schulwechsel</p> : null}
                                         {entry.possible && !entry.bound ? (
-                                            <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule.{entry.coded ? ' Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.' : ''}</p>
+                                            <p className="text-sm text-muted-foreground">Ohne Bindung an eine abgebende Schule.{entry.coded ? ' Die Rolle gilt höchstens 90 Tage und lässt sich dann bei «Überprüfung» erneuern. Bitte die Identität über einen zweiten Weg prüfen, zum Beispiel am Telefon.' : ''}</p>
                                         ) : null}
                                         {entry.replaced ? <p className="text-sm text-muted-foreground">{done ? 'Ersetzt die bisherige gleiche Rolle.' : 'Die Person hat diese Rolle schon. Die neue Bestätigung ersetzt sie.'}</p> : null}
                                         {!entry.possible ? (

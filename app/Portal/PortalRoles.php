@@ -73,6 +73,23 @@ final class PortalRoles
         return $out;
     }
 
+    /**
+     * Rollen, die sich bei einer einzelnen Einladung vormerken lassen (#257, EL2): weder privilegiert noch sensibel, ohne zweite
+     * Person, für die ganze Schule und ohne Grundlage oder Enddatum, die erst mit der Person feststehen.
+     *
+     * @return list<array{key: string, label: string, area: string}>
+     */
+    public function notable(string $organizationId): array
+    {
+        return array_values(array_map(fn (array $o): array => ['key' => $o['key'], 'label' => $o['label'], 'area' => $o['area']], array_filter($this->options($organizationId),
+            fn (array $o): bool => ! $o['second_person'] && ! $o['basis'] && ! $o['expiry'] && in_array('organization', $o['scopes'], true) && ! $this->assignments->privileged($o['key'], $organizationId))));
+    }
+
+    public function isNotable(string $role, string $organizationId): bool
+    {
+        return in_array($role, array_column($this->notable($organizationId), 'key'), true);
+    }
+
     /** @return array<string, string> Typ → Bezeichnung */
     public static function scopeLabels(): array
     {

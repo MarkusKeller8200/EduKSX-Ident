@@ -3,7 +3,9 @@
 namespace App\Access;
 
 use App\Models\Account;
+use App\Models\ConnectedModule;
 use App\Models\Membership;
+use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Models\RoleAssignment;
 use App\Models\Transition;
@@ -163,6 +165,40 @@ final class TransitionTransfers
     }
 
     /**
+     * Zuweisung ohne Bindung erneuern (UT17): Ident prüft dasselbe wie bei der Bestätigung (UT14), auch was die Registry seither
+     * gemeldet und freigegeben hat. Scheitert etwas, bleibt das bisherige Ende.
+     */
+    public function renew(RoleAssignment $assignment, Account $by, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($assignment, $by, $order, $operator): RoleAssignment {
+            $renewed = $this->assignments->renewUnbound($assignment, $by, $order, $operator);   // sperrt Zuordnung, Zugehörigkeiten, Übertritt und Zuweisung
+            try {
+                $transition = Transition::query()->findOrFail($renewed->scopes['transition']);
+                $module = ConnectedModule::query()->where('module_key', Transitions::MODULE)->where('active', true)->first();
+                $connected = $module !== null && ModuleInstance::query()->where('module_id', $module->id)->whereHas('serviceAccount', fn (Builder $q) => $q->where('status', 'active'))->get()
+                    ->contains(fn (ModuleInstance $i): bool => in_array(strtolower($renewed->organization_id), array_map(strtolower(...), $i->organizationIds()), true));
+                if (! $connected || trim((string) $renewed->account->display_name) === ''
+                    || ($renewed->transition_sending_id !== null && ! in_array($renewed->transition_sending_id, $transition->sending_organizations, true))) {
+                    $this->refuse();
+                }
+                $this->assertRole($this->access->for($module, (string) $renewed->organization_id) ?? [], $renewed->function_role, (string) array_key_first(array_diff_key($renewed->scopes, ['transition' => true])));
+            } catch (ProblemException) {
+                throw new ProblemException(422, 'not_renewable', RoleAssignments::NOT_RENEWABLE);
+            }
+
+            return $renewed;
+        });
+    }
+
+    /** Kennzeichen einer bestehenden Zuweisung, gleich wie auf der Seite der Bestätigung. */
+    public static function markOf(RoleAssignment $assignment): ?string
+    {
+        $value = $assignment->transition_claim_id ?? array_values(array_diff_key($assignment->scopes, ['transition' => true]))[0] ?? null;
+
+        return $value === null || ! isset($assignment->scopes['transition']) ? null : self::mark($assignment->scopes['transition'], $value);
+    }
+
+    /**
      * Kurzes Kennzeichen gegen Verwechslung, wie es auch die Registry zeigt (UT16, SP23). Kein Geheimnis, kein Nachweis.
      */
     public static function mark(string $transitionId, string $value): string
@@ -245,7 +281,7 @@ final class TransitionTransfers
             }
             $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
             $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account->display_name), 'role' => $entry['function_role'],
-                'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
+                'until' => $assignment === null ? $entry['valid_until'] : PortalDates::lastDay($assignment->valid_until) ?? $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
                 'lead' => $entry['function_role'] === self::LEAD, 'single' => isset($entry['scope']['transition_case']), 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'refusable' => $assignment === null && $claim !== null,
                 'replaced' => $assignment === null ? [] : array_values($same->modelKeys()), 'assignment' => $assignment];
         }
@@ -281,6 +317,12 @@ final class TransitionTransfers
         };
         $scopes = ['transition' => $transition->id, ...$entry['scope']];
         $until = PortalDates::until($entry['valid_until']) ?? $this->refuse();
+        if ($sending !== null && $sending->organization === null) {
+            if ($until > $transition->latestEnd()) {
+                $this->refuse();   // ein falsches Ende wird nicht still gekürzt (UT8)
+            }
+            $until = min($until, SendingSchool::unboundEnd()->toDateTimeImmutable());   // ohne Bindung höchstens 90 Tage (UT17)
+        }
         // dieselbe Rolle nochmals übergeben: Die neue Bestätigung ersetzt die bisherige, eine ausgesetzte hebt sie nie auf
         if ($same->contains(fn (RoleAssignment $a): bool => $a->state === RoleAssignment::SUSPENDED)) {
             $this->refuse();

@@ -73,19 +73,20 @@ class AppServiceProvider extends ServiceProvider
 
         DataClasses::define([
             'organizations' => ['id' => $i, 'name' => DataClass::Public, 'canton' => DataClass::Public,
-                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'lock_version' => $i] + $timestamps,
+                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'kind' => DataClass::Public, 'transition_listed_at' => $i, 'lock_version' => $i] + $timestamps,
             'organization_aliases' => ['id' => $i, 'organization_id' => $i, 'alias' => DataClass::Public,
                 'alias_normalized' => DataClass::Public] + $timestamps,
             'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
-                'email' => DataClass::Personal, 'unassigned_since' => $i, 'lock_version' => $i] + $timestamps,
+                'email' => DataClass::Personal, 'email_confirmed_at' => $i, 'unassigned_since' => $i, 'lock_version' => $i] + $timestamps,
             // Einladungen (#152, EL8): Adresse verschlüsselt, Hash mit Schlüssel; beides leer, sobald die Einladung endet (EL9)
             'invitations' => ['id' => $i, 'organization_id' => $i, 'email' => DataClass::Personal, 'email_hash' => DataClass::Personal, 'token_hash' => DataClass::Secret,
-                'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
+                'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'noted_role' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
-                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'lock_version' => $i,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'valid_until' => $i, 'kept_at' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
                 'module_roles' => $i] + $timestamps,
+            'membership_removals' => ['id' => $i, 'organization_id' => $i, 'state' => $i, 'membership_ids' => $i, 'people' => $i, 'requested_by' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
             // Wiederholschutz (#54): nur Prüfwert, Ziel und Ablauf, keine Inhalte
             'signed_callbacks' => ['fingerprint' => $i, 'target' => $i, 'expires_at' => $i],
@@ -98,7 +99,7 @@ class AppServiceProvider extends ServiceProvider
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
             // Zuweisungen (#36): Bezug zur Person nur über die Konto-ID wie bei den Zugehörigkeiten; Grundlage und Auftrag
             // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
-            'role_assignments' => ['id' => $i, 'sending_organization_id' => $i, 'transition_sending_id' => $i, 'transition_claim_id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
+            'role_assignments' => ['id' => $i, 'sending_organization_id' => $i, 'transition_sending_id' => $i, 'transition_claim_id' => $i, 'unbound_confirmed_at' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
                 'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
                 'approved_by' => $i, 'decided_at' => $i, 'resumed_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,

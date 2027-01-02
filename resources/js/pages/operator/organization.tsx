@@ -10,7 +10,7 @@ import { useRights } from '@/lib/rights';
 import { useSend } from '@/lib/send';
 import type { Shared } from '@/types';
 
-type Organization = { id: string; name: string; canton: string | null; enabled_at: string | null; notice_url: string | null; notice_version: string | null; members: number; admins: number; waiting: boolean };
+type Organization = { id: string; name: string; canton: string | null; kind: string | null; listed: boolean; enabled_at: string | null; notice_url: string | null; notice_version: string | null; members: number; admins: number; waiting: boolean };
 type Props = { organization: Organization; aliases: { id: string; alias: string }[]; cantons: string[] };
 
 export default function OrganizationPage({ organization, aliases, cantons }: Props) {
@@ -20,10 +20,11 @@ export default function OrganizationPage({ organization, aliases, cantons }: Pro
     const base = `/portal/betrieb/schulen/${organization.id}`;
     const [name, setName] = useState(organization.name);
     const [canton, setCanton] = useState(organization.canton ?? '');
+    const [kind, setKind] = useState(organization.kind ?? '');
     const [alias, setAlias] = useState('');
     const save = (event: FormEvent): void => {
         event.preventDefault();
-        void send(base, { name, canton: canton || null });
+        void send(base, { name, canton: canton || null, kind: kind || null });
     };
     const addAlias = (event: FormEvent): void => {
         event.preventDefault();
@@ -67,8 +68,18 @@ export default function OrganizationPage({ organization, aliases, cantons }: Pro
                             ))}
                         </NativeSelect>
                     </Field>
+                    <Field
+                        label="Art"
+                        hint={organization.listed ? 'Die Schulgemeinde steht in der Liste für den Übertritt. Mit einer anderen Art endet ihre Zustimmung.' : 'Nur eine Schulgemeinde kann der Liste für den Übertritt zustimmen.'}
+                        error={errors.kind}
+                    >
+                        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)}>
+                            <option value="">Keine Angabe</option>
+                            <option value="municipality">Schulgemeinde</option>
+                        </NativeSelect>
+                    </Field>
                     <div className="sm:col-span-2">
-                        <Button type="submit" loading={busy} disabled={!fresh || name.trim() === '' || (name === organization.name && canton === (organization.canton ?? ''))}>
+                        <Button type="submit" loading={busy} disabled={!fresh || name.trim() === '' || (name === organization.name && canton === (organization.canton ?? '') && kind === (organization.kind ?? ''))}>
                             Speichern
                         </Button>
                     </div>

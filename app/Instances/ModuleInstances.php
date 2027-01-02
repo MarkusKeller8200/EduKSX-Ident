@@ -38,6 +38,9 @@ final class ModuleInstances
     /** Nur für die Registry (IA11). */
     private const REGISTRY = ['ident:transitions.report', 'ident:transitions.assign'];
 
+    /** Liest nur, erhält aber ebenfalls nur die Registry, für genau eine Organisation (IA17). */
+    public const ORGANIZATIONS = 'ident:transitions.organizations';
+
     private const WRITING_DAYS = 90;
 
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
@@ -59,12 +62,16 @@ final class ModuleInstances
             if (count(array_unique($scopes)) !== 1) {
                 throw new InvalidArgumentException('Ein schreibender Scope steht allein: je Scope eine eigene Instanz (IA11).');
             }
-            if ($module->module_key !== Transitions::MODULE && array_intersect($scopes, self::REGISTRY) !== []) {
-                throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11).');
-            }
+        }
+        if ($module->module_key !== Transitions::MODULE && array_intersect($scopes, [...self::REGISTRY, self::ORGANIZATIONS]) !== []) {
+            throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11, IA17).');
         }
 
         return DB::transaction(function () use ($actor, $module, $name, $scopes, $organizations) {
+            // das Modul zuerst sperren: gegen einen gleichzeitigen Wechsel der Form
+            if (in_array(self::PROPOSALS, $scopes, true) && ! AccountForms::knowsSchool(AccountForms::lock($module->id))) {
+                throw new InvalidArgumentException('Dieses Modul führt keine Schule beim Konto: Rollen übergibt es nicht, die Schule vergibt sie in Ident (KONZEPT-ROLLEN UE5).');
+            }
             // Name und Zweck nur technisch, nie Namen von Personen (Auflage Datenschutz 6)
             $account = $this->accounts->create($actor, "instanz {$name}", "Instanz {$name} des Moduls {$module->module_key}", $scopes);
             $instance = ModuleInstance::query()->create(['module_id' => $module->id, 'service_account_id' => $account->id, 'name' => $name,

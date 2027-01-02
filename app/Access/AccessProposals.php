@@ -2,6 +2,7 @@
 
 namespace App\Access;
 
+use App\Instances\AccountForms;
 use App\Models\AccessProposal;
 use App\Models\AccessProposalTransfer;
 use App\Models\Account;
@@ -57,10 +58,13 @@ final class AccessProposals
     public function __construct(private readonly OrganizationAccess $access, private readonly RoleAssignments $assignments,
         private readonly ModulePeople $people, private readonly ModuleRoles $moduleRoles, private readonly PortalRoles $roles) {}
 
-    /** Eingeschaltet in der Installation und für dieses Modul an dieser Schule (UE13), und die Schule kann im Portal bestätigen (UE11)? */
+    /**
+     * Eingeschaltet in der Installation und für dieses Modul an dieser Schule (UE13), und die Schule kann im Portal bestätigen (UE11)?
+     * Nie für ein Modul ohne Schule beim Konto: Die Übergabe nennt je Konto die Schule (UE5, #246).
+     */
     public static function open(ConnectedModule $module, Organization $organization): bool
     {
-        return (bool) config('ident.access_proposals.enabled', false) && $organization->portal_enabled_at !== null
+        return (bool) config('ident.access_proposals.enabled', false) && $organization->portal_enabled_at !== null && AccountForms::knowsSchool($module)
             && DB::table('access_proposal_openings')->where('organization_id', $organization->id)->where('module_id', $module->id)->exists();
     }
 

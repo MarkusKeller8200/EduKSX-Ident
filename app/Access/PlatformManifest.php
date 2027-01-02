@@ -46,6 +46,18 @@ final class PlatformManifest
     }
 
     /**
+     * Betriebsrolle des Moduls (PP5), wie im Core: eine Plattformrolle, nie eine fachliche; null, wenn das Manifest keine nennt.
+     *
+     * @param  array<string, mixed>  $access
+     */
+    public static function operatorRole(array $access): ?string
+    {
+        $role = $access[AccessManifest::OPERATOR_ROLE] ?? null;
+
+        return is_string($role) && in_array($role, self::roles($access), true) && ! in_array($role, self::lightRoles($access), true) ? $role : null;
+    }
+
+    /**
      * Hat die Rolle ein Recht der Kategorie (`access` = Rechteverwaltung, `governance` = Kontrolle)?
      *
      * @param  array<string, mixed>  $access

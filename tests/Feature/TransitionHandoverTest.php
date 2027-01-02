@@ -12,11 +12,13 @@ use App\Instances\OperatorActor;
 use App\Mail\PortalMessageMail;
 use App\Models\Account;
 use App\Models\ConnectedModule;
+use App\Models\Membership;
 use App\Models\ModuleInstance;
 use App\Models\RoleAssignment;
 use App\Models\Transition;
 use App\Models\TransitionClaim;
 use App\Models\TransitionTransfer;
+use App\Portal\PortalDates;
 use EduKSX\Core\Service\ServiceAccountToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -507,6 +509,114 @@ final class TransitionHandoverTest extends TestCase
         $transfer = $this->openPage([$this->entry()], 'einmalwert-nummer-4');
         $this->confirm($transfer)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('entries.0.possible', false));
         $this->assertSame(RoleAssignment::SUSPENDED, $current->refresh()->state);
+    }
+
+    public function test_without_a_bond_ninety_days_and_renewal_per_person(): void
+    {
+        $this->redeemed();
+        $transfer = $this->openPage([$this->byCode()]);
+        $this->page(self::PAGE, 'transition/confirm', fn (AssertableInertia $p) => $p->where('entries.0.bound', false)->where('entries.0.until', '2027-05-01'));
+        $this->confirm($transfer)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('entries.0.until', '2027-05-01'));
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        $this->assertSame('2027-05-01T22:00:00Z', $assignment->valid_until?->utc()->format('Y-m-d\TH:i:s\Z'));
+        $this->assertTrue($assignment->valid_until <= now()->addDays(90));
+        $url = "/portal/schule/zuweisungen/{$assignment->id}/renew";
+
+        // am selben Tag verlängert nichts; später nur mit Bestätigung und frischem Passkey, ohne neuen Code
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->where('guests.0.renew', null));
+        $this->post($url, ['confirmed' => true])->assertSessionHas('error');
+        $this->travelTo(Carbon::parse('2027-04-20T10:00:00Z'));
+        $this->ident->authTime = now()->subHour()->getTimestamp();
+        $this->signIn($this->anna);
+        $this->post($url, ['confirmed' => true])->assertSessionHas('error');
+        $this->assertSame('2027-05-01', PortalDates::lastDay($assignment->refresh()->valid_until), 'ohne frischen Passkey');
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->where('guests.0.renew', ['until' => '2027-07-18', 'lead' => false]));
+        $this->post($url)->assertSessionHas('error');
+        $this->post($url, ['confirmed' => true])->assertSessionHas('success');
+        $this->assertSame(['2027-07-18', null], [PortalDates::lastDay($assignment->refresh()->valid_until), $assignment->sending_organization_id]);
+        $this->assertSame('2027-07-18', substr((string) $this->api('GET', '/assignments')->json('assignments.0.valid_until'), 0, 10));
+        $this->assertDatabaseHas('security_events', ['action' => 'ident.portal.assignment.renewed', 'target_id' => $assignment->id]);
+
+        // nie länger als nach UT8; eine gebundene Zuweisung und eine beendete lassen sich nicht erneuern
+        $this->travelTo(Carbon::parse('2027-07-10T10:00:00Z'));
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $this->post($url, ['confirmed' => true])->assertSessionHas('success');
+        $this->assertSame('2027-07-31', PortalDates::lastDay($assignment->refresh()->valid_until));
+        // gemeldeter Austritt: die Registry beendet sie sofort, auch nach einer Erneuerung (UT12, Ausnahme zu UT16 Nr. 8)
+        $this->api('DELETE', "/assignments/{$assignment->id}", null, app(ModuleInstances::class)->issueToken(new OperatorActor('test-op'), $this->installation(), 'test')['plain'])->assertNoContent();
+        $this->assertSame(RoleAssignment::REVOKED, $assignment->refresh()->state);
+        $this->post($url, ['confirmed' => true])->assertSessionHas('error');
+    }
+
+    public function test_renewal_shows_the_mark_informs_and_checks_like_the_confirmation(): void
+    {
+        config(['ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.from.address' => 'ident@schule.example.ch']);
+        Mail::fake();
+        $this->gina->forceFill(['email' => 'gina@schule.example'])->save();
+        $this->redeemed();
+        $this->confirm($this->openPage([$this->byCode()]))->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        $this->travelTo(Carbon::parse('2027-04-20T10:00:00Z'));
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $mark = TransitionTransfers::mark(self::T, self::CODE_ID);   // wie auf der Seite der Bestätigung und in der Registry
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->where('guests.0.mark', $mark));
+        $url = "/portal/schule/zuweisungen/{$assignment->id}/renew";
+        $refused = function (string $why) use ($url, $assignment): void {
+            $this->post($url, ['confirmed' => true])->assertSessionHas('error', RoleAssignments::NOT_RENEWABLE);
+            $this->assertSame('2027-05-01', PortalDates::lastDay($assignment->refresh()->valid_until), $why);
+        };
+        Transition::query()->whereKey(self::T)->update(['sending_organizations' => json_encode([])]);
+        $refused('abgebende Schulgemeinde nicht mehr gemeldet');
+        Transition::query()->whereKey(self::T)->update(['sending_organizations' => json_encode([self::GEMEINDE]), 'classes' => json_encode([])]);
+        $refused('Klasse nicht mehr gemeldet');
+        Transition::query()->whereKey(self::T)->update(['classes' => json_encode([self::KLASSE])]);
+        $this->gina->forceFill(['display_name' => null])->save();
+        $refused('Konto ohne Namen');
+        $this->gina->forceFill(['display_name' => 'Gina Gast'])->save();
+        app(ModuleInstances::class)->setActive(new OperatorActor('test-op'), $this->installation(), false);
+        $refused('Registry nicht mehr angeschlossen');
+        app(ModuleInstances::class)->setActive(new OperatorActor('test-op'), $this->installation(), true);
+        // jede Fassung des Steckbriefs ist neu und später freigegeben; sonst gälte noch die vorherige
+        foreach (['Recht, das eine zweite Person verlangt' => ['sensitive' => true, 'approval' => true, 'inheritable' => false, 'delegable' => false], 'Recht ohne den Geltungsbereich' => ['scope_types' => ['organization']]] as $why => $ability) {
+            $this->travel(2)->seconds();
+            $this->manifest($ability);
+            $refused($why);
+        }
+        $this->travel(2)->seconds();
+        $this->manifest(['label' => 'Klasse im Übertritt ansehen']);
+
+        $this->post($url, ['confirmed' => true])->assertSessionHas('success');
+        $this->assertSame('2027-07-18', PortalDates::lastDay($assignment->refresh()->valid_until));
+        Mail::assertSent(PortalMessageMail::class, fn (PortalMessageMail $mail): bool => $mail->hasTo('gina@schule.example') && str_contains($mail->render(), '18.07.2027') && ! str_contains($mail->render(), $mark));
+        $details = (string) DB::table('security_events')->where('action', 'ident.portal.assignment.renewed')->sole()->details;
+        $this->assertSame('sending_school', json_decode($details, true)['inquiry'] ?? null);
+        $this->assertStringNotContainsString($mark, $details);
+    }
+
+    public function test_a_member_without_a_bond_is_offered_the_renewal_too(): void
+    {
+        $this->redeemed();
+        $this->confirm($this->openPage([$this->byCode()]))->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        Membership::query()->updateOrCreate(['account_id' => $assignment->account_id, 'organization_id' => $this->schuleA->id], ['status' => Membership::CONFIRMED, 'org_role' => 'member', 'source' => 'manual']);
+        $this->travelTo(Carbon::parse('2027-04-20T10:00:00Z'));
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->has('guests', 1)->where('guests.0.renew.until', '2027-07-18'));
+        $this->post("/portal/schule/zuweisungen/{$assignment->id}/renew", ['confirmed' => true])->assertSessionHas('success');
+    }
+
+    public function test_a_bound_assignment_keeps_its_end_and_cannot_be_renewed(): void
+    {
+        $this->redeemed();
+        $this->confirm($this->openPage([$this->byCode(['anchor_organization_id' => (string) $this->schuleB->id])]))->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        $this->assertSame(['2027-07-31', null], [PortalDates::lastDay($assignment->valid_until), $assignment->unbound_confirmed_at]);
+        $this->post("/portal/schule/zuweisungen/{$assignment->id}/renew", ['confirmed' => true])->assertSessionHas('error');
     }
 
     public function test_the_registry_ends_a_single_assignment(): void

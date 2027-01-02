@@ -62,3 +62,9 @@ automatischen Tests geprüft, ausser wo etwas anderes steht.
 | Plattformrollen des Betriebs (UE2, PE5) sind nicht Teil dieser Übergabe | Offen |
 | Aufgabe und Rechtsgrundlage der Schule, Fristen, Information der Mitarbeitenden (UE13) vor dem Einschalten | Offen |
 | Übergabe aus einem echten Modul auf test | Offen |
+
+## Nachtrag 02.01.2027 (#246)
+
+| Punkt | Folge | Status |
+| --- | --- | --- |
+| Module ohne Schule beim Konto übergeben keine Rollen (UE5) | Ident weist sie beim Erfassen der Instanz und bei jeder Übergabe ab | Im Test |

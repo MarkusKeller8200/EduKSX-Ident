@@ -72,19 +72,44 @@ final class PortalMail
         return $sent;
     }
 
-    /** Mitteilung über die eigene Zugehörigkeit; ein Fehler beim Versand hält den Schritt nicht auf. */
-    public static function membership(Organization $organization, ?Account $account, string $kind): void
+    /**
+     * Ende der Zugehörigkeit vielen Personen mitteilen, mit derselben Grenze wie {@see invitations()}.
+     *
+     * @param  list<?Account>  $accounts
+     * @return int so viele Mitteilungen gingen nicht weg; 0 auch, wenn der Versand ausgeschaltet ist
+     */
+    public static function revoked(Organization $organization, array $accounts): int
+    {
+        if (! self::available()) {
+            return 0;
+        }
+        $end = microtime(true) + self::SECONDS;
+        $missed = 0;
+        foreach ($accounts as $i => $account) {
+            $result = microtime(true) < $end ? self::membership($organization, $account, self::REVOKED) : null;
+            if ($result === null) {
+                return $missed + count($accounts) - $i;
+            }
+            $missed += $result ? 0 : 1;
+        }
+
+        return $missed;
+    }
+
+    /** Mitteilung über die eigene Zugehörigkeit; ein Fehler beim Versand hält den Schritt nicht auf. Rückgabe wie {@see send()}. */
+    public static function membership(Organization $organization, ?Account $account, string $kind): ?bool
     {
         $address = (string) $account?->email;
         if (! self::available() || filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
-            return;
+            return false;
         }
         [$subject, $text] = match ($kind) {
             self::CONFIRMED => ['Zugehörigkeit bestätigt', "{$organization->name} hat Ihre Zugehörigkeit bestätigt. Ihre Rollen sehen Sie hier:\n".self::address(route('portal.home'))],
             self::REJECTED => ['Zugehörigkeit nicht bestätigt', "{$organization->name} hat Ihre Zugehörigkeit nicht bestätigt."],
             default => ['Zugehörigkeit beendet', "{$organization->name} hat Ihre Zugehörigkeit beendet. Ihre Rollen an dieser Schule gelten nicht mehr."],
         };
-        self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Stimmt das nicht, melden Sie sich bitte bei der Schule.']));
+
+        return self::send($address, new PortalMessageMail($subject, $organization->name, [$text, 'Stimmt das nicht, melden Sie sich bitte bei der Schule.']));
     }
 
     /** Rolle im Übertritt entstanden (#37, UT14): nennt nur Schule, Rolle und Enddatum. */
@@ -92,6 +117,13 @@ final class PortalMail
     {
         $day = date('d.m.Y', (int) strtotime($lastDay));
         self::notify($organization, $account, 'Rolle im Übertritt', "{$organization->name} hat Ihnen die Rolle «{$role}» gegeben. Sie gilt bis {$day}, längstens bis zum Abschluss des Übertritts.");
+    }
+
+    /** Rolle im Übertritt erneuert (#244, UT17): nur Schule, Rolle und neues Ende. */
+    public static function transitionRenewed(Organization $organization, ?Account $account, string $role, string $lastDay): void
+    {
+        $day = date('d.m.Y', (int) strtotime($lastDay));
+        self::notify($organization, $account, 'Rolle im Übertritt verlängert', "{$organization->name} hat Ihre Rolle «{$role}» verlängert. Sie gilt neu bis {$day}, längstens bis zum Abschluss des Übertritts.");
     }
 
     /** Rolle im Übertritt einzeln beendet (#37, UT16), ohne Grund. */

@@ -24,12 +24,12 @@ final class InvitationsController extends PortalController
     /** Antwort ohne Weiterleitung: So stehen die Links nie in der Sitzung, und Neuladen zeigt sie nicht nochmals. */
     public function store(Request $request, PortalInvitations $invitations): Response|RedirectResponse
     {
-        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:5000'], 'staff' => ['accepted'], 'mail' => ['boolean']],
+        $data = $request->validate(['addresses' => ['required', 'array', 'min:1', 'max:500'], 'addresses.*' => ['nullable', 'string', 'max:5000'], 'staff' => ['accepted'], 'mail' => ['boolean'], 'role' => ['nullable', 'string', 'max:120']],
             ['addresses.required' => 'Bitte mindestens eine E-Mail-Adresse angeben.', 'addresses.max' => 'Höchstens 500 Adressen auf einmal.',
                 'staff.accepted' => 'Bitte bestätigen, dass alle Personen an der Schule arbeiten.']);
         $result = null;
         $response = $this->attempt('invitation.create', function () use ($invitations, $data, &$result): ?string {
-            $result = $invitations->invite(array_values(array_filter($data['addresses'], is_string(...))));
+            $result = $invitations->invite(array_values(array_filter($data['addresses'], is_string(...))), ($data['role'] ?? '') ?: null);
 
             return null;
         });
@@ -70,7 +70,9 @@ final class InvitationsController extends PortalController
 
         return Inertia::render('school/invitations', [
             'open' => $open->map(fn (Invitation $i): array => ['id' => $i->id, 'email' => $i->email, 'invited_by' => $this->actor($i->invited_by, ! $i->by_operator),
-                'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at)])->values()->all(),
+                'created_at' => PortalDates::show($i->created_at), 'expires_at' => PortalDates::show($i->expires_at),
+                'role' => $i->noted_role === null ? null : $this->roles->label($i->noted_role, (string) $organization->id)])->values()->all(),
+            'roles' => $this->roles->notable((string) $organization->id),
             'ended' => $ended->map(fn (Invitation $i): array => ['id' => $i->id, 'state' => $i->state === Invitation::OPEN ? Invitation::EXPIRED : $i->state,
                 'person' => $i->accepted_by === null ? null : $this->actor($i->accepted_by), 'ended_at' => PortalDates::show($i->decided_at ?? $i->expires_at)])->values()->all(),
             'issued' => $issued === null ? null : ['sent' => [], 'failed' => false, ...$issued],
@@ -91,6 +93,7 @@ final class InvitationsController extends PortalController
 
         return Inertia::render('invitation', [
             'invitation' => $invitation === null ? null : ['organization' => $invitation->organization->name, 'expires_at' => PortalDates::show($invitation->expires_at),
+                'role' => $invitation->noted_role === null ? null : $this->roles->label($invitation->noted_role, (string) $invitation->organization_id),
                 'notice' => ['url' => $invitation->organization->privacy_notice_url, 'version' => $invitation->organization->privacy_notice_version]],
             'identity' => $identity === null ? null : ['name' => $identity['name'], 'email' => $identity['email']],
         ]);

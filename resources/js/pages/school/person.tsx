@@ -20,6 +20,8 @@ type Person = {
     status: string;
     source: string;
     since: string | null;
+    /** letzter Tag einer befristeten Zugehörigkeit */
+    until: string | null;
     self: boolean;
     email: string | null;
     suggested_admin: boolean;
@@ -34,9 +36,11 @@ type Props = {
     options: RoleOption[];
     moduleRoles: ModuleRoleRow[];
     scopeLabels: Record<string, string>;
+    /** Rolle, die bei der Einladung vorgemerkt und noch nicht vergeben ist */
+    noted: string | null;
 };
 
-export default function PersonPage({ person, assignments, past, options, moduleRoles, scopeLabels }: Props) {
+export default function PersonPage({ person, assignments, past, options, moduleRoles, scopeLabels, noted }: Props) {
     const { may } = useRights();
     const base = `/portal/schule/personen/${person.id}`;
     const confirmed = person.status === 'confirmed';
@@ -73,12 +77,13 @@ export default function PersonPage({ person, assignments, past, options, moduleR
             >
                 {person.email ? <p>Mehrere Personen heissen so. E-Mail-Adresse: {person.email}</p> : null}
                 <p>
-                    {person.status === 'proposed' ? `${invited ? 'Einladung angenommen' : 'Vorgeschlagen durch Edulog'} am ${day(person.since)}.` : `Dabei seit ${day(person.since)}.`}
+                    {person.status === 'proposed' ? `${invited ? 'Einladung angenommen' : 'Vorgeschlagen durch Edulog'} am ${day(person.since)}.` : `Dabei seit ${day(person.since)}.${person.until ? ` Befristet bis ${day(person.until)}; verlängert wird in der Überprüfung ab dem 1. Juni.` : ''}`}
                     {person.decided_by && person.status !== 'proposed' ? ` ${confirmed ? 'Bestätigt' : 'Entzogen'} von ${person.decided_by} am ${day(person.decided_at)}.` : ''}
                 </p>
             </PageBand>
             {person.self ? <Alert variant="info">Ihre eigenen Rollen ändert eine andere Person der Schule.</Alert> : null}
-            {!confirmed && !person.self && may(RIGHTS.assign) ? <Confirm person={person} base={base} /> : null}
+            {!confirmed && !person.self && may(RIGHTS.assign) ? <Confirm person={person} base={base} noted={noted} /> : null}
+            {confirmed && noted && !person.self && options.length > 0 ? <Alert variant="info">Bei der Einladung war die Rolle «{noted}» vorgemerkt. Sie ist noch nicht vergeben.</Alert> : null}
             {confirmed ? (
                 <PageSection title="Rollen" panel={false}>
                     {assignments.length === 0 ? (
@@ -145,11 +150,12 @@ export default function PersonPage({ person, assignments, past, options, moduleR
 }
 
 /** Vorschlag bestätigen: nur mit der Angabe, dass die Person an der Schule arbeitet. */
-function Confirm({ person, base }: { person: Person; base: string }) {
+function Confirm({ person, base, noted }: { person: Person; base: string; noted: string | null }) {
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const [staff, setStaff] = useState(false);
     const [admin, setAdmin] = useState(false);
+    const [grant, setGrant] = useState(true);
     const again = person.status === 'rejected';
     const invited = person.source === 'invitation';
 
@@ -168,8 +174,9 @@ function Confirm({ person, base }: { person: Person; base: string }) {
             {person.suggested_admin ? (
                 <Checkbox label="Auch die Rolle «Organisations-Admin» beantragen" hint="Edulog schlägt das vor. Eine zweite Person muss genehmigen." checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
             ) : null}
+            {noted ? <Checkbox label={`Auch die vorgemerkte Rolle «${noted}» vergeben`} hint="Sie gilt für die ganze Schule." checked={grant} onChange={(e) => setGrant(e.target.checked)} /> : null}
             <div className="flex flex-wrap gap-2">
-                <Button disabled={!staff || !fresh} loading={busy} onClick={() => void send(`${base}/bestaetigen`, { staff, admin })}>
+                <Button disabled={!staff || !fresh} loading={busy} onClick={() => void send(`${base}/bestaetigen`, { staff, admin, noted: noted !== null && grant })}>
                     {again ? 'Wieder aufnehmen' : 'Bestätigen'}
                 </Button>
                 {again ? null : (

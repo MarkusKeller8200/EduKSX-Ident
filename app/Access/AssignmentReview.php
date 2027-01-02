@@ -3,6 +3,7 @@
 namespace App\Access;
 
 use App\Audit\OperatorLog;
+use App\Membership\MembershipTerms;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -78,6 +79,10 @@ final class AssignmentReview
                 }
             }
         });
+        // befristete Zugehörigkeiten gehören zur selben Überprüfung (#260, ZK9)
+        foreach (MembershipTerms::dueCounts() as $organizationId => $count) {
+            $open[$organizationId] = ($open[$organizationId] ?? 0) + $count;
+        }
         foreach ($open as $organizationId => $count) {
             $this->notices->reviewsDue((string) $organizationId, $count);
         }

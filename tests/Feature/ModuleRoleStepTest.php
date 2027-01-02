@@ -199,6 +199,14 @@ final class ModuleRoleStepTest extends TestCase
         $this->assertNull($this->outcome($ok->json('id')));
         $other = $this->moduleInstance('module-roles-other', 'ident:access.module_roles', $this->schuleA);
         $this->getJson('/api/v1/access/module-roles/steps/'.$ok->json('id'), ['Authorization' => "Bearer {$other}"])->assertNotFound();
+        // Instanz einer anderen Schule: abgewiesen, obwohl die angefragte Schule die Vergabe freigegeben hat (#245)
+        $foreign = $this->moduleInstance('module-roles-b', 'ident:access.module_roles', $this->schuleB);
+        $people = ['organization_id' => $this->schuleA->id, 'actor' => '902', 'subjects' => ['903']];
+        $this->api('people', $people)->assertOk();
+        $this->api('people', $people, $foreign)->assertNotFound();
+        $this->api('steps', ['organization_id' => $this->schuleA->id, 'actor' => '902', 'subject' => $this->free->subject, 'role' => 'editor', 'action' => 'assign',
+            'until' => now('Europe/Zurich')->addDays(20)->toDateString(), 'return_path' => '/'], $foreign)->assertNotFound();
+        $this->getJson('/api/v1/access/module-roles/steps/'.$ok->json('id'), ['Authorization' => "Bearer {$foreign}"])->assertNotFound();
     }
 
     /** @return array<string, array{0: array<string, mixed>}> */

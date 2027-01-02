@@ -17,16 +17,23 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $portal_enabled_at Portal eingeschaltet (#150, VS16)
  * @property ?string $privacy_notice_url
  * @property ?string $privacy_notice_version
+ * @property ?string $kind Art, gesetzt vom Betrieb; leer = nicht angegeben (#244, UT17)
+ * @property ?Carbon $transition_listed_at Zustimmung zur Liste der Schulgemeinden für die Registry (#244, IA17)
  */
 class Organization extends Model
 {
     use HasUuids, OptimisticLocking;
 
+    public const MUNICIPALITY = 'municipality';
+
+    /** Name, wie ihn `spec/v2/transition-organizations` erlaubt: ohne Steuerzeichen, @, < und >, höchstens 200 Zeichen. */
+    public const LISTABLE_NAME = '/^[^\x{0000}-\x{001f}\x{007f}@<>]{1,200}$/Du';
+
     protected $guarded = ['id', 'lock_version'];
 
     protected function casts(): array
     {
-        return ['portal_enabled_at' => 'datetime'];
+        return ['portal_enabled_at' => 'datetime', 'transition_listed_at' => 'datetime'];
     }
 
     /** @return HasMany<OrganizationAlias, $this> */

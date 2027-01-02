@@ -16,6 +16,7 @@ use App\Models\PlatformAssignment;
 use App\Models\RoleAssignment;
 use DateTimeImmutable;
 use EduKSX\Core\Access\AccessManifest;
+use EduKSX\Core\Access\PlatformAudit;
 use EduKSX\Core\Access\PlatformClaim;
 use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Spec\Schemas;
@@ -63,8 +64,8 @@ final class PlatformAssignmentsTest extends TestCase
             return;
         }
         // neue fachliche Plattformrolle: zweite Person (#177, FS9 b)
-        $register->request($this->glossary, $fingerprint, $this->person('manifest-1'), 'op-1');
-        $register->confirm($this->glossary, $fingerprint, $this->person('manifest-2'), 'op-2');
+        $register->request($this->glossary, $fingerprint, $this->person('manifest-1-'.substr($fingerprint, 0, 8)), 'op-1');
+        $register->confirm($this->glossary, $fingerprint, $this->person('manifest-2-'.substr($fingerprint, 0, 8)), 'op-2');
     }
 
     private function until(string $offset = '+6 months'): DateTimeImmutable
@@ -295,5 +296,47 @@ final class PlatformAssignmentsTest extends TestCase
         app(PlatformAssignments::class)->request($this->glossary, $c, 'moderation', $this->until(), $b, self::ORDER, 'op-1');
         $this->travel(31)->days();
         $this->assertSame(1, app(PlatformAssignments::class)->run('planer')['expired']);
+    }
+
+    public function test_operation_and_audit_role_never_meet(): void
+    {
+        $this->hybrid();
+        $access = $this->glossary->manifest['access'];
+        $this->approveManifest([...$access, AccessManifest::OPERATOR_ROLE => 'platform_admin']);
+        $service = app(PlatformAssignments::class);
+        [$a, $b, $c, $d] = [$this->person('800'), $this->person('801'), $this->person('802'), $this->person('803')];
+        $request = fn (Account $account, string $role) => $service->request($this->glossary, $account, $role, $this->until(), $d, self::ORDER, 'op-1');
+
+        // Betriebsrolle zuerst: beantragt, wirksam, gesperrt und innert 12 Monaten nach dem Ende
+        $this->active($d, 'platform_admin', $b, $c);
+        $held = $request($a, 'platform_admin');
+        $this->refused(fn () => $request($a, PlatformAudit::ROLE), '(PP5)');
+        $service->approve($held, $c, self::ORDER, 'op-2');
+        $this->refused(fn () => $request($a, PlatformAudit::ROLE), '(PP5)');
+        $service->suspend($held, self::ORDER, 'op-1');
+        $this->refused(fn () => $request($a, PlatformAudit::ROLE), '(PP5)');
+        $service->revoke($held->refresh(), self::ORDER, 'op-1');
+        // das Modul benennt die Betriebsrolle um: die Karenz bleibt
+        $this->approveManifest([...$access, AccessManifest::OPERATOR_ROLE => 'platform_control']);
+        $this->travel(11)->months();
+        $this->refused(fn () => $request($a, PlatformAudit::ROLE), '(PP5)');
+        $this->travel(2)->months();
+        $this->refused(fn () => $request($a, PlatformAudit::ROLE), '(RO16, PP12)');   // Karenz vorbei, die Rolle bleibt bis zur Klärung gesperrt
+
+        // umgekehrt, auch aus einem anderen Modul; ein abgelehnter Antrag zählt nicht
+        $other = ConnectedModule::query()->where('id', '!=', $this->glossary->id)->first() ?? $this->connectModule('registry');
+        $row = PlatformAssignment::query()->create(['module_id' => $other->id, 'account_id' => $b->id, 'role' => PlatformAudit::ROLE, 'tier' => PlatformAssignment::STANDARD, 'state' => RoleAssignment::REJECTED,
+            'valid_from' => now(), 'valid_until' => now()->addMonth(), 'requested_by' => $c->id, 'requested_operator' => 'op-1', 'decided_at' => now(), 'ended_at' => now(), 'order_reference' => self::ORDER, 'operator' => 'op-1']);
+        $open = $request($b, 'platform_control');
+        $row->update(['state' => RoleAssignment::ACTIVE, 'ended_at' => null]);
+        $this->refused(fn () => $service->approve($open, $c, self::ORDER, 'op-2'), '(PP5)');
+        $service->reject($open, self::ORDER, 'op-1');
+        $this->refused(fn () => $request($b, 'platform_control'), '(PP5)');
+        $this->assertSame(RoleAssignment::REQUESTED, $request($b, 'platform_admin')->state);   // keine Betriebsrolle mehr
+
+        // die Abweisung steht im Protokoll, mit dem Grund
+        $this->artisan('ident:platform', ['action' => 'request', '--module' => 'glossary', '--account' => $b->id, '--role' => 'platform_control', '--by' => $c->id,
+            '--until' => now()->addMonth()->utc()->format('Y-m-d\TH:i:s\Z'), '--order' => self::ORDER, '--operator' => 'op-1'])->assertFailed();
+        $this->assertStringContainsString('separation_of_duties', (string) DB::table('security_events')->where('action', 'ident.platform_role.request')->latest('id')->value('details'));
     }
 }

@@ -66,6 +66,9 @@ final class RoleAssignments
     /** Anträge ohne Entscheid verfallen nach so vielen Tagen (Hinweis H1). */
     public const REQUEST_DAYS = 90;
 
+    /** Ohne Grund, der etwas über das Konto verriete (UT14, UT17) */
+    public const NOT_RENEWABLE = 'Diese Zuweisung lässt sich nicht erneuern. Ist der Zugang weiterhin nötig, braucht es in der Registry eine neue Bestätigung.';
+
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
     public function __construct(private readonly OrganizationAccess $access, private readonly AccessChanges $changes, private readonly Staffing $staffing,
@@ -92,7 +95,7 @@ final class RoleAssignments
             'sending_organization_id' => $sending?->organization?->id,
         ]);
 
-        return DB::transaction(function () use ($organization, $account, $draft, $role, $requestedBy, $order, $operator, $secondPerson, $sending) {
+        return DB::transaction(function () use ($organization, $account, $draft, $role, $until, $requestedBy, $order, $operator, $secondPerson, $sending) {
             // erst sperren, dann bewerten: eine gleichzeitige Veröffentlichung der Zuordnung ändert, was sensibel ist
             $this->holdConfiguration();
             // ein gleichzeitiger Austritt wartet und beendet die neue Zuweisung, oder er wird hier gesehen
@@ -101,6 +104,10 @@ final class RoleAssignments
             $this->assertHolder($organization, $account, $role, $sending);
             $this->assertRole($organization, $role);
             $this->fail($this->ruleProblems($draft, $account, $organization));
+            $unbound = $sending !== null && $sending->organization === null;
+            if ($unbound && $until > SendingSchool::unboundEnd()) {
+                $this->refuse('Ohne Bindung an eine abgebende Schule gilt eine Zuweisung höchstens '.SendingSchool::UNBOUND_DAYS.' Tage ab der Bestätigung; danach lässt sie sich erneuern (UT17).');
+            }
             $special = $this->special($role, (string) $organization->id);
             $parents = $this->access->roles((string) $organization->id);
             if ($special && OrganizationAccess::neverSpecial($role, $parents)) {
@@ -113,6 +120,7 @@ final class RoleAssignments
                 'state' => $needsSecond ? RoleAssignment::REQUESTED : RoleAssignment::ACTIVE,
                 'requested_by' => $requestedBy->id,
                 'decided_at' => $needsSecond ? null : $now,
+                'unbound_confirmed_at' => $unbound ? $now : null,
                 'order_reference' => $order,
                 'operator' => $operator,
             ])->save();
@@ -157,7 +165,7 @@ final class RoleAssignments
                 ...$this->ruleProblems($assignment, $assignment->account, $organization),
             ]);
             $assignment->forceFill(['state' => RoleAssignment::ACTIVE, 'approved_by' => $approver->id, 'decided_at' => Carbon::now(),
-                'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
+                'unbound_confirmed_at' => $assignment->unbound_confirmed_at === null ? null : Carbon::now(), 'ended_at' => null, 'order_reference' => $order, 'operator' => $operator])->save();
             if ($this->notifiable($assignment->function_role, (string) $assignment->organization_id)) {
                 $this->notices->forAssignment($assignment, 'granted');   // Meldung an die Schule (#95, HI12, EA1)
             }
@@ -295,6 +303,54 @@ final class RoleAssignments
             'order_reference' => $order, 'operator' => $operator])->save();
 
         return $assignment;
+    }
+
+    /**
+     * Zuweisung im Übertritt ohne Bindung erneuern (#244, UT17): dieselbe Zuweisung, wieder höchstens 90 Tage und nie länger als nach UT8.
+     * Ohne neuen Einlösecode, denn das Konto ist schon bestätigt. Alle Regeln der Vergabe gelten nochmals. Dass die Person noch an der
+     * abgebenden Schule arbeitet, bestätigt die handelnde Person; Ident kann es nicht prüfen.
+     */
+    public function renewUnbound(RoleAssignment $assignment, Account $by, string $order, string $operator): RoleAssignment
+    {
+        return DB::transaction(function () use ($assignment, $by, $order, $operator): RoleAssignment {
+            $this->holdConfiguration();
+            Membership::query()->where('organization_id', $assignment->organization_id)->whereIn('account_id', [$assignment->account_id, $by->id])->orderBy('id')->lockForUpdate()->get();
+            $end = $this->renewableUntil($assignment);   // sperrt zuerst den Übertritt, gleiche Reihenfolge wie beim Abschluss
+            $assignment = RoleAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            $this->assertState($assignment, [RoleAssignment::ACTIVE]);
+            if ($assignment->unbound_confirmed_at === null || $assignment->sending_organization_id !== null || $assignment->valid_until === null || $assignment->valid_until <= Carbon::now()) {
+                $this->refuse('Erneuern lässt sich nur eine noch gültige Zuweisung im Übertritt ohne Bindung an eine abgebende Schule (UT17).');
+            }
+            if ($end === null || $end <= $assignment->valid_until) {
+                $this->refuse('Die Zuweisung gilt schon so lange, wie es heute möglich ist.');
+            }
+            $organization = $assignment->organization;
+            $this->assertMember($organization, $by, 'Das bestätigende Konto');
+            if ($by->id === $assignment->account_id) {
+                $this->refuse('Die eigene Zuweisung erneuert niemand selbst (R32).');
+            }
+            $assignment->forceFill(['valid_until' => $end, 'unbound_confirmed_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator]);
+            try {
+                if (DB::table('account_locks')->where('account_id', $assignment->account_id)->exists()) {
+                    $this->refuse(self::NOT_RENEWABLE);
+                }
+                $this->assertHolder($organization, $assignment->account, $assignment->function_role, SendingSchool::notInIdent());
+                $this->fail($this->ruleProblems($assignment, $assignment->account, $organization));
+            } catch (ProblemException) {
+                $this->refuse(self::NOT_RENEWABLE);
+            }
+            $assignment->save();
+
+            return $assignment;
+        });
+    }
+
+    /** Bis wann liesse sich diese Zuweisung heute erneuern? Null, wenn sie gebunden ist oder der Übertritt nicht mehr offen. */
+    public function renewableUntil(RoleAssignment $assignment): ?DateTimeImmutable
+    {
+        $latest = $assignment->unbound_confirmed_at === null ? null : $this->transitions->openUntil((string) $assignment->organization_id, $assignment->scopes);
+
+        return $latest === null ? null : min($latest, SendingSchool::unboundEnd());
     }
 
     /**
@@ -622,10 +678,22 @@ final class RoleAssignments
     /** Gibt die Rolle in einem Modul ein Recht mit `sensitive` oder `approval` (E37, E43)? */
     private function sensitive(string $role, string $organizationId): bool
     {
+        return $this->grants($role, $organizationId, AssignmentRules::sensitive(...));
+    }
+
+    /** Gibt die Rolle in einem Modul ein privilegiertes, besonders schützenswertes oder erweitertes Recht (MX9)? */
+    public function privileged(string $role, string $organizationId): bool
+    {
+        return $this->grants($role, $organizationId, AssignmentRules::privileged(...));
+    }
+
+    /** @param  callable(Assignment, array<array-key, mixed>): bool  $rule */
+    private function grants(string $role, string $organizationId, callable $rule): bool
+    {
+        $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
+            ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
         foreach ($this->access->all($organizationId) as $access) {
-            $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
-                ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
-            if (AssignmentRules::sensitive($probe, $access)) {
+            if ($rule($probe, $access)) {
                 return true;
             }
         }

@@ -1,5 +1,8 @@
 # EduKSX-Ident – Projektstand
 
+> **Nachtrag 02.01.2027 (unveröffentlicht):** Folge-Issues aus der Architektur gebaut (#244, #245 teilweise, #246, #253, #257, #260, #262), nur mit
+> automatischen Tests geprüft. Offenes steht in [UEBERGABE.md](UEBERGABE.md).
+
 > **Nachtrag 01.01.2027:** Vorabversion 0.5.0-beta.2 für test mit eduksx/core 0.19.0 (#243); vor dem Ausrollen BETRIEB §15a.
 
 > **Nachtrag 28.12.2026 (0.5.0 in Arbeit):** Vorabversion 0.5.0-beta.1 für test mit eduksx/core 0.13.0 (#216), Übertritt

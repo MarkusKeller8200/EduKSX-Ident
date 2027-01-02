@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Portal;
 use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Access\TransitionGuests;
+use App\Access\TransitionTransfers;
+use App\Membership\MembershipTerms;
 use App\Models\AccessConfiguration;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
 use App\Portal\PortalAssignments;
 use App\Portal\PortalDates;
+use App\Portal\PortalMail;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,11 +40,11 @@ final class AssignmentsController extends PortalController
         });
     }
 
-    public function act(string $assignment, string $action, PortalAssignments $assignments): RedirectResponse
+    public function act(Request $request, string $assignment, string $action, PortalAssignments $assignments): RedirectResponse
     {
         $current = $this->own(RoleAssignment::class, $assignment);
 
-        return $this->attempt("assignment.{$action}", function () use ($current, $action, $assignments): string {
+        return $this->attempt("assignment.{$action}", function () use ($request, $current, $action, $assignments): string {
             match ($action) {
                 'approve' => $assignments->approve($current),
                 'reject' => $assignments->reject($current),
@@ -49,6 +52,7 @@ final class AssignmentsController extends PortalController
                 'resume' => $assignments->resume($current),
                 'revoke' => $assignments->revoke($current),
                 'review' => $assignments->review($current),
+                'renew' => $assignments->renew($current, $request->boolean('confirmed')),
                 default => abort(404),
             };
 
@@ -58,9 +62,18 @@ final class AssignmentsController extends PortalController
                 'suspend' => 'Rolle ausgesetzt. Sie gibt ab sofort keine Rechte mehr.',
                 'resume' => 'Aussetzung aufgehoben.',
                 'revoke' => 'Rolle entzogen.',
+                'renew' => $this->renewed($current->refresh()),
                 default => 'Überprüfung bestätigt.',
             };
         });
+    }
+
+    private function renewed(RoleAssignment $a): string
+    {
+        $until = (string) PortalDates::lastDay($a->valid_until);
+        PortalMail::transitionRenewed($this->context->organization(), $a->account, $this->roles->label($a->function_role, $this->context->organizationId()), $until);
+
+        return 'Erneuert bis '.date('d.m.Y', (int) strtotime($until)).'.';
     }
 
     /** Offene Anträge: Rollen und Änderungen der Zuordnung. */
@@ -82,7 +95,7 @@ final class AssignmentsController extends PortalController
         ]);
     }
 
-    public function reviews(AssignmentReview $review, TransitionGuests $guests): Response
+    public function reviews(AssignmentReview $review, TransitionGuests $guests, RoleAssignments $assignments): Response
     {
         $id = $this->context->organizationId();
         $due = collect($review->due($id))->each(fn (RoleAssignment $a) => $a->loadMissing('account'));
@@ -92,9 +105,23 @@ final class AssignmentsController extends PortalController
         return Inertia::render('school/reviews', [
             'due' => $due->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'person' => self::name($a->account), 'membership' => $members[$a->account_id] ?? null,
                 'self' => $a->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
-            'guests' => array_map(fn (RoleAssignment $a): array => $this->guest($a), $guests->open($id)),
+            'members' => MembershipTerms::due($id)->with('account')->get()->map(fn (Membership $m): array => ['id' => $m->id, 'person' => self::name($m->account), 'login' => self::login($m->account),
+                'until' => PortalDates::lastDay($m->valid_until), 'self' => $m->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
+            'guests' => array_map(fn (RoleAssignment $a): array => [...$this->guest($a), 'renew' => $this->renewable($a, $assignments)], [...$guests->open($id), ...$guests->unboundMembers($id)]),
             'deadline' => PortalDates::lastDay($cycle->deadline),
         ]);
+    }
+
+    /**
+     * Ohne Bindung an eine abgebende Schule (UT17): letzter Tag nach einer Erneuerung heute; null, wenn sie nichts verlängert.
+     *
+     * @return array{until: string, lead: bool}|null
+     */
+    private function renewable(RoleAssignment $a, RoleAssignments $assignments): ?array
+    {
+        $end = $a->state === RoleAssignment::ACTIVE ? $assignments->renewableUntil($a) : null;
+
+        return $end === null || $end <= $a->valid_until ? null : ['until' => (string) PortalDates::lastDay($end), 'lead' => $a->function_role === TransitionTransfers::LEAD];
     }
 
     /**
@@ -108,7 +135,8 @@ final class AssignmentsController extends PortalController
         $all = $this->assignment($a);
 
         return [...array_intersect_key($all, array_flip(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired'])), 'person' => self::name($a->account),
-            'sending' => $a->sendingOrganization?->name, 'self' => $a->account_id === $this->context->account()->id];
+            // dasselbe Kennzeichen wie in der Erinnerung der Registry (UT17)
+            'mark' => $a->unbound_confirmed_at === null ? null : TransitionTransfers::markOf($a), 'sending' => $a->sendingOrganization?->name, 'self' => $a->account_id === $this->context->account()->id];
     }
 
     /**

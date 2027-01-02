@@ -58,7 +58,7 @@ final class OperatorOrganizationsController extends PortalController
         $response = $this->attempt('organization.create', function () use ($data, $events, &$id): string {
             DB::transaction(function () use ($data, $events, &$id): void {
                 $this->assertFree($data['name']);
-                $organization = Organization::query()->create(['name' => $data['name'], 'canton' => $data['canton'] ?? null]);
+                $organization = Organization::query()->create(['name' => $data['name'], 'canton' => $data['canton'] ?? null, 'kind' => $data['kind'] ?? null]);
                 $events->organization('created', $organization);
                 $this->context->recordOperator('organization.created', (string) $organization->id);
                 $id = $organization->id;
@@ -75,7 +75,7 @@ final class OperatorOrganizationsController extends PortalController
         $o = Organization::query()->with('aliases')->findOrFail($organization);
 
         return Inertia::render('operator/organization', [
-            'organization' => ['id' => $o->id, 'name' => $o->name, 'canton' => $o->canton, 'enabled_at' => PortalDates::show($o->portal_enabled_at), 'notice_url' => $o->privacy_notice_url,
+            'organization' => ['id' => $o->id, 'name' => $o->name, 'canton' => $o->canton, 'kind' => $o->kind, 'listed' => $o->transition_listed_at !== null, 'enabled_at' => PortalDates::show($o->portal_enabled_at), 'notice_url' => $o->privacy_notice_url,
                 'notice_version' => $o->privacy_notice_version, 'members' => Membership::query()->where('organization_id', $o->id)->where('status', Membership::CONFIRMED)->count(),
                 'admins' => $this->admins()[$o->id] ?? 0, 'waiting' => $this->openRequest($o)?->assignment_id !== null || $this->waiting($o)->isNotEmpty()],
             'aliases' => $o->aliases->sortBy('alias')->map(fn (OrganizationAlias $a): array => ['id' => $a->id, 'alias' => $a->alias])->values()->all(),
@@ -93,12 +93,18 @@ final class OperatorOrganizationsController extends PortalController
             DB::transaction(function () use ($current, $data, $events): void {
                 $this->assertFree($data['name'], $current);
                 $old = $current->name;
-                $current->update(['name' => $data['name'], 'canton' => $data['canton'] ?? null]);
+                $kind = array_key_exists('kind', $data) ? $data['kind'] : $current->kind;
+                // die Zustimmung galt der Schulgemeinde: Mit einer anderen Art endet sie und lebt nicht von selbst wieder auf (#244)
+                $unlisted = $kind !== Organization::MUNICIPALITY && $current->transition_listed_at !== null;
+                $current->update(['name' => $data['name'], 'canton' => $data['canton'] ?? null, 'kind' => $kind] + ($unlisted ? ['transition_listed_at' => null] : []));
                 if (Organization::normalize($old) !== Organization::normalize($data['name'])) {
                     $current->addAlias($old);
                 }
                 $events->organization('updated', $current);
                 $this->context->recordOperator('organization.updated', (string) $current->id);
+                if ($unlisted) {
+                    $this->context->recordOperator('organization.unlisted', (string) $current->id);
+                }
             });
 
             return 'Angaben gespeichert.';
@@ -314,11 +320,12 @@ final class OperatorOrganizationsController extends PortalController
         return FirstAdminRequest::pending()->where('organization_id', $o->id)->with('account')->first();
     }
 
-    /** @return array{name: string, canton?: ?string} */
+    /** @return array{name: string, canton?: ?string, kind?: ?string} */
     private function names(Request $request): array
     {
         /** @var array{name: string, canton?: ?string} $data */
-        $data = $request->validate(['name' => ['required', 'string', 'max:200'], 'canton' => ['nullable', 'in:'.implode(',', self::CANTONS)]], ['name.required' => 'Bitte den Namen der Schule angeben.']);
+        $data = $request->validate(['name' => ['required', 'string', 'max:200', 'not_regex:/[@<>]/'], 'canton' => ['nullable', 'in:'.implode(',', self::CANTONS)],
+            'kind' => ['nullable', 'in:'.Organization::MUNICIPALITY]], ['name.required' => 'Bitte den Namen der Schule angeben.', 'name.not_regex' => 'Der Name darf @, < und > nicht enthalten.']);
 
         return [...$data, 'name' => trim((string) preg_replace('/\s+/u', ' ', $data['name']))];
     }

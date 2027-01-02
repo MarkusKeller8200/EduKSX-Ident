@@ -77,7 +77,7 @@ final class ManagePlatform extends Command
             };
         } catch (ProblemException $e) {
             $this->audit("platform_role.{$action}", null, ['assignment_id' => $this->id($this->argument('assignment')),
-                'account_id' => $this->id($this->option('account')), 'by' => $this->id($this->option('by')), 'result' => 'denied', 'order' => $order]);
+                'account_id' => $this->id($this->option('account')), 'by' => $this->id($this->option('by')), 'result' => 'denied', 'cause' => $e->problemCode, 'order' => $order]);
 
             return $this->reject($e->getMessage());
         } catch (ModelNotFoundException) {

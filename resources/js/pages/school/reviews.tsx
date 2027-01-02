@@ -12,13 +12,15 @@ import type { Assignment } from '@/types';
 
 type Due = Assignment & { person: string; membership: string | null; self: boolean };
 
-type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean };
+type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean; /** Prüfkennzeichen, wie es die Registry zeigt (UT16) */ mark: string | null; /** ohne Bindung (UT17): letzter Tag nach einer Erneuerung */ renew: { until: string; lead: boolean } | null };
 
-export default function Reviews({ due, guests, deadline }: { due: Due[]; guests: Guest[]; deadline: string | null }) {
+type Limited = { id: string; person: string; login: string; until: string | null; self: boolean };
+
+export default function Reviews({ due, members, guests, deadline }: { due: Due[]; /** befristete Zugehörigkeiten, die mit dem Schuljahr enden */ members: Limited[]; guests: Guest[]; deadline: string | null }) {
     const { may } = useRights();
 
     return (
-        <Layout title="Überprüfung" changes={due.length > 0}>
+        <Layout title="Überprüfung" changes={due.length > 0 || members.length > 0}>
             <PageBand title="Überprüfung">
                 Einmal im Jahr, zum Schuljahreswechsel, bestätigen Sie jede Rolle oder entziehen sie. Frist in diesem Schuljahr: {day(deadline)}. Was danach nicht bestätigt ist, wird ausgesetzt.
             </PageBand>
@@ -88,12 +90,55 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                     </TablePanel>
                 </>
             )}
-            {guests.length > 0 ? (
+            {members.length > 0 ? (
                 <PageSection
-                    title="Übertritt: Personen anderer Schulen"
+                    title="Befristete Zugehörigkeiten"
                     panel={false}
                     columns={1}
-                    description="Diese Personen gehören nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet spätestens am angegebenen Tag. Bestätigen müssen Sie hier nichts."
+                    description="Diese Personen kamen über eine Einladung. Von einem Austritt erfährt Ident nichts: Ohne Ihre Bestätigung endet die Zugehörigkeit am angegebenen Tag, mit allen Rollen."
+                >
+                    <TablePanel>
+                        <Table scrollLabel="Tabelle der befristeten Zugehörigkeiten">
+                            <TableCaption className="sr-only">Befristete Zugehörigkeiten zum Bestätigen</TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Person</TableHead>
+                                    <TableHead>Endet nach dem</TableHead>
+                                    <TableHead>Schritt</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {members.map((item) => (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="min-w-40">
+                                            <Link href={`/portal/schule/personen/${item.id}`} className={`font-medium underline underline-offset-4 ${FOCUS_RING}`}>
+                                                {item.person}
+                                            </Link>
+                                            <span className="block text-sm text-muted-foreground">{item.login}</span>
+                                        </TableCell>
+                                        <TableCell>{day(item.until)}</TableCell>
+                                        <TableCell>
+                                            {item.self ? (
+                                                <span className="text-sm text-muted-foreground">Bestätigt eine andere Person</span>
+                                            ) : (
+                                                <StepButton size="sm" url={`/portal/schule/personen/${item.id}/verlaengern`} about={item.person}>
+                                                    Arbeitet noch hier
+                                                </StepButton>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TablePanel>
+                </PageSection>
+            ) : null}
+            {guests.length > 0 ? (
+                <PageSection
+                    title="Rollen im Übertritt"
+                    panel={false}
+                    columns={1}
+                    description="Diese Personen gehören in der Regel nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; vorher erneuern Sie sie oder lassen sie enden. Vergleichen Sie dabei das Prüfkennzeichen mit der Registry."
                 >
                     <TablePanel>
                         <Table scrollLabel="Tabelle der Rollen im Übertritt">
@@ -104,7 +149,7 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                                     <TableHead>Abgebende Schule</TableHead>
                                     <TableHead>Rolle</TableHead>
                                     <TableHead>Zustand</TableHead>
-                                    {may(RIGHTS.revoke) ? <TableHead>Schritt</TableHead> : null}
+                                    {may(RIGHTS.revoke) || may(RIGHTS.assign) ? <TableHead>Schritt</TableHead> : null}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -117,23 +162,47 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                                             <span className="block text-sm break-words text-muted-foreground">
                                                 {item.scope}, {period(item)}
                                             </span>
+                                            {item.mark ? (
+                                                <span className="block text-sm text-muted-foreground">
+                                                    Prüfkennzeichen <span className="font-mono font-semibold text-foreground">{item.mark}</span>
+                                                </span>
+                                            ) : null}
                                         </TableCell>
                                         <TableCell>
                                             <AssignmentState item={item} />
                                         </TableCell>
-                                        {may(RIGHTS.revoke) ? (
+                                        {may(RIGHTS.revoke) || may(RIGHTS.assign) ? (
                                             <TableCell>
-                                                {item.self || item.state === 'requested' ? null : (
-                                                    <StepButton
-                                                        size="sm"
-                                                        variant="outline"
-                                                        url={`/portal/schule/zuweisungen/${item.id}/revoke`}
-                                                        about={`${item.label}, ${item.person}`}
-                                                        confirm={{ title: `«${item.label}» entziehen?`, text: `${item.person} verliert den Zugang zum Übertritt sofort.`, label: 'Entziehen', destructive: true }}
-                                                    >
-                                                        Entziehen
-                                                    </StepButton>
-                                                )}
+                                                <div className="flex flex-wrap gap-2">
+                                                    {item.renew && !item.self && may(RIGHTS.assign) ? (
+                                                        <StepButton
+                                                            size="sm"
+                                                            url={`/portal/schule/zuweisungen/${item.id}/renew`}
+                                                            data={{ confirmed: true }}
+                                                            about={`${item.label}, ${item.person}`}
+                                                            confirm={{
+                                                                title: `Zugang von ${item.person} erneuern?`,
+                                                                text: item.renew.lead
+                                                                    ? `Die Rolle gilt dann bis ${day(item.renew.until)}. Mit «Erneuern» bestätigen Sie, dass Sie auf einem zweiten Weg, zum Beispiel am Telefon, geprüft haben, dass die Person die Leitung noch innehat.`
+                                                                    : `Die Rolle gilt dann bis ${day(item.renew.until)}. Mit «Erneuern» bestätigen Sie, dass die abgebende Schule gesagt hat, die Person arbeite noch dort. Fragen Sie nur danach und nennen Sie den Zugang nicht.`,
+                                                                label: 'Erneuern',
+                                                            }}
+                                                        >
+                                                            Erneuern
+                                                        </StepButton>
+                                                    ) : null}
+                                                    {item.self || item.state === 'requested' || !may(RIGHTS.revoke) ? null : (
+                                                        <StepButton
+                                                            size="sm"
+                                                            variant="outline"
+                                                            url={`/portal/schule/zuweisungen/${item.id}/revoke`}
+                                                            about={`${item.label}, ${item.person}`}
+                                                            confirm={{ title: `«${item.label}» entziehen?`, text: `${item.person} verliert den Zugang zum Übertritt sofort.`, label: 'Entziehen', destructive: true }}
+                                                        >
+                                                            Entziehen
+                                                        </StepButton>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         ) : null}
                                     </TableRow>

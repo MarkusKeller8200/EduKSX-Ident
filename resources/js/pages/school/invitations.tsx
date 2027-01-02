@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Checkbox, EmptyState, Field, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@eduksx/ui';
+import { Alert, Badge, Button, Checkbox, Combobox, EmptyState, Field, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@eduksx/ui';
 import type { BadgeVariant } from '@eduksx/ui';
 import { Download, Send } from '@eduksx/ui/lucide';
 import { useState } from 'react';
@@ -14,7 +14,9 @@ import { useRights } from '@/lib/rights';
 import { useSend } from '@/lib/send';
 
 type Props = {
-    open: { id: string; email: string; invited_by: string; created_at: string | null; expires_at: string | null }[];
+    open: { id: string; email: string; invited_by: string; created_at: string | null; expires_at: string | null; role: string | null }[];
+    /** Rollen, die sich bei einer einzelnen Einladung vormerken lassen */
+    roles: { key: string; label: string; area: string }[];
     ended: { id: string; state: string; person: string | null; ended_at: string | null }[];
     issued: { created: { id: string; email: string; link: string }[]; skipped: { email: string; reason: string }[]; sent: string[]; failed: boolean } | null;
     limit: number;
@@ -33,7 +35,7 @@ const ENDED: Record<string, { label: string; variant: BadgeVariant }> = {
     expired: { label: 'Abgelaufen', variant: 'outline' },
 };
 
-export default function Invitations({ open, ended, issued: latest, limit, mail, free, days, keepDays, notice }: Props) {
+export default function Invitations({ open, roles, ended, issued: latest, limit, mail, free, days, keepDays, notice }: Props) {
     const { fresh } = useRights();
     const { busy, send } = useSend();
     const [text, setText] = useState('');
@@ -48,22 +50,24 @@ export default function Invitations({ open, ended, issued: latest, limit, mail, 
     const skipped = latest?.skipped ?? [];
     const sent = latest?.sent ?? [];
     const [staff, setStaff] = useState(false);
+    const [role, setRole] = useState<string | null>(null);
     const [byMail, setByMail] = useState(mail);
     const addresses = [...new Set(text.split(/[\s,;]+/).map((value) => value.replace(/^<|>$/g, '').trim()).filter((value) => value.includes('@')))];
     const submit = (event: FormEvent): void => {
         event.preventDefault();
-        void send('/portal/schule/einladungen', { addresses, staff, mail: mail && byMail }, {
+        void send('/portal/schule/einladungen', { addresses, staff, mail: mail && byMail, role: addresses.length === 1 ? role : null }, {
             keep: true,
             onDone: () => {
                 setText('');
                 setStaff(false);
+                setRole(null);
             },
         });
     };
 
     return (
         <Layout title="Einladungen" changes>
-            <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen bestätigen Sie die Person unter «Personen» und geben ihr Rollen.</PageBand>
+            <PageBand title="Einladungen">Laden Sie Mitarbeitende ein, die sich nicht mit Edulog anmelden. Nach dem Annehmen bestätigen Sie die Person unter «Personen» und geben ihr Rollen. Die Zugehörigkeit gilt bis zum Ende des Schuljahres; verlängert wird sie in der Überprüfung.</PageBand>
             {created.length > 0 || skipped.length > 0 || sent.length > 0 ? (
                 <PageSection title={created.length > 0 ? 'Neue Links' : 'Ergebnis'} panel={false}>
                     {sent.length > 0 ? (
@@ -142,6 +146,13 @@ export default function Invitations({ open, ended, issued: latest, limit, mail, 
                         <Field label="E-Mail-Adressen" hint="Eine je Zeile oder aus Excel eingefügt." required>
                             <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
                         </Field>
+                        {addresses.length > 1 ? (
+                            <p className="text-sm text-muted-foreground">Eine Rolle vormerken geht nur bei einer einzelnen Adresse.</p>
+                        ) : (
+                            <Field label="Rolle vormerken" hint="Freiwillig. Sie gilt für die ganze Schule, sobald die Person angenommen hat und ihre Zugehörigkeit bestätigt ist. 30 Tage nach der Annahme verfällt der Vermerk. Rollen, die eine zweite Person genehmigt, beantragen Sie danach unter «Personen».">
+                                <Combobox options={roles.map((r) => ({ value: r.key, label: r.label, hint: r.area }))} value={role} onChange={setRole} placeholder="Keine Rolle" emptyText="Keine passende Rolle" />
+                            </Field>
+                        )}
                         <Checkbox label="Alle diese Personen arbeiten an unserer Schule." checked={staff} onChange={(e) => setStaff(e.target.checked)} />
                         {mail ? <Checkbox label="Links gleich per Mail verschicken" checked={byMail} onChange={(e) => setByMail(e.target.checked)} /> : null}
                         <div>
@@ -170,7 +181,10 @@ export default function Invitations({ open, ended, issued: latest, limit, mail, 
                             <TableBody>
                                 {open.map((item) => (
                                     <TableRow key={item.id}>
-                                        <TableCell className="font-medium wrap-anywhere">{item.email}</TableCell>
+                                        <TableCell className="font-medium wrap-anywhere">
+                                            {item.email}
+                                            {item.role ? <span className="block text-sm font-normal text-muted-foreground">Vorgemerkt: {item.role}</span> : null}
+                                        </TableCell>
                                         <TableCell>
                                             {item.invited_by}, {day(item.created_at)}
                                         </TableCell>

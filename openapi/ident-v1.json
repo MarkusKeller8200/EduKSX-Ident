@@ -880,6 +880,83 @@
         }
       }
     },
+    "/api/v1/transition-organizations": {
+      "get": {
+        "operationId": "transitionOrganizations",
+        "tags": [
+          "access"
+        ],
+        "summary": "Wählbare Schulgemeinden für die abgebende Seite lesen",
+        "description": "#244 (IA17, UT17): nur Name und Kennung der Schulgemeinden, die im Portal zugestimmt haben, ohne die eigene Organisation. Ohne Parameter; die Organisation ergibt sich aus dem Token. Abrufen, wenn die Schulverwaltung eine Gemeinde erfasst oder ändert, nie auf Vorrat. Die Liste wird nie gekürzt.",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste, nach Namen geordnet; leer, wenn keine Schulgemeinde zugestimmt hat. `Cache-Control: no-store`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionOrganizationList"
+                },
+                "example": {
+                  "organization_id": "4f0c2f6e-1a55-4a57-9a41-0d2a7c1b9e10",
+                  "generated_at": "2027-03-02T08:30:00Z",
+                  "organizations": [
+                    {
+                      "id": "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                      "name": "Schulgemeinde Beispielwil"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Dienst-Token fehlt, ist ungültig oder gehört zu keiner aktiven Instanz (`unauthenticated`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope `ident:transitions.organizations` fehlt, die Instanz gehört nicht zur Registry oder nicht zu genau einer Organisation (`forbidden`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Zu viele Anfragen je Instanz und Minute oder Tag; `Retry-After` (`too_many_requests`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Übertritt nicht eingeschaltet, oder mehr als 1000 Einträge (`service_unavailable`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/transitions/{transition}": {
       "parameters": [
         {
@@ -3723,6 +3800,48 @@
             "format": "date-time",
             "pattern": "Z$",
             "description": "Ende der Frist für die Bestätigung, höchstens 10 Minuten nach dem Empfang (KONZEPT-IDENT IA12)."
+          }
+        }
+      },
+      "TransitionOrganizationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization_id",
+          "generated_at",
+          "organizations"
+        ],
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizations": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            }
           }
         }
       }

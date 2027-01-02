@@ -6,6 +6,7 @@ use App\Access\AccessConfigurations;
 use App\Access\AccessProposals;
 use App\Access\AccessRegister;
 use App\Access\RoleAssignments;
+use App\Instances\AccountForms;
 use App\Instances\ModuleInstances;
 use App\Instances\OperatorActor;
 use App\Models\AccessProposal;
@@ -13,7 +14,9 @@ use App\Models\AccessProposalTransfer;
 use App\Models\Account;
 use App\Models\ConnectedModule;
 use App\Models\ModuleAssignment;
+use App\Models\ModuleInstance;
 use App\Models\RoleAssignment;
+use EduKSX\Core\Problem\ProblemException;
 use EduKSX\Core\Testing\FakeIdent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -461,5 +464,46 @@ class AccessProposalsTest extends TestCase
             '--scope' => ['ident:access.proposals', 'ident:access.state'], '--organization' => [$this->schuleA->name]])->assertFailed();
         $state = $this->moduleInstance('glossary-stand', 'ident:access.state', $this->schuleA);
         $this->withHeader('Authorization', "Bearer {$state}")->postJson('/api/v1/access/proposals', [])->assertForbidden();
+    }
+
+    /** #246 (UE5): Die Übergabe nennt je Konto die Schule; ein Modul, das sie nicht führt, übergibt nichts. */
+    public function test_a_module_without_the_school_at_the_account_hands_over_nothing(): void
+    {
+        $known = $this->handOver([$this->entry()], override: ['organization_id' => (string) $this->schuleB->id])->assertNotFound();
+        $this->propose([$this->entry()]);
+        $forms = app(AccountForms::class);
+        $instance = ModuleInstance::query()->where('name', 'glossary-uebergabe')->sole();
+        $this->assertRefused(fn () => $forms->request($instance, ModuleInstance::FORM_ACCOUNT, false, $this->admin, 'test-op'), 'Zuerst die Instanz «glossary-uebergabe» entfernen');
+
+        // Stand, wie ihn ein Wechsel auf einem anderen Weg hinterliesse: Auch dann nimmt Ident nichts an
+        $this->glossary->forceFill(['account_form' => ModuleInstance::FORM_ACCOUNT])->save();
+        $refused = $this->handOver([$this->entry()], 'einmalwert-nummer-9')->assertNotFound();
+        $this->assertSame($known->json('detail'), $refused->json('detail'));
+        $this->assertSame(0, AccessProposalTransfer::query()->count());
+        $this->assertSame([], $this->row($this->proposal())['roles'], 'ein offener Vorschlag führt zu nichts mehr');
+        $this->glossary->forceFill(['account_form' => ModuleInstance::FORM_ORGANIZATION])->save();
+
+        app(ModuleInstances::class)->remove(new OperatorActor('test-op'), $instance);
+        $this->moduleInstance('glossary-stand', 'ident:access.state', $this->schuleA);
+        $other = ModuleInstance::query()->where('name', 'glossary-stand')->sole();
+        $forms->request($other, ModuleInstance::FORM_ACCOUNT, false, $this->admin, 'test-op');
+        $forms->approve($other, $this->owner, 'zweite-op');
+        $this->assertSame([0, 0], [AccessProposal::query()->count(), DB::table('access_proposal_openings')->count()]);
+
+        $this->artisan('ident:instance', ['action' => 'add', 'instance' => 'glossary-neu', '--module' => 'glossary', '--operator' => 'test-op',
+            '--scope' => ['ident:access.proposals'], '--organization' => [$this->schuleA->name]])->assertFailed();
+        $this->artisan('ident:proposals', ['action' => 'enable', '--org' => $this->schuleA->id, '--module' => 'glossary', '--order' => 'SCH-2027-3', '--operator' => 'test-op'])->assertFailed();
+    }
+
+    private function assertRefused(callable $step, string $message): void
+    {
+        try {
+            $step();
+        } catch (ProblemException $e) {
+            $this->assertStringContainsString($message, $e->getMessage());
+
+            return;
+        }
+        $this->fail('nicht abgewiesen');
     }
 }

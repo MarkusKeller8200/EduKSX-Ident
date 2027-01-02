@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Portal;
 use App\Access\AssignmentReview;
 use App\Access\TransitionGuests;
 use App\Membership\Memberships;
+use App\Membership\MembershipTerms;
 use App\Models\AccessConfiguration;
 use App\Models\AccessProposal;
 use App\Models\Invitation;
 use App\Models\Membership;
+use App\Models\MembershipRemoval;
 use App\Models\RoleAssignment;
 use App\Portal\PortalAssignments;
 use App\Portal\PortalDates;
+use App\Portal\PortalInvitations;
 use App\Portal\PortalMail;
 use App\Portal\PortalModuleRoles;
 use App\Portal\PortalRoles;
@@ -20,6 +23,7 @@ use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -41,10 +45,11 @@ final class PeopleController extends PortalController
             'counts' => [
                 'proposed' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? $count(Membership::PROPOSED) : null,
                 'requests' => $approve ? RoleAssignment::query()->where('organization_id', $id)->where('state', RoleAssignment::REQUESTED)->count() : null,
+                'removals' => $this->context->can(AccessAdministration::ASSIGNMENTS_REVOKE) ? (MembershipRemoval::query()->where('organization_id', $id)->where('state', MembershipRemoval::REQUESTED)->count() ?: null) : null,
                 'configurations' => $approve ? AccessConfiguration::query()->where('organization_id', $id)->where('state', AccessConfiguration::SUBMITTED)->count() : null,
                 'proposals' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE) ? (AccessProposal::pending()->where('organization_id', $id)->count() ?: null) : null,
                 'module_roles' => ($read || $approve) && PortalModuleRoles::used($id) ? PortalModuleRoles::open($id) : null,
-                'reviews' => $this->context->can(AccessAdministration::REVIEWS_MANAGE) ? count($review->due($id)) : null,
+                'reviews' => $this->context->can(AccessAdministration::REVIEWS_MANAGE) ? count($review->due($id)) + MembershipTerms::due($id)->count() : null,
                 'members' => $read ? $count(Membership::CONFIRMED) : null,
                 'invitations' => $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)
                     ? Invitation::query()->where('organization_id', $id)->where('state', Invitation::OPEN)->where('expires_at', '>', now())->count() : null,
@@ -99,6 +104,7 @@ final class PeopleController extends PortalController
             && ($a->valid_until === null || $a->valid_until > now()));
 
         return Inertia::render('school/person', [
+            'noted' => ($noted = PortalInvitations::noted($id, $current->account_id)?->noted_role) === null ? null : $this->roles->label($noted, $id),
             'person' => [...$this->person($current), 'address_match' => $current->status === Membership::PROPOSED && $current->source === 'invitation'
                 ? Invitation::query()->where('organization_id', $id)->where('accepted_by', $current->account_id)->latest('decided_at')->value('address_match') : null,
                 'email' => $namesakes ? $account?->email : null, 'suggested_admin' => $current->status === Membership::PROPOSED && $current->org_role === 'admin',
@@ -115,7 +121,7 @@ final class PeopleController extends PortalController
     public function confirm(Request $request, string $membership, Memberships $memberships, PortalAssignments $assignments): RedirectResponse
     {
         $current = $this->own(Membership::class, $membership);
-        $data = $request->validate(['staff' => ['accepted'], 'admin' => ['boolean']], ['staff.accepted' => 'Bitte bestätigen, dass die Person an der Schule arbeitet.']);
+        $data = $request->validate(['staff' => ['accepted'], 'admin' => ['boolean'], 'noted' => ['boolean']], ['staff.accepted' => 'Bitte bestätigen, dass die Person an der Schule arbeitet.']);
 
         return $this->attempt('member.confirm', function () use ($current, $memberships, $assignments, $data): string {
             $message = DB::transaction(function () use ($current, $memberships, $assignments, $data): string {
@@ -126,13 +132,20 @@ final class PeopleController extends PortalController
                 // immer als Mitglied: Die Admin-Rolle entsteht nur als Antrag mit zweiter Person (VS8)
                 $memberships->confirm($current, $this->context->account(), [], 'member');
                 $this->context->record($again ? 'member.readmitted' : 'member.confirmed', ['type' => 'membership', 'id' => (string) $current->id], ['account_id' => $current->account_id, 'staff_declared' => true]);
+                $noted = $current->account !== null ? PortalInvitations::noted((string) $current->organization_id, $current->account_id) : null;
+                $extra = '';
+                if ($noted !== null && $noted->noted_role !== null && ($data['noted'] ?? false)) {
+                    $assignment = $assignments->grant($current->account, ['role' => $noted->noted_role], ! $this->roles->isNotable($noted->noted_role, (string) $current->organization_id));
+                    $extra = ' Die vorgemerkte Rolle ist '.($assignment->state === RoleAssignment::REQUESTED ? 'beantragt; eine zweite Person muss sie noch genehmigen.' : 'vergeben.');
+                }
+                $noted?->forceFill(['noted_role' => null])->save();   // entschieden, auch ohne Vergabe: Ein späteres Wiederaufnehmen bietet sie nicht mehr an
                 if (($data['admin'] ?? false) && $current->account !== null) {
                     $assignments->grant($current->account, ['role' => 'org_admin']);
 
-                    return 'Zugehörigkeit bestätigt. Die Admin-Rolle ist beantragt; eine zweite Person muss sie noch genehmigen.';
+                    return 'Zugehörigkeit bestätigt. Die Admin-Rolle ist beantragt; eine zweite Person muss sie noch genehmigen.'.$extra;
                 }
 
-                return 'Zugehörigkeit bestätigt. Rollen vergeben Sie weiter unten.';
+                return $extra === '' ? 'Zugehörigkeit bestätigt. Rollen vergeben Sie weiter unten.' : 'Zugehörigkeit bestätigt.'.$extra;
             });
             PortalMail::membership($this->context->organization(), $current->account, PortalMail::CONFIRMED);
 
@@ -156,6 +169,19 @@ final class PeopleController extends PortalController
 
             return 'Vorschlag abgelehnt und gelöscht.';
         }, route('portal.people'));
+    }
+
+    /** In der Überprüfung bestätigen: Die befristete Zugehörigkeit gilt ein Schuljahr länger (#260, ZK9). */
+    public function extend(string $membership, MembershipTerms $terms): RedirectResponse
+    {
+        $current = $this->own(Membership::class, $membership);
+
+        return $this->attempt('member.extend', function () use ($current, $terms): string {
+            $extended = $terms->extend($current, $this->context->account());
+            $this->context->record('member.extended', ['type' => 'membership', 'id' => (string) $current->id], ['account_id' => $current->account_id, 'staff_declared' => true]);
+
+            return 'Zugehörigkeit bestätigt, gültig bis '.Carbon::parse((string) PortalDates::lastDay($extended->valid_until))->format('d.m.Y').'.';
+        });
     }
 
     public function revoke(string $membership, Memberships $memberships): RedirectResponse
@@ -203,6 +229,7 @@ final class PeopleController extends PortalController
     private function person(Membership $m): array
     {
         return ['id' => $m->id, 'name' => self::name($m->account), 'login' => self::login($m->account), 'status' => $m->status, 'source' => $m->source,
-            'since' => PortalDates::show($m->status === Membership::PROPOSED ? $m->created_at : $m->since()), 'self' => $this->isSelf($m)];
+            'since' => PortalDates::show($m->status === Membership::PROPOSED ? $m->created_at : $m->since()), 'self' => $this->isSelf($m),
+            'until' => $m->status === Membership::CONFIRMED && MembershipTerms::limited($m) ? PortalDates::lastDay($m->valid_until) : null];
     }
 }
