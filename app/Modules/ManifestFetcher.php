@@ -10,32 +10,31 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Steckbrief eines Moduls abrufen und prüfen (#8, Plattform S5, spec/v1/module-manifest.schema.json): über den
- * SSRF-Schutz, ohne Weiterleitungen, mit Zeit- und Grössenlimit; der Modulschlüssel muss zum Eintrag passen.
+ * SSRF-Schutz des Core ({@see ModuleAddress}), ohne Weiterleitungen, mit Zeit- und Grössenlimit; der Modulschlüssel muss zum Eintrag passen.
  * Sendet `traceparent` und Request-ID mit (Dienst zu Dienst, #51).
  */
 final class ManifestFetcher
 {
     public const PATH = '/.well-known/eduksx-module.json';
 
-    public function __construct(private readonly UrlGuard $guard) {}
-
     /** @return array<string, mixed> geprüfter Steckbrief */
     public function fetch(string $moduleKey, string $baseUrl): array
     {
-        $target = $this->guard->check(rtrim($baseUrl, '/').self::PATH);
+        $url = rtrim($baseUrl, '/').self::PATH;
+        $options = ModuleAddress::options($url);   // ohne Weiterleitungen
+        $host = (string) parse_url($url, PHP_URL_HOST);
         try {
             $response = Http::timeout((int) config('ident.modules.timeout', 5))
-                ->withoutRedirecting()
                 ->accept('application/json')
                 ->withHeaders(['Cache-Control' => 'no-cache'])   // Stand der Durchsetzung frisch lesen (#130, PD2)
                 ->withHeaders(TraceContext::headers())
-                ->withOptions(UrlGuard::httpOptions($target))
-                ->get($target['url']);
+                ->withOptions($options)
+                ->get($url);
         } catch (ConnectionException) {
-            throw new ModuleRejected("Steckbrief von «{$target['host']}» nicht erreichbar.");
+            throw new ModuleRejected("Steckbrief von «{$host}» nicht erreichbar.");
         }
         if ($response->status() !== 200) {
-            throw new ModuleRejected("Steckbrief von «{$target['host']}»: Antwort {$response->status()} statt 200.");
+            throw new ModuleRejected("Steckbrief von «{$host}»: Antwort {$response->status()} statt 200.");
         }
         $body = $response->body();
         if (strlen($body) > (int) config('ident.modules.max_bytes', 262144)) {

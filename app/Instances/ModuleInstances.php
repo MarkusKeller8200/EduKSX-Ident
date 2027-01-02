@@ -9,7 +9,7 @@ use App\Models\ClientBinding;
 use App\Models\ConnectedModule;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
-use App\Modules\UrlGuard;
+use App\Modules\ModuleAddress;
 use EduKSX\Core\Service\ServiceAccount;
 use EduKSX\Core\Service\ServiceAccountAudit;
 use EduKSX\Core\Service\ServiceAccounts;
@@ -46,7 +46,7 @@ final class ModuleInstances
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
     public const LABEL_PATTERN = '/^[a-z0-9][a-z0-9._-]{0,39}$/';
 
-    public function __construct(private readonly ServiceAccounts $accounts, private readonly UrlGuard $guard) {}
+    public function __construct(private readonly ServiceAccounts $accounts) {}
 
     /**
      * @param  list<string>  $scopes
@@ -140,7 +140,7 @@ final class ModuleInstances
     public function configure(ModuleInstance $instance, ?string $baseUrl, ?string $clientId): void
     {
         if ($baseUrl !== null) {
-            $this->guard->check($baseUrl);
+            ModuleAddress::options($baseUrl);
         }
         if ($clientId !== null && ConnectedModule::query()->where('oidc_client_id', $clientId)->where('id', '!=', $instance->module_id)->exists()) {
             throw new InvalidArgumentException('Diesen Client führt schon ein anderes Modul.');
