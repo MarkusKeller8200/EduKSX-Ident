@@ -73,7 +73,7 @@ final class AccessToken
         return $keys[$kid] ?? null;
     }
 
-    /** @return array<string, string> kid => PEM */
+    /** @return array<array-key, string> kid => PEM */
     private function keys(bool $refresh): array
     {
         if ($refresh) {
@@ -107,17 +107,15 @@ final class AccessToken
         }));
     }
 
-    /** @return array<string, string> */
+    /**
+     * Nur Texte behalten. Die Kennung nicht prüfen: Zitadel vergibt `kid` nur aus Ziffern, und PHP macht daraus als
+     * Array-Schlüssel eine Ganzzahl (#268).
+     *
+     * @return array<array-key, string>
+     */
     private static function strings(mixed $value): array
     {
-        $out = [];
-        foreach (is_array($value) ? $value : [] as $k => $v) {
-            if (is_string($k) && is_string($v)) {
-                $out[$k] = $v;
-            }
-        }
-
-        return $out;
+        return array_filter(is_array($value) ? $value : [], is_string(...));
     }
 
     /** Öffentlicher RSA-Schlüssel (n, e aus dem JWK) als PEM (SubjectPublicKeyInfo, DER). */
