@@ -16,11 +16,11 @@ use App\Models\Organization;
 use App\Models\PlatformAssignment;
 use App\Models\PortalOperator;
 use App\Models\RoleAssignment;
-use App\Modules\UrlGuard;
 use App\Portal\InfoPages;
 use App\Portal\OperatorAccess;
 use App\Portal\PortalOperators;
 use App\Portal\PortalSitemap;
+use EduKSX\Core\Fetch\SafeFetch;
 use EduKSX\Core\Problem\ProblemException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -172,12 +172,12 @@ class PortalOperatorTest extends TestCase
     {
         Http::fake(['https://co*.example/*' => Http::response(['manifest_version' => '1', 'module' => 'codex', 'name' => 'EduKSX-Codex', 'version' => '1.0.0', 'operation_mode' => 'central', 'api_versions' => ['v1'],
             'standards' => ['db' => '1.2.1', 'api' => '1.1.1'], 'roles' => ['reader'], 'events_consumed' => [], 'urls' => ['up' => '/up', 'health' => '/health']])]);
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host) => [$host === 'intern.example' ? '10.0.0.5' : '93.184.216.34']));
+        SafeFetch::resolveUsing(fn (string $host) => [$host === 'intern.example' ? '10.0.0.5' : '93.184.216.34']);
         $this->operator($this->anna);
         $this->page('/portal/betrieb/module', 'operator/modules', fn (AssertableInertia $p) => $p->where('free', fn ($free) => $free->contains('codex') && ! $free->contains('glossary')));
         $this->post('/portal/betrieb/module', ['module' => 'codex', 'url' => 'kaputt'])->assertSessionHasErrors('url');
         foreach ([['glossary', 'https://codex.example'], ['fremd', 'https://codex.example'], ['codex', 'https://intern.example']] as [$module, $url]) {
-            $this->post('/portal/betrieb/module', ['module' => $module, 'url' => $url])->assertSessionHas('error');
+            $this->post('/portal/betrieb/module', ['module' => $module, 'url' => $url])->assertSessionHas('error', fn (string $text): bool => ! str_contains($text, 'EDUKSX_'));
         }
         $this->post('/portal/betrieb/module', ['module' => 'codex', 'url' => 'https://codex.example'])->assertRedirect(route('portal.operator.module', 'codex'));
         $codex = ConnectedModule::findByKey('codex');

@@ -26,7 +26,7 @@ geändert hat, zeigt `php artisan ident:history <id>`. Organisationen mit Kürze
 Steckbrief (`/.well-known/eduksx-module.json`) angeschlossen: `php artisan ident:module add glossary --url=https://…`.
 Weitere Aktionen: `list`, `show`, `refresh` (täglich geplant), `rotate-key` und `finish-rotation` (Schlüsselwechsel mit
 zwei gültigen Schlüsseln), `deactivate`, `activate`. Abrufe nur über HTTPS an öffentliche Adressen
-(`IDENT_MODULES_ALLOW_PRIVATE=true` nur in dev).
+(`EDUKSX_FETCH_ALLOW_INTERNAL=true` nur in dev).
 
 **Modulliste (#64, S7):** `GET /api/v1/me/modules?organization=<UUID>` mit dem Access-Token der Person
 (`Authorization: Bearer …`) liefert die Module für die gemeinsame Kopfzeile (Antwort nach EduKSX-Architektur

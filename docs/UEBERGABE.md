@@ -16,8 +16,8 @@ Stand: **02.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
   Die fertige 0.4.0 erscheint ohne diese Belege (Entscheid 28.12.2026, ersetzt jenen vom 25.12.2026). **Vor dem Ausrollen von
   0.4.0 oder einer 0.5.0-beta** zuerst die Belege: Alle weisen Anwendungen ohne Eintrag immer ab. Status: Offen.
 - Prüfen: `composer ci:check`. In Cloud-Sitzungen laufen Tests mit SQLite im Image `php:8.5-cli`; PostgreSQL in der CI.
-- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.19.0) plus `'ident.hold_' => 'holds'`
-  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.19.0 (01.01.2027, ohne Abweichung).
+- `config/eduksx.php` › `security_log` ist eine Kopie der Core-Vorgaben (Stand 0.20.0) plus `'ident.hold_' => 'holds'`
+  (#96): bei jedem Update von eduksx/core mit `config/eduksx.php` des Core abgleichen. Status: 🟢 Erledigt für 0.20.0 (02.01.2027, ohne Abweichung).
 
 **Offene Issues und ihr Status**
 
@@ -64,6 +64,7 @@ Stand: **02.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #260 | 0.8.0 | Im Test | Zugehörigkeiten aus Einladungen enden mit dem Schuljahr, Vergleich mit einer neuen Liste (ZK9, SL4). Vor dem Ausrollen die Schulen informieren, BETRIEB §16b. Offene Teilfrage zu ZK9 (Anmeldung ohne Schulkonto) bleibt ZU PRÜFEN |
 | #261 | 0.7.0 | Offen | Nur auf test mit Zugang und echten Passkeys prüfbar |
 | #262 | 0.7.0 | Im Test | Seite «Passkey-Pflicht» im Portal der Schule (PD4, PD5); Ein- und Ausschalten bleibt beim Betrieb |
+| #266 | 0.6.0 | Im Test | Adressen von Modulen prüft `Fetch\SafeFetch` aus eduksx/core 0.20.0, `UrlGuard` ist entfernt; BETRIEB §15b. Offen: Testliste auf test. Der Umstieg auf 0.21.0 ist nicht enthalten |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
 | #222 | 0.4.0 | Erledigt 🟢 | Einheitlicher Einstieg `docker/lokal.sh` für lokales Docker (README «Lokal in Docker»), am 26.12.2026 auf dem Entwicklungsrechner ausgerollt. Nur unter Linux mit Platzhalter-Images geprüft: `--nur-bauen` und fehlgeschlagener Build. Issue geschlossen am 26.12.2026 |
 | #150, #151, #152 | 0.4.0 | Erledigt 🟢 | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16. Issues geschlossen am 28.12.2026; Erprobung mit dem echten Anmeldedienst in #191 |

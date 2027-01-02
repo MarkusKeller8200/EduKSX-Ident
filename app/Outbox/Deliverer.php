@@ -4,8 +4,8 @@ namespace App\Outbox;
 
 use App\Accounts\RegisterGuard;
 use App\Models\EventDelivery;
+use App\Modules\ModuleAddress;
 use App\Modules\ModuleRejected;
-use App\Modules\UrlGuard;
 use EduKSX\Core\Events\Signer;
 use EduKSX\Core\Logging\TraceContext;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,7 +24,7 @@ use Throwable;
  */
 final class Deliverer
 {
-    public function __construct(private readonly UrlGuard $guard, private readonly RegisterGuard $register) {}
+    public function __construct(private readonly RegisterGuard $register) {}
 
     /** Frist, bis ein eingereihter oder laufender Versuch als verloren gilt (Zeitlimit plus Reserve). */
     public static function leaseUntil(): Carbon
@@ -67,13 +67,11 @@ final class Deliverer
             return $this->fail($delivery, null, 'module_inactive', final: true);
         }
         try {
-            $target = $this->guard->check($module->webhook_url);
             $response = Http::timeout((int) config('ident.events.timeout', 10))
-                ->withoutRedirecting()
-                ->withOptions(UrlGuard::httpOptions($target))
+                ->withOptions(ModuleAddress::options($module->webhook_url))
                 ->withHeaders([...TraceContext::headers(), Signer::HEADER => Signer::header($event->payload, $module->signingKeys())])
                 ->withBody($event->payload, 'application/cloudevents+json; charset=utf-8')
-                ->post($target['url']);
+                ->post($module->webhook_url);
         } catch (ModuleRejected) {
             return $this->fail($delivery, null, 'address_rejected');
         } catch (ConnectionException) {

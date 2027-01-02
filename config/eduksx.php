@@ -79,6 +79,22 @@ return [
         'session_idle' => 1800,
         'session_max' => 3600,
         'retention_days' => 30,
+        'step_ttl' => 900,
+        'purposes' => [],
+        'sensitive_entry' => false,             // Ident erfasst keine Angaben von Lehrpersonen ohne Konto
+    ],
+
+    /*
+    | Aufrufe bei Modulen (#266, SSRF-Schutz des Core, Fetch\SafeFetch): nur HTTPS, Port 443 und öffentliche Adressen. Die
+    | bisherigen Namen IDENT_MODULES_ALLOW_PRIVATE und IDENT_MODULES_PROXY gelten weiter.
+    */
+    'fetch' => [
+        // Ausnahmen im eigenen Netz, mit Komma getrennt: «modul.intern» oder «modul.intern:8443»; gilt auch im Betrieb
+        'internal_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('EDUKSX_FETCH_INTERNAL_HOSTS', ''))))),
+        // nur Entwicklung: alle internen Ziele, http und andere Ports; im Betrieb ohne Wirkung
+        'allow_internal' => filter_var(env('EDUKSX_FETCH_ALLOW_INTERNAL', env('IDENT_MODULES_ALLOW_PRIVATE', false)), FILTER_VALIDATE_BOOL),
+        // Leer = direkt. Mit http:// oder https:// angeben; der Proxy erhält die geprüfte IP-Adresse, nicht den Namen
+        'proxy' => env('EDUKSX_FETCH_PROXY') ?: env('IDENT_MODULES_PROXY') ?: null,
     ],
 
     /*
@@ -133,7 +149,7 @@ return [
 
     /*
     | Sicherheitsprotokoll (Core-Baustein). `mergeConfigFrom` mischt nur die oberste Ebene: Darum steht hier der ganze
-    | Block mit den Vorgaben des Core (Stand eduksx/core v0.19.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
+    | Block mit den Vorgaben des Core (Stand eduksx/core v0.20.0). Eigene Aktionen: Anträge zum Halt (#96, HI11) gehören
     | zur Kategorie `holds` und bleiben, solange ihr Halt läuft, danach die Frist (DB-Standard A7a Regel 8, DB-E25).
     */
     'security_log' => [

@@ -87,6 +87,10 @@ Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 
   Rolle hat.
 
 ### Geändert
+- **Adressen von Modulen prüft der Core (#266):** Ident nutzt `eduksx/core` 0.20.0 und dessen `Fetch\SafeFetch` statt einer eigenen Prüfung.
+  Zusätzlich gesperrt sind unter anderem der Metadatendienst von Azure, Gruppen- und Dokumentationsadressen. Neue Namen: `EDUKSX_FETCH_ALLOW_INTERNAL` und `EDUKSX_FETCH_PROXY`; die
+  bisherigen (`IDENT_MODULES_ALLOW_PRIVATE`, `IDENT_MODULES_PROXY`) gelten weiter. Neu lassen sich einzelne interne Hosts freigeben, auch im
+  Betrieb (`EDUKSX_FETCH_INTERNAL_HOSTS`, ab Werk leer). Ein Proxy erhält die geprüfte IP-Adresse statt des Namens (BETRIEB §15b). Keine Migration.
 - **Rollenübergabe nur aus Modulen mit Schule beim Konto (#246, KONZEPT-ROLLEN UE5):** Module, die zum Konto keine Schule führen (heute das
   Glossary), können keine Rollen als Vorschläge übergeben. Die Freischaltung wird verweigert, offene Übergaben werden beim Wechsel geschlossen.
 - **`eduksx/core` 0.19.0 (#243):** Ident läuft mit dem neusten Core; damit können die Module folgen. Vor dem Ausrollen

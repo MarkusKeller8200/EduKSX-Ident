@@ -13,8 +13,7 @@ use Illuminate\Support\Carbon;
  */
 final class ModuleDirectory
 {
-    public function __construct(private readonly ManifestFetcher $fetcher, private readonly UrlGuard $guard,
-        private readonly AccessRegister $access) {}
+    public function __construct(private readonly ManifestFetcher $fetcher, private readonly AccessRegister $access) {}
 
     /** @return array{0: ConnectedModule, 1: string} Modul und neuer Signaturschlüssel */
     public function register(string $key, string $baseUrl, ?string $webhookUrl = null): array
@@ -33,7 +32,7 @@ final class ModuleDirectory
             return $this->create($key, $baseUrl, null, true)[0];
         }
         $baseUrl = rtrim($baseUrl, '/');
-        $this->guard->check($webhookUrl = self::webhook($baseUrl));
+        ModuleAddress::options($webhookUrl = self::webhook($baseUrl));
         $known->forceFill(['base_url' => $baseUrl, 'webhook_url' => $webhookUrl]);
 
         return $this->refresh($known);
@@ -62,7 +61,7 @@ final class ModuleDirectory
         }
         $baseUrl = rtrim($baseUrl, '/');
         $webhookUrl ??= self::webhook($baseUrl);
-        $this->guard->check($webhookUrl);
+        ModuleAddress::options($webhookUrl);
         $manifest = $this->fetcher->fetch($key, $baseUrl);
         $secret = self::newKey();
         $module = ConnectedModule::query()->create([
