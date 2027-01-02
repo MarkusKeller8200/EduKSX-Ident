@@ -551,6 +551,52 @@ final class TransitionHandoverTest extends TestCase
         $this->post($url, ['confirmed' => true])->assertSessionHas('error');
     }
 
+    public function test_renewal_shows_the_mark_informs_and_checks_like_the_confirmation(): void
+    {
+        config(['ident.portal.mail' => true, 'mail.default' => 'smtp', 'mail.from.address' => 'ident@schule.example.ch']);
+        Mail::fake();
+        $this->gina->forceFill(['email' => 'gina@schule.example'])->save();
+        $this->redeemed();
+        $this->confirm($this->openPage([$this->byCode()]))->assertOk();
+        $assignment = RoleAssignment::query()->where('function_role', 'transition.teacher')->sole();
+        $this->travelTo(Carbon::parse('2027-04-20T10:00:00Z'));
+        $this->ident->authTime = null;
+        $this->signIn($this->anna);
+        $mark = TransitionTransfers::mark(self::T, self::CODE_ID);   // wie auf der Seite der Bestätigung und in der Registry
+        $this->page('/portal/schule/ueberpruefung', 'school/reviews', fn (AssertableInertia $p) => $p->where('guests.0.mark', $mark));
+        $url = "/portal/schule/zuweisungen/{$assignment->id}/renew";
+        $refused = function (string $why) use ($url, $assignment): void {
+            $this->post($url, ['confirmed' => true])->assertSessionHas('error', RoleAssignments::NOT_RENEWABLE);
+            $this->assertSame('2027-05-01', PortalDates::lastDay($assignment->refresh()->valid_until), $why);
+        };
+        Transition::query()->whereKey(self::T)->update(['sending_organizations' => json_encode([])]);
+        $refused('abgebende Schulgemeinde nicht mehr gemeldet');
+        Transition::query()->whereKey(self::T)->update(['sending_organizations' => json_encode([self::GEMEINDE]), 'classes' => json_encode([])]);
+        $refused('Klasse nicht mehr gemeldet');
+        Transition::query()->whereKey(self::T)->update(['classes' => json_encode([self::KLASSE])]);
+        $this->gina->forceFill(['display_name' => null])->save();
+        $refused('Konto ohne Namen');
+        $this->gina->forceFill(['display_name' => 'Gina Gast'])->save();
+        app(ModuleInstances::class)->setActive(new OperatorActor('test-op'), $this->installation(), false);
+        $refused('Registry nicht mehr angeschlossen');
+        app(ModuleInstances::class)->setActive(new OperatorActor('test-op'), $this->installation(), true);
+        // jede Fassung des Steckbriefs ist neu und später freigegeben; sonst gälte noch die vorherige
+        foreach (['Recht, das eine zweite Person verlangt' => ['sensitive' => true, 'approval' => true, 'inheritable' => false, 'delegable' => false], 'Recht ohne den Geltungsbereich' => ['scope_types' => ['organization']]] as $why => $ability) {
+            $this->travel(2)->seconds();
+            $this->manifest($ability);
+            $refused($why);
+        }
+        $this->travel(2)->seconds();
+        $this->manifest(['label' => 'Klasse im Übertritt ansehen']);
+
+        $this->post($url, ['confirmed' => true])->assertSessionHas('success');
+        $this->assertSame('2027-07-18', PortalDates::lastDay($assignment->refresh()->valid_until));
+        Mail::assertSent(PortalMessageMail::class, fn (PortalMessageMail $mail): bool => $mail->hasTo('gina@schule.example') && str_contains($mail->render(), '18.07.2027') && ! str_contains($mail->render(), $mark));
+        $details = (string) DB::table('security_events')->where('action', 'ident.portal.assignment.renewed')->sole()->details;
+        $this->assertSame('sending_school', json_decode($details, true)['inquiry'] ?? null);
+        $this->assertStringNotContainsString($mark, $details);
+    }
+
     public function test_a_member_without_a_bond_is_offered_the_renewal_too(): void
     {
         $this->redeemed();

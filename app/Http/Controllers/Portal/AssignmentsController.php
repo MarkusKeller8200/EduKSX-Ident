@@ -71,7 +71,7 @@ final class AssignmentsController extends PortalController
     private function renewed(RoleAssignment $a): string
     {
         $until = (string) PortalDates::lastDay($a->valid_until);
-        PortalMail::transitionGranted($this->context->organization(), $a->account, $this->roles->label($a->function_role, $this->context->organizationId()), $until);
+        PortalMail::transitionRenewed($this->context->organization(), $a->account, $this->roles->label($a->function_role, $this->context->organizationId()), $until);
 
         return 'Erneuert bis '.date('d.m.Y', (int) strtotime($until)).'.';
     }
@@ -135,7 +135,8 @@ final class AssignmentsController extends PortalController
         $all = $this->assignment($a);
 
         return [...array_intersect_key($all, array_flip(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired'])), 'person' => self::name($a->account),
-            'sending' => $a->sendingOrganization?->name, 'self' => $a->account_id === $this->context->account()->id];
+            // dasselbe Kennzeichen wie in der Erinnerung der Registry (UT17)
+            'mark' => $a->unbound_confirmed_at === null ? null : TransitionTransfers::markOf($a), 'sending' => $a->sendingOrganization?->name, 'self' => $a->account_id === $this->context->account()->id];
     }
 
     /**

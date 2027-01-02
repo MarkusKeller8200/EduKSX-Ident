@@ -18,7 +18,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
   verfällt mit der Einladung. Migration `2027_01_02_000200`: neue leere Spalte an `invitations`.
 - **Übertritt ohne Bindung an die abgebende Schule höchstens 90 Tage (#244, KONZEPT-IDENT UT17):** Führt Ident die abgebende Schule nicht,
   endet eine Rolle im Übertritt 90 Tage nach der Bestätigung, auch wenn ein späteres Ende gewählt war. Die Schule erneuert sie je Person
-  in der «Überprüfung», nach Rückfrage bei der abgebenden Schule. Migration `2027_01_02_000000`: neue leere Spalte an
+  in der «Überprüfung», nach Rückfrage bei der abgebenden Schule, mit denselben Prüfungen wie bei der Bestätigung und mit
+  Prüfkennzeichen. Die Person erfährt das neue Ende. Migration `2027_01_02_000000`: neue leere Spalte an
   `role_assignments`. Bestehende Zuweisungen bleiben unverändert.
 - **Liste der Schulgemeinden für die Registry (#244, KONZEPT-IDENT IA17):** Neuer Pfad `GET /api/v1/transition-organizations`, Scope
   `ident:transitions.organizations`: nur Name und Kennung der Schulgemeinden, die zugestimmt haben. Eine Admin-Person erteilt und widerruft

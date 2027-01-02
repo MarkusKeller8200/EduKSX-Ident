@@ -66,6 +66,9 @@ final class RoleAssignments
     /** Anträge ohne Entscheid verfallen nach so vielen Tagen (Hinweis H1). */
     public const REQUEST_DAYS = 90;
 
+    /** Ohne Grund, der etwas über das Konto verriete (UT14, UT17) */
+    public const NOT_RENEWABLE = 'Diese Zuweisung lässt sich nicht erneuern. Ist der Zugang weiterhin nötig, braucht es in der Registry eine neue Bestätigung.';
+
     private const NEVER_MESSAGE = 'Das Recht für den Halt bzw. die eingeschränkte Bearbeitung erhalten «org_admin» und «ict.system_admin» nie (A7, EA1).';
 
     public function __construct(private readonly OrganizationAccess $access, private readonly AccessChanges $changes, private readonly Staffing $staffing,
@@ -326,12 +329,16 @@ final class RoleAssignments
             if ($by->id === $assignment->account_id) {
                 $this->refuse('Die eigene Zuweisung erneuert niemand selbst (R32).');
             }
-            if (DB::table('account_locks')->where('account_id', $assignment->account_id)->exists()) {
-                $this->refuse('Das Konto ist gesperrt.');
-            }
-            $this->assertHolder($organization, $assignment->account, $assignment->function_role, SendingSchool::notInIdent());
             $assignment->forceFill(['valid_until' => $end, 'unbound_confirmed_at' => Carbon::now(), 'order_reference' => $order, 'operator' => $operator]);
-            $this->fail($this->ruleProblems($assignment, $assignment->account, $organization));
+            try {
+                if (DB::table('account_locks')->where('account_id', $assignment->account_id)->exists()) {
+                    $this->refuse(self::NOT_RENEWABLE);
+                }
+                $this->assertHolder($organization, $assignment->account, $assignment->function_role, SendingSchool::notInIdent());
+                $this->fail($this->ruleProblems($assignment, $assignment->account, $organization));
+            } catch (ProblemException) {
+                $this->refuse(self::NOT_RENEWABLE);
+            }
             $assignment->save();
 
             return $assignment;

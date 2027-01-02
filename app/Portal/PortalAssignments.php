@@ -3,6 +3,7 @@
 namespace App\Portal;
 
 use App\Access\RoleAssignments;
+use App\Access\TransitionTransfers;
 use App\Membership\Memberships;
 use App\Models\Account;
 use App\Models\Membership;
@@ -131,17 +132,20 @@ final class PortalAssignments
         if (! $confirmed) {
             throw new ProblemException(422, 'not_confirmed', 'Bitte zuerst bestätigen, dass die Person noch an der abgebenden Schule arbeitet.');
         }
-        $this->step($assignment, 'assignment.renewed', fn () => $this->assignments->renewUnbound($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL));
+        $this->step($assignment, 'assignment.renewed', fn () => app(TransitionTransfers::class)->renew($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL),
+            // was die Person ausdrücklich bestätigt hat, ohne Freitext (UT17)
+            ['inquiry' => $assignment->function_role === TransitionTransfers::LEAD ? 'second_channel' : 'sending_school']);
     }
 
-    private function step(RoleAssignment $assignment, string $name, callable $change): void
+    /** @param  array<string, string>  $details */
+    private function step(RoleAssignment $assignment, string $name, callable $change, array $details = []): void
     {
-        DB::transaction(function () use ($assignment, $name, $change): void {
+        DB::transaction(function () use ($assignment, $name, $change, $details): void {
             $change();
             if ($assignment->function_role === 'org_admin') {
                 $this->memberships->syncOrgRole($assignment->account_id, $assignment->organization_id, $this->context->account());
             }
-            $this->context->record($name, $this->target($assignment), ['role' => $assignment->function_role, 'account_id' => $assignment->account_id]);
+            $this->context->record($name, $this->target($assignment), ['role' => $assignment->function_role, 'account_id' => $assignment->account_id, ...$details]);
         });
     }
 

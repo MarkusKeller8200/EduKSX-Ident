@@ -119,6 +119,13 @@ final class PortalMail
         self::notify($organization, $account, 'Rolle im Übertritt', "{$organization->name} hat Ihnen die Rolle «{$role}» gegeben. Sie gilt bis {$day}, längstens bis zum Abschluss des Übertritts.");
     }
 
+    /** Rolle im Übertritt erneuert (#244, UT17): nur Schule, Rolle und neues Ende. */
+    public static function transitionRenewed(Organization $organization, ?Account $account, string $role, string $lastDay): void
+    {
+        $day = date('d.m.Y', (int) strtotime($lastDay));
+        self::notify($organization, $account, 'Rolle im Übertritt verlängert', "{$organization->name} hat Ihre Rolle «{$role}» verlängert. Sie gilt neu bis {$day}, längstens bis zum Abschluss des Übertritts.");
+    }
+
     /** Rolle im Übertritt einzeln beendet (#37, UT16), ohne Grund. */
     public static function transitionEnded(Organization $organization, ?Account $account, string $role): void
     {

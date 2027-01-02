@@ -354,8 +354,9 @@ final class TransitionGuestsTest extends TestCase
             $this->assertSame(['Emil Extern', 'Gina Gast'], $guests->keys()->sort()->values()->all());
             $gina = $guests['Gina Gast'];
             $this->assertSame([$assignment->id, 'Abgebende Lehrperson', 'Schule Rollen B', 'active'], [$gina['id'], $gina['label'], $gina['sending'], $gina['state']]);
+            $this->assertNull($gina['mark'], 'nur ohne Bindung, zum Vergleich beim Erneuern (UT17)');
             $this->assertStringContainsString('Klasse im Übertritt', $gina['scope']);
-            $this->assertEqualsCanonicalizing(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired', 'person', 'sending', 'self', 'renew'], array_keys($gina));
+            $this->assertEqualsCanonicalizing(['id', 'label', 'mark', 'state', 'scope', 'from', 'until', 'future', 'expired', 'person', 'sending', 'self', 'renew'], array_keys($gina));
             $this->assertNull($guests['Emil Extern']['sending']);
         })->assertDontSee('gast@schule.example');
         $this->page('/portal/schule/antraege', 'school/requests', fn (AssertableInertia $page) => $page->has('requests', 1)->where('requests.0.membership', null)

@@ -12,7 +12,7 @@ import type { Assignment } from '@/types';
 
 type Due = Assignment & { person: string; membership: string | null; self: boolean };
 
-type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean; /** ohne Bindung (UT17): letzter Tag nach einer Erneuerung */ renew: { until: string; lead: boolean } | null };
+type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean; /** Prüfkennzeichen, wie es die Registry zeigt (UT16) */ mark: string | null; /** ohne Bindung (UT17): letzter Tag nach einer Erneuerung */ renew: { until: string; lead: boolean } | null };
 
 type Limited = { id: string; person: string; login: string; until: string | null; self: boolean };
 
@@ -138,7 +138,7 @@ export default function Reviews({ due, members, guests, deadline }: { due: Due[]
                     title="Rollen im Übertritt"
                     panel={false}
                     columns={1}
-                    description="Diese Personen gehören in der Regel nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; danach erneuern Sie sie oder lassen sie enden."
+                    description="Diese Personen gehören in der Regel nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; vorher erneuern Sie sie oder lassen sie enden. Vergleichen Sie dabei das Prüfkennzeichen mit der Registry."
                 >
                     <TablePanel>
                         <Table scrollLabel="Tabelle der Rollen im Übertritt">
@@ -162,6 +162,11 @@ export default function Reviews({ due, members, guests, deadline }: { due: Due[]
                                             <span className="block text-sm break-words text-muted-foreground">
                                                 {item.scope}, {period(item)}
                                             </span>
+                                            {item.mark ? (
+                                                <span className="block text-sm text-muted-foreground">
+                                                    Prüfkennzeichen <span className="font-mono font-semibold text-foreground">{item.mark}</span>
+                                                </span>
+                                            ) : null}
                                         </TableCell>
                                         <TableCell>
                                             <AssignmentState item={item} />
