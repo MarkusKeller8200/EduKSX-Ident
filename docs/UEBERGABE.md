@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – EduKSX-Ident
 
-Stand: **01.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversionen für test: 0.5.0-beta.1 (28.12.2026) und 0.5.0-beta.2 mit eduksx/core 0.19.0 (01.01.2027), noch nicht ausgerollt; dort läuft bis zum Ausrollen 0.4.0-beta.12.
+Stand: **02.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am 28.12.2026, davor v0.2.0; Vorabversionen für test: 0.5.0-beta.1 (28.12.2026) und 0.5.0-beta.2 mit eduksx/core 0.19.0 (01.01.2027), noch nicht ausgerollt; dort läuft bis zum Ausrollen 0.4.0-beta.12.
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
 `docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.
 
@@ -51,6 +51,19 @@ Stand: **01.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #216 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.13.0: Manifest-Schlüssel `overview_roles`, `assignable_roles`; Schalter `IDENT_…` mit `off`/`no` gelten als aus. Offen: Werte auf test und prod vergleichen, ausrollen, danach Glossary und Registry melden |
 | #243 | 0.5.0 | Im Test | Umstieg auf eduksx/core 0.19.0: Herkunft beendeter Zuweisungen gekürzt, Protokoll der Schule mit Zweck, Protokoll der Servicekonten nach Fristen des Core, Störungsmeldung. Lokal mit echtem Zitadel und Passkey geprüft. Offen: Testliste auf test, `EDUKSX_COMMAND_CONTACT` und Reihenfolge (BETRIEB §15a), Fristen durch die Fachperson. Danach folgen die Module |
 | #250 | 0.6.0 | `triage` | Protokoll im Portal: Namen bei «Schritte des Betriebs» und Anmeldezeiten einschränken (aus der Datenschutzprüfung zu #243) |
+| #244 | 0.7.0 | Im Test | Übertritt: ohne Bindung höchstens 90 Tage mit Erneuern (UT17), Liste der Schulgemeinden für die Registry mit Zustimmung im Portal (IA17); Gegenstück EduKSX-Registry #1045, BETRIEB §14b |
+| #245 | 0.6.0 | In Arbeit | Angriffstests (C10 Nr. 5): Test je Route und ZAP-Lauf gebaut (BETRIEB §17b). Offen: Variable `ZAP_ZIEL` setzen und ersten Lauf ansehen; der KI-gestützte Lauf wartet auf die Wahl des Anbieters |
+| #246 | 0.6.0 | Im Test | Rollenübergabe aus Modulen ohne Schule beim Konto wird abgewiesen (UE5) |
+| #247 | 0.6.0 | Offen | Anmeldung mit Passkey ohne Eingabe eines Namens: nur auf test mit Zugang und erfundenen Konten prüfbar (GS13). Öffentlich keine Einzelheiten |
+| #253 | 0.7.0 | Im Test | Betrieb und Kontrolle der Plattform nie bei derselben Person (PP5, PP10); die Kontrollrolle bleibt bis PP12 gesperrt |
+| #254, #255 | 0.7.0 | Offen | Warten auf den Vertrag mit dem Mailanbieter (#192) |
+| #256 | 0.7.0 | Offen | Braucht einen Entscheid: Ident hat bewusst keinen Zugriff auf die Verwaltung des Anmeldedienstes (KONZEPT-ANMELDUNG PM4) |
+| #257 | 0.8.0 | Im Test | Rolle bei einer einzelnen Einladung vormerken (EL2) |
+| #258 | 0.8.0 | Offen | Wartet auf die Fachperson Datenschutz (EduKSX-Architektur #22, #228) |
+| #259 | 0.8.0 | Offen | Wartet auf die Erprobung mit Microsoft und Google (#63) |
+| #260 | 0.8.0 | Im Test | Zugehörigkeiten aus Einladungen enden mit dem Schuljahr, Vergleich mit einer neuen Liste (ZK9, SL4). Vor dem Ausrollen die Schulen informieren, BETRIEB §16b. Offene Teilfrage zu ZK9 (Anmeldung ohne Schulkonto) bleibt ZU PRÜFEN |
+| #261 | 0.7.0 | Offen | Nur auf test mit Zugang und echten Passkeys prüfbar |
+| #262 | 0.7.0 | Im Test | Seite «Passkey-Pflicht» im Portal der Schule (PD4, PD5); Ein- und Ausschalten bleibt beim Betrieb |
 | #218 | 0.5.0 | `triage` | Offene Belege aus 0.4.0, nur auf test prüfbar (aus #36, #132, #168, #203) |
 | #222 | 0.4.0 | Erledigt 🟢 | Einheitlicher Einstieg `docker/lokal.sh` für lokales Docker (README «Lokal in Docker»), am 26.12.2026 auf dem Entwicklungsrechner ausgerollt. Nur unter Linux mit Platzhalter-Images geprüft: `--nur-bauen` und fehlgeschlagener Build. Issue geschlossen am 26.12.2026 |
 | #150, #151, #152 | 0.4.0 | Erledigt 🟢 | Portal für Schulen: in `main` seit 23.12.2026, ab Werk aus; [Plan](plan/PLAN-150-portal-2026-12.md), BETRIEB §16. Issues geschlossen am 28.12.2026; Erprobung mit dem echten Anmeldedienst in #191 |
@@ -93,6 +106,18 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 - Löschen nur nach Rückfrage.
 
 ## Sitzungen
+
+### Sitzung 02.01.2027 – Folge-Issues aus der Architektur
+
+Auftrag: alle Issues freigeben und ausführen, die keine Dritten brauchen. Alles nur mit automatischen Tests geprüft, nichts auf test.
+
+| Punkt | Status |
+|---|---|
+| Gebaut: #244, #246, #253, #257, #260, #262 und von #245 alles ausser dem KI-gestützten Lauf | Im Test |
+| Nicht gebaut, mit Grund in der Tabelle oben: #247, #254, #255, #256, #258, #259, #261 | Offen |
+| Wahl ohne Vorgabe im Konzept: Die Art «Schulgemeinde» setzt der Betrieb (#244); die Passkey-Pflicht schaltet weiterhin nur der Betrieb ein (#262); die Grenze von 5 Personen zählt über 24 Stunden (#260); alle Zugehörigkeiten aus Einladungen ohne Edulog gelten als Schulkonto (#260) | Offen |
+| Bestehende Zugehörigkeiten aus Einladungen erhalten beim ersten Lauf ein Ende: Schulen vor dem Ausrollen informieren | Offen |
+| `ZAP_ZIEL` als Variable des Repositorys setzen, sonst läuft der Workflow «ZAP» nicht | Offen |
 
 ### Sitzung 28.12.2026 (nachts) – 0.5.0 für andere Module
 

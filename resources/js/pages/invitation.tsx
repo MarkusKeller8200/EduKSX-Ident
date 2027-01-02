@@ -8,7 +8,7 @@ import { day } from '@/lib/format';
 import { useSend } from '@/lib/send';
 
 type Props = {
-    invitation: { organization: string; expires_at: string | null; notice: { url: string | null; version: string } } | null;
+    invitation: { organization: string; expires_at: string | null; role: string | null; notice: { url: string | null; version: string } } | null;
     identity: { name: string | null; email: string | null } | null;
 };
 
@@ -73,6 +73,7 @@ export default function Invitation({ invitation, identity }: Props) {
                                     <dd className="wrap-anywhere">{identity.email}</dd>
                                 </dl>
                                 <p className="text-sm">Mit dem Annehmen entsteht Ihr Konto bei EduKSX-Ident. Gespeichert werden Name, E-Mail-Adresse und Ihre Zugehörigkeit zur Schule.</p>
+                                {invitation.role ? <p className="text-sm">Die Schule hat für Sie die Rolle «{invitation.role}» vorgesehen. Sie gilt erst, wenn Ihre Zugehörigkeit bestätigt ist.</p> : null}
                                 {notice}
                                 <Checkbox label="Ich habe den Datenschutzhinweis gelesen." checked={read} onChange={(e) => setRead(e.target.checked)} />
                                 <Button size="lg" disabled={!read} loading={busy} onClick={() => void send('/portal/einladung/annehmen', { notice: read, version: invitation.notice.version })}>

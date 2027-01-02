@@ -6,6 +6,7 @@ use App\Access\AssignmentReview;
 use App\Access\RoleAssignments;
 use App\Access\TransitionGuests;
 use App\Access\TransitionTransfers;
+use App\Membership\MembershipTerms;
 use App\Models\AccessConfiguration;
 use App\Models\Membership;
 use App\Models\RoleAssignment;
@@ -104,6 +105,8 @@ final class AssignmentsController extends PortalController
         return Inertia::render('school/reviews', [
             'due' => $due->map(fn (RoleAssignment $a): array => [...$this->assignment($a), 'person' => self::name($a->account), 'membership' => $members[$a->account_id] ?? null,
                 'self' => $a->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
+            'members' => MembershipTerms::due($id)->with('account')->get()->map(fn (Membership $m): array => ['id' => $m->id, 'person' => self::name($m->account), 'login' => self::login($m->account),
+                'until' => PortalDates::lastDay($m->valid_until), 'self' => $m->account_id === $this->context->account()->id])->sortBy('person')->values()->all(),
             'guests' => array_map(fn (RoleAssignment $a): array => [...$this->guest($a), 'renew' => $this->renewable($a, $assignments)], $guests->open($id)),
             'deadline' => PortalDates::lastDay($cycle->deadline),
         ]);

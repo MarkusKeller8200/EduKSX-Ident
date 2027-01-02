@@ -9,6 +9,7 @@ use App\Models\AccessProposal;
 use App\Models\Invitation;
 use App\Models\LoginServiceClient;
 use App\Models\Membership;
+use App\Models\MembershipRemoval;
 use App\Models\ModuleAssignment;
 use App\Models\ModuleInstance;
 use App\Models\Organization;
@@ -117,6 +118,10 @@ final class RouteMatrixTest extends TestCase
 
         'GET portal/schule' => ['school'],
         'GET portal/schule/antraege' => ['school', AccessAdministration::APPROVALS_REVIEW],
+        'GET portal/schule/austritte' => ['school', AccessAdministration::ASSIGNMENTS_REVOKE],
+        'POST portal/schule/austritte' => ['school', AccessAdministration::ASSIGNMENTS_REVOKE],
+        'POST portal/schule/austritte/entziehen' => ['school', AccessAdministration::ASSIGNMENTS_REVOKE],
+        'POST portal/schule/austritte/{removal}/{action}' => ['school', AccessAdministration::ASSIGNMENTS_REVOKE],
         'GET portal/schule/betrieb' => ['school', AccessAdministration::ASSIGNMENTS_READ],
         'GET portal/schule/einladungen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'POST portal/schule/einladungen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
@@ -137,6 +142,7 @@ final class RouteMatrixTest extends TestCase
         'POST portal/schule/personen/{membership}/ablehnen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'POST portal/schule/personen/{membership}/bestaetigen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'POST portal/schule/personen/{membership}/entziehen' => ['school', AccessAdministration::ASSIGNMENTS_REVOKE],
+        'POST portal/schule/personen/{membership}/verlaengern' => ['school', AccessAdministration::REVIEWS_MANAGE],
         'POST portal/schule/personen/{membership}/rollen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'GET portal/schule/protokoll' => ['school', AccessAdministration::AUDIT_READ],
         'POST portal/schule/protokoll/zweck' => ['school', AccessAdministration::AUDIT_READ],
@@ -310,7 +316,7 @@ final class RouteMatrixTest extends TestCase
         }
         $this->signIn($this->anna);
         $before = array_map(fn (object $row): array => $row->refresh()->getAttributes(), $rows);
-        $name = preg_match('/\{(membership|assignment|configuration|invitation|proposal|id|role|claim)\}/', $key, $m) === 1 ? $m[1] : null;
+        $name = preg_match('/\{(membership|assignment|configuration|invitation|proposal|removal|id|role|claim)\}/', $key, $m) === 1 ? $m[1] : null;
         $response = $this->send($key, ['rows' => $rows, 'organization' => $this->schuleB]);
         if ($name === 'claim' || $key === 'POST portal/schule-waehlen') {
             $response->assertRedirect()->assertSessionHas('error');
@@ -391,6 +397,7 @@ final class RouteMatrixTest extends TestCase
                 'requested_by' => $person->id, 'order_reference' => 'SCH-2027-1', 'operator' => 'test-op']),
             'invitation' => $make(Invitation::class, ['organization_id' => $organization->id, 'email' => 'neu@schule.example', 'email_hash' => str_repeat('a', 64), 'token_hash' => str_repeat('b', 64),
                 'state' => Invitation::OPEN, 'notice_version' => '2026-12', 'expires_at' => now()->addDay()]),
+            'removal' => $make(MembershipRemoval::class, ['organization_id' => $organization->id, 'state' => MembershipRemoval::REQUESTED, 'membership_ids' => [], 'people' => 6]),
             'proposal' => $make(AccessProposal::class, [...$at, ...$module, 'role' => 'reader', 'state' => AccessProposal::OPEN, 'expires_at' => now()->addDay()]),
             'zuweisung' => $make(ModuleAssignment::class, [...$at, ...$module, 'role' => 'reader', 'state' => 'requested', 'token_id' => self::ID, 'valid_until' => now()->addMonth()]),
             'role' => $make(OrganizationRole::class, ['organization_id' => $organization->id, 'role_key' => 'org.fremde-rolle', 'parent' => 'pedagogy.teacher', 'name' => 'Fremde Rolle', 'order_reference' => 'SCH-2027-1', 'operator' => 'test-op']),

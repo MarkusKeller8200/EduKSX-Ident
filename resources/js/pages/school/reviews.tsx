@@ -14,11 +14,13 @@ type Due = Assignment & { person: string; membership: string | null; self: boole
 
 type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean; /** ohne Bindung (UT17): letzter Tag nach einer Erneuerung */ renew: { until: string; lead: boolean } | null };
 
-export default function Reviews({ due, guests, deadline }: { due: Due[]; guests: Guest[]; deadline: string | null }) {
+type Limited = { id: string; person: string; login: string; until: string | null; self: boolean };
+
+export default function Reviews({ due, members, guests, deadline }: { due: Due[]; /** befristete Zugehörigkeiten, die mit dem Schuljahr enden */ members: Limited[]; guests: Guest[]; deadline: string | null }) {
     const { may } = useRights();
 
     return (
-        <Layout title="Überprüfung" changes={due.length > 0}>
+        <Layout title="Überprüfung" changes={due.length > 0 || members.length > 0}>
             <PageBand title="Überprüfung">
                 Einmal im Jahr, zum Schuljahreswechsel, bestätigen Sie jede Rolle oder entziehen sie. Frist in diesem Schuljahr: {day(deadline)}. Was danach nicht bestätigt ist, wird ausgesetzt.
             </PageBand>
@@ -88,6 +90,49 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                     </TablePanel>
                 </>
             )}
+            {members.length > 0 ? (
+                <PageSection
+                    title="Befristete Zugehörigkeiten"
+                    panel={false}
+                    columns={1}
+                    description="Diese Personen kamen über eine Einladung. Von einem Austritt erfährt Ident nichts: Ohne Ihre Bestätigung endet die Zugehörigkeit am angegebenen Tag, mit allen Rollen."
+                >
+                    <TablePanel>
+                        <Table scrollLabel="Tabelle der befristeten Zugehörigkeiten">
+                            <TableCaption className="sr-only">Befristete Zugehörigkeiten zum Bestätigen</TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Person</TableHead>
+                                    <TableHead>Endet nach dem</TableHead>
+                                    <TableHead>Schritt</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {members.map((item) => (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="min-w-40">
+                                            <Link href={`/portal/schule/personen/${item.id}`} className={`font-medium underline underline-offset-4 ${FOCUS_RING}`}>
+                                                {item.person}
+                                            </Link>
+                                            <span className="block text-sm text-muted-foreground">{item.login}</span>
+                                        </TableCell>
+                                        <TableCell>{day(item.until)}</TableCell>
+                                        <TableCell>
+                                            {item.self ? (
+                                                <span className="text-sm text-muted-foreground">Bestätigt eine andere Person</span>
+                                            ) : (
+                                                <StepButton size="sm" url={`/portal/schule/personen/${item.id}/verlaengern`} about={item.person}>
+                                                    Arbeitet noch hier
+                                                </StepButton>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TablePanel>
+                </PageSection>
+            ) : null}
             {guests.length > 0 ? (
                 <PageSection
                     title="Übertritt: Personen anderer Schulen"

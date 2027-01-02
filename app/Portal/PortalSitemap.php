@@ -49,6 +49,7 @@ final class PortalSitemap
                 $page('portal.school', 'Übersicht', 'overview', 'Was zu tun ist, auf einen Blick.'),
                 $page('portal.people', 'Personen', 'people', 'Zugehörigkeiten bestätigen, Rollen vergeben und entziehen.', AccessAdministration::ASSIGNMENTS_READ),
                 $page('portal.invitations', 'Einladungen', 'invitations', 'Neue Personen einladen.', AccessAdministration::ASSIGNMENTS_CREATE),
+                $page('portal.members-list', 'Austritte', 'people', 'Mit einer neuen Liste vergleichen, wer noch zur Schule gehört.', AccessAdministration::ASSIGNMENTS_REVOKE),
                 $page('portal.requests', 'Anträge', 'requests', 'Anträge als zweite Person genehmigen oder ablehnen.', AccessAdministration::APPROVALS_REVIEW),
                 $page('portal.proposals', 'Vorschläge', 'proposals', 'Bisherige Rollen aus einem Modul übernehmen oder ablehnen.', AccessAdministration::ASSIGNMENTS_CREATE),
                 $page('portal.module-roles', 'Rollen im Modul', 'module-roles', 'Rollen, die in einem Modul vergeben oder ausgesetzt sind.', AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW),

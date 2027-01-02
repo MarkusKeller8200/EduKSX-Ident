@@ -78,14 +78,15 @@ class AppServiceProvider extends ServiceProvider
                 'alias_normalized' => DataClass::Public] + $timestamps,
             'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
                 'edulog_tech_id' => DataClass::Personal, 'display_name' => DataClass::Personal,
-                'email' => DataClass::Personal, 'unassigned_since' => $i, 'lock_version' => $i] + $timestamps,
+                'email' => DataClass::Personal, 'email_confirmed_at' => $i, 'unassigned_since' => $i, 'lock_version' => $i] + $timestamps,
             // Einladungen (#152, EL8): Adresse verschlüsselt, Hash mit Schlüssel; beides leer, sobald die Einladung endet (EL9)
             'invitations' => ['id' => $i, 'organization_id' => $i, 'email' => DataClass::Personal, 'email_hash' => DataClass::Personal, 'token_hash' => DataClass::Secret,
-                'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
+                'state' => $i, 'invited_by' => $i, 'by_operator' => $i, 'accepted_by' => $i, 'notice_version' => $i, 'address_match' => $i, 'noted_role' => $i, 'expires_at' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'memberships' => ['id' => $i, 'account_id' => $i, 'organization_id' => $i, 'status' => $i,
-                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'lock_version' => $i,
+                'org_role' => $i, 'source' => $i, 'decided_by' => $i, 'decided_at' => $i, 'confirmed_at' => $i, 'admin_since' => $i, 'valid_until' => $i, 'lock_version' => $i,
                 // keine Spalte: Modulrollen vorher/nachher als ein Eintrag in der Historie (#13)
                 'module_roles' => $i] + $timestamps,
+            'membership_removals' => ['id' => $i, 'organization_id' => $i, 'state' => $i, 'membership_ids' => $i, 'people' => $i, 'requested_by' => $i, 'decided_by' => $i, 'decided_at' => $i, 'lock_version' => $i] + $timestamps,
             'module_roles' => ['id' => $i, 'membership_id' => $i, 'module' => $i, 'role' => $i] + $timestamps,
             // Wiederholschutz (#54): nur Prüfwert, Ziel und Ablauf, keine Inhalte
             'signed_callbacks' => ['fingerprint' => $i, 'target' => $i, 'expires_at' => $i],

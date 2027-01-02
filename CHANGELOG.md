@@ -7,6 +7,15 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Austritte erkennen (#260, KONZEPT-IDENT ZK9, SL4):** Zugehörigkeiten aus Einladungen ohne Edulog enden mit dem Schuljahr (31. Juli), ausser
+  die Schule bestätigt sie ab dem 1. Juni in der «Überprüfung». **Gilt auch für bestehende:** Der erste Lauf befristet sie. Die letzte
+  Admin-Person bleibt und wird gemeldet. Unter «Austritte» vergleicht die Schule eine neue Liste mit ihren Personen; entzogen wird nur
+  nach Bestätigung, bei mehr als 5 Personen in 24 Stunden mit zweiter Person. Die Liste wird nicht gespeichert. Neuer Befehl
+  `ident:membership-terms`, alle fünf Minuten. Migration `2027_01_02_000300`: neue leere Spalten an `memberships` und `accounts`,
+  Tabelle `membership_removals`.
+- **Rolle bei der Einladung vormerken (#257, KONZEPT-IDENT EL2):** Bei einer einzelnen Einladung lässt sich eine Rolle mitgeben, die weder
+  privilegiert noch sensibel ist und keine zweite Person verlangt. Sie gilt erst nach der Annahme und der bestätigten Zugehörigkeit und
+  verfällt mit der Einladung. Migration `2027_01_02_000200`: neue leere Spalte an `invitations`.
 - **Übertritt ohne Bindung an die abgebende Schule höchstens 90 Tage (#244, KONZEPT-IDENT UT17):** Führt Ident die abgebende Schule nicht,
   endet eine Rolle im Übertritt 90 Tage nach der Bestätigung, auch wenn ein späteres Ende gewählt war. Die Schule erneuert sie je Person
   in der «Überprüfung», nach Rückfrage bei der abgebenden Schule. Migration `2027_01_02_000000`: neue leere Spalte an

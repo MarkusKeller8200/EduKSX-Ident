@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $edulog_tech_id
  * @property ?string $display_name
  * @property ?string $email
+ * @property ?Carbon $email_confirmed_at Der Anbieter hat genau die gespeicherte Adresse bestätigt (#260)
  * @property ?Carbon $unassigned_since abgelehnter Vorschlag, keine Zugehörigkeit (#150)
  */
 class Account extends Model
@@ -25,6 +26,11 @@ class Account extends Model
     use HasUuids, OptimisticLocking;
 
     protected $guarded = ['id', 'lock_version'];
+
+    protected function casts(): array
+    {
+        return ['email_confirmed_at' => 'datetime'];
+    }
 
     /** @return HasMany<Membership, $this> */
     public function memberships(): HasMany

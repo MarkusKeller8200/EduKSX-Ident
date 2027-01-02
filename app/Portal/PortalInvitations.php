@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\RoleAssignment;
 use EduKSX\Core\Access\AccessAdministration;
 use EduKSX\Core\Data\Actor;
 use EduKSX\Core\Federation\ProviderLogin;
@@ -33,26 +34,35 @@ final class PortalInvitations
 
     private const IDENTITY = 'portal_invitation_identity';
 
-    public function __construct(private readonly PortalContext $context, private readonly Memberships $memberships, private readonly RoleAssignments $assignments) {}
+    public function __construct(private readonly PortalContext $context, private readonly Memberships $memberships, private readonly RoleAssignments $assignments,
+        private readonly PortalRoles $roles, private readonly PortalRights $rights) {}
 
     /**
      * Einladungen aussprechen; der Klartext des Links steht nur in dieser Antwort.
      *
      * @param  list<string>  $addresses
+     * @param  ?string  $role  vorgemerkte Funktionsrolle, nur bei einer einzelnen Adresse (#257, EL2, SL1)
      * @return array{created: list<array{id: string, email: string, link: string}>, skipped: list<array{email: string, reason: string}>}
      */
-    public function invite(array $addresses): array
+    public function invite(array $addresses, ?string $role = null): array
     {
         if (! $this->context->can(AccessAdministration::ASSIGNMENTS_CREATE)) {
             throw new ProblemException(403, 'portal_missing_right', 'Für diesen Schritt fehlt Ihnen das Recht.');
         }
         $organization = $this->context->organization();
+        $addresses = array_values(array_unique(array_filter(array_map(fn (string $a): string => mb_strtolower(trim($a)), $addresses), fn (string $a): bool => $a !== '')));
+        if ($role !== null && count($addresses) !== 1) {
+            throw new ProblemException(422, 'role_for_list', 'Eine Rolle lässt sich nur bei einer einzelnen Einladung vormerken, nicht für eine Liste.');
+        }
+        if ($role !== null && ! $this->roles->isNotable($role, (string) $organization->id)) {
+            throw new ProblemException(422, 'role_not_notable', 'Diese Rolle lässt sich nicht vormerken. Bitte nach der Annahme unter «Personen» vergeben oder beantragen.');
+        }
         $version = (string) $organization->privacy_notice_version;
         if ($version === '') {
             throw new ProblemException(409, 'notice_missing', 'Für Ihre Schule ist noch kein Datenschutzhinweis hinterlegt. Ohne ihn sind keine Einladungen möglich.');
         }
 
-        return DB::transaction(function () use ($addresses, $organization): array {
+        return DB::transaction(function () use ($addresses, $organization, $role): array {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->first();   // Obergrenze auch bei zwei Admins gleichzeitig
             foreach (Invitation::query()->where('organization_id', $organization->id)->where('state', Invitation::OPEN)->where('expires_at', '<=', Carbon::now())->lockForUpdate()->get() as $old) {
                 self::expire($old);   // sonst sperrt eine abgelaufene ihre Adresse bis zum stündlichen Lauf
@@ -63,7 +73,7 @@ final class PortalInvitations
                 ->map(fn (Membership $m): string => mb_strtolower((string) $m->account?->email))->filter()->flip();
             $created = [];
             $skipped = [];
-            foreach (array_values(array_unique(array_filter(array_map(fn (string $a): string => mb_strtolower(trim($a)), $addresses), fn (string $a): bool => $a !== ''))) as $email) {
+            foreach ($addresses as $email) {
                 $reason = match (true) {
                     strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false => 'Keine gültige E-Mail-Adresse.',
                     isset($members[$email]) => 'Gehört schon zu Ihrer Schule.',
@@ -76,8 +86,8 @@ final class PortalInvitations
 
                     continue;
                 }
-                [$invitation, $link] = self::issue($organization, $email, ['invited_by' => $this->context->account()->id]);
-                $this->context->record('invitation.created', ['type' => 'invitation', 'id' => (string) $invitation->id], ['staff_declared' => true]);
+                [$invitation, $link] = self::issue($organization, $email, ['invited_by' => $this->context->account()->id, 'noted_role' => $role]);
+                $this->context->record('invitation.created', ['type' => 'invitation', 'id' => (string) $invitation->id], ['staff_declared' => true] + ($role === null ? [] : ['role' => $role]));
                 $created[] = ['id' => (string) $invitation->id, 'email' => $email, 'link' => $link];
             }
 
@@ -131,7 +141,7 @@ final class PortalInvitations
     }
 
     /**
-     * @param  array{invited_by?: string, by_operator?: bool}  $by
+     * @param  array{invited_by?: string, by_operator?: bool, noted_role?: ?string}  $by
      * @return array{0: Invitation, 1: string} Einladung und Link; der Klartext steht nur hier
      */
     private static function issue(Organization $organization, string $email, array $by): array
@@ -255,6 +265,10 @@ final class PortalInvitations
                 throw new ProblemException(403, 'invitation_refused', 'Mit diesem Konto lässt sich die Einladung nicht annehmen. Bitte bei der Schule melden.');
             }
             $account ??= Account::query()->create(['issuer' => $identity['issuer'], 'subject' => $identity['subject'], 'display_name' => $identity['name'], 'email' => $identity['email']]);
+            // nur das Merkmal zur gespeicherten Adresse, für den Vergleich mit einer neuen Liste (#260)
+            if (mb_strtolower((string) $account->email) === mb_strtolower((string) $identity['email']) && ($account->email_confirmed_at !== null) !== $identity['verified']) {
+                $account->update(['email_confirmed_at' => $identity['verified'] ? now() : null]);
+            }
             $membership = Membership::query()->where('account_id', $account->id)->where('organization_id', $current->organization_id)->lockForUpdate()->first();
             if ($membership !== null && $membership->status === Membership::REJECTED) {
                 $membership->update(['status' => Membership::PROPOSED, 'org_role' => 'member', 'source' => 'invitation']);
@@ -275,11 +289,52 @@ final class PortalInvitations
             }
             $current->forceFill(['notice_version' => $notice, 'address_match' => $match]);
             self::end($current, Invitation::ACCEPTED, $account);
+            if ($trusted && $membership->status === Membership::CONFIRMED && $inviter !== null) {
+                $this->grantNoted($current, $account, $inviter);
+            }
             SecurityLog::step('ident.portal.invitation.accepted', ['type' => 'invitation', 'id' => (string) $current->id], 'ok', (string) $current->organization_id,
                 ['membership_id' => $membership->id, 'confirmed' => $membership->status === Membership::CONFIRMED, 'notice_version' => $notice, 'address' => $match], null, new Actor('person', (string) $account->id));
 
             return ['account' => $account, 'confirmed' => $membership->status === Membership::CONFIRMED];
         });
+    }
+
+    /**
+     * Vorgemerkte Rolle nach der Annahme vergeben (#257, EL2), im Namen der einladenden Person und nur, wenn sie das jetzt noch darf.
+     * Ist die Rolle inzwischen heikler geworden, entsteht ein Antrag. Geht es nicht, bleibt der Vermerk, und die Schule entscheidet.
+     */
+    private function grantNoted(Invitation $invitation, Account $account, Account $inviter): void
+    {
+        $organization = $invitation->organization;
+        $role = $invitation->noted_role;
+        if ($role === null || $inviter->id === $account->id || ! in_array(AccessAdministration::ASSIGNMENTS_CREATE, $this->rights->of($inviter, $organization), true)
+            || ! $this->roles->offered($role, (string) $organization->id) || self::holds($account, $role, (string) $organization->id)) {
+            return;
+        }
+        try {
+            $assignment = $this->assignments->request($organization, $account, $role, ['organization' => (string) $organization->id], PortalDates::from(null), null, null, $inviter,
+                PortalContext::reference(), PortalOperators::SCHOOL, ! $this->roles->isNotable($role, (string) $organization->id));
+        } catch (ProblemException) {
+            return;
+        }
+        $invitation->forceFill(['noted_role' => null])->save();
+        SecurityLog::step($assignment->state === RoleAssignment::REQUESTED ? 'ident.portal.assignment.requested' : 'ident.portal.assignment.granted', ['type' => 'assignment', 'id' => (string) $assignment->id], 'ok',
+            (string) $organization->id, ['role' => $role, 'account_id' => $account->id, 'scopes' => ['organization'], 'invitation_id' => $invitation->id], null, new Actor('admin', (string) $inviter->id));
+    }
+
+    /** Angenommene Einladung dieser Person, deren vorgemerkte Rolle noch nicht vergeben ist */
+    public static function noted(string $organizationId, string $accountId): ?Invitation
+    {
+        $invitation = Invitation::query()->where('organization_id', $organizationId)->where('accepted_by', $accountId)->where('state', Invitation::ACCEPTED)->latest('decided_at')->first();
+
+        return $invitation?->noted_role === null || self::holds($accountId, $invitation->noted_role, $organizationId) ? null : $invitation;
+    }
+
+    private static function holds(Account|string $account, string $role, string $organizationId): bool
+    {
+        return RoleAssignment::query()->where('organization_id', $organizationId)->where('account_id', $account instanceof Account ? $account->id : $account)->where('function_role', $role)
+            ->whereIn('state', [RoleAssignment::REQUESTED, RoleAssignment::ACTIVE, RoleAssignment::SUSPENDED])
+            ->where(fn (Builder $q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', Carbon::now()))->exists();
     }
 
     /**
@@ -317,7 +372,9 @@ final class PortalInvitations
 
     private static function end(Invitation $invitation, string $state, ?Account $account = null): void
     {
-        $invitation->forceFill(['state' => $state, 'decided_at' => Carbon::now(), 'accepted_by' => $account?->id, 'email' => null, 'email_hash' => null, 'token_hash' => null])->save();
+        $invitation->forceFill(['state' => $state, 'decided_at' => Carbon::now(), 'accepted_by' => $account?->id, 'email' => null, 'email_hash' => null, 'token_hash' => null,
+            // ohne Annahme verfällt auch die vorgemerkte Rolle (#257)
+            'noted_role' => $state === Invitation::ACCEPTED ? $invitation->noted_role : null])->save();
     }
 
     private static function hash(Organization $organization, string $email): string

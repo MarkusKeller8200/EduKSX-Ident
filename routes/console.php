@@ -68,6 +68,9 @@ Schedule::command('ident:passkey', ['read', '--operator=planer'])->everyFifteenM
 Schedule::command('ident:passkey', ['expire', '--operator=planer'])->hourlyAt(20)->when($applied)->name('ident-passkey-expire')->withoutOverlapping()->onOneServer();
 Schedule::command('ident:passkey', ['report', '--operator=planer'])->timezone('Europe/Zurich')->dailyAt('06:30')->when($applied)->name('ident-passkey-report')->onOneServer();
 
+// Befristete Zugehörigkeiten (#260, ZK9): Abgelaufenes endet am festgelegten Tag, auf fünf Minuten genau
+Schedule::command('ident:membership-terms', ['--operator=planer'])->everyFiveMinutes()->when($applied)->name('ident-membership-terms')->withoutOverlapping()->onOneServer();
+
 // Einladungen aus dem Portal (#152, EL9): stündlich, damit Adressen abgelaufener Einladungen nicht liegen bleiben
 Schedule::command('ident:invitation', ['maintain'])->hourlyAt(40)->when($applied)->name('ident-invitations')->withoutOverlapping()->onOneServer();
 

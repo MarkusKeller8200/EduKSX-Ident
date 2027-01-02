@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $accepted_by
  * @property string $notice_version
  * @property ?string $address_match
+ * @property ?string $noted_role vorgemerkte Funktionsrolle (#257, EL2); leer, sobald sie vergeben ist oder die Einladung ohne Annahme endet
  * @property Carbon $expires_at
  * @property ?Carbon $decided_at
  * @property-read Organization $organization

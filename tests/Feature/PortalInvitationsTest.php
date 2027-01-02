@@ -6,6 +6,8 @@ use App\Mail\PortalMessageMail;
 use App\Models\Account;
 use App\Models\Invitation;
 use App\Models\Membership;
+use App\Models\RoleAssignment;
+use App\Portal\PortalInvitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -142,6 +144,85 @@ class PortalInvitationsTest extends TestCase
             $this->login($subject);
             $this->post('/portal/einladung/annehmen', ['notice' => true, 'version' => '2026-12'])->assertSessionHas('success');
             $this->assertSame($status, Membership::query()->whereHas('account', fn ($q) => $q->where('subject', $subject))->sole()->status);
+            $this->assertSame($verified, Account::query()->where('subject', $subject)->sole()->email_confirmed_at !== null);   // #260
+        }
+    }
+
+    /** EL2 (#257): Die vorgemerkte Rolle gilt erst nach Annahme und Bestätigung. */
+    public function test_a_noted_role_waits_for_acceptance_and_confirmation(): void
+    {
+        $token = $this->invited('neu@schule.example', 'pedagogy.teacher');
+        $this->assertSame(0, RoleAssignment::query()->where('function_role', 'pedagogy.teacher')->count());
+        $account = $this->acceptAs($token, 'neu', 'neu@schule.example', 'Lehrperson');
+        $this->assertSame(0, $account->hasMany(RoleAssignment::class)->count());
+
+        $member = Membership::query()->where('account_id', $account->id)->sole();
+        $this->signIn($this->beat);
+        $this->page("/portal/schule/personen/{$member->id}", 'school/person', fn (AssertableInertia $p) => $p->where('noted', 'Lehrperson'));
+        $this->post("/portal/schule/personen/{$member->id}/bestaetigen", ['staff' => true, 'noted' => true])->assertSessionHas('success');
+        $given = RoleAssignment::query()->where('account_id', $account->id)->sole();
+        $this->assertSame(['pedagogy.teacher', RoleAssignment::ACTIVE, $this->beat->id], [$given->function_role, $given->state, $given->requested_by]);
+        $this->page("/portal/schule/personen/{$member->id}", 'school/person', fn (AssertableInertia $p) => $p->where('noted', null));
+        $this->assertNull(Invitation::query()->sole()->noted_role);
+    }
+
+    public function test_a_noted_role_with_a_trusted_address(): void
+    {
+        config(['ident.portal.trust_verified_email' => true]);
+        $account = $this->acceptAs($this->invited('neu@schule.example', 'pedagogy.teacher'), 'neu', 'neu@schule.example');
+        $given = RoleAssignment::query()->where('account_id', $account->id)->sole();
+        $this->assertSame([RoleAssignment::ACTIVE, $this->anna->id], [$given->state, $given->requested_by]);
+        $this->assertTrue($this->audited('ident.portal.assignment.granted'));
+
+        // andere Adresse: nichts entsteht ohne die Schule
+        $other = $this->acceptAs($this->invited('zwei@schule.example', 'pedagogy.teacher'), 'zwei', 'andere@schule.example');
+        $this->assertSame(0, RoleAssignment::query()->where('account_id', $other->id)->count());
+
+        // die einladende Person darf inzwischen nicht mehr vergeben: der Vermerk bleibt für die Schule
+        $token = $this->invited('drei@schule.example', 'pedagogy.teacher');
+        DB::table('account_locks')->insert(['account_id' => $this->anna->id, 'cause' => 'locked', 'created_at' => now()]);
+        $third = $this->acceptAs($token, 'drei', 'drei@schule.example');
+        $this->assertSame(0, RoleAssignment::query()->where('account_id', $third->id)->count());
+        $this->assertSame('pedagogy.teacher', PortalInvitations::noted((string) $this->schuleA->id, $third->id)?->noted_role);
+    }
+
+    public function test_a_role_that_became_sensitive_turns_into_a_request(): void
+    {
+        config(['ident.portal.trust_verified_email' => true]);
+        $token = $this->invited('neu@schule.example', 'pedagogy.teacher');
+        Invitation::query()->update(['noted_role' => 'administration.clerk']);   // wie nach einer geänderten Zuordnung
+        $account = $this->acceptAs($token, 'neu', 'neu@schule.example');
+        $this->assertSame(RoleAssignment::REQUESTED, RoleAssignment::query()->where('account_id', $account->id)->sole()->state);
+    }
+
+    public function test_which_roles_can_be_noted_and_that_they_lapse(): void
+    {
+        $this->signIn($this->anna);
+        $offered = array_column($this->get('/portal/schule/einladungen')->inertiaProps('roles'), 'key');
+        $this->assertContains('pedagogy.teacher', $offered);
+        foreach (['org_admin', 'administration.clerk', 'governance.auditor', 'external.therapist', 'pedagogy.intern', 'transition.teacher', 'gibt.es.nicht'] as $role) {
+            $this->assertNotContains($role, $offered);
+            $this->post('/portal/schule/einladungen', ['staff' => true, 'role' => $role, 'addresses' => ['x@schule.example']])->assertRedirect()->assertSessionHas('error');
+        }
+        $this->post('/portal/schule/einladungen', ['staff' => true, 'role' => 'pedagogy.teacher', 'addresses' => ['x@schule.example', 'y@schule.example']])->assertSessionHas('error');   // SL1
+        $this->assertSame(0, Invitation::query()->count());
+
+        foreach (['withdraw', 'decline', 'expire'] as $i => $way) {
+            $token = $this->invited("p{$i}@schule.example", 'pedagogy.teacher');
+            $open = Invitation::query()->where('state', Invitation::OPEN)->sole();
+            $this->assertSame('pedagogy.teacher', $open->noted_role);
+            if ($way === 'withdraw') {
+                $this->signIn($this->anna);
+                $this->post("/portal/schule/einladungen/{$open->id}/zurueckziehen");
+            } elseif ($way === 'decline') {
+                $this->post('/portal/einladung', ['token' => $token]);
+                $this->post('/portal/einladung/ablehnen');
+            } else {
+                $this->travel(15)->days();
+                app(PortalInvitations::class)->maintain();
+            }
+            $this->assertNotSame(Invitation::OPEN, $open->refresh()->state);
+            $this->assertNull($open->noted_role);
         }
     }
 
@@ -275,9 +356,22 @@ class PortalInvitationsTest extends TestCase
         $this->assertNull($account->refresh()->unassigned_since);
     }
 
-    private function invite(string $address): string
+    private function acceptAs(string $token, string $subject, string $email, ?string $shown = null): Account
     {
-        $issued = $this->post('/portal/schule/einladungen', ['addresses' => [$address], 'staff' => true])->assertOk()->inertiaProps('issued');
+        $this->post('/portal/einladung', ['token' => $token]);
+        $this->ident->extraClaims = ['name' => 'Nora Neu', 'email' => $email, 'email_verified' => true];
+        $this->login($subject);
+        if ($shown !== null) {
+            $this->page('/portal/einladung', 'invitation', fn (AssertableInertia $p) => $p->where('invitation.role', $shown));
+        }
+        $this->post('/portal/einladung/annehmen', ['notice' => true, 'version' => '2026-12'])->assertSessionHas('success');
+
+        return Account::query()->where('subject', $subject)->sole();
+    }
+
+    private function invite(string $address, ?string $role = null): string
+    {
+        $issued = $this->post('/portal/schule/einladungen', ['addresses' => [$address], 'staff' => true, 'role' => $role])->assertOk()->inertiaProps('issued');
         $this->assertCount(1, $issued['created']);
         $this->assertStringStartsWith(route('portal.invitation').'#', $issued['created'][0]['link']);
 
@@ -285,10 +379,10 @@ class PortalInvitationsTest extends TestCase
     }
 
     /** Einladung erstellen und danach ohne Sitzung weiterfahren wie die eingeladene Person. */
-    private function invited(string $address): string
+    private function invited(string $address, ?string $role = null): string
     {
         $this->signIn($this->anna);
-        $token = $this->invite($address);
+        $token = $this->invite($address, $role);
         $this->flushSession();
 
         return $token;

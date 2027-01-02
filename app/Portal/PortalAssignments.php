@@ -22,8 +22,11 @@ final class PortalAssignments
     public function __construct(private readonly PortalContext $context, private readonly RoleAssignments $assignments,
         private readonly PortalRoles $roles, private readonly Memberships $memberships) {}
 
-    /** @param  array{role: string, scope?: ?string, scope_id?: ?string, from?: ?string, until?: ?string, basis?: ?string}  $input */
-    public function grant(Account $account, array $input): RoleAssignment
+    /**
+     * @param  bool  $secondPerson  immer als Antrag, auch wenn die Rolle sonst sofort gälte (vorgemerkte Rolle, EL2)
+     * @param  array{role: string, scope?: ?string, scope_id?: ?string, from?: ?string, until?: ?string, basis?: ?string}  $input
+     */
+    public function grant(Account $account, array $input, bool $secondPerson = false): RoleAssignment
     {
         $this->assertMay(AccessAdministration::ASSIGNMENTS_CREATE);
         $this->assertOther((string) $account->id, 'Eine Rolle für das eigene Konto vergibt eine andere Person.');
@@ -39,7 +42,7 @@ final class PortalAssignments
         $scopes = $type === 'organization' ? ['organization' => (string) $organization->id] : [$type => trim((string) ($input['scope_id'] ?? ''))];
         $basis = trim((string) ($input['basis'] ?? ''));
 
-        return DB::transaction(function () use ($organization, $account, $role, $scopes, $input, $basis): RoleAssignment {
+        return DB::transaction(function () use ($organization, $account, $role, $scopes, $input, $basis, $secondPerson): RoleAssignment {
             // gegen doppelte Vergabe durch zwei Personen gleichzeitig
             Membership::query()->where('organization_id', $organization->id)->where('account_id', $account->id)->lockForUpdate()->get();
             $from = PortalDates::from($input['from'] ?? null);
@@ -49,7 +52,7 @@ final class PortalAssignments
             }
             $assignment = $this->assignments->request($organization, $account, $role, $scopes, $from, $until,
                 $basis === '' ? null : $basis, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL,
-                $this->assignments->needsSecondPerson($role, (string) $organization->id));
+                $secondPerson || $this->assignments->needsSecondPerson($role, (string) $organization->id));
             $this->context->record($assignment->state === RoleAssignment::REQUESTED ? 'assignment.requested' : 'assignment.granted', $this->target($assignment),
                 ['role' => $role, 'account_id' => $account->id, 'scopes' => array_keys($scopes)]);
 

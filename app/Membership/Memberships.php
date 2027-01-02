@@ -16,6 +16,7 @@ use EduKSX\Core\Data\Actor;
 use EduKSX\Core\Data\DataChanges;
 use EduKSX\Core\Data\DataClasses;
 use EduKSX\Core\Problem\ProblemException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -89,6 +90,8 @@ final class Memberships
                 'org_role' => $orgRole ?? $membership->org_role,
                 'decided_by' => $by?->id,
                 'decided_at' => now(),
+                // aus einer Einladung über ein Schulkonto: bis Ende des Schuljahres, verlängert nur in der Überprüfung (#260, ZK9)
+                'valid_until' => ! MembershipTerms::limited($membership) ? null : ($wasConfirmed && $membership->valid_until !== null ? $membership->valid_until : MembershipTerms::end()),
             ]);
             [$before, $after] = $this->replaceModuleRoles($membership, $moduleRoles);
             if (! $wasConfirmed) {
@@ -98,6 +101,26 @@ final class Memberships
 
             return $membership->refresh();
         }));
+    }
+
+    /** Ende einer befristeten Zugehörigkeit setzen; die Bestätigung selbst bleibt, wie sie ist (#260). */
+    public function setEnd(Membership $membership, Carbon $end, ?Account $by): void
+    {
+        $this->decidedBy($by, fn () => $membership->update(['valid_until' => $end]));
+    }
+
+    /** Wirft, wenn dieses Konto die Zugehörigkeit nicht verwalten darf oder es die eigene ist. */
+    public function assertAdminOf(Membership $membership, Account $by): void
+    {
+        $this->assertMayDecide($membership, $by);
+    }
+
+    /** Zuweisung, mit der diese Person die letzte Admin-Person oder die letzte genehmigende Stelle ist (E48); sonst null. */
+    public function lastAuthorityOf(Membership $membership): ?RoleAssignment
+    {
+        return RoleAssignment::query()->where('organization_id', $membership->organization_id)->where('account_id', $membership->account_id)->where('state', RoleAssignment::ACTIVE)
+            ->where('valid_from', '<=', now())->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>', now()))->orderBy('id')->get()
+            ->first(fn (RoleAssignment $a): bool => $this->assignments->lastAuthority($a));
     }
 
     public function reject(Membership $membership, ?Account $by): Membership

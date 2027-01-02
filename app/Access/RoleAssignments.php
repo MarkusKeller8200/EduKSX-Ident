@@ -671,10 +671,22 @@ final class RoleAssignments
     /** Gibt die Rolle in einem Modul ein Recht mit `sensitive` oder `approval` (E37, E43)? */
     private function sensitive(string $role, string $organizationId): bool
     {
+        return $this->grants($role, $organizationId, AssignmentRules::sensitive(...));
+    }
+
+    /** Gibt die Rolle in einem Modul ein privilegiertes, besonders schützenswertes oder erweitertes Recht (MX9)? */
+    public function privileged(string $role, string $organizationId): bool
+    {
+        return $this->grants($role, $organizationId, AssignmentRules::privileged(...));
+    }
+
+    /** @param  callable(Assignment, array<array-key, mixed>): bool  $rule */
+    private function grants(string $role, string $organizationId, callable $rule): bool
+    {
+        $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
+            ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
         foreach ($this->access->all($organizationId) as $access) {
-            $probe = new Assignment('person', 'probe', '00000000-0000-7000-8000-000000000000', $role, [],
-                ['organization' => '00000000-0000-7000-8000-000000000000'], new DateTimeImmutable('@0'));
-            if (AssignmentRules::sensitive($probe, $access)) {
+            if ($rule($probe, $access)) {
                 return true;
             }
         }

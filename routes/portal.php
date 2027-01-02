@@ -7,6 +7,7 @@ use App\Http\Controllers\Portal\ImportController;
 use App\Http\Controllers\Portal\InfoController;
 use App\Http\Controllers\Portal\InvitationsController;
 use App\Http\Controllers\Portal\LoginController;
+use App\Http\Controllers\Portal\MembersListController;
 use App\Http\Controllers\Portal\ModuleRolesController;
 use App\Http\Controllers\Portal\ModulesController;
 use App\Http\Controllers\Portal\OperatorController;
@@ -130,6 +131,14 @@ Route::prefix('schule')->group(function () use ($module, $right) {
         Route::post('einladungen', [InvitationsController::class, 'store'])->name('invitations.store');
         Route::post('einladungen/{invitation}/zurueckziehen', [InvitationsController::class, 'withdraw'])->whereUuid('invitation')->name('invitations.withdraw');
     });
+    // Neue Liste vergleichen (#260, SL4); ob ein Antrag genehmigt werden darf, prüft der Controller
+    Route::middleware($right(AccessAdministration::ASSIGNMENTS_REVOKE))->group(function () {
+        Route::get('austritte', [MembersListController::class, 'index'])->name('members-list');
+        Route::post('austritte', [MembersListController::class, 'compare'])->name('members-list.compare');
+        Route::post('austritte/entziehen', [MembersListController::class, 'remove'])->name('members-list.remove');
+        Route::post('austritte/{removal}/{action}', [MembersListController::class, 'decide'])->whereUuid('removal')->whereIn('action', ['approve', 'reject'])->name('members-list.decide');
+    });
+    Route::post('personen/{membership}/verlaengern', [PeopleController::class, 'extend'])->middleware($right(AccessAdministration::REVIEWS_MANAGE))->whereUuid('membership')->name('people.extend');
     Route::post('personen/{membership}/entziehen', [PeopleController::class, 'revoke'])->middleware($right(AccessAdministration::ASSIGNMENTS_REVOKE))->whereUuid('membership')->name('people.revoke');
     // je Aktion ein anderes Recht: prüft PortalAssignments
     Route::post('zuweisungen/{assignment}/{action}', [AssignmentsController::class, 'act'])->middleware($right())->whereUuid('assignment')
