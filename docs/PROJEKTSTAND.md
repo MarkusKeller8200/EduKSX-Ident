@@ -2,6 +2,7 @@
 
 > **Nachtrag 02.01.2027 (unveröffentlicht):** Folge-Issues aus der Architektur gebaut (#244, #245 teilweise, #246, #253, #257, #260, #262), nur mit
 > automatischen Tests geprüft. Dazu eduksx/core 0.20.0 und die Prüfung der Adressen von Modulen durch den Core (#266).
+> Dazu die Anmeldeseite für die Anmeldung mit Passkey ohne Namen (#247, `anmeldung/`), nur lokal erprobt.
 > Offenes steht in [UEBERGABE.md](UEBERGABE.md).
 
 > **Nachtrag 01.01.2027:** Vorabversion 0.5.0-beta.2 für test mit eduksx/core 0.19.0 (#243); vor dem Ausrollen BETRIEB §15a.
@@ -87,6 +88,7 @@
 | Besetzung als Stufe (#102) und Halt-Recht mit Meldeaufträgen (#95) | Erledigt | 0.4.0 | KONZEPT-IDENT IA8 (Architektur PR 276), KONZEPT-ROLLEN HI4–HI6, HI12, EA6–EA8 |
 | Portal: Personen, Rollen, Import, Einladungen, Zuordnung je Modul, Protokoll, Betreiberbereich (#150–#152, #186–#190) | Erledigt (ab Werk aus), Erprobung offen (#191) | 0.4.0 | KONZEPT-IDENT §3b; [Plan](plan/PLAN-150-portal-2026-12.md) |
 | Übertritt, Teile 1 bis 4: Meldung der Registry, Ende der Zuweisungen, Anmeldung ohne Zugehörigkeit, Bestätigung im Portal, Rolle für ein einzelnes Kind (#37) | Im Test (ab Werk aus) | 0.5.0 | KONZEPT-IDENT §3d (UT12, UT14, UT16), IA11, IA13; [Plan](plan/PLAN-37-uebertritt-2026-12.md) |
+| Anmeldeseite: Passkey ohne Eingabe eines Namens (#247, `anmeldung/`) | Im Test (nur lokal) | 0.6.0 | KONZEPT-IDENT GS3, GS12, GS13 |
 | Basis-Images mit Digest und Dependabot (#119), Blueprint-Abweichungen (#60), eduksx/core 0.10 | Erledigt | 0.3.0 | [BETRIEB.md](BETRIEB.md) §15 |
 
 ## Offen bzw. geplant

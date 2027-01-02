@@ -52,6 +52,8 @@ Sicherheitsprotokoll (#77).
 seine Schulen und Module. Laravel mit Inertia, React und `@eduksx/ui`. Ab Werk aus (`IDENT_PORTAL_ENABLED`); Einrichten
 und Freischalten je Schule: [docs/BETRIEB.md](docs/BETRIEB.md) §16.
 
+Die angepasste Anmeldeseite (Passkey ohne Eingabe eines Namens, #247) liegt mit eigenem Image in [anmeldung/](anmeldung/README.md).
+
 Edulog wird je Umgebung geschaltet (`IDENT_EDULOG_ENABLED`): auf dev an, produktiv erst nach dem Go.
 
 Die Brücke läuft in zwei Instanzen an derselben Datenbank; der Proxy prüft jede über `GET /health` (nicht `/up`).

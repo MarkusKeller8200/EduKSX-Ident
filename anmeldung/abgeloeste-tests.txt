@@ -1,0 +1,37 @@
+# Tests von Zitadel v4.22.1, die das Verhalten ab Werk verlangen und mit der angepassten Anmeldeseite nicht mehr gelten:
+# eigene Meldung je Grund, Nachschlagen des Anmeldenamens, Sprung an der Seite mit dem Anmeldenamen vorbei. Siehe pruefen.mjs.
+src/app/(login)/passkey/set/page.test.tsx > passkey set page > leaves the emailed code flow to the code even if a session is in the browser
+src/lib/actions/passkeys.test.ts > registerPasskeyLink > emailed code > does not blame the code for other errors
+src/lib/actions/password-send.test.ts > sendPassword > fails closed when the user's org login settings cannot be loaded
+src/lib/actions/password-send.test.ts > sendPassword > records the failure when the context org has local auth disabled
+src/lib/actions/password-send.test.ts > sendPassword > refuses password when existing session cookie belongs to an org with local auth disabled
+src/lib/actions/password-send.test.ts > sendPassword > refuses password when no session and the user's org has local auth disabled (context org allows)
+src/lib/actions/password.test.ts > changePassword > by login name > sets the password of the user the login name resolves to
+src/lib/actions/password.test.ts > changePassword > should return specific error when user not found and ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > resetPassword > answers the same for every outcome when ignoreUnknownUsernames is true > after the same minimum time
+src/lib/actions/password.test.ts > resetPassword > should read the login settings of an organization only once
+src/lib/actions/password.test.ts > resetPassword > should return an error when sending the link fails and ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > resetPassword > should return specific error when user not found and ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > resetPassword > should still reject a login name that does not match the discovered user
+src/lib/actions/password.test.ts > resetPassword > the organization of the user hides the password reset > sends nothing and returns the not allowed error when ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > sendPassword > should return specific error when user not found and ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > sendPassword > should return specific error with lockout info when password verification fails and ignoreUnknownUsernames is false
+src/lib/actions/password.test.ts > sendPassword > should still reject a login name that does not match the discovered user
+src/lib/actions/session.test.ts > server actions resolve the session from the caller's cookie > updateOrCreateSession > binds the challenges of a new session to the request host too
+src/lib/actions/session.test.ts > server actions resolve the session from the caller's cookie > updateOrCreateSession > no session from a login name while enumeration protection applies > still creates the session when the setting is off for both
+src/lib/actions/session.test.ts > updateOrCreateSession > no cookie entry for the session > still creates the session that starts a passkey login
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — Prompt.LOGIN + loginHint requestId prefix > should pass requestId with oidc_ prefix to sendLoginname (not authRequest.id)
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should redirect to an absolute IdP URL as-is without prepending the base path (domain discovery auto-redirect)
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should render an auto-submit form when loginHint resolves to a SAML POST-binding IdP
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should resolve loginHint server-side (straight to next step) when org scope filters out all sessions
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should resolve loginHint server-side when it matches no session but an unrelated session exists (default prompt)
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should resolve loginHint server-side when there are no sessions (default prompt)
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — org-scoped session filtering > should resolve loginHint without forwarding enumeration settings (derived server-side by sendLoginname)
+src/lib/server/flow-initiation.test.ts > handleOIDCFlowInitiation — stale session cookie fallback (#12252) > should prefer login_hint over the cookie fallback when there are no live sessions
+src/lib/server/oidc.test.ts > loginWithOIDCAndSession > should not create a callback for an invalid session when re-authentication returns an error
+src/lib/server/oidc.test.ts > loginWithOIDCAndSession > should not create a callback for an invalid session when re-authentication returns undefined
+src/lib/server/oidc.test.ts > loginWithOIDCAndSession > should pass SAML data of an upstream IDP through for an invalid session
+src/lib/server/oidc.test.ts > loginWithOIDCAndSession > should redirect to re-authenticate when session is invalid
+src/lib/server/saml.test.ts > loginWithSAMLAndSession > should not create a SAML response for an invalid session when re-authentication returns an error
+src/lib/server/saml.test.ts > loginWithSAMLAndSession > should not create a SAML response for an invalid session when re-authentication returns undefined
+src/lib/server/saml.test.ts > loginWithSAMLAndSession > should redirect to re-authenticate when session is invalid

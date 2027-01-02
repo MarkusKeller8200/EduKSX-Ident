@@ -7,6 +7,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Anmeldung mit Passkey ohne Eingabe eines Namens (#247, KONZEPT-IDENT GS3, GS12, GS13):** Neuer Ordner `anmeldung/` mit der Anmeldeseite
+  des Anmeldedienstes (Login V2), angepasst für EduKSX, mit eigenem Image. «Mit Passkey anmelden» braucht keinen Namen, auch für Lernende; die
+  Gestaltung ist immer jene der Plattform. Der Anmeldedienst selbst bleibt unverändert. Nur lokal mit erfundenen Konten erprobt, auf test noch
+  nicht im Einsatz; ohne das neue Image ändert sich nichts. Bauen, Einstellungen und Betrieb: `anmeldung/README.md`.
 - **Austritte erkennen (#260, KONZEPT-IDENT ZK9, SL4):** Zugehörigkeiten aus Einladungen ohne Edulog enden mit dem Schuljahr (31. Juli), ausser
   die Schule bestätigt sie ab dem 1. Juni in der «Überprüfung». **Gilt auch für bestehende:** Der erste Lauf befristet sie. Die letzte
   Admin-Person bleibt und wird gemeldet; gibt es später eine andere, bleiben 30 Tage für die Bestätigung. Unter «Austritte» vergleicht die Schule eine neue Liste mit ihren Personen; entzogen wird nur
