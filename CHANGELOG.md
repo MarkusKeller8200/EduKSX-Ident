@@ -7,6 +7,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Übertritt ohne Bindung an die abgebende Schule höchstens 90 Tage (#244, KONZEPT-IDENT UT17):** Führt Ident die abgebende Schule nicht,
+  endet eine Rolle im Übertritt 90 Tage nach der Bestätigung, auch wenn ein späteres Ende gewählt war. Die Schule erneuert sie je Person
+  in der «Überprüfung», nach Rückfrage bei der abgebenden Schule. Migration `2027_01_02_000000`: neue leere Spalte an
+  `role_assignments`. Bestehende Zuweisungen bleiben unverändert.
+- **Liste der Schulgemeinden für die Registry (#244, KONZEPT-IDENT IA17):** Neuer Pfad `GET /api/v1/transition-organizations`, Scope
+  `ident:transitions.organizations`: nur Name und Kennung der Schulgemeinden, die zugestimmt haben. Eine Admin-Person erteilt und widerruft
+  die Zustimmung im Portal unter «Liste für den Übertritt», ab Werk aus. Die Art «Schulgemeinde» setzt der Betrieb. Migration
+  `2027_01_02_000100`: zwei neue leere Spalten an `organizations`.
 - **Passkey-Pflicht im Portal (#262, KONZEPT-ANMELDUNG PD4, PD5):** Die Schule sieht je Modul, ob es die Pflicht durchsetzt, und liest den Stand
   mit Admin-Recht neu. Ein- und Ausschalten bleibt beim Betrieb, mit der Bestätigung nach PD5. Die Seite nennt keine Personen.
 - **Trennung von Betrieb und Kontrolle der Plattform (#253, KONZEPT-ROLLEN PP5, PP10):** Wer eine Betriebsrolle hat oder in den letzten 12

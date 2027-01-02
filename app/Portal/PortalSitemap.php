@@ -3,6 +3,7 @@
 namespace App\Portal;
 
 use App\Models\AccessProposal;
+use App\Models\Organization;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,7 @@ final class PortalSitemap
                 $page('portal.roles', 'Rollen', 'roles', 'Was jede Rolle darf; eigene Rollen der Schule.', AccessAdministration::ROLES_READ),
                 $page('portal.modules', 'Module', 'modules', 'Welche Rolle in welchem Modul welche Rechte gibt.', AccessAdministration::MAPPINGS_READ),
                 $page('portal.passkeys', 'Passkey-Pflicht', 'passkeys', 'Welche Module die Pflicht durchsetzen.', AccessAdministration::MAPPINGS_READ),
+                $page('portal.transition-list', 'Liste für den Übertritt', 'schools', 'Ob andere Schulen Ihre Schulgemeinde beim Übertritt auswählen können.', AccessAdministration::ROLES_UPDATE),
                 $page('portal.import', 'Rollen importieren', 'import', 'Viele Rollen auf einmal aus einer Liste vergeben.', AccessAdministration::ASSIGNMENTS_CREATE),
                 $page('portal.roles.import', 'Eigene Rollen importieren', 'import', 'Eigene Rollen aus einer Liste erstellen.', AccessAdministration::ROLES_CREATE),
                 $page('portal.operator-steps', 'Schritte des Betriebs', 'operator', 'Was der Betrieb für Ihre Schule getan hat, mit Auftrag.', AccessAdministration::ASSIGNMENTS_READ),
@@ -98,6 +100,7 @@ final class PortalSitemap
             foreach ($area['pages'] as $page) {
                 if (($page['rights'] === [] || array_intersect($page['rights'], $context->rights()) !== []) && ! ($page['route'] === 'portal.login' && $context->known())
                     && ($page['route'] !== 'portal.module-roles' || PortalModuleRoles::used($context->organizationId()))
+                    && ($page['route'] !== 'portal.transition-list' || Organization::query()->whereKey($context->organizationId())->where('kind', Organization::MUNICIPALITY)->exists())
                     && ($page['route'] !== 'portal.proposals' || AccessProposal::pending()->where('organization_id', $context->organizationId())->exists())) {
                     $pages[] = ['href' => route($page['route'], [], false), 'label' => $page['label'], 'text' => $page['text'], 'icon' => $page['icon']];
                 }

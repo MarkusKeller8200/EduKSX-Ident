@@ -120,6 +120,17 @@ final class PortalAssignments
         $this->step($assignment, 'assignment.reviewed', fn () => $this->assignments->review($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL));
     }
 
+    /** Zuweisung im Übertritt ohne Bindung erneuern (#244, UT17); verlangt wie jeder Schritt hier den frischen Passkey. */
+    public function renew(RoleAssignment $assignment, bool $confirmed): void
+    {
+        $this->assertMay(AccessAdministration::ASSIGNMENTS_CREATE);
+        $this->assertOther($assignment->account_id);
+        if (! $confirmed) {
+            throw new ProblemException(422, 'not_confirmed', 'Bitte zuerst bestätigen, dass die Person noch an der abgebenden Schule arbeitet.');
+        }
+        $this->step($assignment, 'assignment.renewed', fn () => $this->assignments->renewUnbound($assignment, $this->context->account(), PortalContext::reference(), PortalOperators::SCHOOL));
+    }
+
     private function step(RoleAssignment $assignment, string $name, callable $change): void
     {
         DB::transaction(function () use ($assignment, $name, $change): void {

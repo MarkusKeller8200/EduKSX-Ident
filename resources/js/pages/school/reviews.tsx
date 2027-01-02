@@ -12,7 +12,7 @@ import type { Assignment } from '@/types';
 
 type Due = Assignment & { person: string; membership: string | null; self: boolean };
 
-type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean };
+type Guest = Pick<Assignment, 'id' | 'label' | 'state' | 'scope' | 'from' | 'until' | 'future' | 'expired'> & { person: string; sending: string | null; self: boolean; /** ohne Bindung (UT17): letzter Tag nach einer Erneuerung */ renew: { until: string; lead: boolean } | null };
 
 export default function Reviews({ due, guests, deadline }: { due: Due[]; guests: Guest[]; deadline: string | null }) {
     const { may } = useRights();
@@ -93,7 +93,7 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                     title="Übertritt: Personen anderer Schulen"
                     panel={false}
                     columns={1}
-                    description="Diese Personen gehören nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet spätestens am angegebenen Tag. Bestätigen müssen Sie hier nichts."
+                    description="Diese Personen gehören nicht zu Ihrer Schule. Ihre Rolle gilt nur für den Übertritt und endet am angegebenen Tag. Führt Ident die abgebende Schule nicht, gilt sie höchstens 90 Tage; danach erneuern Sie sie oder lassen sie enden."
                 >
                     <TablePanel>
                         <Table scrollLabel="Tabelle der Rollen im Übertritt">
@@ -104,7 +104,7 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                                     <TableHead>Abgebende Schule</TableHead>
                                     <TableHead>Rolle</TableHead>
                                     <TableHead>Zustand</TableHead>
-                                    {may(RIGHTS.revoke) ? <TableHead>Schritt</TableHead> : null}
+                                    {may(RIGHTS.revoke) || may(RIGHTS.assign) ? <TableHead>Schritt</TableHead> : null}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -121,19 +121,38 @@ export default function Reviews({ due, guests, deadline }: { due: Due[]; guests:
                                         <TableCell>
                                             <AssignmentState item={item} />
                                         </TableCell>
-                                        {may(RIGHTS.revoke) ? (
+                                        {may(RIGHTS.revoke) || may(RIGHTS.assign) ? (
                                             <TableCell>
-                                                {item.self || item.state === 'requested' ? null : (
-                                                    <StepButton
-                                                        size="sm"
-                                                        variant="outline"
-                                                        url={`/portal/schule/zuweisungen/${item.id}/revoke`}
-                                                        about={`${item.label}, ${item.person}`}
-                                                        confirm={{ title: `«${item.label}» entziehen?`, text: `${item.person} verliert den Zugang zum Übertritt sofort.`, label: 'Entziehen', destructive: true }}
-                                                    >
-                                                        Entziehen
-                                                    </StepButton>
-                                                )}
+                                                <div className="flex flex-wrap gap-2">
+                                                    {item.renew && !item.self && may(RIGHTS.assign) ? (
+                                                        <StepButton
+                                                            size="sm"
+                                                            url={`/portal/schule/zuweisungen/${item.id}/renew`}
+                                                            data={{ confirmed: true }}
+                                                            about={`${item.label}, ${item.person}`}
+                                                            confirm={{
+                                                                title: `Zugang von ${item.person} erneuern?`,
+                                                                text: item.renew.lead
+                                                                    ? `Die Rolle gilt dann bis ${day(item.renew.until)}. Mit «Erneuern» bestätigen Sie, dass Sie auf einem zweiten Weg, zum Beispiel am Telefon, geprüft haben, dass die Person die Leitung noch innehat.`
+                                                                    : `Die Rolle gilt dann bis ${day(item.renew.until)}. Mit «Erneuern» bestätigen Sie, dass die abgebende Schule gesagt hat, die Person arbeite noch dort. Fragen Sie nur danach und nennen Sie den Zugang nicht.`,
+                                                                label: 'Erneuern',
+                                                            }}
+                                                        >
+                                                            Erneuern
+                                                        </StepButton>
+                                                    ) : null}
+                                                    {item.self || item.state === 'requested' || !may(RIGHTS.revoke) ? null : (
+                                                        <StepButton
+                                                            size="sm"
+                                                            variant="outline"
+                                                            url={`/portal/schule/zuweisungen/${item.id}/revoke`}
+                                                            about={`${item.label}, ${item.person}`}
+                                                            confirm={{ title: `«${item.label}» entziehen?`, text: `${item.person} verliert den Zugang zum Übertritt sofort.`, label: 'Entziehen', destructive: true }}
+                                                        >
+                                                            Entziehen
+                                                        </StepButton>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         ) : null}
                                     </TableRow>

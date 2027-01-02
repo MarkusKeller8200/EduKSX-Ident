@@ -38,6 +38,9 @@ final class ModuleInstances
     /** Nur für die Registry (IA11). */
     private const REGISTRY = ['ident:transitions.report', 'ident:transitions.assign'];
 
+    /** Liest nur, erhält aber ebenfalls nur die Registry, für genau eine Organisation (IA17). */
+    public const ORGANIZATIONS = 'ident:transitions.organizations';
+
     private const WRITING_DAYS = 90;
 
     /** Bezeichnung eines Tokens nur technisch, z. B. «2027-01» (Auflage Datenschutz zur Umsetzung, 1). */
@@ -59,9 +62,9 @@ final class ModuleInstances
             if (count(array_unique($scopes)) !== 1) {
                 throw new InvalidArgumentException('Ein schreibender Scope steht allein: je Scope eine eigene Instanz (IA11).');
             }
-            if ($module->module_key !== Transitions::MODULE && array_intersect($scopes, self::REGISTRY) !== []) {
-                throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11).');
-            }
+        }
+        if ($module->module_key !== Transitions::MODULE && array_intersect($scopes, [...self::REGISTRY, self::ORGANIZATIONS]) !== []) {
+            throw new InvalidArgumentException('Diesen Scope erhält nur die Registry (IA11, IA17).');
         }
 
         return DB::transaction(function () use ($actor, $module, $name, $scopes, $organizations) {

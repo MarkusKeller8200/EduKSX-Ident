@@ -103,6 +103,8 @@ final class RouteMatrixTest extends TestCase
         'GET api/v1/transitions/{transition}/assignments' => ['service', 'ident:transitions.assign'],
         'DELETE api/v1/transitions/{transition}/assignments/{assignment}' => ['service', 'ident:transitions.assign'],
 
+        'GET api/v1/transition-organizations' => ['service', 'ident:transitions.organizations'],
+
         'GET portal' => ['person'],
         'GET portal/bestaetigen' => ['person'],
         'POST portal/schule-waehlen' => ['person'],
@@ -145,6 +147,8 @@ final class RouteMatrixTest extends TestCase
         'POST portal/schule/rollen/{role}/archivieren' => ['school', AccessAdministration::ROLES_ARCHIVE],
         'POST portal/schule/rollen/{role}/umbenennen' => ['school', AccessAdministration::ROLES_UPDATE],
         'GET portal/schule/ueberpruefung' => ['school', AccessAdministration::REVIEWS_MANAGE],
+        'GET portal/schule/uebertritt-liste' => ['school', AccessAdministration::ROLES_UPDATE],
+        'POST portal/schule/uebertritt-liste' => ['school', AccessAdministration::ROLES_UPDATE],
         'GET portal/schule/vorschlaege' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'POST portal/schule/vorschlaege/{proposal}/ablehnen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
         'POST portal/schule/vorschlaege/{proposal}/bestaetigen' => ['school', AccessAdministration::ASSIGNMENTS_CREATE],
@@ -281,6 +285,12 @@ final class RouteMatrixTest extends TestCase
             if ($key === 'POST api/v1/accounts/status') {
                 // beantwortet jede Kennung; an einer fremden Schule ist auch ein bestätigtes Mitglied «nicht (mehr) da»
                 $this->assertSame([['subject' => 'beat', 'organization_id' => (string) $this->schuleB->id, 'status' => 'removed']], $foreign->assertOk()->json('accounts'));
+
+                return;
+            }
+            if ($key === 'GET api/v1/transition-organizations') {
+                // nimmt keine Kennung an: Eine Schule ohne Zustimmung steht nicht in der Liste (#244)
+                $this->assertSame([(string) $this->schuleA->id, []], [$foreign->assertOk()->json('organization_id'), $foreign->json('organizations')]);
 
                 return;
             }

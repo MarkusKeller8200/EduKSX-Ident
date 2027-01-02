@@ -245,7 +245,7 @@ final class TransitionTransfers
             }
             $claim?->spend();   // bestätigt oder abgewiesen: verbraucht (IA13)
             $rows[] = ['index' => $index, 'name' => $assignment === null ? null : trim((string) $account->display_name), 'role' => $entry['function_role'],
-                'until' => $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
+                'until' => $assignment === null ? $entry['valid_until'] : PortalDates::lastDay($assignment->valid_until) ?? $entry['valid_until'], 'mark' => self::mark($transition->id, $entry['claim_id'] ?? (string) array_values($entry['scope'])[0]),
                 'lead' => $entry['function_role'] === self::LEAD, 'single' => isset($entry['scope']['transition_case']), 'bound' => isset($entry['anchor_organization_id']), 'coded' => isset($entry['claim_id']), 'possible' => $assignment !== null, 'refusable' => $assignment === null && $claim !== null,
                 'replaced' => $assignment === null ? [] : array_values($same->modelKeys()), 'assignment' => $assignment];
         }
@@ -281,6 +281,12 @@ final class TransitionTransfers
         };
         $scopes = ['transition' => $transition->id, ...$entry['scope']];
         $until = PortalDates::until($entry['valid_until']) ?? $this->refuse();
+        if ($sending !== null && $sending->organization === null) {
+            if ($until > $transition->latestEnd()) {
+                $this->refuse();   // ein falsches Ende wird nicht still gekürzt (UT8)
+            }
+            $until = min($until, SendingSchool::unboundEnd()->toDateTimeImmutable());   // ohne Bindung höchstens 90 Tage (UT17)
+        }
         // dieselbe Rolle nochmals übergeben: Die neue Bestätigung ersetzt die bisherige, eine ausgesetzte hebt sie nie auf
         if ($same->contains(fn (RoleAssignment $a): bool => $a->state === RoleAssignment::SUSPENDED)) {
             $this->refuse();

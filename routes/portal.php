@@ -19,6 +19,7 @@ use App\Http\Controllers\Portal\PasskeysController;
 use App\Http\Controllers\Portal\PeopleController;
 use App\Http\Controllers\Portal\ProposalsController;
 use App\Http\Controllers\Portal\TransitionController;
+use App\Http\Controllers\Portal\TransitionListController;
 use App\Portal\InfoPages;
 use EduKSX\Core\Access\AccessAdministration;
 use Illuminate\Support\Facades\Route;
@@ -95,6 +96,11 @@ Route::prefix('schule')->group(function () use ($module, $right) {
     });
     // «Stand neu lesen» nur mit Admin-Recht (PD4)
     Route::post('passkey-pflicht/lesen', [PasskeysController::class, 'refresh'])->middleware($right(AccessAdministration::ROLES_UPDATE))->name('passkeys.refresh');
+    // Zustimmung zur Liste der Schulgemeinden (#244, IA17): nur mit Admin-Recht
+    Route::middleware($right(AccessAdministration::ROLES_UPDATE))->group(function () {
+        Route::get('uebertritt-liste', [TransitionListController::class, 'index'])->name('transition-list');
+        Route::post('uebertritt-liste', [TransitionListController::class, 'update'])->name('transition-list.update');
+    });
     Route::get('zuordnungen/{configuration}', [ModulesController::class, 'configuration'])->middleware($right(AccessAdministration::MAPPINGS_READ, AccessAdministration::APPROVALS_REVIEW))
         ->whereUuid('configuration')->name('config');
     Route::get('antraege', [AssignmentsController::class, 'requests'])->middleware($right(AccessAdministration::APPROVALS_REVIEW))->name('requests');
@@ -127,7 +133,7 @@ Route::prefix('schule')->group(function () use ($module, $right) {
     Route::post('personen/{membership}/entziehen', [PeopleController::class, 'revoke'])->middleware($right(AccessAdministration::ASSIGNMENTS_REVOKE))->whereUuid('membership')->name('people.revoke');
     // je Aktion ein anderes Recht: prüft PortalAssignments
     Route::post('zuweisungen/{assignment}/{action}', [AssignmentsController::class, 'act'])->middleware($right())->whereUuid('assignment')
-        ->whereIn('action', ['approve', 'reject', 'suspend', 'resume', 'revoke', 'review'])->name('assignments.act');
+        ->whereIn('action', ['approve', 'reject', 'suspend', 'resume', 'revoke', 'review', 'renew'])->name('assignments.act');
 
     Route::middleware($right(AccessAdministration::ROLES_CREATE))->group(function () {
         Route::post('rollen', [OwnRolesController::class, 'store'])->name('roles.store');

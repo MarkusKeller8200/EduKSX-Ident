@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $reviewed_at
  * @property ?string $reviewed_by
  * @property ?Carbon $review_reported_at
+ * @property ?Carbon $unbound_confirmed_at im Übertritt ohne Bindung: letzte Bestätigung, ab der die 90 Tage laufen (UT17)
  * @property string $order_reference
  * @property string $operator
  * @property-read Account $account
@@ -67,6 +68,7 @@ class RoleAssignment extends Model
             'valid_until' => 'immutable_datetime',
             'decided_at' => 'datetime',
             'resumed_at' => 'datetime',
+            'unbound_confirmed_at' => 'datetime',
             'ended_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'review_reported_at' => 'datetime',

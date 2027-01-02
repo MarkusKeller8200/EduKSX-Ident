@@ -88,7 +88,7 @@ final class TransitionGuestsTest extends TestCase
 
     private function sender(Account $account, ?SendingSchool $sending, bool $second = false, string $role = 'transition.teacher'): RoleAssignment
     {
-        $until = new DateTimeImmutable((now()->year + 1).'-07-31T00:00:00Z');
+        $until = $sending !== null && $sending->organization === null ? SendingSchool::unboundEnd()->toDateTimeImmutable() : new DateTimeImmutable((now()->year + 1).'-07-31T00:00:00Z');
 
         return app(RoleAssignments::class)->request($this->schuleA, $account, $role, ['transition' => self::T, 'transition_class' => self::KLASSE],
             new DateTimeImmutable('-1 hour'), $until, 'UEB-1', $this->anna, 'SCH-2026-1', 'test-op', $second, $sending);
@@ -355,7 +355,7 @@ final class TransitionGuestsTest extends TestCase
             $gina = $guests['Gina Gast'];
             $this->assertSame([$assignment->id, 'Abgebende Lehrperson', 'Schule Rollen B', 'active'], [$gina['id'], $gina['label'], $gina['sending'], $gina['state']]);
             $this->assertStringContainsString('Klasse im Übertritt', $gina['scope']);
-            $this->assertEqualsCanonicalizing(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired', 'person', 'sending', 'self'], array_keys($gina));
+            $this->assertEqualsCanonicalizing(['id', 'label', 'state', 'scope', 'from', 'until', 'future', 'expired', 'person', 'sending', 'self', 'renew'], array_keys($gina));
             $this->assertNull($guests['Emil Extern']['sending']);
         })->assertDontSee('gast@schule.example');
         $this->page('/portal/schule/antraege', 'school/requests', fn (AssertableInertia $page) => $page->has('requests', 1)->where('requests.0.membership', null)
@@ -386,7 +386,8 @@ final class TransitionGuestsTest extends TestCase
         $this->artisan('ident:assign', $options)->expectsOutputToContain('Ohne Angabe zur abgebenden Schule')->assertFailed();
         $this->artisan('ident:assign', [...$options, '--sending-org' => $this->schuleB->id])->assertSuccessful();
         $this->assertSame($this->schuleB->id, RoleAssignment::query()->where('account_id', $this->guest->id)->sole()->sending_organization_id);
-        $this->artisan('ident:assign', [...$options, '--sending-org' => 'none'])->assertSuccessful();
+        $this->artisan('ident:assign', [...$options, '--sending-org' => 'none'])->expectsOutputToContain('90 Tage')->assertFailed();   // UT17
+        $this->artisan('ident:assign', [...$options, '--sending-org' => 'none', '--until' => SendingSchool::unboundEnd()->format('Y-m-d\TH:i:s\Z')])->assertSuccessful();
         $logged = DB::table(SecurityLog::table())->where('action', 'ident.assignment.request')->get();
         $this->assertCount(2, $logged);
         $this->assertStringNotContainsString((string) $this->schuleB->id, $logged->toJson(), 'die abgebende Schule steht nie im Protokoll (UT14)');

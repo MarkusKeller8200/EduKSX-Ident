@@ -73,7 +73,7 @@ class AppServiceProvider extends ServiceProvider
 
         DataClasses::define([
             'organizations' => ['id' => $i, 'name' => DataClass::Public, 'canton' => DataClass::Public,
-                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'lock_version' => $i] + $timestamps,
+                'portal_enabled_at' => $i, 'privacy_notice_url' => DataClass::Public, 'privacy_notice_version' => DataClass::Public, 'kind' => DataClass::Public, 'transition_listed_at' => $i, 'lock_version' => $i] + $timestamps,
             'organization_aliases' => ['id' => $i, 'organization_id' => $i, 'alias' => DataClass::Public,
                 'alias_normalized' => DataClass::Public] + $timestamps,
             'accounts' => ['id' => $i, 'issuer' => $i, 'subject' => DataClass::Personal,
@@ -98,7 +98,7 @@ class AppServiceProvider extends ServiceProvider
                 'approved_at' => $i, 'approved_by' => $i] + $timestamps,
             // Zuweisungen (#36): Bezug zur Person nur über die Konto-ID wie bei den Zugehörigkeiten; Grundlage und Auftrag
             // nur als Referenz (A3, A6), Geltungsbereiche nur als technische IDs, nie `pupil` oder `relation` (A1)
-            'role_assignments' => ['id' => $i, 'sending_organization_id' => $i, 'transition_sending_id' => $i, 'transition_claim_id' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
+            'role_assignments' => ['id' => $i, 'sending_organization_id' => $i, 'transition_sending_id' => $i, 'transition_claim_id' => $i, 'unbound_confirmed_at' => $i, 'organization_id' => $i, 'account_id' => $i, 'function_role' => $i,
                 'scopes' => $i, 'valid_from' => $i, 'valid_until' => $i, 'basis' => $i, 'state' => $i, 'requested_by' => $i,
                 'approved_by' => $i, 'decided_at' => $i, 'resumed_at' => $i, 'ended_at' => $i, 'order_reference' => $i, 'operator' => $i,
                 'reviewed_at' => $i, 'reviewed_by' => $i, 'review_reported_at' => $i, 'lock_version' => $i] + $timestamps,

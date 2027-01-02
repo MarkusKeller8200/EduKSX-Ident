@@ -143,3 +143,12 @@ Zweite Prüfung der acht Behebungen am 28.12.2026, anderer unabhängiger Agent: 
 | Nachtrag zu IA11: eigenes Token je schreibendem Scope, höchstens 90 Tage gültig | Mit Teil 3 erzwungen in `ident:instance` | Im Test |
 | UT14, UT16, IA13 | Umfang von Teil 3 | Im Test |
 | UT16: Nach dem Bestätigen «schickt» Ident die Person zurück, UT14 verlangt je Eintrag «entstanden» oder «nicht entstanden» | Gebaut: Die Seite zeigt das Ergebnis, zurück geht es mit dem Knopf. Nach dem Abbrechen geht es sofort zurück | Im Test |
+
+## Nachtrag 02.01.2027 (#244)
+
+| Punkt | Folge | Status |
+| --- | --- | --- |
+| UT17: ohne Bindung höchstens 90 Tage, dann je Person erneuern | Gebaut mit Erneuern in der «Überprüfung»; ein Ende nach dem 31. Juli weist Ident weiterhin ab, ein späteres Ende innerhalb davon kürzt es auf 90 Tage | Im Test |
+| IA17: Liste der Schulgemeinden | Gebaut mit Zustimmung im Portal. Die Art «Schulgemeinde» gibt es in Ident erst seit hier; sie setzt der Betrieb (Wahl von Claude, das Konzept nennt keinen Weg) | Im Test |
+| UT12: Ende bei gemeldetem Austritt | Der bestehende `DELETE …/assignments/{id}` genügt (IA17), kein Umbau | Erledigt 🟢 |
+| Gegenstück in der Registry | EduKSX-Registry #1045 | Offen |

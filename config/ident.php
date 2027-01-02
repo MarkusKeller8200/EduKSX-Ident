@@ -209,6 +209,8 @@ return [
         // je Instanz und 24 Stunden: übergebene Einträge, auch unbestätigte, und einzeln beendete Zuweisungen (IA13, UT16)
         'entries_per_day' => (int) env('IDENT_TRANSITIONS_ENTRIES_PER_DAY', 1000),
         'ends_per_day' => (int) env('IDENT_TRANSITIONS_ENDS_PER_DAY', 300),
+        // je Instanz und 24 Stunden: Abrufe der Liste der Schulgemeinden (IA17)
+        'organizations_per_day' => (int) env('IDENT_TRANSITIONS_ORGANIZATIONS_PER_DAY', 50),
     ],
 
     /*

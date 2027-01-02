@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\MeModulesController;
 use App\Http\Controllers\Api\ModuleRolesController;
 use App\Http\Controllers\Api\TransitionController;
 use App\Http\Controllers\Api\TransitionHandoverController;
+use App\Http\Controllers\Api\TransitionOrganizationsController;
 use App\Http\Controllers\Zitadel\ClaimsController;
 use App\Http\Controllers\Zitadel\EdulogIntentController;
 use App\Http\Controllers\Zitadel\EventsController;
@@ -41,6 +42,10 @@ Route::middleware(['eduksx.service-token:ident:transitions.report', 'ident.insta
     Route::put('v1/transitions/{transition}', [TransitionController::class, 'update']);
     Route::get('v1/transitions/{transition}', [TransitionController::class, 'show']);
 });
+
+// Wählbare Schulgemeinden für die abgebende Seite eines Übertritts (#244, IA17): nur mit deren Zustimmung, nur Name und Kennung
+Route::get('v1/transition-organizations', TransitionOrganizationsController::class)
+    ->middleware(['eduksx.service-token:ident:transitions.organizations', 'ident.instance']);
 
 // Bestätigte Zuweisungen im Übertritt (#37, IA13): Einlösecodes, Übergabe, gültige Zuweisungen, Ende einer einzelnen
 Route::middleware(['eduksx.service-token:ident:transitions.assign', 'ident.instance'])->prefix('v1/transitions/{transition}')->group(function () {
