@@ -8,6 +8,7 @@ use App\Outbox\Deliverer;
 use App\Outbox\DeliverEvent;
 use App\Outbox\Outbox;
 use EduKSX\Core\Events\Signer;
+use EduKSX\Core\Fetch\SafeFetch;
 use EduKSX\Core\Spec\InvalidSchemaData;
 use EduKSX\Core\Spec\Schemas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,6 +92,18 @@ final class OutboxTest extends TestCase
         $this->artisan('ident:events', ['action' => 'deliver-due'])->assertSuccessful();
         $this->assertSame(EventDelivery::DELIVERED, $delivery->refresh()->status);
         $this->assertNull($delivery->last_error);
+    }
+
+    public function test_an_internal_address_receives_nothing(): void
+    {
+        SafeFetch::resolveUsing(fn (string $host): array => ['10.0.0.5']);
+        $this->connectModule('glossary', events: ['ident.user.deleted']);
+        [$type, $data] = $this->userDeleted();
+        app(Outbox::class)->record($type, $data);
+
+        $delivery = EventDelivery::query()->sole();
+        $this->assertSame([EventDelivery::PENDING, 1, 'address_rejected'], [$delivery->status, $delivery->attempts, $delivery->last_error]);
+        Http::assertNothingSent();
     }
 
     public function test_fails_after_last_attempt_and_can_be_retried(): void

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9254058d1d6eb854d72cc782875bdc6a",
+    "content-hash": "2f171d13b6f9cde4d0a9c1e3b1c4a79f",
     "packages": [
         {
             "name": "brick/math",
@@ -446,16 +446,16 @@
         },
         {
             "name": "eduksx/core",
-            "version": "v0.19.0",
+            "version": "v0.20.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MarkusKeller8200/EduKSX-Core.git",
-                "reference": "62e205d66295245c9c2af18096d8ecac74568019"
+                "reference": "7c599d9bcbaa6cace57387d986bedefb4bce9394"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/62e205d66295245c9c2af18096d8ecac74568019",
-                "reference": "62e205d66295245c9c2af18096d8ecac74568019",
+                "url": "https://api.github.com/repos/MarkusKeller8200/EduKSX-Core/zipball/7c599d9bcbaa6cace57387d986bedefb4bce9394",
+                "reference": "7c599d9bcbaa6cace57387d986bedefb4bce9394",
                 "shasum": ""
             },
             "require": {
@@ -465,9 +465,12 @@
                 "php": "^8.5"
             },
             "conflict": {
+                "anthropic-ai/sdk": "<1.25",
+                "php-http/discovery": "<1.19",
                 "web-auth/webauthn-lib": "<5.3.18"
             },
             "require-dev": {
+                "anthropic-ai/sdk": "^1.25",
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.20",
                 "orchestra/testbench": "^11.0",
@@ -477,6 +480,7 @@
                 "web-auth/webauthn-lib": "^5.3.18"
             },
             "suggest": {
+                "anthropic-ai/sdk": "KI-Aufrufe mit Claude, ab 1.25 (Ai\\ModelCall, #576)",
                 "ext-sodium": "Löschregister, Protokollpaket und verschlüsselte Sicherungen (#276, #278)",
                 "ext-zip": "Excel-Dateien (.xlsx) lesen und schreiben (Spreadsheet, #96)",
                 "web-auth/webauthn-lib": "Passkeys (WebAuthn) zur Anmeldung und als zweiter Faktor, ab 5.3.18 (Auth\\Passkeys, #351)"
@@ -517,7 +521,7 @@
             "description": "Gemeinsame Bausteine der EduKSX-Plattform für Laravel-Module (Fehler, Sicherheit, Datenbank, Listen, Prüfungen, Steckbrief, Ereignisse, Historie).",
             "support": {
                 "issues": "https://github.com/MarkusKeller8200/EduKSX-Core/issues",
-                "source": "https://github.com/MarkusKeller8200/EduKSX-Core/tree/v0.19.0"
+                "source": "https://github.com/MarkusKeller8200/EduKSX-Core/tree/v0.20.0"
             },
             "funding": [
                 {
@@ -529,8 +533,7 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2027-01-01T10:32:35+00:00",
-            "published-time": "2027-01-01T10:50:38+00:00"
+            "time": "2027-01-01T11:34:27+00:00"
         },
         {
             "name": "egulias/email-validator",

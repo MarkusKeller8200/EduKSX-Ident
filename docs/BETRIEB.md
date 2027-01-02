@@ -395,7 +395,7 @@ Vorfall, ein Gesuch oder ein Verfahren läuft. Er ist Sache des Plattformbetrieb
 | Eigene Adresse einer Instanz (PD4) | `ident:instance configure <name> --url=https://… --client=<OIDC-Client>`; nicht Angegebenes bleibt, `--url=` bzw. `--client=` leert (dann wie beim Modul) | Im Test |
 | Zurücksetzen eines Passkeys, Betriebskonten (PP6, PP14) | Zurücksetzen beim Anmeldedienst, privilegierte Konten nur zu zweit; Betriebskonten mit Passkey oder Sicherheitsschlüssel, die Liste liegt nicht im Repository | Offen |
 | Bereinigung | `ident:assign prune` alle 5 Minuten im Planer (Verlauf nach 6 Minuten in Blöcken zu 500, Anträge ohne Entscheid nach 90 Tagen abgelehnt, Zuweisungen nach `IDENT_ASSIGNMENT_RETENTION_YEARS`) | Im Test |
-| Herkunft des Manifests | Steckbriefe nur über HTTPS (HTTP nur in dev mit `allow_private`, nie in production); eine neue Fassung wird erst mit dem geprüften Fingerabdruck freigegeben. Eine Fassung, die `org_admin` oder `ict.system_admin` den Halt bzw. die eingeschränkte Bearbeitung gibt, wird nie frei (A7/B1) | Im Test |
+| Herkunft des Manifests | Steckbriefe nur über HTTPS (HTTP nur in dev mit `EDUKSX_FETCH_ALLOW_INTERNAL`, nie in production); eine neue Fassung wird erst mit dem geprüften Fingerabdruck freigegeben. Eine Fassung, die `org_admin` oder `ict.system_admin` den Halt bzw. die eingeschränkte Bearbeitung gibt, wird nie frei (A7/B1) | Im Test |
 | Grosser Sperrstand | Mehr als 10 000 Einträge: Teilstand mit der Version des letzten Eintrags (der Core holt weiter ab); ein zu grosser vollständiger Stand ergibt 503 und das Protokoll `ident.access_state.too_large` (Fehler) – dann Plattformbetrieb | Im Test |
 | Token ohne Rollen | Nur bei «nur Anmeldung» (§9b); sonst gibt es ohne eindeutige Schule, ohne Rolle und bei abgeschaltetem Modul kein Token | Im Test |
 | Kontosperre aus Zitadel | `user.deactivated` und `user.locked` sperren, `user.reactivated` bzw. `user.unlocked` heben nur ihre eigene Ursache auf; frei erst ohne Ursache | Im Test |
@@ -511,6 +511,15 @@ betreibt MarKusSX-Operation (`stacks/eduksx-test/ident`, Operation #186).
 | 4 | Danach: `ident:instance prune-audit` ohne Fehler; eine Abfrage der Herkunft und die Anmeldung aus einem Modul wie vorher; bei eingeschaltetem Portal die Seite «Protokoll» | Offen |
 | 5 | Betreiberpersonen informieren: Ihr Kürzel bleibt im Protokoll der Servicekonten neu bis 5 Jahre nach dem Ende von Konto oder Token | Offen |
 | 6 | Erst danach die Module auf diesen Core heben: Ein Steckbrief mit `export` im Manifest verlangt Ident auf mindestens demselben Core | Offen |
+
+## 15b. Umstieg auf eduksx/core 0.20.0 (#266)
+
+| Nr. | Schritt | Status |
+|---|---|---|
+| 1 | Keine Migration, keine Pflicht zu neuen Werten: `IDENT_MODULES_ALLOW_PRIVATE` und `IDENT_MODULES_PROXY` gelten weiter. Die neuen Namen `EDUKSX_FETCH_ALLOW_INTERNAL` und `EDUKSX_FETCH_PROXY` gehen vor | Im Test |
+| 2 | Ist ein Proxy eingetragen: Er muss mit `http://` oder `https://` beginnen, sonst weist Ident jeden Aufruf bei Modulen ab. Er erhält die geprüfte IP-Adresse statt des Namens; eine Freigabeliste nach Namen im Proxy greift darum nicht mehr | Offen |
+| 3 | `EDUKSX_FETCH_INTERNAL_HOSTS` leer lassen, ausser ein Modul ist nur im eigenen Netz erreichbar. Die Ausnahme gilt auch in der Produktion, für genau diesen Host (`modul.intern` oder `modul.intern:8443`), und dort auch ohne HTTPS | Offen |
+| 4 | Danach: `ident:module refresh` ohne Fehler, und eine Meldung an ein Modul wird zugestellt (`ident:events list`) | Offen |
 
 ## 16. Portal (#150)
 

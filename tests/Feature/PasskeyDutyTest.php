@@ -11,7 +11,6 @@ use App\Models\ModuleInstance;
 use App\Models\Organization;
 use App\Models\PasskeyPolicy;
 use App\Models\RoleAssignment;
-use App\Modules\UrlGuard;
 use App\Passkeys\EnforcementStates;
 use App\Passkeys\PasskeyDuty;
 use App\Passkeys\PasskeyPolicies;
@@ -204,7 +203,6 @@ final class PasskeyDutyTest extends TestCase
 
     public function test_a_new_address_keeps_the_last_state_for_the_report(): void
     {
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
         $this->steckbrief(['passkey_enforcement' => 'on']);
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $instance = ModuleInstance::query()->sole();
@@ -301,7 +299,6 @@ final class PasskeyDutyTest extends TestCase
 
     public function test_state_per_instance_steers_delivery_and_never_stops_silently(): void
     {
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
         config(['ident.passkeys.per_client' => true]);
         $this->loginOnly();
         $this->person('940', $this->schuleA);
@@ -356,7 +353,6 @@ final class PasskeyDutyTest extends TestCase
 
     public function test_unreachable_instances_are_reported_once_and_acknowledged(): void
     {
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
         $admin = $this->person('950', $this->schuleA);
         $this->role($admin, 'org_admin', $this->schuleA);
         $this->enable($this->schuleA);
@@ -385,7 +381,6 @@ final class PasskeyDutyTest extends TestCase
 
     public function test_command_demands_trial_and_confirmations(): void
     {
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host): array => ['203.0.113.10'], true));
         $this->steckbrief(null);
         $this->moduleInstance('glossary-a', 'ident:access.state', $this->schuleA);
         $this->person('960', $this->schuleA);

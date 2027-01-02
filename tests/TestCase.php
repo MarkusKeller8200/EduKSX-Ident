@@ -4,7 +4,7 @@ namespace Tests;
 
 use App\Accounts\DeletionRegister;
 use App\Models\ConnectedModule;
-use App\Modules\UrlGuard;
+use EduKSX\Core\Fetch\SafeFetch;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -13,9 +13,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         // Namensauflösung ohne Netz: Testnamen zeigen auf eine öffentliche Adresse (SSRF-Schutz, #8)
-        $this->app->instance(UrlGuard::class, new UrlGuard(fn (string $host) => ['93.184.216.34'], false));
+        SafeFetch::resolveUsing(fn (string $host) => ['93.184.216.34']);
         // nie nach aussen: Ohne `Http::fake()` scheitert ein Aufruf sofort am geschlossenen Port, statt die Adresse oben zu erreichen
-        config(['ident.modules.proxy' => 'http://127.0.0.1:9']);
+        config(['eduksx.fetch' => ['internal_hosts' => [], 'allow_internal' => false, 'proxy' => 'http://127.0.0.1:9']]);
         // Löschregister (#81) je Test in einer eigenen Datei, nicht im Speicher der Anwendung
         $this->deletionRegister = tempnam(sys_get_temp_dir(), 'ident-loeschregister-');
         config(['ident.deletion_register' => $this->deletionRegister]);
@@ -25,6 +25,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function tearDown(): void
     {
+        SafeFetch::resolveUsing(null);
         foreach (['', '.state', '.state.tmp', '.tmp'] as $suffix) {
             if ($this->deletionRegister !== '' && is_file($this->deletionRegister.$suffix)) {
                 unlink($this->deletionRegister.$suffix);
