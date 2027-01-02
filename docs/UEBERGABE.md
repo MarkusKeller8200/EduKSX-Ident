@@ -117,7 +117,7 @@ Auftrag: alle Issues freigeben und ausführen, die keine Dritten brauchen. Alles
 | Nicht gebaut, mit Grund in der Tabelle oben: #247, #254, #255, #256, #258, #259, #261 | Offen |
 | Wahl ohne Vorgabe im Konzept: Die Art «Schulgemeinde» setzt der Betrieb (#244); die Passkey-Pflicht schaltet weiterhin nur der Betrieb ein (#262); die Grenze von 5 Personen zählt über 24 Stunden (#260); alle Zugehörigkeiten aus Einladungen ohne Edulog gelten als Schulkonto (#260) | Offen |
 | Zwei unabhängige Prüfungen von PR 265 (Agenten, nur gelesen): 16 Punkte. Behoben sind 13, darunter ein blockierender (letzte Admin-Person verlor den Zugang, sobald es eine zweite gab). Als Betriebsschritt in BETRIEB stehen zwei: Zuweisungen ohne Bindung von früher und die Form des Glossary. Ohne Änderung bleibt #253, von Hand nicht prüfbar, bis PP12 die Kontrollrolle freigibt | Erledigt 🟢 |
-| Gilt die Befristung nach ZK9 auch für bestehende Zugehörigkeiten? Der Konzepttext sagt «immer», nennt bestehende aber nicht | Offen |
+| Gilt die Befristung nach ZK9 auch für bestehende Zugehörigkeiten? Ja (Entscheid 02.01.2027, Kachel) | Erledigt 🟢 |
 | Bestehende Zugehörigkeiten aus Einladungen erhalten beim ersten Lauf ein Ende: Schulen vor dem Ausrollen informieren | Offen |
 | `ZAP_ZIEL` als Variable des Repositorys setzen, sonst läuft der Workflow «ZAP» nicht | Offen |
 
