@@ -2,6 +2,7 @@
 
 namespace App\Instances;
 
+use App\Access\AccessProposals;
 use App\Audit\OperatorLog;
 use App\Models\AccessConfiguration;
 use App\Models\Account;
@@ -43,6 +44,7 @@ final class AccountForms
                 $this->refuse('Zurück zur Abfrage mit Organisation nur, wenn das Modul die Schule beim Konto speichert (BA17): mit --stores-organization bestätigen.');
             }
             self::assertOneForm($i, $form, $i->organizationIds());
+            $this->assertNoProposals($i, $form);
             $i->forceFill(['form_request' => $form, 'form_requested_by' => $by->id, 'form_requested_operator' => $operator, 'form_requested_at' => Carbon::now()])->save();
         });
     }
@@ -59,6 +61,7 @@ final class AccountForms
                 $this->refuse('Bestätigen muss eine zweite Person mit eigenem Konto und eigenem Kürzel (BA17).');
             }
             self::assertOneForm($i, $form, $i->organizationIds());
+            $this->assertNoProposals($i, $form);
             $i->forceFill(['account_form' => $form, ...self::closed()])->save();
             ConnectedModule::query()->whereKey($i->module_id)->update(['account_form' => $form]);
             if ($form === ModuleInstance::FORM_ACCOUNT) {
@@ -67,6 +70,11 @@ final class AccountForms
                     $roles = $configuration->assignable_release['roles'] ?? [];
                     $configuration->forceFill(['assignable_release' => null])->save();
                     OperatorLog::record($operator, 'access_config.assignable_withdrawn', $configuration->organization_id, ['configuration_id' => $configuration->id, 'version' => $configuration->version, 'roles' => $roles]);
+                }
+                // ebenso keine Übergabe bisheriger Rollen (#246, UE5): offene Übergaben und Vorschläge sind damit gelöscht
+                foreach (DB::table('access_proposal_openings')->where('module_id', $i->module_id)->orderBy('organization_id')->pluck('organization_id') as $organizationId) {
+                    AccessProposals::shut((string) $organizationId, $i->module_id);
+                    OperatorLog::record($operator, 'proposal.shut', (string) $organizationId, ['module' => $i->module->module_key, 'cause' => 'account_form']);
                 }
             }
         });
@@ -132,6 +140,16 @@ final class AccountForms
             ->first(fn (ModuleInstance $other): bool => in_array(self::SCOPE, $other->serviceAccount->scopes, true));
         if ($conflict !== null) {
             throw new ProblemException(422, 'invalid_account_form', "Die Instanz «{$conflict->name}» desselben Moduls fragt für eine dieser Organisationen in der anderen Form (BA17).");
+        }
+    }
+
+    /** Ohne Schule beim Konto darf keine Instanz des Moduls den Scope der Übergabe haben (#246, UE5); das Token endet mit der Instanz. */
+    private function assertNoProposals(ModuleInstance $instance, string $form): void
+    {
+        $holder = $form !== ModuleInstance::FORM_ACCOUNT ? null : ModuleInstance::query()->with('serviceAccount')->where('module_id', $instance->module_id)->orderBy('name')->get()
+            ->first(fn (ModuleInstance $i): bool => in_array(ModuleInstances::PROPOSALS, $i->serviceAccount->scopes, true));
+        if ($holder !== null) {
+            $this->refuse("Zuerst die Instanz «{$holder->name}» entfernen: Ohne Schule beim Konto übergibt das Modul keine Rollen (UE5).");
         }
     }
 

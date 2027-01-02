@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Access\AccessProposals;
 use App\Access\RoleAssignments;
+use App\Instances\AccountForms;
 use App\Models\AccessProposal;
 use App\Models\ConnectedModule;
 use App\Models\Organization;
@@ -53,6 +54,9 @@ final class ManageProposals extends Command
         $module = ConnectedModule::query()->where('module_key', (string) $this->option('module'))->first();
         if ($organization === null || $module === null) {
             return $this->reject('Organisation oder Modul nicht gefunden.');
+        }
+        if ($enable && ! AccountForms::knowsSchool($module)) {
+            return $this->reject('Dieses Modul führt keine Schule beim Konto: Rollen übergibt es nicht, die Schule vergibt sie in Ident (KONZEPT-ROLLEN UE5).');
         }
         if ($enable) {
             $key = ['organization_id' => $organization->id, 'module_id' => $module->id];

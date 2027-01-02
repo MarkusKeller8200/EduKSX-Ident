@@ -256,6 +256,7 @@ Daten erproben.
 | --- | --- | --- |
 | Einschalten | `IDENT_ACCESS_PROPOSALS=true`, erst wenn beide Instanzen von Ident auf diesem Stand laufen. Grenzen: `IDENT_ACCESS_PROPOSALS_PER_MINUTE` (10), `IDENT_ACCESS_PROPOSALS_ENTRIES_PER_DAY` (1000 je Instanz) | Offen |
 | Dienst-Token | Eigene Instanz des Moduls nur mit dem Scope `ident:access.proposals` (§9) und nur für die Schulen, die übergeben | Offen |
+| Module ohne Schule beim Konto (heute das Glossary) | Keine Übergabe (#246, KONZEPT-ROLLEN UE5): Ist für das Modul die Abfrage je Konto bestätigt (`ident:instance form`, §9), lässt sich der Scope nicht vergeben, `ident:proposals enable` wird abgelehnt, und eine Übergabe erhält 404. Vor dem Wechsel auf «je Konto» die Instanz mit diesem Scope entfernen; offene Vorschläge löscht der Wechsel | Im Test |
 | Je Schule und Modul | Auf schriftlichen Auftrag: `ident:proposals enable --org=<ID> --module=<Schlüssel> --order=<Referenz>`. Das Portal der Schule muss freigeschaltet sein. Erneut ausgeführt, gilt der neue Auftrag | Im Test |
 | Im Modul | Bestätigungsseite: `<Adresse von Ident>/portal/uebernahme?transfer=<transfer_id>`, innert 10 Minuten | Im Test |
 | Übersicht | `ident:proposals list` zeigt nur die Anzahl offener Vorschläge, keine Personen | Im Test |
@@ -541,3 +542,27 @@ es dort nur «Seite nicht gefunden».
 
 Prüfungstestlisten für Schritte, die nur auf test prüfbar sind, liegen unter [`docs/pruefung/`](pruefung/), zum
 Beispiel [Ausfall der Brücke und Wiederholschutz (#62, #66)](pruefung/PRUEFUNG-62-66-test-2026-12.md).
+
+### 17b. Angriffstests (#245, KONZEPT-API-GUIDELINE C10 Nr. 5)
+
+| Teil | Wann | Status |
+| --- | --- | --- |
+| Testmatrix je Route: ohne Anmeldung, fremde Kennung, zu tiefe Rolle (`tests/Feature/RouteMatrixTest.php`). Eine neue Route ohne Eintrag lässt den Test scheitern, öffentliche Routen sind dort begründet | jeder Pull Request | Erledigt 🟢 |
+| ZAP passiv gegen test (Workflow «ZAP») | montags, zusätzlich von Hand | In Arbeit: wartet auf die Variable `ZAP_ZIEL` |
+| ZAP aktiv gegen test, nie gegen prod | nur von Hand («Run workflow», Art «aktiv») | In Arbeit: wartet auf `ZAP_ZIEL` |
+| KI-gestützter Lauf gegen test, nur erfundene Daten und eigene Testkonten, ohne Geheimnisse, in Zeit und Kosten begrenzt (KW3, KW4, KW6) | vor jeder Version, von Hand | Offen: wartet auf einen Anbieter nach KW17 |
+
+- **Einrichten:** Repository → Settings → Secrets and variables → Actions → Variables: `ZAP_ZIEL` = Adresse des Portals auf test
+  (`https://<name>-test.eduksx.ch`). Andere Adressen lehnt der Workflow ab. Ohne Variable wird er übersprungen, das ist kein bestandener Lauf.
+- **Vor einem aktiven Lauf:** nur erfundene Konten auf test, Mailversand aus, den Betrieb informieren.
+- **Befunde sind nie öffentlich.** Der Workflow zeigt nur «bestanden» oder «nicht bestanden», ohne Bericht, Regel oder Anzahl. Einzelheiten zeigt
+  derselbe Scan auf dem eigenen Rechner:
+
+  ```bash
+  mkdir -m 777 zap-bericht   # ausserhalb des Repositorys
+  docker run --rm -v "$PWD/zap-bericht:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://<name>-test.eduksx.ch -J bericht.json -I -j
+  php <Ident>/.zap/bewerten.php zap-bericht/bericht.json <Ident>/.zap/regeln.tsv https://<name>-test.eduksx.ch --einzelheiten
+  ```
+
+  Ein bestätigter Befund wird als private Sicherheitsmeldung erfasst ([SECURITY.md](../SECURITY.md)), nie als Issue. Danach den Bericht löschen.
+- **Ausnahmen** stehen begründet in `.zap/regeln.tsv`, nur nach Freigabe und nur für geprüfte Befunde, die keine Lücke sind.

@@ -1,0 +1,67 @@
+name: ZAP
+
+# Automatischer Sicherheitsscan von aussen mit OWASP ZAP gegen test (#245, KONZEPT-API-GUIDELINE C10 Nr. 5).
+# Passiv (liest nur): jede Woche und von Hand. Aktiv (greift an): nur von Hand und nur gegen test, nie gegen prod.
+# Dieses Repository ist öffentlich: Befunde stehen weder im Protokoll noch in der Zusammenfassung noch in einem Artefakt.
+# Sichtbar ist nur, ob der Lauf bestanden ist. Nachvollziehen und melden: docs/BETRIEB.md §17b.
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      art:
+        description: "passiv (liest nur) oder aktiv (greift an, nur test)"
+        type: choice
+        options: [passiv, aktiv]
+        default: passiv
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zap
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    # Ohne die Repository-Variable ZAP_ZIEL läuft nichts: «übersprungen» ist kein bestandener Lauf
+    if: vars.ZAP_ZIEL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ART: ${{ github.event_name == 'workflow_dispatch' && inputs.art || 'passiv' }}
+      ZIEL: ${{ vars.ZAP_ZIEL }}
+      # ghcr.io/zaproxy/zaproxy:stable vom 02.01.2027
+      IMAGE: ghcr.io/zaproxy/zaproxy@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ziel prüfen
+        run: |
+          set -eu
+          if ! printf '%s' "$ZIEL" | grep -qzP '\Ahttps://[a-z0-9-]+-test\.eduksx\.ch\z'; then
+            echo "::error::Ziel nicht erlaubt: nur https://<name>-test.eduksx.ch"; exit 1
+          fi
+          case "$ART" in passiv|aktiv) ;; *) echo "::error::Unbekannte Art"; exit 1 ;; esac
+
+      - name: Scan
+        run: |
+          set -u
+          bericht="$RUNNER_TEMP/zap"
+          mkdir -m 777 "$bericht"
+          skript=zap-baseline.py
+          [ "$ART" = aktiv ] && skript=zap-full-scan.py
+          docker pull --quiet "$IMAGE" > /dev/null
+          # Ausgabe unterdrückt: sie nennt Befunde. Bewertet wird nur der Bericht, darum -I.
+          docker run --rm -v "$bericht:/zap/wrk:rw" "$IMAGE" "$skript" -t "$ZIEL" -J bericht.json -I -j > /dev/null 2>&1 || true
+          test -s "$bericht/bericht.json" || { echo "::error::Der Lauf ergab keinen Bericht"; exit 1; }
+
+      - name: Bewerten
+        run: php .zap/bewerten.php "$RUNNER_TEMP/zap/bericht.json" .zap/regeln.tsv "$ZIEL" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Bericht löschen
+        if: always()
+        run: sudo rm -rf "$RUNNER_TEMP/zap"

@@ -7,6 +7,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Angriffstests (#245, KONZEPT-API-GUIDELINE C10 Nr. 5):** Ein Test prüft jede Route ohne Anmeldung, mit fremder Kennung und mit zu tiefer
+  Rolle; eine neue Route ohne Eintrag lässt ihn scheitern. Dazu der Workflow «ZAP»: passiv jede Woche, aktiv nur von Hand, nur gegen
+  test. Öffentlich steht nur das Ergebnis. Er läuft erst mit der Variable `ZAP_ZIEL` (BETRIEB §17b). Die nie benutzte Auslieferung von
+  Dateien unter `/storage` ist aus.
 - **Übertritt, erster Teil (#37, Architektur KONZEPT-IDENT §3d):** Die Registry meldet Eröffnen, geänderten Stand und Abschluss
   über `PUT /api/v1/transitions/{id}`. Der Abschluss beendet sofort alle Zuweisungen des Übertritts, eine weggefallene Klasse
   oder Schulgemeinde die ihren. Rollen im Übertritt gibt es nur noch zu einem gemeldeten, offenen Übertritt und längstens bis
@@ -60,6 +64,8 @@ Aus der unabhängigen Prüfung der noch nicht veröffentlichten Teile #37, #159 
   Rolle hat.
 
 ### Geändert
+- **Rollenübergabe nur aus Modulen mit Schule beim Konto (#246, KONZEPT-ROLLEN UE5):** Module, die zum Konto keine Schule führen (heute das
+  Glossary), können keine Rollen als Vorschläge übergeben. Die Freischaltung wird verweigert, offene Übergaben werden beim Wechsel geschlossen.
 - **`eduksx/core` 0.19.0 (#243):** Ident läuft mit dem neusten Core; damit können die Module folgen. Vor dem Ausrollen
   `EDUKSX_COMMAND_CONTACT` setzen (BETRIEB §15a). Drei Migrationen `2027_01_01_…`: zwei neue Tabellen, neue leere Spalte und neue Tabelle
   beim Protokoll der Servicekonten.
