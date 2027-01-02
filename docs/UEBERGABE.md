@@ -107,6 +107,13 @@ Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 ## Sitzungen
 
+### Sitzung 02.01.2027 – Modulliste antwortet auf test mit 401 (#268)
+
+| Punkt | Status |
+|---|---|
+| Schlüssel von Zitadel, deren Kennung nur aus Ziffern besteht, gingen beim Einlesen verloren; behoben, mit Test | Im Test |
+| Auf test einspielen und die Probe aus MarkusKeller8200/MarKusSX-Operation#484 wiederholen, erwartet 200 | Offen |
+
 ### Sitzung 02.01.2027 – Folge-Issues aus der Architektur
 
 Auftrag: alle Issues freigeben und ausführen, die keine Dritten brauchen. Alles nur mit automatischen Tests geprüft, nichts auf test.

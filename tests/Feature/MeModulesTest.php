@@ -41,6 +41,7 @@ final class MeModulesTest extends TestCase
         $rsa = openssl_pkey_get_details($key)['rsa'];
         Http::fake([self::ISSUER.'/oauth/v2/keys' => Http::response(['keys' => [
             ['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => 'k1', 'n' => self::b64($rsa['n']), 'e' => self::b64($rsa['e'])],
+            ['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => '312909075211900002', 'n' => self::b64($rsa['n']), 'e' => self::b64($rsa['e'])],
         ]])]);
 
         $this->org = Organization::query()->create(['name' => 'Schule A']);
@@ -178,6 +179,24 @@ final class MeModulesTest extends TestCase
         ];
         foreach ($cases as $token) {
             $this->fetchModules($token, $this->org->id)->assertUnauthorized()->assertJson(['code' => 'invalid_token']);
+        }
+    }
+
+    /** #268: Zitadel vergibt Kennungen nur aus Ziffern; PHP macht daraus als Array-Schlüssel eine Ganzzahl. */
+    public function test_numeric_key_id_is_accepted_fresh_and_from_cache(): void
+    {
+        $this->person('z-42', ['glossary' => ['reader']]);
+        $kid = '312909075211900002';
+        $token = $this->token([], $kid);
+
+        $this->fetchModules($token, $this->org->id)->assertOk()->assertJsonPath('modules.0.module', 'glossary');
+        $this->fetchModules($token, $this->org->id)->assertOk();
+        Http::assertSentCount(1);
+
+        $parts = explode('.', $token);
+        $changed = $parts[0].'.'.self::b64((string) json_encode(['iss' => self::ISSUER, 'aud' => self::AUDIENCE, 'sub' => 'z-42', 'exp' => time() + 300, 'x' => 1]));
+        foreach ([$this->token([], '312909075211900003'), $this->token(['aud' => 'anderes-projekt'], $kid), $changed.'.'.$parts[2]] as $invalid) {
+            $this->fetchModules($invalid, $this->org->id)->assertUnauthorized()->assertJson(['code' => 'invalid_token']);
         }
     }
 
