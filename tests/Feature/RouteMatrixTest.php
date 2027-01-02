@@ -127,6 +127,8 @@ final class RouteMatrixTest extends TestCase
         'GET portal/schule/modulrollen' => ['school', AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW],
         'POST portal/schule/modulrollen/{kind}/{id}/{action}' => ['school', AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW],
         'POST portal/schule/modulrollen/{module}/sichten' => ['school', AccessAdministration::ASSIGNMENTS_READ, AccessAdministration::APPROVALS_REVIEW],
+        'GET portal/schule/passkey-pflicht' => ['school', AccessAdministration::MAPPINGS_READ],
+        'POST portal/schule/passkey-pflicht/lesen' => ['school', AccessAdministration::ROLES_UPDATE],
         'GET portal/schule/personen' => ['school', AccessAdministration::ASSIGNMENTS_READ],
         'POST portal/schule/personen' => ['school', AccessAdministration::ASSIGNMENTS_READ],
         'GET portal/schule/personen/{membership}' => ['school', AccessAdministration::ASSIGNMENTS_READ],

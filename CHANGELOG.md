@@ -7,6 +7,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versione
 ## [Unveröffentlicht]
 
 ### Neu
+- **Passkey-Pflicht im Portal (#262, KONZEPT-ANMELDUNG PD4, PD5):** Die Schule sieht je Modul, ob es die Pflicht durchsetzt, und liest den Stand
+  mit Admin-Recht neu. Ein- und Ausschalten bleibt beim Betrieb, mit der Bestätigung nach PD5. Die Seite nennt keine Personen.
 - **Trennung von Betrieb und Kontrolle der Plattform (#253, KONZEPT-ROLLEN PP5, PP10):** Wer eine Betriebsrolle hat oder in den letzten 12
   Monaten hatte, erhält die Rolle «Informationssicherheit der Plattform» nicht, und umgekehrt, über alle Module. Die Abweisung steht mit
   dem Grund im Protokoll. Die Rolle selbst bleibt bis zur Klärung (PP12) gesperrt.

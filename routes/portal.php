@@ -15,6 +15,7 @@ use App\Http\Controllers\Portal\OperatorOrganizationsController;
 use App\Http\Controllers\Portal\OperatorPeopleController;
 use App\Http\Controllers\Portal\OperatorPlatformController;
 use App\Http\Controllers\Portal\OwnRolesController;
+use App\Http\Controllers\Portal\PasskeysController;
 use App\Http\Controllers\Portal\PeopleController;
 use App\Http\Controllers\Portal\ProposalsController;
 use App\Http\Controllers\Portal\TransitionController;
@@ -90,7 +91,10 @@ Route::prefix('schule')->group(function () use ($module, $right) {
     Route::middleware($right(AccessAdministration::MAPPINGS_READ))->group(function () use ($module) {
         Route::get('module', [ModulesController::class, 'index'])->name('modules');
         Route::get('module/{module}', [ModulesController::class, 'show'])->where('module', $module)->name('module');
+        Route::get('passkey-pflicht', [PasskeysController::class, 'index'])->name('passkeys');
     });
+    // «Stand neu lesen» nur mit Admin-Recht (PD4)
+    Route::post('passkey-pflicht/lesen', [PasskeysController::class, 'refresh'])->middleware($right(AccessAdministration::ROLES_UPDATE))->name('passkeys.refresh');
     Route::get('zuordnungen/{configuration}', [ModulesController::class, 'configuration'])->middleware($right(AccessAdministration::MAPPINGS_READ, AccessAdministration::APPROVALS_REVIEW))
         ->whereUuid('configuration')->name('config');
     Route::get('antraege', [AssignmentsController::class, 'requests'])->middleware($right(AccessAdministration::APPROVALS_REVIEW))->name('requests');

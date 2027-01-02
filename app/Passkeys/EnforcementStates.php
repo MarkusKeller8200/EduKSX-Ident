@@ -54,6 +54,7 @@ final class EnforcementStates
             $manifest = $this->fetcher->fetch($instance->module->module_key, $instance->base_url ?? $instance->module->base_url);
         } catch (ModuleRejected) {
             ModuleInstance::query()->whereKey($instance->id)->update(['passkey_tried_at' => $now]);
+            $instance->refresh();
 
             return false;
         }
@@ -145,9 +146,14 @@ final class EnforcementStates
     public static function describe(ModuleInstance $instance): string
     {
         $label = self::LABELS[(string) $instance->passkey_state] ?? 'noch nie gelesen';
-        $failing = $instance->passkey_tried_at !== null && ($instance->passkey_read_at === null || $instance->passkey_tried_at > $instance->passkey_read_at);
 
-        return $failing ? 'nicht erreichbar seit '.($instance->passkey_read_at === null ? 'Beginn' : $instance->passkey_read_at->format('Y-m-d H:i').' UTC')." (zuletzt: {$label})" : $label;
+        return self::unreachable($instance) ? 'nicht erreichbar seit '.($instance->passkey_read_at === null ? 'Beginn' : $instance->passkey_read_at->format('Y-m-d H:i').' UTC')." (zuletzt: {$label})" : $label;
+    }
+
+    /** Ist der letzte Versuch gescheitert? Dann gilt der zuletzt gelesene Stand weiter. */
+    public static function unreachable(ModuleInstance $instance): bool
+    {
+        return $instance->passkey_tried_at !== null && ($instance->passkey_read_at === null || $instance->passkey_tried_at > $instance->passkey_read_at);
     }
 
     /** Ändert sich mit einer Rücksicherung (`state_id`) und mit der Fassung von Ident: dann zuerst neu lesen (PD7). */

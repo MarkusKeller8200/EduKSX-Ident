@@ -54,6 +54,7 @@ final class PortalSitemap
                 $page('portal.reviews', 'Überprüfung', 'reviews', 'Rollen zum Schuljahreswechsel bestätigen.', AccessAdministration::REVIEWS_MANAGE),
                 $page('portal.roles', 'Rollen', 'roles', 'Was jede Rolle darf; eigene Rollen der Schule.', AccessAdministration::ROLES_READ),
                 $page('portal.modules', 'Module', 'modules', 'Welche Rolle in welchem Modul welche Rechte gibt.', AccessAdministration::MAPPINGS_READ),
+                $page('portal.passkeys', 'Passkey-Pflicht', 'passkeys', 'Welche Module die Pflicht durchsetzen.', AccessAdministration::MAPPINGS_READ),
                 $page('portal.import', 'Rollen importieren', 'import', 'Viele Rollen auf einmal aus einer Liste vergeben.', AccessAdministration::ASSIGNMENTS_CREATE),
                 $page('portal.roles.import', 'Eigene Rollen importieren', 'import', 'Eigene Rollen aus einer Liste erstellen.', AccessAdministration::ROLES_CREATE),
                 $page('portal.operator-steps', 'Schritte des Betriebs', 'operator', 'Was der Betrieb für Ihre Schule getan hat, mit Auftrag.', AccessAdministration::ASSIGNMENTS_READ),
