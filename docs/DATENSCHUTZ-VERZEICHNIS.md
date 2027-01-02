@@ -85,6 +85,7 @@ Hand gepflegt.
 - Kopien für Entwicklung und Test nur anonymisiert (DB B12)
 - Kontoverknüpfung: Ein gesetztes `subject` wird nie überschrieben; Konflikte werden abgewiesen, keine Dubletten (#62)
 - Zustandsabfrage `/health` ohne Personendaten, nur intern bzw. für den Proxy erreichbar (#62, Operation #186)
+- Anmeldeseite (#247, Status: Im Test): speichert keine Personendaten, schreibt keine Anmeldenamen ins Protokoll und antwortet gleich, ob es ein Konto gibt oder nicht
 - Verfügbarkeit: zwei Instanzen der Brücke ohne Zwischenspeicher von Rollen ([BETRIEB.md](BETRIEB.md))
 
 ## 5. Rechte der Betroffenen
@@ -98,6 +99,7 @@ Hand gepflegt.
 
 ## 6. Verlauf
 
+- 2027-01-02: Anmeldeseite mit Passkey ohne Namen (#247) ergänzt.
 - 2027-01-02: Liste der Schulgemeinden und Frist ohne Bindung (#244), vorgemerkte Rolle (#257) und Austritte (#260) ergänzt.
 - 2027-01-01: Umstieg auf eduksx/core 0.19.0 (#243): Herkunft beendeter Zuweisungen gekürzt, Fristen des Protokolls der Servicekonten, Zweck beim Lesen des Protokolls.
 - 2026-12-24: Übertritt, Meldung der Registry (#37) ergänzt; Anmeldung ohne Zugehörigkeit (UT12) ergänzt.

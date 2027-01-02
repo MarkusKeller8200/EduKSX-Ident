@@ -44,6 +44,38 @@
       "url": "https://github.com/zitadel/zitadel"
     },
     {
+      "id": "zitadel-login",
+      "group": "extern",
+      "name": "Zitadel Login V2",
+      "use": "Anmeldeseite, angepasst in anmeldung/ (eigenes Image)",
+      "license": "MIT",
+      "url": "https://github.com/zitadel/zitadel/tree/main/apps/login"
+    },
+    {
+      "id": "googleapis-proto",
+      "group": "entwicklung",
+      "name": "Google APIs (Proto-Dateien)",
+      "use": "Bau der Anmeldeseite, feste Prüfsumme",
+      "license": "Apache-2.0",
+      "url": "https://github.com/googleapis/googleapis"
+    },
+    {
+      "id": "grpc-gateway-proto",
+      "group": "entwicklung",
+      "name": "gRPC-Gateway (Proto-Dateien)",
+      "use": "Bau der Anmeldeseite, feste Prüfsumme",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/grpc-ecosystem/grpc-gateway"
+    },
+    {
+      "id": "protoc-gen-validate",
+      "group": "entwicklung",
+      "name": "protoc-gen-validate (Proto-Dateien)",
+      "use": "Bau der Anmeldeseite, feste Prüfsumme",
+      "license": "Apache-2.0",
+      "url": "https://github.com/bufbuild/protoc-gen-validate"
+    },
+    {
       "id": "laravel/pint",
       "group": "entwicklung",
       "name": "Laravel Pint",

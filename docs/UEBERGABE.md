@@ -54,7 +54,7 @@ Stand: **02.01.2027** – Version 0.4.0 (mit Portal, ab Werk aus) freigegeben am
 | #244 | 0.7.0 | Im Test | Übertritt: ohne Bindung höchstens 90 Tage mit Erneuern im Portal (UT17, Fassung vom 02.01.2027, Architektur PR 537), Liste der Schulgemeinden für die Registry mit Zustimmung im Portal (IA17); Gegenstück EduKSX-Registry #1045, BETRIEB §14b |
 | #245 | 0.6.0 | In Arbeit | Angriffstests (C10 Nr. 5): Test je Route und ZAP-Lauf gebaut (BETRIEB §17b). Offen: Variable `ZAP_ZIEL` setzen und ersten Lauf ansehen; der KI-gestützte Lauf wartet auf die Wahl des Anbieters |
 | #246 | 0.6.0 | Im Test | Rollenübergabe aus Modulen ohne Schule beim Konto wird abgewiesen (UE5) |
-| #247 | 0.6.0 | Offen | Anmeldung mit Passkey ohne Eingabe eines Namens: nur auf test mit Zugang und erfundenen Konten prüfbar (GS13). Öffentlich keine Einzelheiten |
+| #247 | 0.6.0 | Im Test | Anmeldung mit Passkey ohne Eingabe eines Namens (GS13): angepasste Anmeldeseite in `anmeldung/` gebaut, nur lokal erprobt. Offen: auf test ausrollen (Betriebsschritte und Testliste in [`anmeldung/README.md`](../anmeldung/README.md)), echte Passkeys, Anregung an den Hersteller senden (freigegeben 02.01.2027, sendet die projektverantwortliche Person). In Texten keine Einzelheiten zum Befund |
 | #253 | 0.7.0 | Im Test | Betrieb und Kontrolle der Plattform nie bei derselben Person (PP5, PP10); die Kontrollrolle bleibt bis PP12 gesperrt |
 | #254, #255 | 0.7.0 | Offen | Warten auf den Vertrag mit dem Mailanbieter (#192) |
 | #256 | 0.7.0 | Offen | Braucht einen Entscheid: Ident hat bewusst keinen Zugriff auf die Verwaltung des Anmeldedienstes (KONZEPT-ANMELDUNG PM4) |
@@ -114,7 +114,8 @@ Auftrag: alle Issues freigeben und ausführen, die keine Dritten brauchen. Alles
 | Punkt | Status |
 |---|---|
 | Gebaut: #244, #246, #253, #257, #260, #262 und von #245 alles ausser dem KI-gestützten Lauf | Im Test |
-| Nicht gebaut, mit Grund in der Tabelle oben: #247, #254, #255, #256, #258, #259, #261 | Offen |
+| #247: Anmeldeseite angepasst und lokal erprobt; der Code steht öffentlich in Ident (Entscheid 02.01.2027, Kachel). Unabhängig geprüft; die danach behobenen Punkte wurden nicht nochmals unabhängig geprüft. Die CI baut und testet `anmeldung/` noch nicht | Im Test |
+| Nicht gebaut, mit Grund in der Tabelle oben: #254, #255, #256, #258, #259, #261 | Offen |
 | Wahl ohne Vorgabe im Konzept: Die Art «Schulgemeinde» setzt der Betrieb (#244); die Passkey-Pflicht schaltet weiterhin nur der Betrieb ein (#262); die Grenze von 5 Personen zählt über 24 Stunden (#260); alle Zugehörigkeiten aus Einladungen ohne Edulog gelten als Schulkonto (#260) | Offen |
 | Zwei unabhängige Prüfungen von PR 265 (Agenten, nur gelesen): 16 Punkte. Behoben sind 13, darunter ein blockierender (letzte Admin-Person verlor den Zugang, sobald es eine zweite gab). Als Betriebsschritt in BETRIEB stehen zwei: Zuweisungen ohne Bindung von früher und die Form des Glossary. Ohne Änderung bleibt #253, von Hand nicht prüfbar, bis PP12 die Kontrollrolle freigibt | Erledigt 🟢 |
 | Gilt die Befristung nach ZK9 auch für bestehende Zugehörigkeiten? Ja (Entscheid 02.01.2027, Kachel) | Erledigt 🟢 |

@@ -577,3 +577,8 @@ Beispiel [Ausfall der Brücke und Wiederholschutz (#62, #66)](pruefung/PRUEFUNG-
 
   Ein bestätigter Befund wird als private Sicherheitsmeldung erfasst ([SECURITY.md](../SECURITY.md)), nie als Issue. Danach den Bericht löschen.
 - **Ausnahmen** stehen begründet in `.zap/regeln.tsv`, nur nach Freigabe und nur für geprüfte Befunde, die keine Lücke sind.
+
+## 18. Anmeldeseite (#247)
+
+Die angepasste Anmeldeseite liegt in [`anmeldung/`](../anmeldung/README.md) und hat ein eigenes Image. Bauen, Einstellungen, Schritte am Proxy,
+Aktualisierung mit einer neuen Version des Anmeldedienstes und die Testliste stehen dort. Status: Im Test, auf test noch nicht ausgerollt.

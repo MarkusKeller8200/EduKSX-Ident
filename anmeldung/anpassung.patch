@@ -1,0 +1,1511 @@
+diff --git a/apps/login/checks/server-actions.allowlist.json b/apps/login/checks/server-actions.allowlist.json
+index a62062b..4dd0a7a 100644
+--- a/apps/login/checks/server-actions.allowlist.json
++++ b/apps/login/checks/server-actions.allowlist.json
+@@ -25,6 +25,10 @@
+   "src/lib/actions/otp.ts": [
+     "addOTP"
+   ],
++  "src/lib/actions/passkey-entry.ts": [
++    "finishPasskeyEntry",
++    "startPasskeyEntry"
++  ],
+   "src/lib/actions/passkeys.ts": [
+     "registerPasskeyLink",
+     "sendPasskey",
+diff --git a/apps/login/locales/de.json b/apps/login/locales/de.json
+index 9597728..9d180c7 100644
+--- a/apps/login/locales/de.json
++++ b/apps/login/locales/de.json
+@@ -23,6 +23,16 @@
+     }
+   },
+   "loginname": {
++    "passkeyEntry": {
++      "submit": "Mit Passkey anmelden",
++      "description": "Ohne Anmeldename: Ihr Gerät zeigt die gespeicherten Passkeys und fragt nach Fingerabdruck, Gesicht oder PIN. Die Bestätigung erscheint zweimal.",
++      "confirm": "Nochmals bestätigen",
++      "confirmDescription": "Bitte bestätigen Sie den Passkey ein zweites Mal.",
++      "without": "Ohne Passkey",
++      "failed": "Die Anmeldung mit Passkey hat nicht geklappt. Versuchen Sie es nochmals oder melden Sie sich ohne Passkey an.",
++      "cancelled": "Die Anmeldung mit Passkey wurde abgebrochen.",
++      "unsupported": "Dieser Browser unterstützt keine Passkeys."
++    },
+     "title": "Willkommen zurück!",
+     "description": "Geben Sie Ihre Anmeldedaten ein.",
+     "register": "Neuen Benutzer registrieren",
+diff --git a/apps/login/locales/en.json b/apps/login/locales/en.json
+index aa0a3ee..cec55bf 100644
+--- a/apps/login/locales/en.json
++++ b/apps/login/locales/en.json
+@@ -23,6 +23,16 @@
+     }
+   },
+   "loginname": {
++    "passkeyEntry": {
++      "submit": "Sign in with a passkey",
++      "description": "No login name needed: your device shows the saved passkeys and asks for your fingerprint, face or PIN. You confirm twice.",
++      "confirm": "Confirm again",
++      "confirmDescription": "Please confirm the passkey a second time.",
++      "without": "Without a passkey",
++      "failed": "Signing in with a passkey did not work. Try again or sign in without a passkey.",
++      "cancelled": "Signing in with a passkey was cancelled.",
++      "unsupported": "This browser does not support passkeys."
++    },
+     "title": "Welcome back!",
+     "description": "Enter your login details.",
+     "register": "Register new user",
+diff --git a/apps/login/locales/fr.json b/apps/login/locales/fr.json
+index 41b3608..5ba1a90 100644
+--- a/apps/login/locales/fr.json
++++ b/apps/login/locales/fr.json
+@@ -23,6 +23,16 @@
+     }
+   },
+   "loginname": {
++    "passkeyEntry": {
++      "submit": "Se connecter avec une clé d’accès",
++      "description": "Sans nom d’utilisateur : votre appareil affiche les clés d’accès enregistrées et demande votre empreinte, votre visage ou votre code PIN. La confirmation apparaît deux fois.",
++      "confirm": "Confirmer à nouveau",
++      "confirmDescription": "Veuillez confirmer la clé d’accès une deuxième fois.",
++      "without": "Sans clé d’accès",
++      "failed": "La connexion avec la clé d’accès n’a pas fonctionné. Réessayez ou connectez-vous sans clé d’accès.",
++      "cancelled": "La connexion avec la clé d’accès a été interrompue.",
++      "unsupported": "Ce navigateur ne prend pas en charge les clés d’accès."
++    },
+     "title": "Bienvenue!",
+     "description": "Entrez vos données de connexion.",
+     "register": "Enregistrer un nouveau compte",
+diff --git a/apps/login/locales/it.json b/apps/login/locales/it.json
+index 115705a..f770067 100644
+--- a/apps/login/locales/it.json
++++ b/apps/login/locales/it.json
+@@ -23,6 +23,16 @@
+     }
+   },
+   "loginname": {
++    "passkeyEntry": {
++      "submit": "Accedi con una passkey",
++      "description": "Senza nome utente: il dispositivo mostra le passkey salvate e chiede impronta, volto o PIN. La conferma appare due volte.",
++      "confirm": "Conferma di nuovo",
++      "confirmDescription": "Confermi la passkey una seconda volta.",
++      "without": "Senza passkey",
++      "failed": "L’accesso con la passkey non è riuscito. Riprovi oppure acceda senza passkey.",
++      "cancelled": "L’accesso con la passkey è stato interrotto.",
++      "unsupported": "Questo browser non supporta le passkey."
++    },
+     "title": "Bentornato!",
+     "description": "Inserisci i tuoi dati di accesso.",
+     "register": "Registrati come nuovo utente",
+diff --git a/apps/login/next.config.mjs b/apps/login/next.config.mjs
+index c90bc9c..1738594 100755
+--- a/apps/login/next.config.mjs
++++ b/apps/login/next.config.mjs
+@@ -27,6 +27,8 @@ const nextConfig = {
+   basePath: process.env.NEXT_PUBLIC_BASE_PATH,
+   output: process.env.NEXT_OUTPUT_MODE || undefined,
+   reactStrictMode: true,
++  // these lines name accounts, and the log must not
++  compiler: { removeConsole: { exclude: ["error", "warn"] } },
+   typescript: {
+     // Since Next.js 16.3 the build type-checks every file matched by tsconfig.json,
+     // including unit tests, which vitest runs without type-checking.
+diff --git a/apps/login/src/app/(login)/idp/[provider]/failure/page.tsx b/apps/login/src/app/(login)/idp/[provider]/failure/page.tsx
+index d3dfb4f..3cc745f 100644
+--- a/apps/login/src/app/(login)/idp/[provider]/failure/page.tsx
++++ b/apps/login/src/app/(login)/idp/[provider]/failure/page.tsx
+@@ -1,13 +1,10 @@
+ import { Alert, AlertType } from "@/components/alert";
+-import { ChooseAuthenticatorToLogin } from "@/components/choose-authenticator-to-login";
+ import { DynamicTheme } from "@/components/dynamic-theme";
++import { RestartSignIn } from "@/components/restart-sign-in";
+ import { Translated } from "@/components/translated";
+-import { UserAvatar } from "@/components/user-avatar";
+ import { isKnownIdpError } from "@/lib/idp-errors";
+ import { getServiceConfig } from "@/lib/server/service-url";
+-import { getBrandingSettings, getLoginSettings, getUserByID, listAuthenticationMethodTypes } from "@/lib/server/zitadel";
+-import { HumanUser, User } from "@zitadel/proto/zitadel/user/v2/user_pb";
+-import { AuthenticationMethodType } from "@zitadel/proto/zitadel/user/v2/user_service_pb";
++import { getBrandingSettings } from "@/lib/server/zitadel";
+ import { headers } from "next/headers";
+ 
+ export default async function Page(props: {
+@@ -16,46 +13,13 @@ export default async function Page(props: {
+ }) {
+   const searchParams = await props.searchParams;
+ 
+-  const { organization, userId, error } = searchParams;
++  const { organization, requestId, error } = searchParams;
+ 
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+ 
+   const branding = await getBrandingSettings({ serviceConfig, organization });
+ 
+-  const loginSettings = await getLoginSettings({ serviceConfig, organization });
+-
+-  let authMethods: AuthenticationMethodType[] = [];
+-  let user: User | undefined = undefined;
+-  let human: HumanUser | undefined = undefined;
+-
+-  const params = new URLSearchParams({});
+-  if (organization) {
+-    params.set("organization", organization);
+-  }
+-  if (userId) {
+-    params.set("userId", userId);
+-  }
+-
+-  if (userId) {
+-    const userResponse = await getUserByID({ serviceConfig, userId });
+-    if (userResponse) {
+-      user = userResponse.user;
+-      if (user?.type.case === "human") {
+-        human = user.type.value as HumanUser;
+-      }
+-
+-      if (user?.preferredLoginName) {
+-        params.set("loginName", user.preferredLoginName);
+-      }
+-    }
+-
+-    const authMethodsResponse = await listAuthenticationMethodTypes({ serviceConfig, userId });
+-    if (authMethodsResponse.authMethodTypes) {
+-      authMethods = authMethodsResponse.authMethodTypes;
+-    }
+-  }
+-
+   return (
+     <DynamicTheme branding={branding}>
+       <div className="flex flex-col space-y-4">
+@@ -70,23 +34,7 @@ export default async function Page(props: {
+         </Alert>
+         {isKnownIdpError(error) && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+ 
+-        {userId && authMethods.length && (
+-          <>
+-            {user && human && (
+-              <UserAvatar
+-                loginName={user.preferredLoginName}
+-                displayName={human?.profile?.displayName}
+-                showDropdown={false}
+-              />
+-            )}
+-
+-            <ChooseAuthenticatorToLogin
+-              authMethods={authMethods}
+-              loginSettings={loginSettings}
+-              params={params}
+-            ></ChooseAuthenticatorToLogin>
+-          </>
+-        )}
++        <RestartSignIn organization={organization} requestId={requestId} />
+       </div>
+     </DynamicTheme>
+   );
+diff --git a/apps/login/src/app/(login)/loginname/page.tsx b/apps/login/src/app/(login)/loginname/page.tsx
+index 72fff97..8b4433e 100644
+--- a/apps/login/src/app/(login)/loginname/page.tsx
++++ b/apps/login/src/app/(login)/loginname/page.tsx
+@@ -1,10 +1,12 @@
+ import { DynamicTheme } from "@/components/dynamic-theme";
++import { PasskeyEntry } from "@/components/passkey-entry";
+ import { SignInWithIdp } from "@/components/sign-in-with-idp";
+ import { Translated } from "@/components/translated";
+ import { UsernameForm } from "@/components/username-form";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { getActiveIdentityProviders, getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/server/zitadel";
+ import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
++import { PasskeysType } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
+ import { Metadata } from "next";
+ import { getTranslations } from "next-intl/server";
+ import { headers } from "next/headers";
+@@ -62,6 +64,14 @@ export default async function Page(props: { searchParams: Promise<Record<string
+       </div>
+ 
+       <div className="w-full">
++        {loginSettings?.allowLocalAuthentication && loginSettings.passkeysType !== PasskeysType.NOT_ALLOWED && (
++          <>
++            <PasskeyEntry requestId={requestId} />
++            <h2 className="mt-8 mb-2 text-sm font-bold">
++              <Translated i18nKey="passkeyEntry.without" namespace="loginname" />
++            </h2>
++          </>
++        )}
+         {loginSettings?.allowLocalAuthentication && (
+           <UsernameForm
+             loginName={loginName}
+diff --git a/apps/login/src/app/(login)/passkey/set/page.tsx b/apps/login/src/app/(login)/passkey/set/page.tsx
+index fef1bbf..5572ca6 100644
+--- a/apps/login/src/app/(login)/passkey/set/page.tsx
++++ b/apps/login/src/app/(login)/passkey/set/page.tsx
+@@ -8,9 +8,8 @@ import { UserAvatar } from "@/components/user-avatar";
+ import { getSetupAuthorizationError, setupErrorTranslationKey } from "@/lib/server/enrollment-guard";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { loadMostRecentSession } from "@/lib/server/session";
+-import { getBrandingSettings, getUserByID } from "@/lib/server/zitadel";
++import { getBrandingSettings } from "@/lib/server/zitadel";
+ import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
+-import { HumanUser, User } from "@zitadel/proto/zitadel/user/v2/user_pb";
+ import { Metadata } from "next";
+ import { getTranslations } from "next-intl/server";
+ import { headers } from "next/headers";
+@@ -58,21 +57,6 @@ export default async function Page(props: { searchParams: Promise<Record<string
+     });
+   }
+ 
+-  let user: User | undefined;
+-  let displayName: string | undefined;
+-  if (userId) {
+-    const userResponse = await getUserByID({ serviceConfig, userId });
+-    user = userResponse.user;
+-
+-    if (user?.type.case === "human") {
+-      displayName = (user.type.value as HumanUser).profile?.displayName;
+-    }
+-  }
+-
+-  // in the code flow the passkey is registered for the code's user, so show that user even if a
+-  // session (possibly of another user) is in the browser
+-  const showCodeUser = isCodeFlow && !!user;
+-
+   return (
+     <DynamicTheme branding={branding}>
+       <div className="flex flex-col space-y-4">
+@@ -84,20 +68,13 @@ export default async function Page(props: { searchParams: Promise<Record<string
+           <Translated i18nKey="set.description" namespace="passkey" />
+         </p>
+ 
+-        {session && !showCodeUser ? (
++        {session && !isCodeFlow ? (
+           <UserAvatar
+             loginName={loginName ?? session.factors?.user?.loginName}
+             displayName={session.factors?.user?.displayName}
+             showDropdown
+             searchParams={searchParams}
+           ></UserAvatar>
+-        ) : user ? (
+-          <UserAvatar
+-            loginName={user?.preferredLoginName}
+-            displayName={displayName}
+-            showDropdown
+-            searchParams={searchParams}
+-          ></UserAvatar>
+         ) : null}
+       </div>
+ 
+@@ -115,7 +92,7 @@ export default async function Page(props: { searchParams: Promise<Record<string
+           </span>
+         </Alert>
+ 
+-        {!session && !user && (
++        {!session && !isCodeFlow && (
+           <div className="py-4">
+             <Alert>
+               {/* context was provided but the session could not be resolved (cookie missing, invalid or expired) */}
+@@ -142,11 +119,7 @@ export default async function Page(props: { searchParams: Promise<Record<string
+             requestId={requestId}
+             code={code}
+             codeId={codeId}
+-            loginName={
+-              showCodeUser
+-                ? user?.preferredLoginName
+-                : (loginName ?? session?.factors?.user?.loginName ?? user?.preferredLoginName)
+-            }
++            loginName={isCodeFlow ? undefined : (loginName ?? session?.factors?.user?.loginName)}
+           />
+         )}
+       </div>
+diff --git a/apps/login/src/app/(login)/password/set/page.tsx b/apps/login/src/app/(login)/password/set/page.tsx
+index ec46550..1174289 100644
+--- a/apps/login/src/app/(login)/password/set/page.tsx
++++ b/apps/login/src/app/(login)/password/set/page.tsx
+@@ -5,16 +5,9 @@ import { Translated } from "@/components/translated";
+ import { UserAvatar } from "@/components/user-avatar";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { loadMostRecentSession } from "@/lib/server/session";
+-import {
+-  getBrandingSettings,
+-  getDefaultOrg,
+-  getLoginSettings,
+-  getPasswordComplexitySettings,
+-  getUserByID,
+-} from "@/lib/server/zitadel";
++import { getBrandingSettings, getDefaultOrg, getLoginSettings, getPasswordComplexitySettings } from "@/lib/server/zitadel";
+ import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
+ import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
+-import { User } from "@zitadel/proto/zitadel/user/v2/user_pb";
+ import { Metadata } from "next";
+ import { getTranslations } from "next-intl/server";
+ import { headers } from "next/headers";
+@@ -76,14 +69,6 @@ export default async function Page(props: { searchParams: Promise<Record<string
+     );
+   }
+ 
+-  // With only a loginName the user is not looked up here: the page would have to hand the
+-  // result to the browser. changePassword resolves the user from the loginName on submit.
+-  let user: User | undefined;
+-  if (userId) {
+-    const userResponse = await getUserByID({ serviceConfig, userId });
+-    user = userResponse.user;
+-  }
+-
+   return (
+     <DynamicTheme branding={branding}>
+       <div className="flex flex-col space-y-4">
+@@ -122,11 +107,11 @@ export default async function Page(props: { searchParams: Promise<Record<string
+           </Alert>
+         )}
+ 
+-        {passwordComplexity && (loginName ?? user?.preferredLoginName) ? (
++        {passwordComplexity && (loginName || userId) ? (
+           <SetPasswordForm
+             code={code}
+             userId={userId ?? session?.factors?.user?.id}
+-            loginName={loginName ?? (user?.preferredLoginName as string)}
++            loginName={loginName ?? ""}
+             requestId={requestId}
+             organization={organization}
+             defaultOrganization={defaultOrganization}
+diff --git a/apps/login/src/app/(login)/verify/page.tsx b/apps/login/src/app/(login)/verify/page.tsx
+index 86bce9b..914c0ed 100644
+--- a/apps/login/src/app/(login)/verify/page.tsx
++++ b/apps/login/src/app/(login)/verify/page.tsx
+@@ -5,9 +5,7 @@ import { UserAvatar } from "@/components/user-avatar";
+ import { VerifyForm } from "@/components/verify-form";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { loadMostRecentSession } from "@/lib/server/session";
+-import { getBrandingSettings, getLoginSettings, getUserByID, searchUsers } from "@/lib/server/zitadel";
+-import { LoginSettings } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
+-import { HumanUser, User } from "@zitadel/proto/zitadel/user/v2/user_pb";
++import { getBrandingSettings } from "@/lib/server/zitadel";
+ import { Metadata } from "next";
+ import { getTranslations } from "next-intl/server";
+ import { headers } from "next/headers";
+@@ -28,10 +26,7 @@ export default async function Page(props: { searchParams: Promise<any> }) {
+   const branding = await getBrandingSettings({ serviceConfig, organization });
+ 
+   let sessionFactors;
+-  let user: User | undefined;
+-  let human: HumanUser | undefined;
+   let id: string | undefined;
+-  let loginSettings: LoginSettings | undefined;
+ 
+   const autoSubmitCode = process.env.NEXT_PUBLIC_AUTO_SUBMIT_CODE === "true";
+ 
+@@ -43,50 +38,11 @@ export default async function Page(props: { searchParams: Promise<any> }) {
+         organization,
+       },
+     });
+-  } else if ("userId" in searchParams && userId) {
+-    const userResponse = await getUserByID({ serviceConfig, userId });
+-    if (userResponse) {
+-      user = userResponse.user;
+-      if (user?.type.case === "human") {
+-        human = user.type.value as HumanUser;
+-      }
+-    }
+   }
+ 
++  // without a session, only what the link itself says: who a user ID belongs to is not shown
+   id = userId ?? sessionFactors?.factors?.user?.id;
+ 
+-  if (!id && loginName) {
+-    if (!loginSettings) {
+-      loginSettings = await getLoginSettings({ serviceConfig, organization });
+-    }
+-
+-    if (!loginSettings) {
+-      console.error("loginSettings not found");
+-      return;
+-    }
+-
+-    // While enumeration protection applies, a user is never looked up by loginName here: the
+-    // page would hand the user ID to the browser. No flow depends on it, verification then
+-    // always comes with a session or with the userId from the mail.
+-    if (!loginSettings.ignoreUnknownUsernames) {
+-      const users = await searchUsers({
+-        serviceConfig,
+-        searchValue: loginName,
+-        loginSettings: loginSettings,
+-        organizationId: organization,
+-      });
+-
+-      if (users.result && users.result.length === 1) {
+-        const foundUser = users.result[0];
+-        id = foundUser.userId;
+-        user = foundUser;
+-        if (user.type.case === "human") {
+-          human = user.type.value as HumanUser;
+-        }
+-      }
+-    }
+-  }
+-
+   const params = new URLSearchParams({
+     userId: userId,
+     initial: "true", // defines that a code is not required and is therefore not shown in the UI
+@@ -122,13 +78,7 @@ export default async function Page(props: { searchParams: Promise<any> }) {
+             searchParams={searchParams}
+           ></UserAvatar>
+         ) : (
+-          (user || loginName) && (
+-            <UserAvatar
+-              loginName={loginName ?? user?.preferredLoginName}
+-              displayName={human?.profile?.displayName}
+-              showDropdown={false}
+-            />
+-          )
++          loginName && <UserAvatar loginName={loginName} displayName={loginName} showDropdown={false} />
+         )}
+       </div>
+ 
+diff --git a/apps/login/src/app/(login)/verify/success/page.tsx b/apps/login/src/app/(login)/verify/success/page.tsx
+index cb9e6d2..c34c3b9 100644
+--- a/apps/login/src/app/(login)/verify/success/page.tsx
++++ b/apps/login/src/app/(login)/verify/success/page.tsx
+@@ -4,8 +4,7 @@ import { UserAvatar } from "@/components/user-avatar";
+ import { VerifySuccessContinue } from "@/components/verify-success-continue";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { loadMostRecentSession } from "@/lib/server/session";
+-import { getBrandingSettings, getUserByID } from "@/lib/server/zitadel";
+-import { HumanUser, User } from "@zitadel/proto/zitadel/user/v2/user_pb";
++import { getBrandingSettings } from "@/lib/server/zitadel";
+ import { headers } from "next/headers";
+ 
+ export default async function Page(props: { searchParams: Promise<any> }) {
+@@ -14,36 +13,18 @@ export default async function Page(props: { searchParams: Promise<any> }) {
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+ 
+-  const { loginName, organization, userId, requestId } = searchParams;
++  const { loginName, organization, requestId } = searchParams;
+ 
+   const branding = await getBrandingSettings({ serviceConfig, organization });
+ 
+   const sessionFactors = await loadMostRecentSession({ serviceConfig, sessionParams: { loginName, organization } });
+ 
+-  const id = userId ?? sessionFactors?.factors?.user?.id;
+-
+-  if (!id) {
+-    throw Error("Failed to get user id");
+-  }
+-
+-  const userResponse = await getUserByID({ serviceConfig, userId: id });
+-
+-  let user: User | undefined;
+-  let human: HumanUser | undefined;
+-
+-  if (userResponse) {
+-    user = userResponse.user;
+-    if (user?.type.case === "human") {
+-      human = user.type.value as HumanUser;
+-    }
+-  }
+-
+   // Build continue URL to re-enter the login flow with requestId preserved
+   let continueUrl: string | undefined;
+   if (requestId) {
+     const params = new URLSearchParams();
+-    if (loginName || user?.preferredLoginName) {
+-      params.set("loginName", loginName ?? user?.preferredLoginName ?? "");
++    if (loginName) {
++      params.set("loginName", loginName);
+     }
+     if (organization) {
+       params.set("organization", organization);
+@@ -70,9 +51,7 @@ export default async function Page(props: { searchParams: Promise<any> }) {
+             searchParams={searchParams}
+           ></UserAvatar>
+         ) : (
+-          user && (
+-            <UserAvatar loginName={user.preferredLoginName} displayName={human?.profile?.displayName} showDropdown={false} />
+-          )
++          loginName && <UserAvatar loginName={loginName} displayName={loginName} showDropdown={false} />
+         )}
+       </div>
+       <div className="w-full">{continueUrl && <VerifySuccessContinue continueUrl={continueUrl} />}</div>
+diff --git a/apps/login/src/components/register-passkey.tsx b/apps/login/src/components/register-passkey.tsx
+index 2450a4f..8ce7125 100644
+--- a/apps/login/src/components/register-passkey.tsx
++++ b/apps/login/src/components/register-passkey.tsx
+@@ -199,6 +199,14 @@ export function RegisterPasskey({
+         });
+       }
+ 
++      // the sign-in finds the passkey without a login name, so the device has to store it
++      publicKey.authenticatorSelection = {
++        ...publicKey.authenticatorSelection,
++        residentKey: "required",
++        requireResidentKey: true,
++        userVerification: "required",
++      };
++
+       const credentials: any = await navigator.credentials.create({ publicKey, signal });
+ 
+       if (
+diff --git a/apps/login/src/components/session-item.tsx b/apps/login/src/components/session-item.tsx
+index f9763c6..a185c14 100644
+--- a/apps/login/src/components/session-item.tsx
++++ b/apps/login/src/components/session-item.tsx
+@@ -1,6 +1,5 @@
+ "use client";
+ 
+-import { sendLoginname } from "@/lib/actions/loginname";
+ import { clearSession, continueWithSession, ContinueWithSessionCommand } from "@/lib/actions/session";
+ import { handleServerActionResponse } from "@/lib/client-utils";
+ import { useSettledAction } from "@/lib/settled-action";
+@@ -90,14 +89,11 @@ export function SessionItem({ session, reload, requestId }: { session: Session;
+ 
+                   handleServerActionResponse(callbackResponse, router, (e) => setError(e));
+                 } else if (session.factors?.user) {
+-                  const command = {
+-                    loginName: session.factors?.user?.loginName,
+-                    organization: session.factors.user.organizationId,
+-                    requestId: requestId,
+-                  };
+-                  const res = await runAction(() => sendLoginname(command));
+-
+-                  handleServerActionResponse(res, router, (e) => setError(e));
++                  const params = new URLSearchParams({ loginName: session.factors.user.loginName });
++                  if (requestId) {
++                    params.set("requestId", requestId);
++                  }
++                  router.push("/loginname?" + params);
+                 }
+               } catch {
+                 setError("An internal error occurred");
+diff --git a/apps/login/src/components/set-password-form.tsx b/apps/login/src/components/set-password-form.tsx
+index 789e4b7..3d9f94b 100644
+--- a/apps/login/src/components/set-password-form.tsx
++++ b/apps/login/src/components/set-password-form.tsx
+@@ -123,20 +123,11 @@ export function SetPasswordForm({
+       return;
+     }
+ 
+-    const params = new URLSearchParams({});
+-
+-    if (loginName) {
+-      params.append("loginName", loginName);
+-    }
+-    if (organization) {
+-      params.append("organization", organization);
+-    }
+-
+     await new Promise((resolve) => setTimeout(resolve, 2000)); // Wait for a second to avoid eventual consistency issues with an initial password being set
+ 
+     const passwordResponse = await runAction(() =>
+       sendPassword({
+-        loginName,
++        loginName: loginName || changeResponse.loginName,
+         organization,
+         checks: create(ChecksSchema, {
+           password: { password: values.password },
+@@ -188,7 +179,7 @@ export function SetPasswordForm({
+             aria-hidden="true"
+             className="sr-only"
+           />
+-          {codeRequired && (
++          {codeRequired && loginName && (
+             <Alert type={AlertType.INFO}>
+               <div className="flex flex-row">
+                 <span className="mr-auto flex-1 text-left">
+diff --git a/apps/login/src/lib/actions/passkeys.ts b/apps/login/src/lib/actions/passkeys.ts
+index 199cb6d..8974b6c 100644
+--- a/apps/login/src/lib/actions/passkeys.ts
++++ b/apps/login/src/lib/actions/passkeys.ts
+@@ -1,25 +1,21 @@
+ "use server";
+ 
+-import { completeFlowOrGetUrl } from "@/lib/actions/flow";
+ import { updateOrCreateSession } from "@/lib/actions/session";
+ import { getSessionCookieById } from "@/lib/server/cookies";
+ import { getSetupAuthorizationError } from "@/lib/server/enrollment-guard";
+ import { getPublicHost } from "@/lib/server/host";
+-import { createLogger } from "@/lib/server/logger";
++import { completePasskeyLogin } from "@/lib/server/passkey-login";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { createSessionAndUpdateCookie } from "@/lib/server/session-cookie";
+-import { checkEmailVerification } from "@/lib/server/verify-helper";
++import { uniformAnswer } from "@/lib/server/uniform-answer";
+ import {
+   createPasskeyRegistrationLink,
+-  getLoginSettings,
+   getSession,
+   getUserByID,
+   registerPasskey,
+   verifyPasskeyRegistration as zitadelVerifyPasskeyRegistration,
+ } from "@/lib/server/zitadel";
+-import { Code, ConnectError } from "@connectrpc/connect";
+ import { create } from "@zitadel/client";
+-import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
+ import { Checks, ChecksSchema, GetSessionResponse } from "@zitadel/proto/zitadel/session/v2/session_service_pb";
+ import {
+   RegisterPasskeyResponse,
+@@ -29,8 +25,6 @@ import { getTranslations } from "next-intl/server";
+ import { headers } from "next/headers";
+ import { userAgent } from "next/server";
+ 
+-const logger = createLogger("passkeys");
+-
+ type VerifyPasskeyCommand = {
+   passkeyId: string;
+   passkeyName?: string;
+@@ -58,7 +52,6 @@ export async function registerPasskeyLink(
+   const host = getPublicHost(_headers);
+ 
+   let session: GetSessionResponse | undefined;
+-  let createdSession: Session | undefined;
+   let currentUserId: string | undefined = undefined;
+   let registerCode: { id: string; code: string } | undefined = undefined;
+ 
+@@ -110,33 +103,6 @@ export async function registerPasskeyLink(
+       id: command.codeId,
+       code: command.code,
+     };
+-
+-    // Check if user exists
+-    const userResponse = await getUserByID({ serviceConfig, userId: currentUserId });
+-
+-    if (!userResponse || !userResponse.user) {
+-      return { error: "User not found" };
+-    }
+-
+-    // Create a session for the user to continue the flow after passkey registration
+-    const checks = create(ChecksSchema, {
+-      user: {
+-        search: {
+-          case: "loginName",
+-          value: userResponse.user.preferredLoginName,
+-        },
+-      },
+-    });
+-
+-    const result = await createSessionAndUpdateCookie({
+-      checks,
+-      requestId: undefined, // No requestId in passkey registration context, TODO: consider if needed
+-    });
+-    createdSession = result.session;
+-
+-    if (!createdSession) {
+-      return { error: "Could not create session" };
+-    }
+   }
+ 
+   if (!registerCode) {
+@@ -153,20 +119,42 @@ export async function registerPasskeyLink(
+     throw new Error("Could not determine user");
+   }
+ 
+-  try {
+-    return await registerPasskey({ serviceConfig, userId: currentUserId, code: registerCode, domain: hostname });
+-  } catch (error) {
+-    // With an emailed code, InvalidArgument means the code is wrong, used already or expired:
+-    // the server uses up the code when a registration starts.
+-    if (!command.sessionId && error instanceof ConnectError && error.code === Code.InvalidArgument) {
+-      const t = await getTranslations("passkey");
+-      return { error: t("set.errors.linkInvalid") };
+-    }
+-    throw error;
++  const userId = currentUserId;
++  const register = () => registerPasskey({ serviceConfig, userId, code: registerCode, domain: hostname });
++  if (command.sessionId) {
++    return register();
+   }
++
++  // With an emailed code the user comes from the request: first the code, then the session to go on with.
++  const t = await getTranslations("passkey");
++  return uniformAnswer(
++    "registerPasskeyLink",
++    async () => {
++      const registration = await register();
++      await createSessionAndUpdateCookie({
++        checks: create(ChecksSchema, { user: { search: { case: "userId", value: userId } } }),
++        requestId: undefined, // No requestId in passkey registration context, TODO: consider if needed
++      });
++      return registration;
++    },
++    () => ({ error: t("set.errors.linkInvalid") }),
++  );
+ }
+ 
+ export async function verifyPasskeyRegistration(command: VerifyPasskeyCommand) {
++  if (command.sessionId) {
++    return verifyRegistration(command);
++  }
++
++  const t = await getTranslations("passkey");
++  return uniformAnswer(
++    "verifyPasskeyRegistration",
++    () => verifyRegistration(command),
++    () => ({ error: t("set.errors.couldNotVerify") }),
++  );
++}
++
++async function verifyRegistration(command: VerifyPasskeyCommand) {
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+ 
+@@ -259,8 +247,6 @@ type SendPasskeyCommand = {
+ export async function sendPasskey(command: SendPasskeyCommand) {
+   let { loginName, sessionId, organization, checks, requestId } = command;
+ 
+-  const t = await getTranslations("passkey");
+-
+   const result = await updateOrCreateSession({
+     loginName,
+     sessionId,
+@@ -276,68 +262,5 @@ export async function sendPasskey(command: SendPasskeyCommand) {
+     return "sessionLost" in result ? { error: result.error, sessionLost: true } : { error: result.error };
+   }
+ 
+-  // transformation to partial session for compatibility
+-  const session = {
+-    id: result.sessionId,
+-    factors: result.factors,
+-    // @ts-ignore
+-    challenges: result.challenges,
+-  };
+-
+-  const _headers = await headers();
+-  const { serviceConfig } = getServiceConfig(_headers);
+-  const loginSettings = await getLoginSettings({ serviceConfig, organization });
+-
+-  const userId = session?.factors?.user?.id;
+-  if (!userId) {
+-    return { error: t("verify.errors.couldNotFindSession") };
+-  }
+-
+-  let userResponse;
+-  try {
+-    userResponse = await getUserByID({ serviceConfig, userId });
+-  } catch (error) {
+-    logger.error("Error fetching user by ID:", { error });
+-    return { error: t("verify.errors.couldNotGetUser") };
+-  }
+-
+-  if (!userResponse.user) {
+-    return { error: t("verify.errors.userNotFound") };
+-  }
+-
+-  const humanUser = userResponse.user.type.case === "human" ? userResponse.user.type.value : undefined;
+-
+-  const emailVerificationCheck = await checkEmailVerification(session as any, humanUser, organization, requestId);
+-
+-  if (emailVerificationCheck?.redirect) {
+-    return emailVerificationCheck;
+-  }
+-
+-  let redirectResult;
+-  if (requestId && session.id) {
+-    redirectResult = await completeFlowOrGetUrl(
+-      {
+-        sessionId: session.id,
+-        requestId: requestId,
+-        organization: organization,
+-      },
+-      loginSettings?.defaultRedirectUri,
+-    );
+-  } else if (session?.factors?.user?.loginName) {
+-    redirectResult = await completeFlowOrGetUrl(
+-      {
+-        loginName: session.factors.user.loginName,
+-        organization: organization,
+-      },
+-      loginSettings?.defaultRedirectUri,
+-    );
+-  }
+-
+-  // Check if we got a valid redirect result
+-  if (redirectResult && typeof redirectResult === "object") {
+-    return redirectResult;
+-  }
+-
+-  // Fallback error if we couldn't determine where to redirect
+-  return { error: t("verify.errors.couldNotDetermineRedirect") };
++  return completePasskeyLogin({ id: result.sessionId ?? "", factors: result.factors }, organization, requestId);
+ }
+diff --git a/apps/login/src/lib/actions/password.ts b/apps/login/src/lib/actions/password.ts
+index d431f92..70a59e0 100644
+--- a/apps/login/src/lib/actions/password.ts
++++ b/apps/login/src/lib/actions/password.ts
+@@ -3,13 +3,15 @@
+ import { completeFlowOrGetUrl } from "@/lib/actions/flow";
+ import { isAllowedLoginName } from "@/lib/server/auth-utils";
+ import { getSessionCookieById, getSessionCookieByLoginName } from "@/lib/server/cookies";
+-import { isEnumerationProtected, loginSettingsLoader, waitUntilElapsed } from "@/lib/server/enumeration-protection";
++import { isEnumerationProtected, loginSettingsLoader } from "@/lib/server/enumeration-protection";
+ import { isClassifiedError } from "@/lib/server/grpc/interceptors/error-classification";
+ import { getPublicHostWithProtocol } from "@/lib/server/host";
+ import { createLogger } from "@/lib/server/logger";
+ import { recordAuthAttempt, recordAuthFailure, recordAuthSuccess } from "@/lib/server/metrics";
++import { imitatePasswordCheck, recordPasswordCheck, takePasswordSlot } from "@/lib/server/password-load";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { createSessionAndUpdateCookie, setSessionAndUpdateCookie } from "@/lib/server/session-cookie";
++import { uniformAnswer } from "@/lib/server/uniform-answer";
+ import {
+   checkEmailVerification,
+   checkMFAFactors,
+@@ -17,6 +19,7 @@ import {
+   checkUserVerification,
+ } from "@/lib/server/verify-helper";
+ import {
++  deleteSession,
+   getLockoutSettings,
+   getLoginSettings,
+   getPasswordExpirySettings,
+@@ -45,13 +48,26 @@ type ResetPasswordCommand = {
+   requestId?: string;
+ };
+ 
+-// Long enough to cover sending the reset link, so a protected request takes the same time whether or not a link was sent.
+-const PROTECTED_RESET_DURATION_MS = 2000;
+-// Covers a failed attempt to set a password by login name.
+-const PROTECTED_SET_DURATION_MS = 1000;
+-
++/** Always the same empty answer after the same time, unless the request itself offers no reset. */
+ export async function resetPassword(command: ResetPasswordCommand): Promise<{ error?: string }> {
+-  const start = Date.now();
++  const { serviceConfig } = getServiceConfig(await headers());
++  const loginSettings = await getLoginSettings({
++    serviceConfig,
++    organization: command.organization ?? command.defaultOrganization,
++  });
++  if (loginSettings?.hidePasswordReset) {
++    return { error: (await getTranslations("password"))("errors.passwordResetNotAllowed") };
++  }
++
++  return uniformAnswer(
++    "resetPassword",
++    () => sendResetLink(command),
++    () => ({}),
++    { always: true },
++  );
++}
++
++async function sendResetLink(command: ResetPasswordCommand): Promise<{ error?: string }> {
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+ 
+@@ -71,21 +87,7 @@ export async function resetPassword(command: ResetPasswordCommand): Promise<{ er
+     return { error: t("errors.passwordResetNotAllowed") };
+   }
+ 
+-  const ignoreUnknownUsernames = await isEnumerationProtected({
+-    serviceConfig,
+-    organization: command.organization,
+-    loadLoginSettings,
+-  });
+-
+-  // While enumeration protection applies, the caller gets the same empty answer after the same
+-  // time, whether a link was sent, the user is unknown or sending failed.
+-  const done = async (sent: boolean) => {
+-    if (ignoreUnknownUsernames) {
+-      await waitUntilElapsed(start, PROTECTED_RESET_DURATION_MS);
+-      return {};
+-    }
+-    return sent ? {} : { error: t("errors.couldNotSendResetLink") };
+-  };
++  const done = (sent: boolean) => (sent ? {} : { error: t("errors.couldNotSendResetLink") });
+ 
+   const searchResult = await searchUsers({
+     serviceConfig,
+@@ -114,7 +116,7 @@ export async function resetPassword(command: ResetPasswordCommand): Promise<{ er
+   // The request may come without the organization of the user (e.g. a bare username), so the reset
+   // can be offered by the settings checked above although the user's organization does not allow it.
+   if (userLoginSettings?.hidePasswordReset) {
+-    return ignoreUnknownUsernames ? done(false) : { error: t("errors.passwordResetNotAllowed") };
++    return done(false);
+   }
+ 
+   const userId = user.userId;
+@@ -125,7 +127,7 @@ export async function resetPassword(command: ResetPasswordCommand): Promise<{ er
+     userId,
+     urlTemplate:
+       `${hostWithProtocol}${basePath}/password/set?code={{.Code}}&userId={{.UserID}}&organization={{.OrgID}}` +
+-      (command.requestId ? `&requestId=${command.requestId}` : ""),
++      (command.requestId ? `&requestId=${encodeURIComponent(command.requestId)}` : ""),
+   })
+     .then(() => true)
+     .catch((error) => {
+@@ -144,8 +146,42 @@ export type UpdateSessionCommand = {
+   requestId?: string;
+ };
+ 
+-export async function sendPassword(
++type SendPasswordResult =
++  { error: string } | { redirect: string } | { samlData: { url: string; fields: Record<string, string> } };
++
++export async function sendPassword(command: UpdateSessionCommand): Promise<SendPasswordResult> {
++  const t = await getTranslations("password");
++  const refusal = () => ({ error: t("errors.failedToAuthenticateNoLimit") });
++
++  // The time of the answer counts from here, so a queue does not turn correct passwords into refused ones.
++  // The slot is free again with the answer: every refused check occupies it for the same time.
++  const freeSlot = await takePasswordSlot();
++  if (!freeSlot) {
++    return refusal();
++  }
++
++  return uniformAnswer<SendPasswordResult, SendPasswordResult>(
++    "sendPassword",
++    async (isLate) => {
++      const check: PasswordCheck = { done: false, isLate };
++      try {
++        return await checkPasswordAndContinue(command, check);
++      } finally {
++        if (!check.done) {
++          await imitatePasswordCheck();
++        }
++      }
++    },
++    refusal,
++  ).finally(freeSlot);
++}
++
++/** `done` once the password was compared with the one of an account. */
++type PasswordCheck = { done: boolean; isLate: () => boolean };
++
++async function checkPasswordAndContinue(
+   command: UpdateSessionCommand,
++  check: PasswordCheck,
+ ): Promise<{ error: string } | { redirect: string } | { samlData: { url: string; fields: Record<string, string> } }> {
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+@@ -219,6 +255,7 @@ export async function sendPassword(
+           requestId: command.requestId,
+           lifetime,
+         });
++        check.done = true;
+       } else {
+         // Force fallback if settings can't be loaded
+         throw new Error("Could not load login settings");
+@@ -279,16 +316,29 @@ export async function sendPassword(
+         password: { password: command.checks.password?.password },
+       });
+ 
++      const start = performance.now();
+       try {
+         const result = await createSessionAndUpdateCookie({
+           checks,
+           requestId: command.requestId,
+           lifetime: loginSettingsByContext?.passwordCheckLifetime,
+         });
++        check.done = true;
++        if (check.isLate()) {
++          // already refused: nobody gets this session
++          await deleteSession({
++            serviceConfig,
++            sessionId: result.sessionCookie.id,
++            sessionToken: result.sessionCookie.token,
++          });
++          return fail("too_late", "errors.couldNotVerifyPassword");
++        }
+         session = result.session;
+         sessionCookie = result.sessionCookie;
+       } catch (error: any) {
+         if ("failedAttempts" in error && error.failedAttempts) {
++          check.done = true;
++          recordPasswordCheck(performance.now() - start);
+           if (ignoreUnknownUsernames) {
+             return fail("invalid_password", "errors.failedToAuthenticateNoLimit");
+           }
+@@ -413,7 +463,7 @@ export async function sendPassword(
+     );
+   } else {
+     // Regular flow (no requestId)
+-    logger.info("Password auth: Regular flow with loginName:", { loginName: session.factors.user.loginName });
++    logger.info("Password auth: Regular flow");
+     result = await completeFlowOrGetUrl(
+       {
+         loginName: session.factors.user.loginName,
+@@ -448,29 +498,28 @@ type ChangePasswordCommand = {
+ };
+ 
+ // this function lets users with code set a password or users with valid User Verification Check
+-export async function changePassword(command: ChangePasswordCommand) {
+-  const start = Date.now();
++export async function changePassword(command: ChangePasswordCommand): Promise<{ error: string } | { loginName: string }> {
++  const t = await getTranslations("password");
++  return uniformAnswer(
++    "changePassword",
++    () => setPasswordWithProof(command),
++    () => ({ error: t("set.errors.couldNotSetPassword") }),
++  );
++}
++
++async function setPasswordWithProof(command: ChangePasswordCommand) {
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+   const t = await getTranslations("password");
+ 
+-  // Without a userId the caller only knows a login name: every failure then looks the same and
+-  // takes the same time, whether the user is unknown or the code is wrong.
+-  const byLoginName = !command.userId;
+-  const failByLoginName = async () => {
+-    await waitUntilElapsed(start, PROTECTED_SET_DURATION_MS);
+-    return { error: t("set.errors.couldNotSetPassword") };
+-  };
++  const refused = { error: t("set.errors.couldNotSetPassword") };
+ 
+   let user: User | undefined;
+   if (command.userId) {
+     user = (await getUserByID({ serviceConfig, userId: command.userId })).user;
+ 
+     if (!user || user.userId !== command.userId) {
+-      if (await isEnumerationProtected({ serviceConfig, organization: command.organization })) {
+-        return { error: t("set.errors.couldNotSetPassword") };
+-      }
+-      return { error: t("errors.couldNotSendResetLink") };
++      return refused;
+     }
+   } else {
+     // same lookup as resetPassword, which sent the code
+@@ -493,13 +542,13 @@ export async function changePassword(command: ChangePasswordCommand) {
+     }
+ 
+     if (!user?.userId) {
+-      return failByLoginName();
++      return refused;
+     }
+   }
+   const userId = user.userId;
+ 
+   if (user.state === UserState.INITIAL) {
+-    return byLoginName ? failByLoginName() : { error: t("errors.userInitialStateNotSupported") };
++    return refused;
+   }
+ 
+   // check if the user has no password set in order to set a password
+@@ -508,29 +557,24 @@ export async function changePassword(command: ChangePasswordCommand) {
+ 
+     // if the user has no authmethods set, we need to check if the user was verified
+     if (authmethods.authMethodTypes.length !== 0) {
+-      return byLoginName ? failByLoginName() : { error: t("errors.codeOrVerificationRequired") };
++      return refused;
+     }
+ 
+     // check if a verification was done earlier
+     const hasValidUserVerificationCheck = await checkUserVerification(user.userId);
+ 
+     if (!hasValidUserVerificationCheck) {
+-      return byLoginName ? failByLoginName() : { error: t("errors.verificationRequired") };
++      return refused;
+     }
+   }
+ 
+-  if (!byLoginName) {
+-    return setUserPassword({ serviceConfig, userId, password: command.password, code: command.code });
++  const result = await setUserPassword({ serviceConfig, userId, password: command.password, code: command.code });
++  if (!result || "error" in result) {
++    return refused;
+   }
+ 
+-  const result = await setUserPassword({ serviceConfig, userId, password: command.password, code: command.code }).catch(
+-    (error) => {
+-      logger.warn("Could not set password", { error });
+-      return { error };
+-    },
+-  );
+-
+-  return "error" in result ? failByLoginName() : result;
++  // the code or the earlier verification has proven who it is
++  return { loginName: user.preferredLoginName };
+ }
+ 
+ type CheckSessionAndSetPasswordCommand = {
+diff --git a/apps/login/src/lib/actions/register.ts b/apps/login/src/lib/actions/register.ts
+index 8276547..858940e 100644
+--- a/apps/login/src/lib/actions/register.ts
++++ b/apps/login/src/lib/actions/register.ts
+@@ -80,7 +80,8 @@ export async function registerUser(
+     return { error: t("errors.couldNotGetLoginSettings") };
+   }
+ 
+-  if (!loginSettings.allowRegister) {
++  // accounts come from an identity provider or an invitation, never from here
++  if (!loginSettings.allowRegister || process.env.EDUKSX_ALLOW_REGISTER !== "true") {
+     return { error: t("errors.registerNotAllowed") };
+   }
+ 
+@@ -254,7 +255,13 @@ export async function registerUserAndLinkToIDP(
+     firstName: command.firstName,
+     lastName: command.lastName,
+     organization: command.organization,
++  }).catch((error) => {
++    logger.warn("registerUserAndLinkToIDP: could not create user", { error });
++    return undefined;
+   });
++  if (!addUserResponse) {
++    return { error: t("errors.couldNotLinkIDP") };
++  }
+ 
+   const idpLink = await addIDPLink({
+     serviceConfig,
+diff --git a/apps/login/src/lib/actions/verify.ts b/apps/login/src/lib/actions/verify.ts
+index 74d3ca3..1426bbc 100644
+--- a/apps/login/src/lib/actions/verify.ts
++++ b/apps/login/src/lib/actions/verify.ts
+@@ -18,6 +18,7 @@ import { checkMFAFactors } from "@/lib/server/mfa-helper";
+ import { getServiceConfig } from "@/lib/server/service-url";
+ import { loadMostRecentSession } from "@/lib/server/session";
+ import { createSessionAndUpdateCookie } from "@/lib/server/session-cookie";
++import { uniformAnswer } from "@/lib/server/uniform-answer";
+ import { setUserVerificationCheckCookie } from "@/lib/server/verification-check";
+ import { trySendVerification } from "@/lib/server/verification-email";
+ import { create } from "@zitadel/client";
+@@ -70,6 +71,15 @@ type VerifyUserByEmailCommand = {
+ };
+ 
+ export async function sendVerification(command: VerifyUserByEmailCommand) {
++  const t = await getTranslations("verify");
++  return uniformAnswer(
++    "sendVerification",
++    () => verifyCodeAndContinue(command),
++    () => ({ error: t("errors.couldNotVerify") }),
++  );
++}
++
++async function verifyCodeAndContinue(command: VerifyUserByEmailCommand) {
+   const t = await getTranslations("verify");
+   const _headers = await headers();
+   const { serviceConfig } = getServiceConfig(_headers);
+@@ -247,11 +257,14 @@ type resendVerifyEmailCommand = {
+ };
+ 
+ /**
+- * Always answers the same: whether a mail was sent depends on the state of the user, which is
++ * Always answers the same, after the same time: whether a mail was sent depends on the state of the user, which is
+  * nothing the caller of a public action may learn.
+  */
+ export async function resendVerification(command: resendVerifyEmailCommand): Promise<{ error?: string }> {
+-  await trySendVerification(command);
+-
+-  return {};
++  return uniformAnswer(
++    "resendVerification",
++    () => trySendVerification(command),
++    () => ({}),
++    { always: true },
++  ).then(() => ({}));
+ }
+diff --git a/apps/login/src/lib/server/enumeration-protection.ts b/apps/login/src/lib/server/enumeration-protection.ts
+index 7800ccb..656b141 100644
+--- a/apps/login/src/lib/server/enumeration-protection.ts
++++ b/apps/login/src/lib/server/enumeration-protection.ts
+@@ -26,36 +26,11 @@ export function loginSettingsLoader(serviceConfig: ServiceConfig): LoginSettings
+   };
+ }
+ 
+-/**
+- * Whether known and unknown users must stay indistinguishable ("Ignore unknown usernames").
+- *
+- * Every step of a flow has to come to the same answer, so it is always read from the login
+- * settings of the organization the request is scoped to (the instance settings without one),
+- * never from a default organization or from the user that was found.
+- */
+-export async function isEnumerationProtected({
+-  serviceConfig,
+-  organization,
+-  loadLoginSettings = loginSettingsLoader(serviceConfig),
+-}: {
++/** Known and unknown users are always answered alike, whatever the login settings say. */
++export async function isEnumerationProtected(_: {
+   serviceConfig: ServiceConfig;
+   organization?: string;
+-  /** the loader of the action, so settings it already has are not read again */
+   loadLoginSettings?: LoginSettingsLoader;
+ }): Promise<boolean> {
+-  const loginSettings = await loadLoginSettings(organization);
+-
+-  return !!loginSettings?.ignoreUnknownUsernames;
+-}
+-
+-/**
+- * Resolves once `ms` have passed since `start`, so that code paths of different length take the
+- * same time for the caller.
+- */
+-export async function waitUntilElapsed(start: number, ms: number): Promise<void> {
+-  const remaining = start + ms - Date.now();
+-
+-  if (remaining > 0) {
+-    await new Promise((resolve) => setTimeout(resolve, remaining));
+-  }
++  return true;
+ }
+diff --git a/apps/login/src/lib/server/flow-initiation.ts b/apps/login/src/lib/server/flow-initiation.ts
+index 1260e4d..17d606c 100644
+--- a/apps/login/src/lib/server/flow-initiation.ts
++++ b/apps/login/src/lib/server/flow-initiation.ts
+@@ -2,11 +2,10 @@ import "server-only";
+ 
+ import { addIdpFlowProof } from "@/lib/server/fingerprint";
+ 
+-import { isExternalUrl, isSafeRedirectUri } from "@/lib/client-utils";
++import { isSafeRedirectUri } from "@/lib/client-utils";
+ import { getValidLocaleFromUILocales } from "@/lib/server/auth-utils";
+ import { getLanguageCookie, setLanguageCookie, type Cookie } from "@/lib/server/cookies";
+ 
+-import { sendLoginname } from "@/lib/actions/loginname";
+ import { shouldUILocalesOverrideCookie } from "@/lib/i18n";
+ import { idpTypeToSlug } from "@/lib/idp";
+ import { buildCSP } from "@/lib/server/csp";
+@@ -129,7 +128,7 @@ const gotoLoginname = ({
+   const loginNameUrl = constructUrl(request, "/loginname");
+   loginNameUrl.searchParams.set("requestId", requestId);
+ 
+-  // Prefill only, no auto-submit: see resolveLoginHint.
++  // Prefill only, no auto-submit: the page offers the passkey first.
+   if (loginHint) {
+     loginNameUrl.searchParams.set("loginName", loginHint);
+   }
+@@ -143,78 +142,6 @@ const gotoLoginname = ({
+   return NextResponse.redirect(loginNameUrl);
+ };
+ 
+-/**
+- * Resolve a login_hint server-side to a redirect straight to the next step
+- * (e.g. /password), skipping the /loginname screen entirely. Returns null when
+- * there is no hint or it can't be resolved (unknown/ambiguous user, transient
+- * error), in which case callers fall back to the prefilled /loginname screen.
+- */
+-const resolveLoginHint = async ({
+-  request,
+-  requestId,
+-  loginHint,
+-  organization,
+-}: {
+-  request: NextRequest;
+-  requestId: string;
+-  loginHint?: string;
+-  organization?: string;
+-}): Promise<NextResponse<unknown> | null> => {
+-  if (!loginHint) {
+-    return null;
+-  }
+-
+-  try {
+-    // sendLoginname derives enumeration protection (ignoreUnknownUsernames) from the
+-    // same organization context server-side, so an unknown hint redirects to the
+-    // /password step like a known one instead of falling back to /loginname
+-    // and disclosing that the user does not exist.
+-    const res = await sendLoginname({
+-      loginName: loginHint,
+-      requestId,
+-      organization: organization || undefined,
+-    });
+-
+-    if (res && "redirect" in res && res.redirect) {
+-      // sendLoginname can return an absolute URL, e.g. the IdP authorize
+-      // endpoint when domain discovery resolves to an org that auto-redirects
+-      // to its external IdP. Only relative paths may be resolved against the
+-      // login's base path — prepending it to an absolute URL produces a
+-      // malformed URL like "https://<host>/ui/v2/loginhttps://idp.example/...".
+-      if (isExternalUrl(res.redirect)) {
+-        if (!isSafeRedirectUri(res.redirect)) {
+-          logger.warn("Blocked unsafe login_hint redirect URL", { redirect: res.redirect });
+-          return null;
+-        }
+-        return NextResponse.redirect(res.redirect);
+-      }
+-      return NextResponse.redirect(constructUrl(request, res.redirect));
+-    }
+-
+-    if (res && "samlData" in res && res.samlData) {
+-      // SAML IdP with POST binding: the AuthnRequest must be submitted as a
+-      // form post. Render the same auto-submit form used in the idp-scope
+-      // branch above and in handleSAMLFlowInitiation, so a login_hint
+-      // resolves silently for POST-binding SAML IdPs just like for
+-      // redirect-based IdPs.
+-      if (!isSafeRedirectUri(res.samlData.url)) {
+-        logger.warn("Blocked unsafe SAML post URL from login_hint resolution", { url: res.samlData.url });
+-        return null;
+-      }
+-
+-      return buildAutoSubmitFormResponse(res.samlData.url, res.samlData.fields);
+-    }
+-
+-    if (res && "error" in res && res.error) {
+-      logger.debug("login_hint could not be resolved, falling back to /loginname", { error: res.error });
+-    }
+-  } catch (error) {
+-    logger.error("Failed to resolve login_hint via sendLoginname:", { error });
+-  }
+-
+-  return null;
+-};
+-
+ /**
+  * Filter sessions by organization, matching the same logic used in
+  * the accounts page and findValidSession.
+@@ -406,17 +333,6 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
+         orgDomain,
+       });
+     } else if (authRequest.prompt.includes(Prompt.LOGIN)) {
+-      const hintResponse = await resolveLoginHint({
+-        request,
+-        requestId,
+-        loginHint: authRequest.loginHint,
+-        organization,
+-      });
+-
+-      if (hintResponse) {
+-        return hintResponse;
+-      }
+-
+       return gotoLoginname({
+         request,
+         requestId,
+@@ -465,7 +381,7 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
+       });
+ 
+       if (!isSafeRedirectUri(callbackUrl)) {
+-        logger.warn("Blocked unsafe OIDC callback URL (prompt=none)", { callbackUrl });
++        logger.warn("Blocked unsafe OIDC callback URL (prompt=none)");
+         return NextResponse.json({ error: "Unsafe redirect URI was blocked" }, { status: 400 });
+       }
+       const callbackResponse = NextResponse.redirect(callbackUrl);
+@@ -476,17 +392,6 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
+ 
+       if (!selectedSession || !selectedSession.id) {
+         // login_hint matches no session: resolve it straight to the next step.
+-        const hintResponse = await resolveLoginHint({
+-          request,
+-          requestId,
+-          loginHint: authRequest.loginHint,
+-          organization,
+-        });
+-
+-        if (hintResponse) {
+-          return hintResponse;
+-        }
+-
+         // Prefill loginname (not the account picker) for an unresolved hint or when
+         // no session is eligible: the picker would only list non-matching accounts.
+         // Exception: if the sessions cookie still references a previous account for
+@@ -537,7 +442,7 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
+         });
+         if (callbackUrl) {
+           if (!isSafeRedirectUri(callbackUrl)) {
+-            logger.warn("Blocked unsafe OIDC callback URL", { callbackUrl });
++            logger.warn("Blocked unsafe OIDC callback URL");
+             return NextResponse.json({ error: "Unsafe redirect URI was blocked" }, { status: 400 });
+           }
+           return NextResponse.redirect(callbackUrl);
+@@ -582,17 +487,6 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
+     }
+ 
+     // No session: resolve a login_hint straight to the next step if we can.
+-    const hintResponse = await resolveLoginHint({
+-      request,
+-      requestId,
+-      loginHint: authRequest?.loginHint,
+-      organization,
+-    });
+-
+-    if (hintResponse) {
+-      return hintResponse;
+-    }
+-
+     return gotoLoginname({
+       request,
+       requestId,
+diff --git a/apps/login/src/lib/server/oidc.ts b/apps/login/src/lib/server/oidc.ts
+index d36613c..d52b44b 100644
+--- a/apps/login/src/lib/server/oidc.ts
++++ b/apps/login/src/lib/server/oidc.ts
+@@ -60,7 +60,7 @@ export async function loginWithOIDCAndSession({
+         });
+         if (callbackUrl) {
+           if (!isSafeRedirectUri(callbackUrl)) {
+-            console.warn("loginWithOIDCAndSession: Blocked unsafe OIDC callback URL:", callbackUrl);
++            console.warn("loginWithOIDCAndSession: Blocked unsafe OIDC callback URL");
+             return { error: "Unsafe redirect URI was blocked" };
+           }
+           return { redirect: callbackUrl };
+diff --git a/apps/login/src/lib/server/reauthenticate.ts b/apps/login/src/lib/server/reauthenticate.ts
+index 1559969..d5bdd16 100644
+--- a/apps/login/src/lib/server/reauthenticate.ts
++++ b/apps/login/src/lib/server/reauthenticate.ts
+@@ -1,6 +1,5 @@
+ import "server-only";
+ 
+-import { sendLoginname } from "@/lib/actions/loginname";
+ import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
+ 
+ /**
+@@ -16,21 +15,11 @@ export async function reauthenticate(
+     return undefined;
+   }
+ 
+-  // TODO: if the session was authenticated with an IDP intent, send the user directly back to that IDP.
+-  // Not possible yet, as the session's intent factor does not expose which IDP was used.
+-  const res = await sendLoginname({
+-    loginName: session.factors.user.loginName,
+-    organization: session.factors.user.organizationId,
+-    requestId,
+-  });
+-
+-  if (res && "redirect" in res && res.redirect) {
+-    return { redirect: res.redirect };
+-  }
+-
+-  if (res && "samlData" in res && res.samlData) {
+-    return { samlData: res.samlData };
++  const params = new URLSearchParams({ loginName: session.factors.user.loginName });
++  if (requestId) {
++    params.set("requestId", requestId);
+   }
+ 
+-  return undefined;
++  // the page offers passkey, identity provider and password
++  return { redirect: "/loginname?" + params };
+ }
+diff --git a/apps/login/src/lib/server/zitadel.ts b/apps/login/src/lib/server/zitadel.ts
+index aa9043a..25b3622 100644
+--- a/apps/login/src/lib/server/zitadel.ts
++++ b/apps/login/src/lib/server/zitadel.ts
+@@ -136,9 +136,9 @@ export async function getHostedLoginTranslation({
+   );
+ }
+ 
++/** Always the neutral branding of the instance: the page never shows which organization an account belongs to. */
+ export async function getBrandingSettings({
+   serviceConfig,
+-  organization,
+ }: WithServiceConfig<{
+   organization?: string;
+ }>) {
+@@ -146,12 +146,12 @@ export async function getBrandingSettings({
+     const settingsService: Client<typeof SettingsService> = await createServiceForHost(SettingsService, serviceConfig);
+ 
+     return settingsService
+-      .getBrandingSettings({ ctx: makeReqCtx(organization) }, {})
++      .getBrandingSettings({ ctx: makeReqCtx(undefined) }, {})
+       .then((resp) => (resp.settings ? resp.settings : undefined));
+   };
+ 
+   return freshCache(
+-    instanceCacheKey(serviceConfig, `getBrandingSettings-${organization || "instance"}`),
++    instanceCacheKey(serviceConfig, "getBrandingSettings-instance"),
+     fetcher,
+     getTTLForKey("getBrandingSettings", longCacheTTL),
+   );
+diff --git a/apps/login/src/proxy.ts b/apps/login/src/proxy.ts
+index d3366f0..2b43063 100644
+--- a/apps/login/src/proxy.ts
++++ b/apps/login/src/proxy.ts
+@@ -15,11 +15,8 @@ export async function proxy(request: NextRequest) {
+   // Add the original URL as a header to all requests
+   const requestHeaders = new Headers(request.headers);
+ 
+-  // Extract "organization" search param from the URL and set it as a header if available
+-  const organization = request.nextUrl.searchParams.get("organization");
+-  if (organization) {
+-    requestHeaders.set("x-zitadel-i18n-organization", organization);
+-  }
++  // the texts are always those of the instance, never of an organization
++  requestHeaders.delete("x-zitadel-i18n-organization");
+ 
+   // Internal infrastructure routes — skip middleware entirely.
+   // /healthy and /ready are Kubernetes/Docker health probes that must respond
